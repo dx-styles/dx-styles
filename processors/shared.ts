@@ -630,6 +630,100 @@ export function createStylePartRuntimeClassName(
   );
 }
 
+export type CssArtifact = ["css", [Record<string, ICSSRule>, []]];
+
+const KEYFRAMES_STATEMENT_PATTERN = /^\s*@(?:-[a-z]+-)?keyframes[\s{]/iu;
+
+/**
+ * Splits nested CSS text into its top-level statements: declarations, rules and
+ * at-rules, with brackets and strings inside them kept whole. The statements
+ * join back into the text.
+ */
+function splitTopLevelStatements(cssText: string): string[] {
+  const statements: string[] = [];
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let quote: null | string = null;
+  let start = 0;
+
+  for (let index = 0; index < cssText.length; index += 1) {
+    const char = cssText[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(") {
+      parenDepth += 1;
+    } else if (char === ")") {
+      parenDepth = Math.max(0, parenDepth - 1);
+    } else if (parenDepth === 0 && char === "{") {
+      braceDepth += 1;
+    } else if (parenDepth === 0 && char === "}") {
+      braceDepth -= 1;
+
+      if (braceDepth === 0) {
+        statements.push(cssText.slice(start, index + 1));
+        start = index + 1;
+      }
+    } else if (parenDepth === 0 && braceDepth === 0 && char === ";") {
+      statements.push(cssText.slice(start, index + 1));
+      start = index + 1;
+    }
+  }
+
+  if (start < cssText.length) {
+    statements.push(cssText.slice(start));
+  }
+
+  return statements;
+}
+
+/**
+ * Puts the CSS text of a rule into the cascade layer. Top-level @keyframes
+ * stay after the layer: WyW scopes keyframes inline in a style, and the
+ * references to them, only among the top-level statements of the rule.
+ */
+function wrapInLayer(layer: string, cssText: string): string {
+  const statements = splitTopLevelStatements(cssText);
+  const keyframes = statements.filter((statement) => KEYFRAMES_STATEMENT_PATTERN.test(statement));
+  const layered = statements
+    .filter((statement) => !KEYFRAMES_STATEMENT_PATTERN.test(statement))
+    .join("");
+
+  return `${layered.trim().length > 0 ? `@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+}
+
+/**
+ * The css artifact of the rules. With the `layer` option each rule goes into
+ * that cascade layer, so that unlayered application styles override it
+ * whatever their specificity and the order of the stylesheets.
+ */
+export function createCssArtifact(options: unknown, rules: Record<string, ICSSRule>): CssArtifact {
+  const layer = readCssLayer(options);
+
+  if (layer === undefined) {
+    return ["css", [rules, []]];
+  }
+
+  return [
+    "css",
+    [
+      Object.fromEntries(
+        Object.entries(rules).map(([selector, rule]) => [
+          selector,
+          { ...rule, cssText: wrapInLayer(layer, rule.cssText) },
+        ]),
+      ),
+      [],
+    ],
+  ];
+}
+
 export function createExplainArtifact(
   entries: readonly DxStylesExplainEntry[],
 ): DxStylesExplainArtifact {
@@ -1044,6 +1138,35 @@ export function readOutputModel(options: unknown): DxStylesOutputModel {
 
   throw new Error(
     `dx-styles processors.dxStyles.output must be "semantic" or "atomic", got ${JSON.stringify(output)}.`,
+  );
+}
+
+const LAYER_NAME_PATTERN = /^-?[A-Za-z_][\w-]*(?:\.-?[A-Za-z_][\w-]*)*$/u;
+// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
+// the browser would drop every style inside it.
+const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
+
+function isCssLayerName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    LAYER_NAME_PATTERN.test(value) &&
+    value.split(".").every((segment) => !CSS_WIDE_KEYWORDS.has(segment.toLowerCase()))
+  );
+}
+
+export function readCssLayer(options: unknown): string | undefined {
+  const { layer } = readDxStylesOptions(options);
+
+  if (layer === undefined) {
+    return undefined;
+  }
+
+  if (isCssLayerName(layer)) {
+    return layer;
+  }
+
+  throw new Error(
+    `dx-styles processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
   );
 }
 

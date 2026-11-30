@@ -17,6 +17,13 @@ export interface DxStylesProcessorOptions {
    */
   readonly minifyClassNames?: boolean;
   /**
+   * Cascade layer for the emitted style rules, such as `"dx"` or
+   * `"dx.components"`. Unlayered application styles then override them
+   * whatever their specificity and the order of the stylesheets. Off by
+   * default; see docs/wyw-integration.md.
+   */
+  readonly layer?: string;
+  /**
    * Output model of the processors. `"semantic"` (the default) emits one class
    * per style. `"atomic"` emits one shared class per declaration (an atom) and
    * fails the build when a style's result would depend on declaration order;

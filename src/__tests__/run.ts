@@ -183,6 +183,7 @@ async function runWywTransform(
     readonly minifyClassNames?: boolean;
     readonly evalStrategy?: "execute" | "hybrid" | "static";
     readonly eventEmitter?: EventEmitter;
+    readonly layer?: string;
     readonly output?: "atomic" | "semantic";
     readonly prefixer?: boolean;
     readonly preprocessor?: "none" | "stylis" | ((selector: string, cssText: string) => string);
@@ -220,6 +221,7 @@ async function runWywTransform(
             processors: {
               dxStyles: {
                 minifyClassNames: options.minifyClassNames ?? false,
+                ...(options.layer === undefined ? {} : { layer: options.layer }),
                 ...(options.output === undefined ? {} : { output: options.output }),
               },
             },
@@ -2011,6 +2013,149 @@ async function testFallbackArraySerialization() {
   assert.ok(cssText.includes("opacity:0;opacity:0%;"), cssText);
   assert.ok(cssText.includes("opacity:1;opacity:100%;"), cssText);
   assert.ok(cssText.includes("width:100px;width:50vw;"), cssText);
+}
+
+const LAYER_FIXTURE_SOURCE = `
+  import { createTheme, createTokenContract, css, keyframes, recipe, slotRecipe } from "dx-styles";
+
+  const contract = createTokenContract({ color: { accent: null } }, { prefix: "layer-fixture" });
+
+  export const theme = createTheme(contract, { color: { accent: "#f00" } });
+
+  export const spin = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+
+  export const box = css({
+    color: "red",
+    animationName: spin,
+    "&[data-hovered]": { color: "blue" },
+    "@media (width >= 48rem)": { padding: 8 },
+  });
+
+  export const pulsing = css({
+    animation: "pulse 1s linear infinite",
+    "@keyframes pulse": { from: { opacity: 0.5 }, to: { opacity: 1 } },
+  });
+
+  export const button = recipe({
+    base: { display: "flex", "&[data-disabled]": { cursor: "not-allowed" } },
+    variants: { size: { sm: { padding: 4 }, lg: { padding: 8 } } },
+    compoundVariants: [{ size: "lg", css: { fontWeight: 600 } }],
+    defaultVariants: { size: "sm" },
+  });
+
+  export const field = slotRecipe({
+    slots: ["root", "label"],
+    base: { root: { display: "grid" }, label: { fontSize: 14 } },
+    variants: { dense: { true: { root: { gap: 2 } }, false: { root: { gap: 8 } } } },
+    defaultVariants: { dense: "false" },
+  });
+`;
+
+function readCssRuleLines(cssText: string): string[] {
+  return cssText.split("\n").filter((line) => line.trim().length > 0);
+}
+
+function assertEveryStyleRuleIsLayered(cssText: string, layer: string): void {
+  const lines = readCssRuleLines(cssText);
+
+  assert.ok(lines.length > 0, cssText);
+  lines.forEach((line) => {
+    if (/^@(?:-webkit-)?keyframes /u.test(line)) {
+      return;
+    }
+
+    assert.ok(line.startsWith(`@layer ${layer}{`), `Expected a rule inside @layer ${layer}: ${line}`);
+  });
+}
+
+async function testLayerOptionIsOffByDefault() {
+  const result = await runWywTransform(LAYER_FIXTURE_SOURCE, "layer/default.ts");
+
+  assert.equal((result.cssText ?? "").includes("@layer"), false, result.cssText);
+}
+
+async function testLayerOptionWrapsSemanticRules() {
+  const result = await runWywTransform(LAYER_FIXTURE_SOURCE, "layer/semantic.ts", {
+    layer: "dx",
+  });
+  const cssText = result.cssText ?? "";
+
+  assertEveryStyleRuleIsLayered(cssText, "dx");
+  // Themes, plain styles, state selectors, media queries, recipe variants and
+  // compound variants, and slot recipe slots all land in the layer.
+  assert.match(cssText, /^@layer dx\{\.theme_[^{]+\{--layer-fixture-color-accent:#f00;\}\}$/mu);
+  assert.match(cssText, /^@layer dx\{\.box_[^{]+\{color:red;[^}]*animation-name:spin_[^;]+;\}/mu);
+  assert.match(cssText, /^@layer dx\{.*\.box_[^{]+\[data-hovered\]\{color:blue;\}/mu);
+  assert.match(cssText, /^@layer dx\{.*@media \(width >= 48rem\)\{\.box_[^{]+\{padding:8px;\}\}/mu);
+  assert.match(cssText, /^@layer dx\{.*\.button_[^{]+__base\[data-disabled\]\{cursor:not-allowed;\}/mu);
+  assert.match(cssText, /^@layer dx\{\.button_[^{]+__size-lg\{padding:8px;\}\}$/mu);
+  assert.match(cssText, /^@layer dx\{\.button_[^{]+__compound-0\{font-weight:600;\}\}$/mu);
+  assert.match(cssText, /^@layer dx\{\.field_[^{]+__root\{[^}]*display:grid;\}\}$/mu);
+  // Keyframes inline in a style stay after the layer, where WyW scopes them
+  // and the references to them by the class of the style.
+  const pulsingClass = /export const pulsing = "([^"\s]+)";/u.exec(result.code)?.[1];
+  assert.ok(pulsingClass, result.code);
+  assert.match(
+    cssText,
+    new RegExp(
+      `^@layer dx\\{\\.${pulsingClass}\\{[^}]*animation:pulse-${pulsingClass} 1s linear infinite;\\}\\}` +
+        `(?:@-webkit-keyframes [^{]+\\{[^@]+)?@keyframes pulse-${pulsingClass}\\{from\\{opacity:0\\.5;\\}`,
+      "mu",
+    ),
+  );
+  // @keyframes take no part in the cascade of element styles, and their names
+  // are unique per build, so keyframes() stays outside the layer.
+  const keyframesLine = readCssRuleLines(cssText).find((line) => line.includes("@keyframes spin_"));
+  assert.ok(keyframesLine, cssText);
+  assert.equal(keyframesLine.includes("@layer"), false, keyframesLine);
+  assert.match(keyframesLine, /@keyframes spin_[^{]+\{from\{opacity:0;\}to\{opacity:1;\}\}$/u);
+}
+
+async function testLayerOptionWrapsAtomicRules() {
+  const result = await runWywTransform(LAYER_FIXTURE_SOURCE, "layer/atomic.ts", {
+    layer: "dx.components",
+    output: "atomic",
+  });
+  const cssText = result.cssText ?? "";
+
+  assertEveryStyleRuleIsLayered(cssText, "dx.components");
+  assert.match(cssText, /^@layer dx\.components\{\.dx-[0-9a-z]+_[0-9a-z]{8}\{color:red;\}\}$/mu);
+  assert.match(
+    cssText,
+    /^@layer dx\.components\{\.dx-[0-9a-z]+_[0-9a-z]{8}\[data-hovered\]\{color:blue;\}\}$/mu,
+  );
+  // The atom of the animation and the inline keyframes agree on the scoped name.
+  const keyframesName = /@keyframes (pulse-[\w-]+)\{/u.exec(cssText)?.[1];
+  assert.ok(keyframesName, cssText);
+  assert.match(
+    cssText,
+    new RegExp(
+      `^@layer dx\\.components\\{\\.dx-[0-9a-z]+_[0-9a-z]{8}\\{[^}]*animation:${keyframesName} 1s linear infinite;\\}\\}$`,
+      "mu",
+    ),
+  );
+  assert.equal(
+    readCssRuleLines(cssText).some((line) => line.startsWith("@layer") && line.includes("keyframes")),
+    false,
+    cssText,
+  );
+}
+
+async function testLayerOptionRejectsInvalidNames() {
+  const source = `import { css } from "dx-styles";\nexport const plain = css({ color: "red" });`;
+
+  const invalidLayers = ["", "dx styles", "dx{", "1dx", "dx..components", ".dx", "dx.inherit"];
+
+  for (const [index, layer] of invalidLayers.entries()) {
+    await assert.rejects(
+      runWywTransform(source, `layer/invalid-${index}.ts`, { layer }),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message.includes(
+          `processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
+        ),
+    );
+  }
 }
 
 async function testCssTransformComposesPublicStyleHandles() {
@@ -6917,6 +7062,10 @@ async function main() {
   await testPackageExportConditionResolution();
   await testCssTransform();
   await testFallbackArraySerialization();
+  await testLayerOptionIsOffByDefault();
+  await testLayerOptionWrapsSemanticRules();
+  await testLayerOptionWrapsAtomicRules();
+  await testLayerOptionRejectsInvalidNames();
   await testCssTransformComposesPublicStyleHandles();
   await testCssTransformRejectsNestedStyleHandles();
   await testCssTransformRejectsClassValuesInSelectorKeys();

@@ -49,3 +49,21 @@ wyw({
     },
   },
 });
+
+wyw({
+  processors: {
+    dxStyles: {
+      layer: "dx.components",
+      output: "atomic",
+    },
+  },
+});
+
+wyw({
+  processors: {
+    dxStyles: {
+      // @ts-expect-error dx-styles layer is the name of a cascade layer.
+      layer: true,
+    },
+  },
+});

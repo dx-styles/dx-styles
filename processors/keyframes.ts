@@ -49,6 +49,8 @@ export default class KeyframesProcessor extends BaseProcessor {
   build(values: ValueCache): void {
     const frames = expectKeyframesConfig(resolveExpressionValue(this.expressions[0], values));
 
+    // Outside the `layer` option: @keyframes take no part in the cascade of
+    // element styles, and a layer would only rank @keyframes of the same name.
     this.artifacts.push([
       "css",
       [ruleForKeyframes(this.className, this.displayName, toCSS(frames), this.location), []],

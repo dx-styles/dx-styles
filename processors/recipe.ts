@@ -11,6 +11,7 @@ import {
   collectStringMatches,
   collectStyleHandleClassNames,
   createAtomicRecipeNodes,
+  createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
   createPreevalCallNode,
@@ -118,18 +119,17 @@ export default class RecipeProcessor extends BaseProcessor {
       const baseStyle = normalizeStyleParts([config.base]);
       const styleHandleClassNames = collectStyleHandleClassNames([config.base]);
       if (shouldEmitLocalStyleRule(baseStyle, styleHandleClassNames)) {
-        this.artifacts.push([
-          "css",
-          [
+        this.artifacts.push(
+          createCssArtifact(
+            this.options,
             ruleForSelector(
               localRuntimeDefinition.baseClassName ?? "",
               `${this.displayName}Base`,
               toCSSStyle(baseStyle),
               this.location,
             ),
-            [],
-          ],
-        ]);
+          ),
+        );
       }
       explainEntries.push({
         className: localRuntimeDefinition.baseClassName ?? "",
@@ -146,18 +146,17 @@ export default class RecipeProcessor extends BaseProcessor {
         const normalizedStyle = normalizeStyleParts([style]);
         const styleHandleClassNames = collectStyleHandleClassNames([style]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
-          this.artifacts.push([
-            "css",
-            [
+          this.artifacts.push(
+            createCssArtifact(
+              this.options,
               ruleForSelector(
                 localRuntimeDefinition.variants[axis][value],
                 `${this.displayName}${axis}${value}`,
                 toCSSStyle(normalizedStyle),
                 this.location,
               ),
-              [],
-            ],
-          ]);
+            ),
+          );
         }
         explainEntries.push({
           className: localRuntimeDefinition.variants[axis][value],
@@ -177,18 +176,17 @@ export default class RecipeProcessor extends BaseProcessor {
       const normalizedStyle = normalizeStyleParts([entry.css]);
       const styleHandleClassNames = collectStyleHandleClassNames([entry.css]);
       if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
-        this.artifacts.push([
-          "css",
-          [
+        this.artifacts.push(
+          createCssArtifact(
+            this.options,
             ruleForSelector(
               localRuntimeDefinition.compoundVariants[index].className,
               `${this.displayName}Compound${index}`,
               toCSSStyle(normalizedStyle),
               this.location,
             ),
-            [],
-          ],
-        ]);
+          ),
+        );
       }
       explainEntries.push({
         className: localRuntimeDefinition.compoundVariants[index].className,
@@ -282,7 +280,7 @@ export default class RecipeProcessor extends BaseProcessor {
         ]),
       ),
     };
-    this.artifacts.push(["css", [rules, []]]);
+    this.artifacts.push(createCssArtifact(this.options, rules));
 
     if (nodes.length > 0) {
       this.artifacts.push(
