@@ -2,6 +2,7 @@ import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   BaseProcessor,
   checkAtomicStyleOrder,
@@ -58,6 +59,7 @@ export default class CssProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     assertNotAtomShapedClassName(this.className);
     const resolvedParts = this.expressions.map((expression) =>
       resolveExpressionValue(expression, values),

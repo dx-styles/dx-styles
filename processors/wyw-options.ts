@@ -18,8 +18,8 @@ export interface DxStylesProcessorOptions {
   /**
    * Cascade layer for the emitted style rules, such as `"dx"` or
    * `"dx.components"`. Unlayered application styles then override them
-   * whatever their specificity and the order of the stylesheets. Off by
-   * default; see docs/wyw-integration.md.
+   * whatever their specificity and the order of the stylesheets. Semantic
+   * output model only; off by default. See docs/wyw-integration.md.
    */
   readonly layer?: string;
   /**

@@ -28,8 +28,8 @@ prefixer, which targets legacy IE-era browsers (see [Getting Started](./getting-
 The `dxStyles` options are:
 
 - `layer` (default none): the name of a cascade layer, such as `"dx"` or `"dx.components"`, for
-  every style rule that `css()`, `recipe()`, `slotRecipe()` and `createTheme()` emit. See
-  [Cascade layer](#cascade-layer).
+  every style rule that `css()`, `recipe()`, `slotRecipe()` and `createTheme()` emit. Only the
+  semantic output model supports it. See [Cascade layer](#cascade-layer).
 - `minifyClassNames` (default `false`): collapse recipe and slot recipe class names to short
   hashes, and drop the style label of the atomic output.
 - `output` (default `"semantic"`): the output model. `output: "atomic"` emits one shared class per
@@ -64,14 +64,40 @@ relative priority. Build every package of the library, and its themes, with the 
 themes outside the layer would win over every component rule. An application that uses layers of
 its own sets their order with a statement such as `@layer dx, app;`.
 
+Every unlayered rule of the application wins, element selectors and resets included: an unlayered
+`button { padding: 0; background: none; }` removes the padding and the background of every button
+of the library. Put such rules in a layer declared before the library's one:
+
+```css
+@layer reset, dx;
+
+@layer reset {
+  button { padding: 0; background: none; }
+}
+```
+
 Notes:
 
-- `@keyframes`, from `keyframes()` and inline in a style, stay outside the layer. They take no part
-  in the cascade of element styles, and WyW scopes inline keyframes only outside it.
+- `keyframes()` and `@keyframes` at the top level of a style stay outside the layer. They take no
+  part in the cascade of element styles, and WyW scopes the keyframes of a style, and the references
+  to them, only at its top level. Other at-rules inside a style go into the layer with it:
+  `@keyframes` nested in `@media`, `@supports` or `@container`, and `@font-face`, `@property` or
+  `@counter-style`. For a name defined in the layer and outside it, the unlayered definition wins.
+- A `@layer` rule inside a style becomes a sublayer of the option's one: `@layer overrides` emits
+  `dx.overrides`, which ranks below the rules of `dx` itself, not with the `overrides` layer of the
+  application.
 - In layers the priority of `!important` inverts: an `!important` declaration in the layer wins over
   an `!important` one outside it.
-- Cascade layers need Chrome 99, Edge 99, Firefox 97 or Safari 15.4. Older browsers drop the rules
-  inside `@layer` altogether.
+- The layer name is one or more CSS identifiers separated by dots, without escapes. A CSS-wide
+  keyword (`inherit`, `initial`, `revert`, `revert-layer`, `unset`) is not a valid part. Any other
+  value fails the build of every file that calls dx-styles.
+- The atomic output model does not support the option: atom class names are shared between builds,
+  so an atom in the layer and the same atom of a build without it would apply to one element at
+  once.
+- Cascade layers need Chrome 99, Edge 99, Firefox 97 or Safari 15.4, with WyW's stylis
+  preprocessor. With `preprocessor: "none"` or a custom one, WyW emits the layer nested in the rule
+  (`.button_b1abc{@layer dx{…}}`), which also needs CSS nesting: Chrome 112, Firefox 117 or
+  Safari 16.5. Older browsers drop the rules inside `@layer` altogether.
 
 The public entrypoints are:
 

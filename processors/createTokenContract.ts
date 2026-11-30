@@ -3,6 +3,7 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { createValueNode } from "./serialization.js";
 import {
+  assertLayerOption,
   BaseProcessor,
   buildTokenContract,
   collectDependencies,
@@ -58,6 +59,7 @@ export default class CreateTokenContractProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     const shape = resolveExpressionValue(this.expressions[0], values);
     const options =
       this.expressions.length < 2

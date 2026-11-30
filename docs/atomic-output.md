@@ -298,7 +298,9 @@ fails the build. Move such rules to a regular stylesheet, or build in the semant
 
 **`@layer` and `@scope` inside a style.** Atoms are shared between styles, so the atomic model
 cannot express a layer order or a scope proximity. Move such rules to a regular stylesheet, or
-build in the semantic model.
+build in the semantic model. For the same reason the `layer` option of the semantic model (see
+[WyW integration](./wyw-integration.md#cascade-layer)) fails the atomic build: atoms stay outside
+layers.
 
 **A hash collision.** Atom names are hashes. When two different declarations get one name, or
 two properties or conditions get one code, in the same build process, the build fails and names

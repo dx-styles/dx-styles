@@ -4,6 +4,7 @@ import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
@@ -60,6 +61,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(

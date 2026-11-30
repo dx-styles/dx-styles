@@ -3,6 +3,7 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { toCSS } from "./serialization.js";
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   BaseProcessor,
   collectDependencies,
@@ -42,6 +43,7 @@ export default class CreateThemeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     assertNotAtomShapedClassName(this.className);
     const [contractExpression, valueExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);

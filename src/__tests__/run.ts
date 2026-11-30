@@ -33,9 +33,11 @@ import {
 import { findDxStylesExplainPayload } from "../../processors/explain-schema.ts";
 import { createValueNode } from "../../processors/serialization.ts";
 import {
+  createCssArtifact,
   createExplainArtifact,
   createRecipeRuntimeDefinition,
   createSlotRecipeRuntimeDefinition,
+  readCssLayer,
   toCSSStyle,
 } from "../../processors/shared.ts";
 import {
@@ -2111,51 +2113,104 @@ async function testLayerOptionWrapsSemanticRules() {
   assert.match(keyframesLine, /@keyframes spin_[^{]+\{from\{opacity:0;\}to\{opacity:1;\}\}$/u);
 }
 
-async function testLayerOptionWrapsAtomicRules() {
-  const result = await runWywTransform(LAYER_FIXTURE_SOURCE, "layer/atomic.ts", {
-    layer: "dx.components",
-    output: "atomic",
-  });
-  const cssText = result.cssText ?? "";
+async function testLayerOptionRejectsAtomicOutput() {
+  // Atom class names are shared between builds, so a layered atom and the same
+  // atom of an unlayered build would apply to one element at once.
+  await assert.rejects(
+    runWywTransform(LAYER_FIXTURE_SOURCE, "layer/atomic.ts", { layer: "dx", output: "atomic" }),
+    /processors\.dxStyles\.layer is not available with output: "atomic"/u,
+  );
+}
 
-  assertEveryStyleRuleIsLayered(cssText, "dx.components");
-  assert.match(cssText, /^@layer dx\.components\{\.dx-[0-9a-z]+_[0-9a-z]{8}\{color:red;\}\}$/mu);
-  assert.match(
-    cssText,
-    /^@layer dx\.components\{\.dx-[0-9a-z]+_[0-9a-z]{8}\[data-hovered\]\{color:blue;\}\}$/mu,
-  );
-  // The atom of the animation and the inline keyframes agree on the scoped name.
-  const keyframesName = /@keyframes (pulse-[\w-]+)\{/u.exec(cssText)?.[1];
-  assert.ok(keyframesName, cssText);
-  assert.match(
-    cssText,
-    new RegExp(
-      `^@layer dx\\.components\\{\\.dx-[0-9a-z]+_[0-9a-z]{8}\\{[^}]*animation:${keyframesName} 1s linear infinite;\\}\\}$`,
-      "mu",
-    ),
-  );
-  assert.equal(
-    readCssRuleLines(cssText).some((line) => line.startsWith("@layer") && line.includes("keyframes")),
-    false,
-    cssText,
-  );
+function invalidLayerMessage(layer: unknown): string {
+  return `processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`;
 }
 
 async function testLayerOptionRejectsInvalidNames() {
   const source = `import { css } from "dx-styles";\nexport const plain = css({ color: "red" });`;
 
-  const invalidLayers = ["", "dx styles", "dx{", "1dx", "dx..components", ".dx", "dx.inherit"];
+  const invalidLayers = [
+    "",
+    "dx styles",
+    "dx{",
+    "1dx",
+    "dx..components",
+    ".dx",
+    "dx.inherit",
+    "dx\\2e x",
+  ];
 
   for (const [index, layer] of invalidLayers.entries()) {
     await assert.rejects(
       runWywTransform(source, `layer/invalid-${index}.ts`, { layer }),
-      (error: unknown) =>
-        error instanceof Error &&
-        error.message.includes(
-          `processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
-        ),
+      (error: unknown) => error instanceof Error && error.message.includes(invalidLayerMessage(layer)),
     );
   }
+
+  // Files that emit no style rule check the option too.
+  const sourcesWithoutStyleRules = {
+    "create-token-contract": `import { createTokenContract } from "dx-styles";
+      export const tokens = createTokenContract({ color: { accent: null } }, { prefix: "layer-check" });`,
+    "create-var": `import { createVar } from "dx-styles";\nexport const size = createVar();`,
+    keyframes: `import { keyframes } from "dx-styles";
+      export const spin = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });`,
+    "style-handle": `import { createStyleHandle, css } from "dx-styles";
+      const root = createStyleHandle("public_button_root");
+      export const composed = css(root);`,
+  };
+
+  for (const [name, fileSource] of Object.entries(sourcesWithoutStyleRules)) {
+    await assert.rejects(
+      runWywTransform(fileSource, `layer/invalid-${name}.ts`, { layer: "dx styles" }),
+      (error: unknown) =>
+        error instanceof Error && error.message.includes(invalidLayerMessage("dx styles")),
+      name,
+    );
+  }
+}
+
+function testLayerOptionAcceptsCssIdentifiers() {
+  ["dx", "dx.components", "--dx", "-dx", "_dx-2", "dx.компоненты", "dx.ñ"].forEach((layer) => {
+    assert.equal(readCssLayer({ processors: { dxStyles: { layer } } }), layer);
+  });
+  assert.equal(readCssLayer({ processors: { dxStyles: {} } }), undefined);
+  assert.equal(readCssLayer({}), undefined);
+}
+
+function testLayerOptionKeepsTopLevelKeyframesOutside() {
+  const options = { processors: { dxStyles: { layer: "dx" } } };
+  const wrap = (cssText: string): string => {
+    const [, [rules]] = createCssArtifact(options, {
+      ".c": { className: "c", cssText, displayName: "c", start: undefined },
+    });
+    return rules[".c"].cssText;
+  };
+  const frames = "@keyframes pulse{from{opacity:0;}}";
+
+  assert.equal(wrap(`color:red;${frames}`), `@layer dx{color:red;}${frames}`);
+  assert.equal(wrap(frames), frames);
+  // Nested keyframes are not scoped by WyW, so they stay where they are.
+  assert.equal(
+    wrap(`@media (x){${frames}}`),
+    `@layer dx{@media (x){${frames}}}`,
+  );
+  // Brackets, quotes and semicolons inside strings, url(), escapes and comments
+  // do not end a statement.
+  assert.equal(wrap(`content:"}";${frames}`), `@layer dx{content:"}";}${frames}`);
+  assert.equal(wrap(`content:'\\'}';${frames}`), `@layer dx{content:'\\'}';}${frames}`);
+  assert.equal(
+    wrap(`background:url(data:image/png;base64,AA==);${frames}`),
+    `@layer dx{background:url(data:image/png;base64,AA==);}${frames}`,
+  );
+  assert.equal(
+    wrap(`& .a\\'b{color:red;}${frames}`),
+    `@layer dx{& .a\\'b{color:red;}}${frames}`,
+  );
+  assert.equal(
+    wrap(`&:hover /* it's { */{color:red;}${frames}`),
+    `@layer dx{&:hover /* it's { */{color:red;}}${frames}`,
+  );
+  assert.equal(wrap(`color:red;/* } */${frames}`), `@layer dx{color:red;}/* } */${frames}`);
 }
 
 async function testCssTransformComposesPublicStyleHandles() {
@@ -7064,8 +7119,10 @@ async function main() {
   await testFallbackArraySerialization();
   await testLayerOptionIsOffByDefault();
   await testLayerOptionWrapsSemanticRules();
-  await testLayerOptionWrapsAtomicRules();
+  await testLayerOptionRejectsAtomicOutput();
   await testLayerOptionRejectsInvalidNames();
+  testLayerOptionAcceptsCssIdentifiers();
+  testLayerOptionKeepsTopLevelKeyframesOutside();
   await testCssTransformComposesPublicStyleHandles();
   await testCssTransformRejectsNestedStyleHandles();
   await testCssTransformRejectsClassValuesInSelectorKeys();

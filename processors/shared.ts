@@ -632,12 +632,12 @@ export function createStylePartRuntimeClassName(
 
 export type CssArtifact = ["css", [Record<string, ICSSRule>, []]];
 
-const KEYFRAMES_STATEMENT_PATTERN = /^\s*@(?:-[a-z]+-)?keyframes[\s{]/iu;
+const KEYFRAMES_STATEMENT_PATTERN = /^(?:\s|\/\*[\s\S]*?\*\/)*@(?:-[a-z]+-)?keyframes[\s{]/iu;
 
 /**
  * Splits nested CSS text into its top-level statements: declarations, rules and
- * at-rules, with brackets and strings inside them kept whole. The statements
- * join back into the text.
+ * at-rules, with brackets, strings, escapes and comments inside them kept
+ * whole. The statements join back into the text.
  */
 function splitTopLevelStatements(cssText: string): string[] {
   const statements: string[] = [];
@@ -655,6 +655,11 @@ function splitTopLevelStatements(cssText: string): string[] {
       } else if (char === quote) {
         quote = null;
       }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === "/" && cssText[index + 1] === "*") {
+      const commentEnd = cssText.indexOf("*/", index + 2);
+      index = commentEnd === -1 ? cssText.length : commentEnd + 1;
     } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === "(") {
@@ -1141,7 +1146,9 @@ export function readOutputModel(options: unknown): DxStylesOutputModel {
   );
 }
 
-const LAYER_NAME_PATTERN = /^-?[A-Za-z_][\w-]*(?:\.-?[A-Za-z_][\w-]*)*$/u;
+// Dot-separated CSS identifiers, without escapes.
+const LAYER_NAME_PATTERN =
+  /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*(?:\.(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*)*$/u;
 // A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
 // the browser would drop every style inside it.
 const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
@@ -1161,13 +1168,24 @@ export function readCssLayer(options: unknown): string | undefined {
     return undefined;
   }
 
-  if (isCssLayerName(layer)) {
-    return layer;
+  if (!isCssLayerName(layer)) {
+    throw new Error(
+      `dx-styles processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
+    );
   }
 
-  throw new Error(
-    `dx-styles processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
-  );
+  if (readOutputModel(options) === "atomic") {
+    throw new Error(
+      `dx-styles processors.dxStyles.layer is not available with output: "atomic". Atom class names are shared between builds, so an atom in the layer and the same atom of a build without it would apply to one element at once. Remove layer, or build with output: "semantic".`,
+    );
+  }
+
+  return layer;
+}
+
+/** Fails the build on an invalid `layer` option, also for calls that emit no rule. */
+export function assertLayerOption(options: unknown): void {
+  readCssLayer(options);
 }
 
 /**

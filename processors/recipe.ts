@@ -3,6 +3,7 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { createValueNode } from "./serialization.js";
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
@@ -58,6 +59,7 @@ export default class RecipeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     const [configExpression] = this.expressions;
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
     const localRuntimeDefinition = createRecipeRuntimeDefinition(

@@ -54,7 +54,7 @@ wyw({
   processors: {
     dxStyles: {
       layer: "dx.components",
-      output: "atomic",
+      output: "semantic",
     },
   },
 });
