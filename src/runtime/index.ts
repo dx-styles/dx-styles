@@ -1,5 +1,7 @@
 import type { RuntimeRecipeDefinition, RuntimeSlotRecipeDefinition } from "../internal";
-import { attachRuntimeRecipeDefinition, attachRuntimeSlotRecipeDefinition, cx } from "../internal";
+import { attachRuntimeRecipeDefinition, attachRuntimeSlotRecipeDefinition } from "../internal";
+import type { ParsedClassNames } from "../style-handle-contract.js";
+import { composeParsedClassNames, parseClassNames } from "../style-handle-contract.js";
 
 function readRecordValue<TValue>(
   record: Readonly<Record<string, TValue>>,
@@ -57,6 +59,33 @@ function resolveVariants(
   return resolvedSelection;
 }
 
+/**
+ * Returns the class name joiner of one recipe. It parses each class name
+ * string once and keeps the result for the next calls of that recipe.
+ */
+function createRecipeClassNameComposer(): (
+  ...classNames: readonly (string | undefined)[]
+) => string {
+  const parsedByClassName = new Map<string, ParsedClassNames>();
+
+  const parse = (value: string | undefined): ParsedClassNames => {
+    if (typeof value !== "string") {
+      return parseClassNames(value);
+    }
+
+    let parsed = parsedByClassName.get(value);
+
+    if (parsed === undefined) {
+      parsed = parseClassNames(value);
+      parsedByClassName.set(value, parsed);
+    }
+
+    return parsed;
+  };
+
+  return (...classNames) => composeParsedClassNames(classNames.map(parse));
+}
+
 function hasAllSlots<TSlot extends string>(
   slots: readonly TSlot[],
   value: Partial<Record<TSlot, string>>,
@@ -70,6 +99,7 @@ function hasAllSlots<TSlot extends string>(
 export function createRuntimeRecipe(
   definition: RuntimeRecipeDefinition,
 ): (selection?: Record<string, boolean | string | undefined>) => string {
+  const composeClassNames = createRecipeClassNameComposer();
   const recipe = (selection?: Record<string, boolean | string | undefined>) => {
     const resolvedSelection = resolveVariants(definition.defaultVariants, selection);
 
@@ -94,7 +124,7 @@ export function createRuntimeRecipe(
         .map(({ className }) => className),
     ];
 
-    return cx(...classNames);
+    return composeClassNames(...classNames);
   };
 
   return attachRuntimeRecipeDefinition(recipe, definition);
@@ -106,6 +136,7 @@ export function createRuntimeRecipe(
 export function createRuntimeSlotRecipe<TSlot extends string>(
   definition: RuntimeSlotRecipeDefinition<TSlot>,
 ): (selection?: Record<string, boolean | string | undefined>) => Record<TSlot, string> {
+  const composeClassNames = createRecipeClassNameComposer();
   const slotRecipe = (selection?: Record<string, boolean | string | undefined>) => {
     const resolvedSelection = resolveVariants(definition.defaultVariants, selection);
     const result: Partial<Record<TSlot, string>> = {};
@@ -114,7 +145,7 @@ export function createRuntimeSlotRecipe<TSlot extends string>(
       setRecordEntry(
         result,
         slot,
-        cx(
+        composeClassNames(
           definition.baseClassNames[slot],
           ...definition.variantOrder.map((axis) => {
             const value = resolvedSelection[axis];
