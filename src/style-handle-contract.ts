@@ -27,7 +27,9 @@ const EMPTY_PARSED_CLASS_NAMES: ParsedClassNames = { atomKeys: [], tokens: [] };
  * Splits a class name string into tokens and reads the atom key of each token
  * once. A value that is not a string has no tokens.
  */
-export function parseClassNames(value: false | null | string | undefined): ParsedClassNames {
+export function parseClassNames(
+  value: false | null | string | undefined,
+): ParsedClassNames {
   if (typeof value !== "string") {
     return EMPTY_PARSED_CLASS_NAMES;
   }
@@ -55,7 +57,9 @@ export function parseClassNames(value: false | null | string | undefined): Parse
  * Joins parsed class names: the last atom of a key wins, other classes keep
  * their first place and drop their repeats.
  */
-export function composeParsedClassNames(list: readonly ParsedClassNames[]): string {
+export function composeParsedClassNames(
+  list: readonly ParsedClassNames[],
+): string {
   const lastAtomIndexByKey = new Map<string, number>();
   let index = 0;
 
