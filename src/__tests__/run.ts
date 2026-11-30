@@ -2211,6 +2211,18 @@ function testLayerOptionKeepsTopLevelKeyframesOutside() {
     `@layer dx{&:hover /* it's { */{color:red;}}${frames}`,
   );
   assert.equal(wrap(`color:red;/* } */${frames}`), `@layer dx{color:red;}/* } */${frames}`);
+  // A comment may follow the at-keyword directly, and WyW scopes such keyframes too.
+  const commentedFrames = "@keyframes/**/ pulse{from{opacity:0;}}";
+  assert.equal(wrap(`color:red;${commentedFrames}`), `@layer dx{color:red;}${commentedFrames}`);
+  // In an unquoted url(), "/*" is a part of the URL, not the start of a comment.
+  assert.equal(
+    wrap(`background:url(https://example.test/*/icon.svg);${frames}`),
+    `@layer dx{background:url(https://example.test/*/icon.svg);}${frames}`,
+  );
+  assert.equal(
+    wrap(`background:url( "a)/*b" );${frames}`),
+    `@layer dx{background:url( "a)/*b" );}${frames}`,
+  );
 }
 
 async function testCssTransformComposesPublicStyleHandles() {

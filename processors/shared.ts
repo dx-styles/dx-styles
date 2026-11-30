@@ -632,12 +632,45 @@ export function createStylePartRuntimeClassName(
 
 export type CssArtifact = ["css", [Record<string, ICSSRule>, []]];
 
-const KEYFRAMES_STATEMENT_PATTERN = /^(?:\s|\/\*[\s\S]*?\*\/)*@(?:-[a-z]+-)?keyframes[\s{]/iu;
+// The at-keyword ends where its name does, so a comment may follow it directly.
+const KEYFRAMES_STATEMENT_PATTERN =
+  /^(?:\s|\/\*[\s\S]*?\*\/)*@(?:-[a-z]+-)?keyframes(?![\w\u0080-\u{10FFFF}\\-])/iu;
+const URL_FUNCTION_NAME_PATTERN = /(?:^|[^\w\u0080-\u{10FFFF}\\-])url$/iu;
+
+/**
+ * The index of the ")" that closes an unquoted url() whose "(" is at
+ * `openIndex`, or -1 when the bracket opens anything else. Inside an unquoted
+ * URL, "/*", quotes and brackets are a part of the URL.
+ */
+function findUnquotedUrlEnd(cssText: string, openIndex: number): number {
+  if (!URL_FUNCTION_NAME_PATTERN.test(cssText.slice(Math.max(0, openIndex - 4), openIndex))) {
+    return -1;
+  }
+
+  let index = openIndex + 1;
+  while (/\s/u.test(cssText[index] ?? "")) {
+    index += 1;
+  }
+
+  if (cssText[index] === '"' || cssText[index] === "'") {
+    return -1;
+  }
+
+  for (; index < cssText.length; index += 1) {
+    if (cssText[index] === "\\") {
+      index += 1;
+    } else if (cssText[index] === ")") {
+      return index;
+    }
+  }
+
+  return -1;
+}
 
 /**
  * Splits nested CSS text into its top-level statements: declarations, rules and
- * at-rules, with brackets, strings, escapes and comments inside them kept
- * whole. The statements join back into the text.
+ * at-rules, with brackets, strings, unquoted URLs, escapes and comments inside
+ * them kept whole. The statements join back into the text.
  */
 function splitTopLevelStatements(cssText: string): string[] {
   const statements: string[] = [];
@@ -663,7 +696,13 @@ function splitTopLevelStatements(cssText: string): string[] {
     } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === "(") {
-      parenDepth += 1;
+      const urlEnd = findUnquotedUrlEnd(cssText, index);
+
+      if (urlEnd === -1) {
+        parenDepth += 1;
+      } else {
+        index = urlEnd;
+      }
     } else if (char === ")") {
       parenDepth = Math.max(0, parenDepth - 1);
     } else if (parenDepth === 0 && char === "{") {
