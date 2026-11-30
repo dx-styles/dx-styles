@@ -2170,7 +2170,7 @@ async function testLayerOptionRejectsInvalidNames() {
 }
 
 function testLayerOptionAcceptsCssIdentifiers() {
-  ["dx", "dx.components", "--dx", "-dx", "_dx-2", "dx.компоненты", "dx.ñ"].forEach((layer) => {
+  ["dx", "dx.components", "--dx", "-dx", "_dx-2", "dx.στοιχεία", "dx.ñ"].forEach((layer) => {
     assert.equal(readCssLayer({ processors: { dxStyles: { layer } } }), layer);
   });
   assert.equal(readCssLayer({ processors: { dxStyles: {} } }), undefined);
