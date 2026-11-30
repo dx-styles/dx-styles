@@ -4,6 +4,7 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 import { expectKeyframesConfig } from "../style-primitives.js";
 import { toCSS } from "./serialization.js";
 import {
+  assertLayerOption,
   BaseProcessor,
   collectDependencies,
   createExplainArtifact,
@@ -47,8 +48,11 @@ export default class KeyframesProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     const frames = expectKeyframesConfig(resolveExpressionValue(this.expressions[0], values));
 
+    // Outside the `layer` option: @keyframes take no part in the cascade of
+    // element styles, and a layer would only rank @keyframes of the same name.
     this.artifacts.push([
       "css",
       [ruleForKeyframes(this.className, this.displayName, toCSS(frames), this.location), []],

@@ -4,6 +4,7 @@ import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
@@ -12,6 +13,7 @@ import {
   collectStringMatches,
   collectStyleHandleClassNames,
   createAtomicRecipeNodes,
+  createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
   createPreevalCallNode,
@@ -59,6 +61,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
@@ -169,18 +172,17 @@ export default class SlotRecipeProcessor extends BaseProcessor {
         const normalizedStyle = normalizeStyleParts([slotStyle]);
         const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
-          this.artifacts.push([
-            "css",
-            [
+          this.artifacts.push(
+            createCssArtifact(
+              this.options,
               ruleForSelector(
                 localRuntimeDefinition.baseClassNames[slot],
                 `${this.displayName}Base${slot}`,
                 toCSSStyle(normalizedStyle),
                 this.location,
               ),
-              [],
-            ],
-          ]);
+            ),
+          );
         }
         explainEntries.push({
           className: localRuntimeDefinition.baseClassNames[slot],
@@ -211,18 +213,17 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           const normalizedStyle = normalizeStyleParts([slotStyle]);
           const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
           if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
-            this.artifacts.push([
-              "css",
-              [
+            this.artifacts.push(
+              createCssArtifact(
+                this.options,
                 ruleForSelector(
                   localRuntimeDefinition.variants[axis][value][slot],
                   `${this.displayName}${axis}${value}${slot}`,
                   toCSSStyle(normalizedStyle),
                   this.location,
                 ),
-                [],
-              ],
-            ]);
+              ),
+            );
           }
           explainEntries.push({
             className: localRuntimeDefinition.variants[axis][value][slot],
@@ -261,18 +262,17 @@ export default class SlotRecipeProcessor extends BaseProcessor {
         const normalizedStyle = normalizeStyleParts([slotStyle]);
         const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
-          this.artifacts.push([
-            "css",
-            [
+          this.artifacts.push(
+            createCssArtifact(
+              this.options,
               ruleForSelector(
                 localRuntimeDefinition.compoundVariants[index].classNames[slot],
                 `${this.displayName}Compound${index}${slot}`,
                 toCSSStyle(normalizedStyle),
                 this.location,
               ),
-              [],
-            ],
-          ]);
+            ),
+          );
         }
         explainEntries.push({
           className: localRuntimeDefinition.compoundVariants[index].classNames[slot],
@@ -423,7 +423,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
         ]),
       ),
     };
-    this.artifacts.push(["css", [rules, []]]);
+    this.artifacts.push(createCssArtifact(this.options, rules));
 
     if (explainEntries.length > 0) {
       this.artifacts.push(createExplainArtifact(explainEntries));

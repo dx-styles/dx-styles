@@ -630,6 +630,144 @@ export function createStylePartRuntimeClassName(
   );
 }
 
+export type CssArtifact = ["css", [Record<string, ICSSRule>, []]];
+
+// The at-keyword ends where its name does, so a comment may follow it directly.
+const KEYFRAMES_STATEMENT_PATTERN =
+  /^(?:\s|\/\*[\s\S]*?\*\/)*@(?:-[a-z]+-)?keyframes(?![\w\u0080-\u{10FFFF}\\-])/iu;
+const URL_FUNCTION_NAME_PATTERN = /(?:^|[^\w\u0080-\u{10FFFF}\\-])url$/iu;
+
+/**
+ * The index of the ")" that closes an unquoted url() whose "(" is at
+ * `openIndex`, or -1 when the bracket opens anything else. Inside an unquoted
+ * URL, "/*", quotes and brackets are a part of the URL.
+ */
+function findUnquotedUrlEnd(cssText: string, openIndex: number): number {
+  if (!URL_FUNCTION_NAME_PATTERN.test(cssText.slice(Math.max(0, openIndex - 4), openIndex))) {
+    return -1;
+  }
+
+  let index = openIndex + 1;
+  while (/\s/u.test(cssText[index] ?? "")) {
+    index += 1;
+  }
+
+  if (cssText[index] === '"' || cssText[index] === "'") {
+    return -1;
+  }
+
+  for (; index < cssText.length; index += 1) {
+    if (cssText[index] === "\\") {
+      index += 1;
+    } else if (cssText[index] === ")") {
+      return index;
+    }
+  }
+
+  return -1;
+}
+
+/**
+ * Splits nested CSS text into its top-level statements: declarations, rules and
+ * at-rules, with brackets, strings, unquoted URLs, escapes and comments inside
+ * them kept whole. The statements join back into the text.
+ */
+function splitTopLevelStatements(cssText: string): string[] {
+  const statements: string[] = [];
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let quote: null | string = null;
+  let start = 0;
+
+  for (let index = 0; index < cssText.length; index += 1) {
+    const char = cssText[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === "/" && cssText[index + 1] === "*") {
+      const commentEnd = cssText.indexOf("*/", index + 2);
+      index = commentEnd === -1 ? cssText.length : commentEnd + 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(") {
+      const urlEnd = findUnquotedUrlEnd(cssText, index);
+
+      if (urlEnd === -1) {
+        parenDepth += 1;
+      } else {
+        index = urlEnd;
+      }
+    } else if (char === ")") {
+      parenDepth = Math.max(0, parenDepth - 1);
+    } else if (parenDepth === 0 && char === "{") {
+      braceDepth += 1;
+    } else if (parenDepth === 0 && char === "}") {
+      braceDepth -= 1;
+
+      if (braceDepth === 0) {
+        statements.push(cssText.slice(start, index + 1));
+        start = index + 1;
+      }
+    } else if (parenDepth === 0 && braceDepth === 0 && char === ";") {
+      statements.push(cssText.slice(start, index + 1));
+      start = index + 1;
+    }
+  }
+
+  if (start < cssText.length) {
+    statements.push(cssText.slice(start));
+  }
+
+  return statements;
+}
+
+/**
+ * Puts the CSS text of a rule into the cascade layer. Top-level @keyframes
+ * stay after the layer: WyW scopes keyframes inline in a style, and the
+ * references to them, only among the top-level statements of the rule.
+ */
+function wrapInLayer(layer: string, cssText: string): string {
+  const statements = splitTopLevelStatements(cssText);
+  const keyframes = statements.filter((statement) => KEYFRAMES_STATEMENT_PATTERN.test(statement));
+  const layered = statements
+    .filter((statement) => !KEYFRAMES_STATEMENT_PATTERN.test(statement))
+    .join("");
+
+  return `${layered.trim().length > 0 ? `@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+}
+
+/**
+ * The css artifact of the rules. With the `layer` option each rule goes into
+ * that cascade layer, so that unlayered application styles override it
+ * whatever their specificity and the order of the stylesheets.
+ */
+export function createCssArtifact(options: unknown, rules: Record<string, ICSSRule>): CssArtifact {
+  const layer = readCssLayer(options);
+
+  if (layer === undefined) {
+    return ["css", [rules, []]];
+  }
+
+  return [
+    "css",
+    [
+      Object.fromEntries(
+        Object.entries(rules).map(([selector, rule]) => [
+          selector,
+          { ...rule, cssText: wrapInLayer(layer, rule.cssText) },
+        ]),
+      ),
+      [],
+    ],
+  ];
+}
+
 export function createExplainArtifact(
   entries: readonly DxStylesExplainEntry[],
 ): DxStylesExplainArtifact {
@@ -1045,6 +1183,48 @@ export function readOutputModel(options: unknown): DxStylesOutputModel {
   throw new Error(
     `dx-styles processors.dxStyles.output must be "semantic" or "atomic", got ${JSON.stringify(output)}.`,
   );
+}
+
+// Dot-separated CSS identifiers, without escapes.
+const LAYER_NAME_PATTERN =
+  /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*(?:\.(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*)*$/u;
+// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
+// the browser would drop every style inside it.
+const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
+
+function isCssLayerName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    LAYER_NAME_PATTERN.test(value) &&
+    value.split(".").every((segment) => !CSS_WIDE_KEYWORDS.has(segment.toLowerCase()))
+  );
+}
+
+export function readCssLayer(options: unknown): string | undefined {
+  const { layer } = readDxStylesOptions(options);
+
+  if (layer === undefined) {
+    return undefined;
+  }
+
+  if (!isCssLayerName(layer)) {
+    throw new Error(
+      `dx-styles processors.dxStyles.layer must be a CSS layer name such as "dx" or "dx.components", got ${JSON.stringify(layer)}.`,
+    );
+  }
+
+  if (readOutputModel(options) === "atomic") {
+    throw new Error(
+      `dx-styles processors.dxStyles.layer is not available with output: "atomic". Atom class names are shared between builds, so an atom in the layer and the same atom of a build without it would apply to one element at once. Remove layer, or build with output: "semantic".`,
+    );
+  }
+
+  return layer;
+}
+
+/** Fails the build on an invalid `layer` option, also for calls that emit no rule. */
+export function assertLayerOption(options: unknown): void {
+  readCssLayer(options);
 }
 
 /**

@@ -3,9 +3,11 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { toCSS } from "./serialization.js";
 import {
+  assertLayerOption,
   assertNotAtomShapedClassName,
   BaseProcessor,
   collectDependencies,
+  createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
   createPreevalCallNode,
@@ -41,16 +43,19 @@ export default class CreateThemeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
+    assertLayerOption(this.options);
     assertNotAtomShapedClassName(this.className);
     const [contractExpression, valueExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
     const assignments = flattenContractAssignments(contract, themeValues, false);
 
-    this.artifacts.push([
-      "css",
-      [ruleForSelector(this.className, this.displayName, toCSS(assignments), this.location), []],
-    ]);
+    this.artifacts.push(
+      createCssArtifact(
+        this.options,
+        ruleForSelector(this.className, this.displayName, toCSS(assignments), this.location),
+      ),
+    );
     this.artifacts.push(
       createExplainArtifact([
         {
