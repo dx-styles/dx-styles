@@ -1,5 +1,17 @@
 # dx-styles
 
+## 1.7.0
+
+### Minor Changes
+
+- [#50](https://github.com/dx-styles/dx-styles/pull/50) [`e420b53`](https://github.com/dx-styles/dx-styles/commit/e420b536eee4e220ceabf6ab4ffe0c567f479230) Thanks [@BarkovskiyMaxim](https://github.com/BarkovskiyMaxim)! - Add a cascade layer option. With `processors.dxStyles.layer: "dx"`, the rules of `css()`, `recipe()`, `slotRecipe()` and `createTheme()` are emitted inside `@layer dx`, so unlayered application styles override them whatever their specificity and the order of the stylesheets, state selectors such as `&[data-disabled]` included. `keyframes()` and `@keyframes` at the top level of a style stay outside the layer. The option is for the semantic output model: with `output: "atomic"` it fails the build, and so does a value that is not a CSS layer name.
+
+### Patch Changes
+
+- [#51](https://github.com/dx-styles/dx-styles/pull/51) [`8fde590`](https://github.com/dx-styles/dx-styles/commit/8fde590584fb0604ca1ba70fb6f0111fab2f5514) Thanks [@Anber](https://github.com/Anber)! - Join class names with less work at render time. `cx` now reads the atom key of each class once instead of twice, and runtime recipes and slot recipes parse each of their class strings once and reuse the result on later calls. The joined class names are the same as before.
+
+- [#53](https://github.com/dx-styles/dx-styles/pull/53) [`900f902`](https://github.com/dx-styles/dx-styles/commit/900f902a672be91475d060c588acb830b8382b44) Thanks [@Anber](https://github.com/Anber)! - Fix the published type declarations for projects that resolve modules with `node16` or `nodenext`. The relative imports in `dist/*.d.ts` had no file extension, which TypeScript cannot resolve in an ES module under those settings, so with `skipLibCheck` the exported types such as `StyleHandle`, `cx` and `createVar` became `any`. The imports now end in `.js`. Projects that use `moduleResolution: "bundler"` see no change.
+
 ## 1.6.0
 
 ### Minor Changes
