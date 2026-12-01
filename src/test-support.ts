@@ -17,7 +17,7 @@ import {
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
   toCssClassName,
-} from "./internal";
+} from "./internal.js";
 import type {
   ContractShape,
   ContractValues,
@@ -39,8 +39,11 @@ import type {
   TokenContract,
   VariantDefinitions,
   VariantSelection,
-} from "./internal";
-import { createRuntimeRecipe, createRuntimeSlotRecipe } from "./runtime";
+} from "./internal.js";
+import {
+  createRuntimeRecipe,
+  createRuntimeSlotRecipe,
+} from "./runtime/index.js";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

@@ -1,5 +1,5 @@
-import type { RuntimeRecipeDefinition, RuntimeSlotRecipeDefinition } from "../internal";
-import { attachRuntimeRecipeDefinition, attachRuntimeSlotRecipeDefinition } from "../internal";
+import type { RuntimeRecipeDefinition, RuntimeSlotRecipeDefinition } from "../internal.js";
+import { attachRuntimeRecipeDefinition, attachRuntimeSlotRecipeDefinition } from "../internal.js";
 import type { ParsedClassNames } from "../style-handle-contract.js";
 import { composeParsedClassNames, parseClassNames } from "../style-handle-contract.js";
 

@@ -18,7 +18,7 @@ import type {
   TokenContract,
   VariantDefinitions,
   VariantSelection,
-} from "./internal";
+} from "./internal.js";
 import {
   assignVars as assignVarsRuntime,
   compileRuntimeRecipeDefinition,
@@ -34,10 +34,13 @@ import {
   keyframes as keyframesRuntime,
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
-} from "./internal";
-import { createRuntimeRecipe, createRuntimeSlotRecipe } from "./runtime";
+} from "./internal.js";
+import {
+  createRuntimeRecipe,
+  createRuntimeSlotRecipe,
+} from "./runtime/index.js";
 
-export type { DxStylesProcessorOptions } from "./wyw-options";
+export type { DxStylesProcessorOptions } from "./wyw-options.js";
 export type {
   ContractShape,
   ContractValues,
@@ -59,9 +62,9 @@ export type {
   StylePart,
   TokenContract,
   VariantSelection,
-} from "./internal";
-export type { CssVar } from "./internal";
-export { createVar, setVar, varName } from "./internal";
+} from "./internal.js";
+export type { CssVar } from "./internal.js";
+export { createVar, setVar, varName } from "./internal.js";
 
 /**
  * Composes statically analyzable style parts into a deterministic class name.

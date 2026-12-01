@@ -5,7 +5,7 @@ import {
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
-import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support";
+import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
 
