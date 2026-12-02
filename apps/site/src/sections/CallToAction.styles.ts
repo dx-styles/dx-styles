@@ -14,7 +14,7 @@ export const cta = css({
   backgroundImage: `radial-gradient(circle at 100% 0%, ${siteTokens["color-accent-soft"]}, transparent 60%), linear-gradient(160deg, ${siteTokens["color-bg-muted"]}, ${siteTokens["color-bg-elevated"]})`,
   boxShadow: siteTokens["shadow-elevated"],
   "@media (max-width: 960px)": {
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0, 1fr)",
     paddingInline: siteTokens["space-6"],
     paddingBlock: siteTokens["space-8"],
   },

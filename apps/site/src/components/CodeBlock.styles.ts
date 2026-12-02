@@ -18,6 +18,7 @@ export const codeBlock = slotRecipe({
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: siteTokens["space-3"],
       paddingInline: siteTokens["space-4"],
       paddingBlock: siteTokens["space-2"],
       borderBottom: `1px solid ${siteTokens["color-border"]}`,
@@ -27,6 +28,8 @@ export const codeBlock = slotRecipe({
       letterSpacing: "0.04em",
     },
     filename: {
+      minWidth: 0,
+      overflowWrap: "anywhere",
       fontFamily: siteTokens["font-mono"],
       color: siteTokens["color-fg-muted"],
     },

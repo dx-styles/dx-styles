@@ -15,7 +15,7 @@ export const heroGrid = css({
   gap: siteTokens["space-12"],
   alignItems: "center",
   "@media (max-width: 960px)": {
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: siteTokens["space-8"],
   },
 });

@@ -7,6 +7,8 @@ export const pill = recipe({
     display: "inline-flex",
     alignItems: "center",
     gap: siteTokens["space-2"],
+    maxWidth: "100%",
+    overflowWrap: "anywhere",
     paddingInline: siteTokens["space-3"],
     paddingBlock: siteTokens["space-1"],
     borderRadius: siteTokens["radius-pill"],
