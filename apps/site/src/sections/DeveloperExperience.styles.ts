@@ -4,7 +4,7 @@ import { siteTokens } from "../spike/theme";
 
 export const grid = css({
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(360px, 100%), 1fr))",
   gap: siteTokens["space-6"],
   marginTop: siteTokens["space-10"],
 });
@@ -56,7 +56,7 @@ export const banner = css({
   border: `1px solid ${siteTokens["color-border"]}`,
   backgroundImage: `radial-gradient(circle at 0% 100%, rgba(58, 210, 159, 0.18), transparent 65%), linear-gradient(160deg, ${siteTokens["color-bg-muted"]}, ${siteTokens["color-bg-elevated"]})`,
   "@media (max-width: 960px)": {
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0, 1fr)",
   },
 });
 

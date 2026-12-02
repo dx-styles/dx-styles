@@ -10,7 +10,7 @@ export const flow = css({
   marginTop: siteTokens["space-10"],
   position: "relative",
   "@media (max-width: 800px)": {
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0, 1fr)",
   },
 });
 

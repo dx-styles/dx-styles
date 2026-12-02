@@ -23,7 +23,7 @@ export const layout = css({
   alignItems: "stretch",
   marginTop: siteTokens["space-10"],
   "@media (max-width: 960px)": {
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: siteTokens["space-6"],
   },
 });
