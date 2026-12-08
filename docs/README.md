@@ -27,6 +27,10 @@ The authoring API is small:
 - [Explain tooling](./explain.md)
 - [Release process](./release-process.md)
 
+## Decisions
+
+- [Architecture decision records](./adr/README.md)
+
 ## Migration
 
 - [From styled-components](./migration/from-styled-components.md)
