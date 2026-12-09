@@ -5,7 +5,7 @@
     "noEmit": true,
     "paths": {
       "dx-styles": ["../../src/index.ts"],
-      "dx-styles/preeval-runtime": ["../../preeval-runtime.ts"],
+      "@dx-styles/wyw/preeval-runtime": ["../../preeval-runtime.ts"],
       "dx-styles/runtime": ["../../src/runtime/index.ts"]
     },
     "rootDir": "src",

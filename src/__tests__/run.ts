@@ -218,7 +218,7 @@ async function runWywTransform(
               ? {}
               : { eval: { strategy: options.evalStrategy } }),
             importOverrides: {
-              "./preeval-runtime.js": { unknown: "allow" },
+              "./packages/wyw/preeval-runtime.js": { unknown: "allow" },
             },
             processors: {
               dxStyles: {
@@ -1498,7 +1498,12 @@ async function testBuiltRootEntryStyleHandles() {
 }
 
 async function testBuiltPreevalRuntimeModule() {
-  const entryPath = join(process.cwd(), "preeval-runtime.js");
+  const entryPath = join(
+    process.cwd(),
+    "packages",
+    "wyw",
+    "preeval-runtime.js",
+  );
   const moduleNamespace: unknown = await import(
     `${pathToFileURL(entryPath).href}?t=${Date.now()}-${Math.random()}`
   );
@@ -1851,20 +1856,18 @@ function testPackageExports() {
     .filter((entry): entry is string => typeof entry === "string");
   const runtimeExport = packageJson.exports["./runtime"];
   const rootExport = packageJson.exports["."];
-  const preevalRuntimeExport = packageJson.exports["./preeval-runtime"];
 
   assert.equal(rootExport.default, "./dist/index.js");
   assert.equal(rootExport.import, "./dist/index.js");
   assert.equal(rootExport["wyw-in-js"], undefined);
   assert.equal(runtimeExport.bun, "./dist/runtime/index.js");
-  assert.equal(preevalRuntimeExport.import, "./preeval-runtime.js");
-  assert.equal(preevalRuntimeExport.types, "./preeval-runtime.d.ts");
   assert.equal(packageJson.files.includes("dist/**/*.d.ts"), true);
   assert.equal(packageJson.files.includes("dist/**/*.js"), true);
   assert.equal(packageJson.files.includes("dist/**/*.js.map"), true);
-  assert.equal(packageJson.files.includes("preeval-runtime.d.ts"), true);
-  assert.equal(packageJson.files.includes("preeval-runtime.js"), true);
-  assert.equal(packageJson.files.includes("processors/*.js"), true);
+  // The build-time files ship in @dx-styles/wyw.
+  assert.equal(packageJson.exports["./preeval-runtime"], undefined);
+  assert.equal(packageJson.files.includes("preeval-runtime.js"), false);
+  assert.equal(packageJson.files.includes("processors/*.js"), false);
   assert.equal(packageJson.files.includes("wyw-eval-entry.js"), false);
   assert.equal(packageJson.files.includes("wyw-eval-entry.d.ts"), false);
   assert.equal(packageJson.files.includes("wyw-entry.js"), false);
@@ -1873,13 +1876,49 @@ function testPackageExports() {
   assert.equal(packageJson.files.includes("wyw-runtime.d.ts"), false);
   assert.equal(existsSync(join(packageRoot, "dist/style-handle-contract2.js")), false);
 
-  [...exportPaths, ...Object.values(packageJson["wyw-in-js"].tags)].forEach((relativePath) => {
+  exportPaths.forEach((relativePath) => {
     assert.equal(
       existsSync(join(packageRoot, relativePath)),
       true,
       `Expected built artifact to exist: ${relativePath}`,
     );
   });
+
+  // WyW resolves a tag that names a package from the package that declares the
+  // tag: here @dx-styles/wyw, from the root of dx-styles.
+  const packageRequire = createRequire(join(packageRoot, "package.json"));
+  Object.values(packageJson["wyw-in-js"].tags).forEach((specifier) => {
+    assert.match(specifier, /^@dx-styles\/wyw\/processors\//u);
+    assert.equal(
+      existsSync(packageRequire.resolve(specifier)),
+      true,
+      `Expected built artifact to exist: ${specifier}`,
+    );
+  });
+
+  const wywPackageRoot = join(process.cwd(), "packages", "wyw");
+  const wywPackageJsonValue: unknown = JSON.parse(
+    readFileSync(join(wywPackageRoot, "package.json"), "utf8"),
+  );
+  assert.ok(
+    isRecord(wywPackageJsonValue) && isRecord(wywPackageJsonValue.exports),
+  );
+  const wywPreevalRuntimeExport =
+    wywPackageJsonValue.exports["./preeval-runtime"];
+  assert.ok(isRecord(wywPreevalRuntimeExport));
+  assert.equal(wywPreevalRuntimeExport.import, "./preeval-runtime.js");
+  assert.equal(wywPreevalRuntimeExport.types, "./preeval-runtime.d.ts");
+  for (const relativePath of [
+    wywPreevalRuntimeExport.import,
+    wywPreevalRuntimeExport.types,
+  ]) {
+    assert.ok(typeof relativePath === "string");
+    assert.equal(
+      existsSync(join(wywPackageRoot, relativePath)),
+      true,
+      `Expected built artifact to exist: packages/wyw/${relativePath}`,
+    );
+  }
 
   const workspaceTsConfigValue: unknown = JSON.parse(
     readFileSync(join(process.cwd(), "tsconfig.base.json"), "utf8"),
@@ -1889,7 +1928,9 @@ function testPackageExports() {
 
   const workspaceTsConfig = workspaceTsConfigValue as WorkspaceTsConfig;
   assert.deepEqual(
-    workspaceTsConfig.compilerOptions?.paths?.["dx-styles/preeval-runtime"],
+    workspaceTsConfig.compilerOptions?.paths?.[
+      "@dx-styles/wyw/preeval-runtime"
+    ],
     ["./preeval-runtime.ts"],
   );
 }

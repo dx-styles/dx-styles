@@ -5,14 +5,12 @@
     "": {
       "name": "dx-styles",
       "dependencies": {
-        "@wyw-in-js/processor-utils": "^2.7.2",
-        "@wyw-in-js/shared": "^2.7.2",
         "csstype": "^3.2.3",
-        "stylis": "^4.3.0",
       },
       "devDependencies": {
         "@changesets/changelog-github": "^0.7.0",
         "@changesets/cli": "^2.31.0",
+        "@dx-styles/wyw": "link:./packages/wyw",
         "@eslint/js": "10.0.1",
         "@happy-dom/global-registrator": "^20.10.6",
         "@testing-library/react": "^16.3.0",
@@ -22,6 +20,8 @@
         "@types/react-dom": "19.2.3",
         "@types/stylis": "^4.2.7",
         "@vitejs/plugin-react": "6.0.2",
+        "@wyw-in-js/processor-utils": "^2.7.2",
+        "@wyw-in-js/shared": "^2.7.2",
         "@wyw-in-js/transform": "^2.7.2",
         "@wyw-in-js/vite": "^2.7.2",
         "browserslist": "4.29.3",
@@ -35,6 +35,7 @@
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "shiki": "^4.3.1",
+        "stylis": "^4.3.0",
         "typescript": "6.0.3",
         "typescript-eslint": "8.57.2",
         "vite": "8.1.6",
@@ -85,6 +86,8 @@
     "@changesets/types": ["@changesets/types@6.1.0", "", {}, "sha512-rKQcJ+o1nKNgeoYRHKOS07tAMNd3YSN0uHaJOZYjBAgxfV7TUE7JE+z4BzZdQwb5hKaYbayKN5KrYV7ODb2rAA=="],
 
     "@changesets/write": ["@changesets/write@0.4.0", "", { "dependencies": { "@changesets/types": "^6.1.0", "fs-extra": "^7.0.1", "human-id": "^4.1.1", "prettier": "^2.7.1" } }, "sha512-CdTLvIOPiCNuH71pyDu3rA+Q0n65cmAbXnwWH84rKGiFumFzkmHNT8KHTMEchcxN+Kl8I54xGUhJ7l3E7X396Q=="],
+
+    "@dx-styles/wyw": ["@dx-styles/wyw@link:./packages/wyw", {}],
 
     "@emnapi/core": ["@emnapi/core@1.10.0", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.1", "tslib": "^2.4.0" } }, "sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw=="],
 

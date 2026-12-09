@@ -86,14 +86,14 @@ export default defineConfig({
 
         const processor = dxStylesProcessorByTag[tag];
 
-        return processor ? resolve(workspaceRoot, "processors", `${processor}.js`) : null;
+        return processor ? resolve(workspaceRoot, "packages/wyw/processors", `${processor}.js`) : null;
       },
     }),
   ],
   resolve: {
     alias: [
       {
-        find: /^dx-styles\/preeval-runtime$/,
+        find: /^@dx-styles\/wyw\/preeval-runtime$/,
         replacement: resolve(workspaceRoot, "preeval-runtime.ts"),
       },
       {

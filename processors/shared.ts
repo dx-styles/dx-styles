@@ -921,7 +921,7 @@ export function createImportedPreevalCallNode(
 ): ReturnType<BaseProcessor["astService"]["callExpression"]> {
   return createPreevalCallNode(
     astService,
-    astService.addNamedImport(importName, "dx-styles/preeval-runtime", importName),
+    astService.addNamedImport(importName, "@dx-styles/wyw/preeval-runtime", importName),
     expressions,
   );
 }

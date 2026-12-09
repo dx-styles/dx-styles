@@ -1,0 +1,49 @@
+{
+  "name": "@dx-styles/wyw",
+  "version": "1.7.0",
+  "description": "The WyW processors of dx-styles: install it as a dev dependency next to your WyW integration.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dx-styles/dx-styles.git",
+    "directory": "packages/wyw"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "files": [
+    "preeval-runtime.d.ts",
+    "preeval-runtime.js",
+    "processors/*.d.ts",
+    "processors/*.js",
+    "processors/*.manifest.json",
+    "src/style-handle-contract.d.ts",
+    "src/style-handle-contract.js",
+    "style-primitives.d.ts",
+    "style-primitives.js",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./processors/wyw-options.d.ts"
+    },
+    "./preeval-runtime": {
+      "types": "./preeval-runtime.d.ts",
+      "bun": "./preeval-runtime.js",
+      "import": "./preeval-runtime.js",
+      "default": "./preeval-runtime.js"
+    },
+    "./processors/*": "./processors/*",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@wyw-in-js/processor-utils": "^2.7.2",
+    "@wyw-in-js/shared": "^2.7.2",
+    "stylis": "^4.3.0"
+  },
+  "peerDependencies": {
+    "dx-styles": "1.7.0"
+  }
+}

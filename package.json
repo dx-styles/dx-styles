@@ -20,15 +20,6 @@
     "dist/**/*.js",
     "dist/**/*.js.map",
     "docs",
-    "preeval-runtime.d.ts",
-    "processors/*.js",
-    "processors/*.d.ts",
-    "processors/*.manifest.json",
-    "preeval-runtime.js",
-    "src/style-handle-contract.js",
-    "src/style-handle-contract.d.ts",
-    "style-primitives.js",
-    "style-primitives.d.ts",
     "README.md"
   ],
   "sideEffects": [
@@ -45,12 +36,6 @@
       "bun": "./dist/runtime/index.js",
       "import": "./dist/runtime/index.js"
     },
-    "./preeval-runtime": {
-      "types": "./preeval-runtime.d.ts",
-      "bun": "./preeval-runtime.js",
-      "import": "./preeval-runtime.js",
-      "default": "./preeval-runtime.js"
-    },
     "./test-support": {
       "types": "./dist/test-support.d.ts",
       "bun": "./dist/test-support.js",
@@ -59,14 +44,12 @@
     }
   },
   "dependencies": {
-    "@wyw-in-js/processor-utils": "^2.7.2",
-    "@wyw-in-js/shared": "^2.7.2",
-    "csstype": "^3.2.3",
-    "stylis": "^4.3.0"
+    "csstype": "^3.2.3"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.31.0",
+    "@dx-styles/wyw": "link:./packages/wyw",
     "@eslint/js": "10.0.1",
     "@happy-dom/global-registrator": "^20.10.6",
     "@testing-library/react": "^16.3.0",
@@ -76,6 +59,8 @@
     "@types/react-dom": "19.2.3",
     "@types/stylis": "^4.2.7",
     "@vitejs/plugin-react": "6.0.2",
+    "@wyw-in-js/processor-utils": "^2.7.2",
+    "@wyw-in-js/shared": "^2.7.2",
     "@wyw-in-js/transform": "^2.7.2",
     "@wyw-in-js/vite": "^2.7.2",
     "browserslist": "4.29.3",
@@ -89,6 +74,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "shiki": "^4.3.1",
+    "stylis": "^4.3.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.57.2",
     "vite": "8.1.6"
@@ -97,19 +83,19 @@
     "build": "bun run build:wyw && bun run build:js && bun run build:types && bun run site:build:app",
     "build:js": "bunx vite build --config vite-lib-build.ts",
     "build:types": "bunx tsc -b tsconfig.lib.json",
-    "build:wyw": "bunx tsc -p tsconfig.wyw.json",
+    "build:wyw": "bunx tsc -p tsconfig.wyw.json && bun tooling/wyw-package.ts build",
     "changeset": "bunx changeset",
     "ci": "bun run lint && bun run typecheck && bun run test && bun run build",
     "explain": "bun tooling/explain.ts",
     "lint": "bunx eslint . --config eslint.config.js",
-    "release": "bunx changeset publish",
+    "release": "bunx changeset publish && bun tooling/wyw-package.ts publish",
     "site:build": "bun run build:wyw && bun run site:build:app",
     "site:build:app": "bun run --cwd apps/site build",
     "site:dev": "bun run --cwd apps/site dev",
     "site:test": "bun run --cwd apps/site test",
     "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts",
     "typecheck": "bunx tsc -b tsconfig.json",
-    "version": "bunx changeset version && bun install --lockfile-only --no-frozen-lockfile"
+    "version": "bunx changeset version && bun tooling/wyw-package.ts sync-version && bun install --lockfile-only --no-frozen-lockfile"
   },
   "browserslist": [
     "last 2 years",
@@ -117,13 +103,13 @@
   ],
   "wyw-in-js": {
     "tags": {
-      "css": "./processors/css.manifest.json",
-      "recipe": "./processors/recipe.js",
-      "slotRecipe": "./processors/slotRecipe.js",
-      "createTheme": "./processors/createTheme.manifest.json",
-      "createTokenContract": "./processors/createTokenContract.manifest.json",
-      "createVar": "./processors/createVar.manifest.json",
-      "keyframes": "./processors/keyframes.manifest.json"
+      "css": "@dx-styles/wyw/processors/css.manifest.json",
+      "recipe": "@dx-styles/wyw/processors/recipe.js",
+      "slotRecipe": "@dx-styles/wyw/processors/slotRecipe.js",
+      "createTheme": "@dx-styles/wyw/processors/createTheme.manifest.json",
+      "createTokenContract": "@dx-styles/wyw/processors/createTokenContract.manifest.json",
+      "createVar": "@dx-styles/wyw/processors/createVar.manifest.json",
+      "keyframes": "@dx-styles/wyw/processors/keyframes.manifest.json"
     }
   },
   "sharedLibBuild": {

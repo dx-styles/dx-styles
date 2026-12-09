@@ -8,6 +8,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": false,
+    "outDir": "packages/wyw",
     "rootDir": ".",
     "tsBuildInfoFile": ".tmp/tsconfig.wyw.tsbuildinfo",
     "verbatimModuleSyntax": false
