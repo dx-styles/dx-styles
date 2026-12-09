@@ -11,7 +11,7 @@ Add dx-styles alongside styled-components (see [Getting started](../getting-star
 
 ```sh
 npm install dx-styles
-npm install -D @wyw-in-js/vite   # or the integration for your bundler
+npm install -D @dx-styles/wyw @wyw-in-js/vite   # or the integration for your bundler
 ```
 
 Keep `ThemeProvider` and the styled-components Babel plugin in place until the last styled component

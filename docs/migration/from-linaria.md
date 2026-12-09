@@ -13,10 +13,11 @@ compile-time RTL.
 ## Setup
 
 If Linaria 6+ already builds through `@wyw-in-js/vite` (or the webpack/Next integrations), add the
-package and you are done — tag detection comes from package metadata for both libraries:
+two packages and you are done — tag detection comes from package metadata for both libraries:
 
 ```sh
 npm install dx-styles
+npm install -D @dx-styles/wyw
 ```
 
 ```ts

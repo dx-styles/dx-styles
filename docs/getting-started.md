@@ -5,8 +5,13 @@ it.
 
 ```sh
 bun add dx-styles
-bun add -d @wyw-in-js/vite
+bun add -d @dx-styles/wyw @wyw-in-js/vite
 ```
+
+dx-styles comes in two packages of one version. `dx-styles` is what your code imports and runs.
+`@dx-styles/wyw` holds the WyW processors, which only the build runs, so it is a dev dependency:
+the production dependencies of your project, and the license reports made from them, get
+`dx-styles` and `csstype` alone. Keep both packages at the same version.
 
 Use the package root for authoring APIs:
 

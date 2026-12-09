@@ -14,7 +14,7 @@ Replace the Pigment bundler plugin with the wyw integration plus dx-styles (see
 ```sh
 npm remove @pigment-css/react @pigment-css/vite-plugin
 npm install dx-styles
-npm install -D @wyw-in-js/vite   # or @wyw-in-js/nextjs for Next.js
+npm install -D @dx-styles/wyw @wyw-in-js/vite   # or @wyw-in-js/nextjs for Next.js
 ```
 
 ## Pattern map

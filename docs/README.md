@@ -46,4 +46,4 @@ import { css, recipe, slotRecipe } from "dx-styles";
 ```
 
 Runtime helpers are also available from the package root. The low-level runtime entrypoint is
-`dx-styles/runtime`, and static evaluation code uses `dx-styles/preeval-runtime`.
+`dx-styles/runtime`, and static evaluation code uses `@dx-styles/wyw/preeval-runtime`.

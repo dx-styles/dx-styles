@@ -1,7 +1,9 @@
 # WyW Integration
 
-`dx-styles` ships WyW processors through package metadata. Consumers configure the WyW plugin and
-import extracted APIs from the package root.
+The WyW processors of dx-styles ship in `@dx-styles/wyw`, and the package metadata of `dx-styles`
+points WyW at them. Install `@dx-styles/wyw` as a dev dependency next to your WyW integration, at
+the version of `dx-styles`, then configure the WyW plugin and import extracted APIs from the
+`dx-styles` package root.
 
 ```ts
 import wyw from "@wyw-in-js/vite";
@@ -36,6 +38,24 @@ The `dxStyles` options are:
   declaration instead of one class per style, and fails the build when a style's result would
   depend on declaration order. It is tested with WyW's stylis preprocessor (the `preprocessor`
   option unset or `"stylis"`). See [Atomic output](./atomic-output.md).
+
+## Package managers with strict layouts
+
+WyW looks for `@dx-styles/wyw` from the directory of `dx-styles`. npm, Yarn with `node_modules`,
+Bun and pnpm with its default settings put the package where that lookup finds it, also in
+workspaces. Two layouts hide it, and the build then fails with
+`Cannot find module '@dx-styles/wyw/processors/css.manifest.json'`:
+
+- pnpm with `hoist=false`: add `public-hoist-pattern[]=@dx-styles/wyw` to `.npmrc`.
+- Yarn Plug'n'Play, where `@dx-styles/wyw` is a dependency of a workspace other than the root one:
+  let `dx-styles` see it in `.yarnrc.yml`:
+
+  ```yaml
+  packageExtensions:
+    "dx-styles@*":
+      peerDependencies:
+        "@dx-styles/wyw": "*"
+  ```
 
 ## Cascade layer
 
@@ -103,7 +123,7 @@ The public entrypoints are:
 
 - `dx-styles`
 - `dx-styles/runtime`
-- `dx-styles/preeval-runtime`
+- `@dx-styles/wyw/preeval-runtime` (build-time evaluation only)
 
 Extracted class names come from WyW's slug generation: with `displayName: true` they read as
 `{displayName}_{slug}` (for example `button_bhhycyd`), and recipe/slot recipe entries append
