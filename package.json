@@ -107,7 +107,7 @@
     "site:build:app": "bun run --cwd apps/site build",
     "site:dev": "bun run --cwd apps/site dev",
     "site:test": "bun run --cwd apps/site test",
-    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts",
+    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts",
     "typecheck": "bunx tsc -b tsconfig.json",
     "version": "bunx changeset version && bun install --lockfile-only --no-frozen-lockfile"
   },
