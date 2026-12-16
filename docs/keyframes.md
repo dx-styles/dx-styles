@@ -78,6 +78,14 @@ export const wave = css({
 
 Name collisions become your responsibility, as in plain CSS.
 
+Write an inline `@keyframes` block at the top level of a style, or use `keyframes()`. Inside
+`@media`, `@supports`, `@container` or `@layer`, and inside a nested selector when the `layer`
+option is set, the block is renamed but the animations that use it are not, so they never run. A
+block named with `:global(…)` is not renamed and runs anywhere. WyW's stylis preprocessor drops the
+`@styleset`, `@stylistic` and `@swash` blocks of `@font-feature-values`; write such a rule in a CSS
+file. With `preprocessor: "none"`, only `@media`, `@supports`, `@container`, `@layer` and
+`@starting-style` work inside a style; write other at-rules in a CSS file.
+
 ## Eval strategies
 
 The compiled consumer of an imported animation keeps a bare `import "./motion";` — that import is
