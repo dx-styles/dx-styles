@@ -1,5 +1,11 @@
 # dx-styles
 
+## 1.7.2
+
+### Patch Changes
+
+- [#64](https://github.com/dx-styles/dx-styles/pull/64) [`9a8fb83`](https://github.com/dx-styles/dx-styles/commit/9a8fb83e081872e8508b6c5284be6a5387cc9a33) Thanks [@Anber](https://github.com/Anber)! - Document build settings and limits that 1.7 users can hit. Builds that target browsers without `:dir()` (Vite 8's default build, Next.js with Turbopack, Rsbuild, Parcel with some browserslists) rewrite `$rtl`'s selector into `:lang()`, so it follows the page's language instead of its direction: the RTL guide now gives the setting that keeps `:dir()` for each tool, and how to write right-to-left values in rules inside `:global()`, where `$rtl` does not work. The WyW integration guide now explains how to salt the hashed names of a library so that two libraries with the same file layout do not share names, where the application's layer statement goes, and how two libraries in a chain are ordered. The keyframes guide now says where an inline `@keyframes` block works. No code or output changes.
+
 ## 1.7.1
 
 ### Patch Changes
