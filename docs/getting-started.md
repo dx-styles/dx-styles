@@ -46,5 +46,8 @@ vendor prefixes for older targets, generate them from your browserslist config i
 example Vite's `css: { transformer: "lightningcss" }` with `browserslistToTargets` — so only the
 prefixes your targets actually require are emitted.
 
+With `css.transformer: "lightningcss"`, the targets you pass also decide whether `:dir()` is kept,
+in development too; see [RTL](./rtl.md#builds-that-rewrite-dir).
+
 The generated CSS is emitted by the build pipeline. Application code imports JavaScript modules in
 the usual way and receives class names at runtime.

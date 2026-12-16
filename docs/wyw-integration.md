@@ -25,6 +25,9 @@ export default defineConfig({
 The processor option namespace is `dxStyles`. `prefixer: false` disables WyW's built-in stylis
 prefixer, which targets legacy IE-era browsers (see [Getting Started](./getting-started.md)).
 
+Builds that process CSS with Lightning CSS can rewrite the `:dir()` selector that `$rtl` emits; see
+[Builds that rewrite `:dir()`](./rtl.md#builds-that-rewrite-dir).
+
 The `dxStyles` options are:
 
 - `layer` (default none): the name of a cascade layer, such as `"dx"` or `"dx.components"`, for
@@ -76,6 +79,18 @@ of the library. Put such rules in a layer declared before the library's one:
 }
 ```
 
+Put the statement first in the first CSS file that your root layout or root route imports, before
+any import of a component that uses the library. With Tailwind CSS v4, put it above
+`@import "tailwindcss"`. If a module that uses the library is imported first, some bundlers load the
+library's CSS before the statement, and every layer of your application then beats the library.
+
+When a library built with dx-styles builds on another library that has a layer of its own, the
+application declares both layers, the base first, before any other CSS: `@layer acme, northwind;`,
+or with its own layers `@layer reset, acme, northwind, app;`. Without it, the library whose CSS
+loads first ranks lowest, and a bundle can load a library's CSS before the CSS of the library it
+builds on, for example when each module of the library imports its own CSS before the modules it
+builds on.
+
 Notes:
 
 - `keyframes()` and `@keyframes` at the top level of a style stay outside the layer. They take no
@@ -83,6 +98,14 @@ Notes:
   to them, only at its top level. Other at-rules inside a style go into the layer with it:
   `@keyframes` nested in `@media`, `@supports` or `@container`, and `@font-face`, `@property` or
   `@counter-style`. For a name defined in the layer and outside it, the unlayered definition wins.
+
+  Write an inline `@keyframes` block at the top level of a style, or use `keyframes()`. Inside
+  `@media`, `@supports`, `@container` or `@layer`, and inside a nested selector when the `layer`
+  option is set, the block is renamed but the animations that use it are not, so they never run. A
+  block named with `:global(…)` is not renamed and runs anywhere. WyW's stylis preprocessor drops
+  the `@styleset`, `@stylistic` and `@swash` blocks of `@font-feature-values`; write such a rule in
+  a CSS file. With `preprocessor: "none"`, only `@media`, `@supports`, `@container`, `@layer` and
+  `@starting-style` work inside a style; write other at-rules in a CSS file.
 - A `@layer` rule inside a style becomes a sublayer of the option's one: `@layer overrides` emits
   `dx.overrides`, which ranks below the rules of `dx` itself, not with the `overrides` layer of the
   application.
@@ -110,6 +133,26 @@ Extracted class names come from WyW's slug generation: with `displayName: true` 
 readable scoped suffixes such as `button_bhhycyd__appearance-primary` (collapsed to short hashes
 with `minifyClassNames: true`). For an unchanged source tree the names are deterministic across
 rebuilds and machines.
+
+**Salt the hashed names of a library.** WyW names each style after the path of its file below the
+build's root, its call index and its binding name (only the first letter of the name unless
+`displayName` is on). Two libraries with the same file layout then get equal names with different
+rules, and on a page that uses both, the rules of one library style the elements of the other. Salt
+the names of every library with its package name:
+
+```ts
+wyw({ classNameSlug: (hash, title) => `acme-${title}_${hash}` });
+```
+
+The salt reaches every hashed name that dx-styles emits: the classes of `css()`, recipes, slot
+recipes and themes, the custom properties of `createVar()`, and the names of `keyframes()` and of
+`@keyframes` inside a style. Atoms of the atomic output stay shared: an atom's name stands for its
+declaration. Give each package its own salt (`acme-grid-` for `@acme/grid`), set it in every build
+of the package, and add the major version when two versions of the library can share a page
+(`acme2-`). Where a configuration cannot hold a function, the template `"acme-[title]_[hash]"` gives
+the same names. An application needs no salt when the libraries it uses salt theirs; applications
+built separately and shown on one page salt their names like libraries. Readable names, such as a
+token contract's prefix and the layer, are the library's to keep apart.
 
 The `dxs_` prefix never appears in extracted CSS. It marks class names composed outside
 extraction: build-internal preeval references (visible in explain manifests) and the
