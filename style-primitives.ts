@@ -1,7 +1,15 @@
 import {
+  buildContract,
+  flattenContractAssignments as flattenContractValues,
+  isPlainObject,
+  type TokenContractObject,
+} from "./src/contract-core.js";
+import {
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./src/style-handle-contract.js";
+
+export { isPlainObject, type TokenContractObject } from "./src/contract-core.js";
 
 export {
   DX_STYLES_DESCRIPTOR_KEY,
@@ -39,15 +47,6 @@ function setRecordEntry<TValue>(record: Record<string, TValue>, key: string, val
     value,
     writable: true,
   });
-}
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const prototype = Reflect.getPrototypeOf(value);
-  return prototype === null || Reflect.getPrototypeOf(prototype) === null;
 }
 
 export function isStylePrimitive(value: unknown): value is StylePrimitive {
@@ -393,113 +392,19 @@ export function createRuntimeClassName(prefix: string, value: unknown): string {
   return `${prefix}_${hashString(stableStringify(value))}`;
 }
 
+/**
+ * Flattens theme values against a contract at build time (the `createTheme`
+ * processor and `preevalCreateTheme`), with the build's texts of the value errors.
+ */
 export function flattenContractAssignments(
   contract: unknown,
   values: unknown,
   allowPartial: boolean,
 ): Record<string, StylePrimitive> {
-  if (!isPlainObject(contract)) {
-    if (allowPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme contract must be an object.");
-  }
-
-  if (!isPlainObject(values)) {
-    if (allowPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme values must be an object.");
-  }
-
-  const result: Record<string, StylePrimitive> = {};
-
-  return Object.entries(contract).reduce((acc, [key, contractValue]) => {
-    const nextValue = values[key];
-
-    if (nextValue === undefined || nextValue === null) {
-      if (!allowPartial) {
-        throw new Error(`Missing value for "${key}".`);
-      }
-
-      return acc;
-    }
-
-    if (isPlainObject(contractValue)) {
-      if (!isPlainObject(nextValue)) {
-        throw new Error(`Invalid value for "${key}".`);
-      }
-
-      Object.assign(acc, flattenContractAssignments(contractValue, nextValue, allowPartial));
-      return acc;
-    }
-
-    if (typeof contractValue !== "string") {
-      if (allowPartial) {
-        return acc;
-      }
-
-      throw new Error(`Missing contract leaf for "${key}".`);
-    }
-
-    const match = /^var\((--[^)]+)\)$/u.exec(contractValue);
-    if (!match) {
-      if (allowPartial) {
-        return acc;
-      }
-
-      throw new Error(`Invalid contract leaf for "${key}".`);
-    }
-
-    if (typeof nextValue !== "number" && typeof nextValue !== "string") {
-      throw new Error(`Invalid value for "${key}".`);
-    }
-
-    acc[match[1]] = nextValue;
-
-    return acc;
-  }, result);
-}
-
-export interface TokenContractObject {
-  readonly [key: string]: string | TokenContractObject;
-}
-
-function buildContractLeafName(
-  prefix: string,
-  path: readonly string[],
-  explicitName: null | string,
-): string {
-  const leafName = explicitName !== null && explicitName.length > 0 ? explicitName : path.join("-");
-  return leafName.startsWith("--") ? leafName : `--${prefix}-${leafName}`;
-}
-
-function buildContractObject(
-  shape: Record<string, unknown>,
-  prefix: string,
-  path: readonly string[],
-): TokenContractObject {
-  const result: Record<string, string | TokenContractObject> = {};
-
-  return Object.keys(shape).reduce((acc, key) => {
-    const value = shape[key];
-    const nextPath = [...path, key];
-
-    if (isPlainObject(value)) {
-      setRecordEntry(acc, key, buildContractObject(value, prefix, nextPath));
-      return acc;
-    }
-
-    setRecordEntry(
-      acc,
-      key,
-      `var(${buildContractLeafName(prefix, nextPath, typeof value === "string" ? value : null)})`,
-    );
-
-    return acc;
-  }, result);
+  return flattenContractValues(contract, values, allowPartial, {
+    invalidLeaf: (key) => `Invalid contract leaf for "${key}".`,
+    invalidValue: (key) => `Invalid value for "${key}".`,
+  });
 }
 
 /**
@@ -508,10 +413,10 @@ function buildContractObject(
  * the shape supplies an explicit string (used verbatim when it already starts
  * with `--`, otherwise prefixed).
  *
- * The output is a pure function of `(shape, prefix)`, so the `createTokenContract`
- * WyW processor — which serializes this into a static object literal — and the
- * runtime fallback in `internal.ts` produce byte-identical names. Sharing this
- * one builder is what keeps build-time extraction and runtime in lockstep.
+ * The names come from `buildContract` of `src/contract-core.ts`, which the
+ * runtime `createTokenContract` in `src/internal.ts` calls too, so the build and
+ * the runtime name every leaf the same way. This wrapper keeps the build's
+ * checks of the prefix and the shape.
  */
 export function buildTokenContract(
   shape: unknown,
@@ -528,7 +433,7 @@ export function buildTokenContract(
     );
   }
 
-  return buildContractObject(shape, prefix, []);
+  return buildContract(shape, prefix);
 }
 
 export type KeyframesFrames = Record<

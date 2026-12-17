@@ -28,8 +28,10 @@ import {
  *
  * The names are a pure function of the `(shape, prefix)` arguments, so this
  * build-time output is byte-identical to the runtime fallback in `internal.ts`;
- * both delegate to the shared `buildTokenContract`. The call emits no CSS of its
- * own — `createTheme()`/`assignVars()` consume the contract and emit the rules.
+ * both name leaves with `buildContract` of `src/contract-core.ts`, which WyW's
+ * static resolution also runs through `preevalCreateTokenContract` (the
+ * manifest's `preeval-call`). The call emits no CSS of its own —
+ * `createTheme()`/`assignVars()` consume the contract and emit the rules.
  */
 export default class CreateTokenContractProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];

@@ -1,6 +1,12 @@
 import type { PropertiesFallback } from "csstype";
 
 import {
+  buildContract,
+  flattenContractAssignments as flattenContractValues,
+  isPlainObject,
+  readVarHandleName,
+} from "./contract-core.js";
+import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
@@ -272,15 +278,6 @@ function setRecordEntry<TKey extends string, TValue>(
     value,
     writable: true,
   });
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const prototype = Reflect.getPrototypeOf(value);
-  return prototype === null || Reflect.getPrototypeOf(prototype) === null;
 }
 
 function isStyleObject(value: unknown): value is StyleObject {
@@ -896,120 +893,16 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-// Mirrors the build-time/eval `buildTokenContract` in ../style-primitives.ts: leaf
-// names are a pure function of (shape, prefix), so this runtime fallback and the
-// `createTokenContract` WyW processor emit byte-identical variable names. (src/
-// cannot import the package-root helper under tsconfig.lib's rootDir, hence the
-// deliberate twin — same constraint that keeps `flattenContractAssignments` local.)
-function buildContractLeafName(
-  prefix: string,
-  path: readonly string[],
-  explicitName: null | string,
-): string {
-  const leafName = explicitName !== null && explicitName.length > 0 ? explicitName : path.join("-");
-  return leafName.startsWith("--") ? leafName : `--${prefix}-${leafName}`;
-}
-
-function buildTokenContract(
-  shape: Record<string, unknown>,
-  prefix: string,
-  path: readonly string[] = [],
-): Record<string, unknown> {
-  return recordEntries(shape).reduce<Record<string, unknown>>((acc, [key, value]) => {
-    const nextPath = [...path, key];
-
-    if (isPlainObject(value)) {
-      setRecordEntry(acc, key, buildTokenContract(value, prefix, nextPath));
-      return acc;
-    }
-
-    setRecordEntry(
-      acc,
-      key,
-      `var(${buildContractLeafName(prefix, nextPath, typeof value === "string" ? value : null)})`,
-    );
-
-    return acc;
-  }, {});
-}
-
-function readRawVariableName(contractValue: unknown): null | string {
-  if (typeof contractValue !== "string") {
-    return null;
-  }
-
-  const match = /^var\((--[^)]+)\)$/u.exec(contractValue);
-  return match?.[1] ?? null;
-}
-
+/** Flattens theme values at run time, with the runtime's texts of the value errors. */
 function flattenContractAssignments(
   contract: unknown,
   values: unknown,
   allowPartial: boolean,
 ): Record<string, string | number> {
-  if (!isPlainObject(contract)) {
-    if (allowPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme contract must be an object.");
-  }
-
-  if (!isPlainObject(values)) {
-    if (allowPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme values must be an object.");
-  }
-
-  return recordEntries(contract).reduce<Record<string, string | number>>(
-    (acc, [key, contractValue]) => {
-      const nextValue = values[key];
-
-      if (isPlainObject(contractValue)) {
-        if (nextValue === undefined || nextValue === null) {
-          if (!allowPartial) {
-            throw new Error(`Missing value for "${key}".`);
-          }
-
-          return acc;
-        }
-
-        if (!isPlainObject(nextValue)) {
-          throw new Error(`Invalid variable value for "${key}".`);
-        }
-
-        Object.assign(acc, flattenContractAssignments(contractValue, nextValue, allowPartial));
-        return acc;
-      }
-
-      if (nextValue === undefined || nextValue === null) {
-        if (!allowPartial) {
-          throw new Error(`Missing value for "${key}".`);
-        }
-
-        return acc;
-      }
-
-      const rawVariableName = readRawVariableName(contractValue);
-      if (rawVariableName === null) {
-        if (allowPartial) {
-          return acc;
-        }
-
-        throw new Error(`Missing contract leaf for "${key}".`);
-      }
-
-      if (typeof nextValue !== "number" && typeof nextValue !== "string") {
-        throw new Error(`Invalid variable value for "${key}".`);
-      }
-
-      acc[rawVariableName] = nextValue;
-      return acc;
-    },
-    {},
-  );
+  return flattenContractValues(contract, values, allowPartial, {
+    invalidLeaf: (key) => `Missing contract leaf for "${key}".`,
+    invalidValue: (key) => `Invalid variable value for "${key}".`,
+  });
 }
 
 export function createThemeDescriptor<TShape extends ContractShape>(
@@ -1058,7 +951,7 @@ export function createTokenContract<TShape extends ContractShape>(
     throw new Error("dx-styles createTokenContract() requires a non-empty prefix.");
   }
 
-  const contract = buildTokenContract(shape, prefix);
+  const contract = buildContract(shape, prefix);
   if (!isTokenContract(contract, shape)) {
     throw new Error("Failed to build token contract.");
   }
@@ -1080,8 +973,6 @@ export function assignVars<TShape extends ContractShape>(
  */
 export type CssVar = string & { readonly __dxCssVar?: never };
 
-const VAR_REFERENCE = /^var\((--[^),]+)\)$/u;
-
 let runtimeVarCounter = 0;
 
 /**
@@ -1096,12 +987,12 @@ export function createVar(): CssVar {
 
 /** Extracts the bare `--name` from a `var(--name)` handle (for declarations). */
 export function varName(handle: CssVar): string {
-  const match = VAR_REFERENCE.exec(handle);
-  if (match === null) {
+  const name = readVarHandleName(handle);
+  if (name === null) {
     throw new Error(`dx-styles varName() expects a createVar() handle, received "${handle}".`);
   }
 
-  return match[1];
+  return name;
 }
 
 /** Declares a value for a private var handle: `css(setVar(bg, "red"))`. */
