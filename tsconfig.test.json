@@ -22,5 +22,6 @@
     "worker.ts",
     "test/**/*.ts",
     "tooling/**/*.ts"
-  ]
+  ],
+  "exclude": ["test/consumer-harness/**"]
 }

@@ -28,6 +28,9 @@ export default defineConfig([
     "src/style-handle-contract.js",
     "style-primitives.d.ts",
     "style-primitives.js",
+    // Fixtures of the consumer harness: the harness builds, type-checks and runs
+    // them with the tools of each consumer setup.
+    "test/consumer-harness/",
   ]),
   js.configs.recommended,
   ...typedTypeScriptConfigs,

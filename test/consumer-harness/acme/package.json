@@ -1,0 +1,31 @@
+{
+  "name": "acme",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "!dist/**/*.wyw-in-js.json"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./button": {
+      "types": "./dist/button.d.ts",
+      "import": "./dist/button.js",
+      "default": "./dist/button.js"
+    }
+  },
+  "dependencies": {
+    "dx-styles": "*"
+  },
+  "peerDependencies": {
+    "react": "*"
+  }
+}
