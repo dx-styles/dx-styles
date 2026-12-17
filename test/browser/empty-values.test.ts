@@ -31,13 +31,22 @@ describe("an empty custom property value works as a space toggle", () => {
 });
 
 describe("an empty value set from a script or an inline style", () => {
-  test("an inline style --t: /**/ works as a space toggle", () => {
-    const color = inFrame(
+  test("an inline style --t: /**/ works as a space toggle and reads back as an empty string", () => {
+    const result = inFrame(
       [],
       '<div id="t" style="--t: /**/; color: var(--t) rgb(0, 128, 0);">x</div>',
-      (frame) => computed(frame, "#t", "color"),
+      (frame) => {
+        const element = frame.document.getElementById("t");
+        if (!element) {
+          throw new Error("No element #t");
+        }
+        return {
+          color: computed(frame, "#t", "color"),
+          value: element.style.getPropertyValue("--t"),
+        };
+      },
     );
-    expect(color).toBe(green);
+    expect(result).toEqual({ color: green, value: "" });
   });
 
   test("style.setProperty('--t', ' /**/') works as a space toggle and reads back as an empty string", () => {
