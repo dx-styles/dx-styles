@@ -1,0 +1,8 @@
+{
+  "mode": "pre",
+  "tag": "next",
+  "initialVersions": {
+    "dx-styles": "1.7.1"
+  },
+  "changesets": []
+}

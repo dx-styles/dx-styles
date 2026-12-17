@@ -83,6 +83,7 @@
     "browserslist": "4.29.3",
     "bun-types": "1.3.14",
     "cssnano": "10.1.0",
+    "dx-styles-1x": "npm:dx-styles@1.7.1",
     "esbuild": "^0.28.1",
     "eslint": "9.39.1",
     "globals": "17.6.0",
@@ -102,6 +103,7 @@
     "vitest": "5.1.2"
   },
   "scripts": {
+    "bench:compose": "bun run build:wyw && bun run build:js && bun tooling/bench-compose.ts",
     "build": "bun run build:wyw && bun run build:js && bun run build:types && bun run site:build:app",
     "build:js": "bunx vite build --config vite-lib-build.ts",
     "build:types": "bunx tsc -b tsconfig.lib.json",
@@ -115,7 +117,7 @@
     "site:build:app": "bun run --cwd apps/site build",
     "site:dev": "bun run --cwd apps/site dev",
     "site:test": "bun run --cwd apps/site test",
-    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts",
+    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts",
     "test:browser": "bun run build:wyw && vitest run --config vitest.browser.config.ts",
     "test:pipeline": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.pipeline.config.ts",
     "test:published": "bun run build:wyw && bun run build:js && bun run build:types && bun test test/published-declarations.test.ts test/published-dependencies.test.ts",
