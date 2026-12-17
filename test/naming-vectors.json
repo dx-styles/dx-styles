@@ -649,11 +649,11 @@
       "prefix": "acme",
       "shape": {
         "--brand": {
-          "accent": null
+          "fg": null
         }
       },
-      "path": ["--brand", "accent"],
-      "name": "--brand-accent"
+      "path": ["--brand", "fg"],
+      "name": "--brand-fg"
     },
     {
       "line": "1.x",
