@@ -21,5 +21,12 @@
     "test/**/*.ts",
     "tooling/**/*.ts"
   ],
-  "exclude": ["apps/site/dist", "dist", "node_modules"]
+  "exclude": [
+    "apps/site/dist",
+    "dist",
+    "node_modules",
+    "test/fixtures/next-app",
+    "test/fixtures/next-example-route",
+    "test/fixtures/vite-ssr"
+  ]
 }

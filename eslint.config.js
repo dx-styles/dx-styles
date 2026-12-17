@@ -26,6 +26,10 @@ export default defineConfig([
     "src/style-handle-contract.js",
     "style-primitives.d.ts",
     "style-primitives.js",
+    // Applications with their own toolchain: the pipeline suite builds them.
+    "test/fixtures/next-app",
+    "test/fixtures/next-example-route",
+    "test/fixtures/vite-ssr",
   ]),
   js.configs.recommended,
   ...typedTypeScriptConfigs,
