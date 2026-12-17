@@ -1,9 +1,8 @@
 name: Site
 
+# While `latest` installs 1.x, the site follows `release/1.x`; the push trigger
+# on main comes back after 2.0.0 (see docs/release-process.md).
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +18,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
 
       - name: Install
         run: bun install --frozen-lockfile
