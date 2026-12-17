@@ -1,0 +1,48 @@
+name: Drift
+
+# Runs with the newest versions that a new install of dx-styles can get, not only the locked ones.
+# Every job runs on the schedule, on dispatch and on the version pull request, and is skipped on
+# other pull requests.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  pull_request:
+
+jobs:
+  newest-wyw:
+    if: github.event_name != 'pull_request' || github.head_ref == 'changeset-release/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.0
+
+      - name: Locked versions
+        run: |
+          grep -E '^    "(@wyw-in-js/[a-z-]+|lightningcss|lightningcss-latest)": \[' bun.lock
+
+      - name: Install without the frozen lockfile
+        run: bun install --no-frozen-lockfile
+
+      - name: Newest WyW in dx-styles' ranges
+        run: bun update @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
+
+      - name: Newest Lightning CSS
+        run: bun add -d lightningcss@latest lightningcss-latest@npm:lightningcss@latest
+
+      - name: Installed versions
+        run: bun pm ls --all | grep -E '@wyw-in-js/|lightningcss'
+
+      - name: Published package
+        run: bun run test:published
+
+      - name: Pipeline matrix
+        run: bun run test:pipeline

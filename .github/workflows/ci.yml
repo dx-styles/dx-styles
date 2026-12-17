@@ -21,3 +21,29 @@ jobs:
 
       - name: Check
         run: bun run ci
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium firefox webkit
+
+      - name: Browser tests
+        run: bun run test:browser
+
+      - name: Pipeline matrix
+        run: bun run test:pipeline
