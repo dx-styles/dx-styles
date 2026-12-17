@@ -28,6 +28,10 @@ export default defineConfig([
     "src/style-handle-contract.js",
     "style-primitives.d.ts",
     "style-primitives.js",
+    // Applications with their own toolchain: the pipeline suite builds them.
+    "test/fixtures/next-app",
+    "test/fixtures/next-example-route",
+    "test/fixtures/vite-ssr",
     // Fixtures of the consumer harness: the harness builds, type-checks and runs
     // them with the tools of each consumer setup.
     "test/consumer-harness/",

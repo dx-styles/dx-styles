@@ -1,8 +1,9 @@
 name: Drift
 
-# Jobs on tools that change without a commit, such as the latest Bun. They run
-# daily, on dispatch and on the version pull request, and are skipped on other
-# pull requests, which run only locked and pinned jobs.
+# Jobs on versions that change without a commit: the latest Bun, and the newest
+# versions that a new install of dx-styles can get, not only the locked ones.
+# They run daily, on dispatch and on the version pull request, and are skipped
+# on other pull requests, which run only locked and pinned jobs.
 on:
   schedule:
     - cron: "0 5 * * *"
@@ -30,3 +31,42 @@ jobs:
 
       - name: Mixed mock
         run: bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts
+
+  newest-wyw:
+    if: github.event_name != 'pull_request' || github.head_ref == 'changeset-release/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.0
+
+      - name: Locked versions
+        run: |
+          grep -E '^    "(@wyw-in-js/[a-z-]+|lightningcss|lightningcss-latest)": \[' bun.lock
+
+      - name: Install without the frozen lockfile
+        run: bun install --no-frozen-lockfile
+
+      - name: Newest WyW in dx-styles' ranges
+        run: bun update @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
+
+      - name: Newest Lightning CSS
+        run: bun add -d lightningcss@latest lightningcss-latest@npm:lightningcss@latest
+
+      - name: Installed versions
+        run: bun pm ls --all | grep -E '@wyw-in-js/|lightningcss'
+
+      - name: Published package
+        run: bun run test:published
+
+      - name: Pipeline matrix
+        run: bun run test:pipeline
