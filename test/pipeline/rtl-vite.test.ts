@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { Features } from "lightningcss";
-import { createServer, type InlineConfig } from "vite";
+import { build, createServer, type InlineConfig } from "vite";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -10,7 +10,6 @@ import {
   pipelineRoot,
   prepareFixtureLibrary,
   readCssFiles,
-  viteBuild,
   wywPlugins,
   type BuildKind,
 } from "./builds";
@@ -44,7 +43,7 @@ beforeAll(async () => {
   ] as const satisfies readonly BuildKind[]) {
     for (const [variant, overrides] of Object.entries(variants)) {
       const outDir = join(pipelineRoot, "rtl", `${kind}--${variant}`);
-      await viteBuild(buildConfig(library, kind, outDir, overrides));
+      await build(buildConfig(library, kind, outDir, overrides));
       builds.set(`${kind}/${variant}`, readRules(await readCssFiles(outDir)));
     }
   }
@@ -95,6 +94,21 @@ describe.each(["application", "library-one-file"] as const)(
   },
 );
 
+/** Fetches `url` with the `accept` header and checks that the response has the `type` it asked for. */
+async function fetchText(
+  url: URL,
+  accept: string,
+  type: string,
+): Promise<string> {
+  const response = await fetch(url, { headers: { accept } });
+  const received = response.headers.get("content-type") ?? "";
+  if (!response.ok || !received.startsWith(type)) {
+    throw new Error(`GET ${url.href}: ${response.status} ${received}`);
+  }
+  return response.text();
+}
+
+/** The CSS that the dev server sends for the stylesheets a module imports, as a browser asks for it. */
 async function devServerCss(css: InlineConfig["css"]): Promise<CssRule[]> {
   const server = await createServer({
     root: library,
@@ -102,21 +116,32 @@ async function devServerCss(css: InlineConfig["css"]): Promise<CssRule[]> {
     logLevel: "silent",
     css,
     appType: "custom",
-    server: { middlewareMode: true, ws: false, hmr: false },
+    server: { host: "127.0.0.1", ws: false, hmr: false },
     plugins: wywPlugins(),
   });
   try {
-    const module = await server.transformRequest("/src/direction.styles.ts");
-    const imports = [
-      ...(module?.code ?? "").matchAll(/import\s+["']([^"']+\.css[^"']*)["']/g),
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === "string") {
+      throw new Error("The dev server has no TCP address");
+    }
+    const origin = `http://127.0.0.1:${address.port}`;
+    const module = await fetchText(
+      new URL("/src/direction.styles.ts", origin),
+      "*/*",
+      "text/javascript",
+    );
+    const stylesheets = [
+      ...module.matchAll(/import\s+["']([^"']+\.css[^"']*)["']/g),
     ].map((match) => match[1]);
+    if (stylesheets.length === 0) {
+      throw new Error("The module imports no stylesheet");
+    }
     const texts: string[] = [];
-    for (const id of imports) {
-      const cssModule = await server.transformRequest(id);
-      const literal = /const __vite__css = ("(?:[^"\\]|\\.)*")/.exec(
-        cssModule?.code ?? "",
-      )?.[1];
-      if (literal) texts.push(JSON.parse(literal) as string);
+    for (const path of stylesheets) {
+      texts.push(
+        await fetchText(new URL(path, origin), "text/css", "text/css"),
+      );
     }
     return readRules(texts);
   } finally {

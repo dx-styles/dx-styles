@@ -1,6 +1,6 @@
 // The consumer harness: applications over the fixture library that the matrix builds with
 // `preserveModules`, and the directive prologue of the modules that build emits.
-import { mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -12,7 +12,6 @@ import { fixturesRoot, pipelineRoot } from "./builds";
 import { hasClass, readRules } from "./css-rows";
 import { readManifest } from "./matrix";
 import {
-  copyInto,
   nextBuild,
   nextDefaultBrowserslist,
   prepareNextApp,
@@ -67,7 +66,7 @@ describe("a Vite SSR application over the fixture library", () => {
 
   beforeAll(async () => {
     await rm(appDir, { force: true, recursive: true });
-    await copyInto(join(fixturesRoot, "vite-ssr"), appDir);
+    await cp(join(fixturesRoot, "vite-ssr"), appDir, { recursive: true });
     await linkPackages(appDir);
     const shared = {
       root: appDir,
@@ -135,7 +134,7 @@ describe("a Next App Router application over the fixture library", () => {
 
   beforeAll(async () => {
     await prepareNextApp(appDir, { browserslist: nextDefaultBrowserslist() });
-    await copyInto(join(fixturesRoot, "next-app"), appDir);
+    await cp(join(fixturesRoot, "next-app"), appDir, { recursive: true });
     await symlink(
       libraryRoot(),
       join(appDir, "node_modules", "acme"),

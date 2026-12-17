@@ -15,12 +15,7 @@ import {
 } from "lightningcss";
 import { transform as lightningcssLatestTransform } from "lightningcss-latest";
 import postcss from "postcss";
-import {
-  build,
-  resolveConfig,
-  type InlineConfig,
-  type PluginOption,
-} from "vite";
+import { resolveConfig, type InlineConfig, type PluginOption } from "vite";
 
 export const checkoutRoot = fileURLToPath(new URL("../..", import.meta.url));
 export const pipelineRoot = join(checkoutRoot, ".tmp", "pipeline");
@@ -146,10 +141,6 @@ export function buildConfig(
     css: overrides.css,
     build: { outDir, emptyOutDir: true, ...base, ...overrides.build },
   };
-}
-
-export async function viteBuild(config: InlineConfig): Promise<void> {
-  await build(config);
 }
 
 /** The CSS files under `dir`, as paths relative to it, sorted. */

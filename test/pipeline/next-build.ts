@@ -2,7 +2,7 @@
 // own browserslist, since Next.js would otherwise read the checkout's. The build runs from the
 // checkout root, where `next` and `@wyw-in-js/nextjs` are installed, with Turbopack rooted there.
 import { execFile } from "node:child_process";
-import { cp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -54,10 +54,6 @@ export default withWyw({
     join(dir, "package.json"),
     `${JSON.stringify({ private: true, browserslist: options.browserslist }, null, 2)}\n`,
   );
-}
-
-export async function copyInto(source: string, target: string): Promise<void> {
-  await cp(source, target, { recursive: true });
 }
 
 export interface NextBuildResult {

@@ -3,8 +3,10 @@
 // minifiers. The global setup builds them once; a check that holds for every case reads
 // `matrixCases()` and `readCase()`.
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { build } from "vite";
 
 import {
   buildConfig,
@@ -18,13 +20,11 @@ import {
   pipelineRoot,
   prepareFixtureLibrary,
   readCssFiles,
-  viteBuild,
   viteDefaultCssTarget,
   type BuildKind,
   type Minifier,
 } from "./builds";
 import {
-  copyInto,
   nextBuild,
   nextDefaultBrowserslist,
   prepareNextApp,
@@ -113,16 +113,15 @@ async function prepareNextExample(
 ): Promise<void> {
   const example = join(checkoutRoot, "examples", "next");
   await prepareNextApp(dir, options);
-  await copyInto(join(example, "app"), join(dir, "app"));
-  await copyInto(
+  await cp(join(example, "app"), join(dir, "app"), { recursive: true });
+  await cp(
     join(example, "wyw-in-js.config.js"),
     join(dir, "wyw-in-js.config.js"),
   );
-  await copyInto(join(example, "tsconfig.json"), join(dir, "tsconfig.json"));
-  await copyInto(
-    join(fixturesRoot, "next-example-route"),
-    join(dir, "app", "acme"),
-  );
+  await cp(join(example, "tsconfig.json"), join(dir, "tsconfig.json"));
+  await cp(join(fixturesRoot, "next-example-route"), join(dir, "app", "acme"), {
+    recursive: true,
+  });
   await writeFile(join(dir, "app", "acme", "kit.css"), kitCss);
 }
 
@@ -147,7 +146,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
         "builds",
         `${kind}--unminified--${targetName}`,
       );
-      await viteBuild(
+      await build(
         buildConfig(library, kind, unminified, {
           build: { cssMinify: false, cssTarget: [...target] },
         }),
@@ -157,7 +156,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
         const dir = caseDir(name);
         if (minifier === "lightningcss-vite" || minifier === "esbuild") {
           const cssMinify = minifier === "esbuild" ? "esbuild" : "lightningcss";
-          await viteBuild(
+          await build(
             buildConfig(library, kind, dir, {
               build: { cssMinify, cssTarget: [...target] },
             }),
@@ -172,11 +171,11 @@ export async function buildMatrix(): Promise<MatrixManifest> {
 
   // The library as the harness applications consume it: preserveModules, Vite's defaults.
   const libraryModules = join(library, "dist");
-  await viteBuild(buildConfig(library, "library-modules", libraryModules));
+  await build(buildConfig(library, "library-modules", libraryModules));
 
   // The kit's CSS for the Next.js example: one file, at a target that keeps `:dir()`.
   const kitDir = join(pipelineRoot, "builds", "kit-for-next");
-  await viteBuild(
+  await build(
     buildConfig(library, "library-one-file", kitDir, {
       build: { cssTarget: directionTarget },
     }),
