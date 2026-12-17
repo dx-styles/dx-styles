@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 
 // The application's own styles read the library's published values.
 export const panel = css({
-  borderColor: tokens.color.accent,
+  borderColor: tokens.color.brand,
   animationName: fadeIn,
 });
 
@@ -16,4 +16,4 @@ export const classNames: string = cx(
   field().root,
 );
 
-export const saveButton: ReactElement = Button({ label: "Save", tone: "accent" });
+export const saveButton: ReactElement = Button({ label: "Save", tone: "brand" });

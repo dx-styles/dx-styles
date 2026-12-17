@@ -42,9 +42,9 @@ const recipeStyles = {
   base: { display: "flex" },
   sizeSm: { padding: 1 },
   size2: { padding: 2 },
-  toneAccent: { color: "red" },
-  compoundSmAccent: { fontWeight: 600 },
-  compound2Accent: { fontWeight: 700 },
+  toneBrand: { color: "red" },
+  compoundSmBrand: { fontWeight: 600 },
+  compound2Brand: { fontWeight: 700 },
 } as const;
 
 type RecipeEntryName = keyof typeof recipeStyles;
@@ -57,20 +57,20 @@ const selectionCases: readonly {
   { entries: ["base", "sizeSm"], name: "no selection" },
   { entries: ["base", "sizeSm"], name: "an empty selection", selection: {} },
   {
-    entries: ["base", "sizeSm", "toneAccent", "compoundSmAccent"],
+    entries: ["base", "sizeSm", "toneBrand", "compoundSmBrand"],
     name: "an undefined value",
-    selection: { size: undefined, tone: "accent" },
+    selection: { size: undefined, tone: "brand" },
   },
   {
-    entries: ["base", "size2", "toneAccent", "compound2Accent"],
+    entries: ["base", "size2", "toneBrand", "compound2Brand"],
     name: "declared values",
-    selection: { size: "2", tone: "accent" },
+    selection: { size: "2", tone: "brand" },
   },
   { entries: ["base"], name: "an undeclared string", selection: { size: "xl" } },
   {
-    entries: ["base", "size2", "toneAccent"],
+    entries: ["base", "size2", "toneBrand"],
     name: "a finite number",
-    selection: { size: 2, tone: "accent" },
+    selection: { size: 2, tone: "brand" },
   },
   { entries: ["base"], name: "null", selection: { size: null } },
 ];
@@ -80,12 +80,12 @@ function createParityRecipe(entry: Entry) {
     base: recipeStyles.base,
     variants: {
       size: { sm: recipeStyles.sizeSm, "2": recipeStyles.size2 },
-      tone: { accent: recipeStyles.toneAccent },
+      tone: { brand: recipeStyles.toneBrand },
     },
     defaultVariants: { size: "sm" },
     compoundVariants: [
-      { size: "sm", tone: "accent", css: recipeStyles.compoundSmAccent },
-      { size: "2", tone: "accent", css: recipeStyles.compound2Accent },
+      { size: "sm", tone: "brand", css: recipeStyles.compoundSmBrand },
+      { size: "2", tone: "brand", css: recipeStyles.compound2Brand },
     ],
   });
 }
@@ -99,12 +99,12 @@ function createParitySlotRecipe(entry: Entry) {
         sm: { root: recipeStyles.sizeSm, label: {} },
         "2": { root: recipeStyles.size2, label: {} },
       },
-      tone: { accent: { root: recipeStyles.toneAccent, label: {} } },
+      tone: { brand: { root: recipeStyles.toneBrand, label: {} } },
     },
     defaultVariants: { size: "sm" },
     compoundVariants: [
-      { size: "sm", tone: "accent", css: { root: recipeStyles.compoundSmAccent } },
-      { size: "2", tone: "accent", css: { root: recipeStyles.compound2Accent } },
+      { size: "sm", tone: "brand", css: { root: recipeStyles.compoundSmBrand } },
+      { size: "2", tone: "brand", css: { root: recipeStyles.compound2Brand } },
     ],
   });
 }

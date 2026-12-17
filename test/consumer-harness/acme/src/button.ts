@@ -7,16 +7,16 @@ export const button = recipe({
   base: { display: "inline-flex", borderRadius: 4 },
   variants: {
     tone: {
-      accent: { color: "white", backgroundColor: tokens.color.accent },
+      brand: { color: "white", backgroundColor: tokens.color.brand },
       muted: { color: "gray" },
     },
   },
-  defaultVariants: { tone: "accent" },
+  defaultVariants: { tone: "brand" },
 });
 
 export interface ButtonProps {
   readonly label: string;
-  readonly tone?: "accent" | "muted";
+  readonly tone?: "brand" | "muted";
 }
 
 export function Button({ label, tone }: ButtonProps): ReactElement {

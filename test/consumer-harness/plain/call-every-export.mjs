@@ -5,7 +5,7 @@ import * as dxStyles from "dx-styles";
 const contract = dxStyles.createTokenContract({ color: { fg: null } }, { prefix: "plain" });
 const buttonRecipe = dxStyles.recipe({
   base: { display: "flex" },
-  variants: { tone: { accent: { color: "red" } } },
+  variants: { tone: { brand: { color: "red" } } },
 });
 const fieldRecipe = dxStyles.slotRecipe({
   slots: ["root", "label"],
@@ -24,10 +24,10 @@ const calls = {
   css: () => dxStyles.css({ color: "red" }),
   cx: () => dxStyles.cx("a", false, "b"),
   keyframes: () => dxStyles.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } }),
-  recipe: () => buttonRecipe({ tone: "accent" }),
+  recipe: () => buttonRecipe({ tone: "brand" }),
   setVar: () => dxStyles.setVar(dxStyles.createVar(), "1px"),
   slotRecipe: () => fieldRecipe({ size: "sm" }),
-  splitRecipeProps: () => dxStyles.splitRecipeProps(buttonRecipe, { tone: "accent", id: "x" }),
+  splitRecipeProps: () => dxStyles.splitRecipeProps(buttonRecipe, { tone: "brand", id: "x" }),
   splitSlotRecipeProps: () => dxStyles.splitSlotRecipeProps(fieldRecipe, { size: "sm", id: "x" }),
   varName: () => dxStyles.varName(dxStyles.createVar()),
 };

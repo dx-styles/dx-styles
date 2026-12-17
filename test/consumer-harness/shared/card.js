@@ -8,11 +8,11 @@ export const badge = recipe({
   base: { padding: 2 },
   variants: {
     tone: {
-      accent: { color: "red" },
+      brand: { color: "red" },
       muted: { color: "gray" },
     },
   },
-  defaultVariants: { tone: "accent" },
+  defaultVariants: { tone: "brand" },
 });
 
 export const field = slotRecipe({

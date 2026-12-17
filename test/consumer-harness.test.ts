@@ -149,10 +149,10 @@ describe("consumer harness", () => {
     // The library's CSS reaches the application's build...
     expect(appCss).toContain(`.${buttonBaseClassName}{`);
     expect(appCss).toContain(`@keyframes ${keyframesName}{`);
-    expect(appCss).toContain("--acme-color-accent:rebeccapurple");
+    expect(appCss).toContain("--acme-color-brand:rebeccapurple");
     // ...and the application's own rule reads the contract and the keyframes.
     const panelRule = /\.panel_[\w-]+\{([^}]*)\}/u.exec(appCss)?.[1];
-    expect(panelRule).toContain("border-color:var(--acme-color-accent)");
+    expect(panelRule).toContain("border-color:var(--acme-color-brand)");
     expect(panelRule).toContain(`animation-name:${keyframesName}`);
   }, 120_000);
 
