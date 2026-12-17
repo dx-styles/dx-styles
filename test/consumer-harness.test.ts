@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { installTarball, listPackedFiles, packPackage } from "./packed-package";
 
@@ -137,23 +137,33 @@ describe("consumer harness", () => {
     );
     run("node", [bin.tsc, "-p", join(appRoot, "tsconfig.json")], appRoot);
 
-    const libraryCss = readCss(join(acmeRoot, "dist"));
+    // The names come from the values the built application exports, as a caller reads them.
+    const entry = pathToFileURL(join(appRoot, "dist", "main.js")).href;
+    const values = JSON.parse(
+      run(
+        "node",
+        [
+          "--input-type=module",
+          "--eval",
+          `const m = await import(${JSON.stringify(entry)}); console.log(JSON.stringify({ button: m.mutedButtonClassName, keyframes: m.keyframesName, panel: m.panel }));`,
+        ],
+        appRoot,
+      ),
+    ) as { button: string; keyframes: string; panel: string };
     const appCss = readCss(join(appRoot, "dist"));
-    const keyframesName = /@keyframes ([\w-]+)\{/u.exec(libraryCss)?.[1];
-    const buttonBaseClassName = /"baseClassName": "([\w-]+)"/u.exec(
-      readFileSync(join(acmeRoot, "dist", "button.js"), "utf8"),
-    )?.[1];
+    const buttonClassNames = values.button.split(" ");
 
-    expect(keyframesName).toBeString();
-    expect(buttonBaseClassName).toBeString();
+    expect(buttonClassNames.length).toBeGreaterThan(0);
     // The library's CSS reaches the application's build...
-    expect(appCss).toContain(`.${buttonBaseClassName}{`);
-    expect(appCss).toContain(`@keyframes ${keyframesName}{`);
+    for (const className of buttonClassNames) {
+      expect(appCss).toContain(`.${className}{`);
+    }
+    expect(appCss).toContain(`@keyframes ${values.keyframes}{`);
     expect(appCss).toContain("--acme-color-brand:rebeccapurple");
     // ...and the application's own rule reads the contract and the keyframes.
-    const panelRule = /\.panel_[\w-]+\{([^}]*)\}/u.exec(appCss)?.[1];
+    const panelRule = appCss.split(`.${values.panel}{`)[1]?.split("}")[0];
     expect(panelRule).toContain("border-color:var(--acme-color-brand)");
-    expect(panelRule).toContain(`animation-name:${keyframesName}`);
+    expect(panelRule).toContain(`animation-name:${values.keyframes}`);
   }, 120_000);
 
   it("renders the packed library's component under Jest and replaces dx-styles with test-support", async () => {

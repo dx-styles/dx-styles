@@ -17,3 +17,8 @@ export const classNames: string = cx(
 );
 
 export const saveButton: ReactElement = Button({ label: "Save", tone: "brand" });
+
+// What the harness compares with the application's CSS, read through the
+// library's public values.
+export const mutedButtonClassName: string = button({ tone: "muted" });
+export const keyframesName: string = fadeIn;
