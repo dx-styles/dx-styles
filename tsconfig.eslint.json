@@ -25,6 +25,7 @@
     "apps/site/dist",
     "dist",
     "node_modules",
+    "test/consumer-harness/**",
     "test/fixtures/next-app",
     "test/fixtures/next-example-route",
     "test/fixtures/vite-ssr"

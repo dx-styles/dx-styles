@@ -23,5 +23,5 @@
     "test/**/*.ts",
     "tooling/**/*.ts"
   ],
-  "exclude": ["test/fixtures/next-app", "test/fixtures/vite-ssr"]
+  "exclude": ["test/consumer-harness/**", "test/fixtures/next-app", "test/fixtures/vite-ssr"]
 }

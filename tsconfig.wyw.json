@@ -15,6 +15,7 @@
   "include": [
     "processors/*.ts",
     "preeval-runtime.ts",
+    "src/contract-core.ts",
     "src/style-handle-contract.ts",
     "style-primitives.ts"
   ],

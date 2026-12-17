@@ -22,6 +22,8 @@ export default defineConfig([
     "preeval-runtime.js",
     "processors/*.d.ts",
     "processors/*.js",
+    "src/contract-core.d.ts",
+    "src/contract-core.js",
     "src/style-handle-contract.d.ts",
     "src/style-handle-contract.js",
     "style-primitives.d.ts",
@@ -30,6 +32,9 @@ export default defineConfig([
     "test/fixtures/next-app",
     "test/fixtures/next-example-route",
     "test/fixtures/vite-ssr",
+    // Fixtures of the consumer harness: the harness builds, type-checks and runs
+    // them with the tools of each consumer setup.
+    "test/consumer-harness/",
   ]),
   js.configs.recommended,
   ...typedTypeScriptConfigs,
