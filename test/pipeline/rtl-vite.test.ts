@@ -15,8 +15,8 @@ import {
 } from "./builds";
 import { directionForm, readRules, type CssRule } from "./css-rows";
 
-// Expected forms: Vite 8.1.6 builds of a `$rtl` style with each documented fix, kept with the 2.0
-// design. Lightning CSS lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120 and Safari 16.4.
+// Expected forms: Vite 8.1.6 builds of a `$rtl` style with each documented fix. Lightning CSS
+// lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120 and Safari 16.4.
 type Variant =
   | "default"
   | "raised-target"

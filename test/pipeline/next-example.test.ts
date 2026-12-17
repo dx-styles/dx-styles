@@ -8,7 +8,7 @@ import { readManifest, type NextExampleVariant } from "./matrix";
 
 // A copy of the Next.js example with a route that imports a kit's prebuilt CSS (built with `:dir()`
 // kept) and styles of the application's own, built by Next.js 16.5.1 with Turbopack. Expected forms:
-// the same builds, kept with the 2.0 design.
+// the same builds.
 const nextCss = async (variant: NextExampleVariant) =>
   readCssFiles(join(readManifest().nextExample[variant], ".next", "static"));
 

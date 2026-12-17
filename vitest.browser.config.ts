@@ -44,8 +44,8 @@ export default defineConfig({
   },
   test: {
     include: ["test/browser/**/*.test.ts"],
-    // Vitest caches transformed modules on disk by default; a warm rerun then fails to import the
-    // CSS module that the WyW plugin emits for a transformed module.
+    // Off as a precaution: with Vitest's on-disk module cache, warm reruns of WyW-transformed
+    // modules failed to import the plugin's CSS module in jsdom and happy-dom.
     fsModuleCache: false,
     browser: {
       enabled: true,

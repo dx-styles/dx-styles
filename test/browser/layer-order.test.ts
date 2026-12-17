@@ -10,7 +10,7 @@ import {
 } from "./cascade-sheets";
 import { boxOf } from "./render";
 
-// Expected values: the same cases in headless Chrome 158, kept with the 2.0 design.
+// Expected values: the same cases in headless Chrome 158.
 describe("layer order of library and application CSS", () => {
   test("application layers alone: utilities beat reset", () => {
     expect(boxOf([applicationWithReset])).toEqual({
