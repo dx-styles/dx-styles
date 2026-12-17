@@ -19,8 +19,7 @@
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import type * as baselineRuntime from "dx-styles-1x/runtime";
 
@@ -35,12 +34,10 @@ export const CASE_NAMES = ["recipe", "slotRecipe"] as const;
 
 export type CaseName = (typeof CASE_NAMES)[number];
 
+/** Batch length, measured rounds and dropped warm-up rounds. */
 export interface MeasureOptions {
-  /** How long one batch of calls of one side takes, found while warming up. */
   readonly batchMilliseconds: number;
-  /** The measured rounds; each runs one batch of each side. */
   readonly rounds: number;
-  /** The rounds run before the measured ones, whose timings are dropped. */
   readonly warmupRounds: number;
 }
 
@@ -52,57 +49,34 @@ export interface CaseResult {
   readonly name: CaseName;
   /** The median of the per-round ratios of head to 1.7.1 calls per second. */
   readonly ratio: number;
-  readonly rounds: number;
 }
 
-export type Verdict = "below" | "pass";
+type Sides = { readonly baseline: RuntimeModule; readonly head: RuntimeModule };
 
 type Selection = Record<string, boolean | string | undefined> | undefined;
 
-type RecipeDefinition = Parameters<typeof headRuntime.createRuntimeRecipe>[0] &
-  Parameters<typeof baselineRuntime.createRuntimeRecipe>[0];
+type Select = (selection: Selection) => unknown;
 
-type SlotRecipeDefinition = Parameters<
-  typeof headRuntime.createRuntimeSlotRecipe
->[0] &
-  Parameters<typeof baselineRuntime.createRuntimeSlotRecipe>[0];
-
-const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const thresholdFile = join(
-  projectRoot,
-  "tooling",
-  "bench-compose.threshold.json",
-);
-
-const MEASURED: MeasureOptions = {
-  batchMilliseconds: 50,
-  rounds: 30,
-  warmupRounds: 5,
-};
-const QUICK: MeasureOptions = {
-  batchMilliseconds: 5,
-  rounds: 3,
-  warmupRounds: 1,
-};
+const MEASURED = { batchMilliseconds: 50, rounds: 30, warmupRounds: 5 };
+const QUICK = { batchMilliseconds: 5, rounds: 3, warmupRounds: 1 };
 
 // Definitions in the shape that the recipe and slotRecipe processors emit:
-// atom classes (`dx-<key>_<8 chars>`) mixed with readable ones.
-const buttonDefinition: RecipeDefinition = {
+// atom classes (`dx-<key>_<8 chars>`) mixed with readable ones. Both runtimes
+// must accept them, so they are typed against both.
+const button: Parameters<typeof headRuntime.createRuntimeRecipe>[0] &
+  Parameters<typeof baselineRuntime.createRuntimeRecipe>[0] = {
   baseClassName: "dx-0a_aaaaaaaa dx-0b_bbbbbbbb dx-1c_cccccccc button",
   compoundVariants: [
     {
-      className: "dx-0b_dddddddd button-loud",
+      className: "dx-0b_dddddddd loud",
       matches: { size: "lg", tone: "brand" },
     },
-    {
-      className: "dx-2a_eeeeeeee",
-      matches: { disabled: "true", tone: "danger" },
-    },
+    { className: "dx-2a_eeeeeeee", matches: { off: "true", tone: "danger" } },
   ],
   defaultVariants: { size: "md", tone: "neutral" },
-  variantOrder: ["size", "tone", "disabled"],
+  variantOrder: ["size", "tone", "off"],
   variants: {
-    disabled: { false: "", true: "dx-3a_ffffffff button-disabled" },
+    off: { false: "", true: "dx-3a_ffffffff button-off" },
     size: {
       lg: "dx-0a_gggggggg dx-4b_hhhhhhhh button-lg",
       md: "dx-0a_iiiiiiii dx-4b_jjjjjjjj",
@@ -116,71 +90,43 @@ const buttonDefinition: RecipeDefinition = {
   },
 };
 
-const buttonSelections: readonly Selection[] = [
-  undefined,
-  { size: "lg" },
-  { size: "lg", tone: "brand" },
-  { disabled: true, tone: "danger" },
-  { disabled: false, size: "sm", tone: "brand" },
-  { size: undefined, tone: "neutral" },
-];
-
-const cardDefinition: SlotRecipeDefinition = {
+const card: Parameters<typeof headRuntime.createRuntimeSlotRecipe>[0] &
+  Parameters<typeof baselineRuntime.createRuntimeSlotRecipe>[0] = {
   baseClassNames: {
     body: "dx-0a_aaaaaaaa card-body",
-    header: "dx-0b_bbbbbbbb dx-1c_cccccccc",
+    head: "dx-0b_bbbbbbbb dx-1c_cccccccc",
     root: "dx-0a_dddddddd dx-2d_eeeeeeee card",
   },
   compoundVariants: [
     {
-      classNames: {
-        body: "dx-0a_ffffffff",
-        header: "card-header-dense",
-        root: "card-loud",
-      },
+      classNames: { body: "dx-0a_ffffffff", head: "dense", root: "loud" },
       matches: { density: "compact", tone: "brand" },
     },
   ],
   defaultVariants: { density: "comfortable" },
-  slots: ["root", "header", "body"],
+  slots: ["root", "head", "body"],
   variantOrder: ["tone", "density"],
   variants: {
     density: {
-      comfortable: {
-        body: "dx-0a_gggggggg",
-        header: "dx-1c_hhhhhhhh",
-        root: "",
-      },
+      comfortable: { body: "dx-0a_gggggggg", head: "dx-1c_hhhhhhhh", root: "" },
       compact: {
         body: "dx-0a_iiiiiiii",
-        header: "dx-1c_jjjjjjjj",
-        root: "card-compact",
+        head: "dx-1c_jjjjjjjj",
+        root: "tight",
       },
     },
     tone: {
-      brand: {
-        body: "",
-        header: "dx-0b_kkkkkkkk card-brand",
-        root: "dx-2d_llllllll",
-      },
-      neutral: { body: "card-neutral", header: "", root: "dx-2d_mmmmmmmm" },
+      brand: { body: "", head: "dx-0b_kkkkkkkk brand", root: "dx-2d_llllllll" },
+      neutral: { body: "muted", head: "", root: "dx-2d_mmmmmmmm" },
     },
   },
 };
 
-const cardSelections: readonly Selection[] = [
-  undefined,
-  { tone: "brand" },
-  { density: "compact", tone: "brand" },
-  { density: "compact", tone: "neutral" },
-  { density: undefined, tone: "neutral" },
-];
-
 interface BenchCase {
   readonly name: CaseName;
   readonly selections: readonly Selection[];
-  /** Returns the selector of one side, made once per run. */
-  readonly select: (side: RuntimeModule) => (selection: Selection) => unknown;
+  /** Makes the selector of one side once; its calls are what is timed. */
+  readonly select: (side: RuntimeModule) => Select;
   /** Turns a result into a number, so that no call is dropped as dead code. */
   readonly weigh: (result: unknown) => number;
 }
@@ -188,14 +134,27 @@ interface BenchCase {
 const CASES: readonly BenchCase[] = [
   {
     name: "recipe",
-    select: (side) => side.createRuntimeRecipe(buttonDefinition),
-    selections: buttonSelections,
+    select: (side) => side.createRuntimeRecipe(button),
+    selections: [
+      undefined,
+      { size: "lg" },
+      { size: "lg", tone: "brand" },
+      { off: true, tone: "danger" },
+      { off: false, size: "sm", tone: "brand" },
+      { size: undefined, tone: "neutral" },
+    ],
     weigh: (result) => (result as string).length,
   },
   {
     name: "slotRecipe",
-    select: (side) => side.createRuntimeSlotRecipe(cardDefinition),
-    selections: cardSelections,
+    select: (side) => side.createRuntimeSlotRecipe(card),
+    selections: [
+      undefined,
+      { tone: "brand" },
+      { density: "compact", tone: "brand" },
+      { density: "compact", tone: "neutral" },
+      { density: undefined, tone: "neutral" },
+    ],
     weigh: (result) => (result as Record<string, string>).root.length,
   },
 ];
@@ -208,11 +167,27 @@ function median(values: readonly number[]): number {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function assertSameResults(
+/** Runs `calls` calls and returns how long they took, in seconds. */
+function timeBatch(benchCase: BenchCase, select: Select, calls: number) {
+  const { selections, weigh } = benchCase;
+  let sink = 0;
+
+  Bun.gc(true);
+  const start = Bun.nanoseconds();
+  for (let index = 0; index < calls; index += 1) {
+    sink += weigh(select(selections[index % selections.length]));
+  }
+  return { seconds: (Bun.nanoseconds() - start) / 1e9, sink };
+}
+
+function measureCase(
   benchCase: BenchCase,
-  baseline: (selection: Selection) => unknown,
-  head: (selection: Selection) => unknown,
-): void {
+  sides: Sides,
+  options: MeasureOptions,
+): CaseResult {
+  const baseline = benchCase.select(sides.baseline);
+  const head = benchCase.select(sides.head);
+
   for (const selection of benchCase.selections) {
     const expected = baseline(selection);
     const actual = head(selection);
@@ -226,36 +201,6 @@ function assertSameResults(
       );
     }
   }
-}
-
-/** Runs `calls` calls and returns how long they took, in seconds. */
-function timeBatch(
-  benchCase: BenchCase,
-  select: (selection: Selection) => unknown,
-  calls: number,
-): { readonly seconds: number; readonly sink: number } {
-  const { selections, weigh } = benchCase;
-  let sink = 0;
-
-  Bun.gc(true);
-  const start = Bun.nanoseconds();
-  for (let index = 0; index < calls; index += 1) {
-    sink += weigh(select(selections[index % selections.length]));
-  }
-  const seconds = (Bun.nanoseconds() - start) / 1e9;
-
-  return { seconds, sink };
-}
-
-function measureCase(
-  benchCase: BenchCase,
-  sides: { readonly baseline: RuntimeModule; readonly head: RuntimeModule },
-  options: MeasureOptions,
-): CaseResult {
-  const baseline = benchCase.select(sides.baseline);
-  const head = benchCase.select(sides.head);
-
-  assertSameResults(benchCase, baseline, head);
 
   let sink = 0;
   let calls = benchCase.selections.length;
@@ -280,15 +225,13 @@ function measureCase(
     const second = timeBatch(benchCase, headFirst ? baseline : head, calls);
     sink += first.sink + second.sink;
 
-    if (round < options.warmupRounds) {
-      continue;
+    if (round >= options.warmupRounds) {
+      const baselineRate = calls / (headFirst ? second : first).seconds;
+      const headRate = calls / (headFirst ? first : second).seconds;
+      baselineRates.push(baselineRate);
+      headRates.push(headRate);
+      ratios.push(headRate / baselineRate);
     }
-
-    const baselineRate = calls / (headFirst ? second : first).seconds;
-    const headRate = calls / (headFirst ? first : second).seconds;
-    baselineRates.push(baselineRate);
-    headRates.push(headRate);
-    ratios.push(headRate / baselineRate);
   }
 
   if (sink < 0) {
@@ -302,7 +245,6 @@ function measureCase(
     minRatio: Math.min(...ratios),
     name: benchCase.name,
     ratio: median(ratios),
-    rounds: ratios.length,
   };
 }
 
@@ -311,7 +253,7 @@ function measureCase(
  * sides compose the same classes for every selection, and throws if not.
  */
 export function measureComposition(
-  sides: { readonly baseline: RuntimeModule; readonly head: RuntimeModule },
+  sides: Sides,
   options: MeasureOptions,
 ): CaseResult[] {
   return CASES.map((benchCase) => measureCase(benchCase, sides, options));
@@ -321,58 +263,44 @@ export function measureComposition(
 export function judgeRatios(
   ratios: Readonly<Record<CaseName, number>>,
   minRatio: Readonly<Record<CaseName, number>>,
-): Record<CaseName, Verdict> {
+): Record<CaseName, "below" | "pass"> {
   return {
     recipe: ratios.recipe >= minRatio.recipe ? "pass" : "below",
     slotRecipe: ratios.slotRecipe >= minRatio.slotRecipe ? "pass" : "below",
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+async function readJson(relativePath: string): Promise<unknown> {
+  const url = new URL(relativePath, import.meta.url);
+  return JSON.parse(await readFile(url, "utf8")) as unknown;
 }
 
 async function readThreshold(): Promise<Record<CaseName, number>> {
-  const data: unknown = JSON.parse(await readFile(thresholdFile, "utf8"));
-  const minRatio = isRecord(data) ? data.minRatio : undefined;
+  const file = "tooling/bench-compose.threshold.json";
+  const data = await readJson("./bench-compose.threshold.json");
+  const minRatio = (data as { minRatio?: Record<string, unknown> }).minRatio;
+  const names = new Set([...CASE_NAMES, ...Object.keys(minRatio ?? {})]);
 
-  if (!isRecord(minRatio)) {
-    throw new Error(`${thresholdFile} has no "minRatio" object.`);
-  }
-
-  for (const name of Object.keys(minRatio)) {
+  for (const name of names) {
     if (!(CASE_NAMES as readonly string[]).includes(name)) {
-      throw new Error(
-        `${thresholdFile} has a threshold for an unknown case: ${name}.`,
-      );
+      throw new Error(`${file} has a threshold for an unknown case: ${name}.`);
     }
-  }
-
-  const read = (name: CaseName): number => {
-    const value = minRatio[name];
-
+    const value = minRatio?.[name];
     if (typeof value !== "number" || !(value > 0)) {
       throw new Error(
-        `${thresholdFile} has no positive threshold for the case ${name}.`,
+        `${file} has no positive threshold for the case ${name}.`,
       );
     }
+  }
 
-    return value;
-  };
-
-  return { recipe: read("recipe"), slotRecipe: read("slotRecipe") };
+  return minRatio as Record<CaseName, number>;
 }
 
 async function loadHead(): Promise<RuntimeModule> {
-  const packageJson = JSON.parse(
-    await readFile(join(projectRoot, "package.json"), "utf8"),
-  ) as {
-    readonly exports?: Readonly<
-      Record<string, Readonly<Record<string, string>>>
-    >;
+  const { exports } = (await readJson("../package.json")) as {
+    exports?: Record<string, Record<string, string> | undefined>;
   };
-  const entry = packageJson.exports?.["./runtime"];
-  const target = entry?.bun ?? entry?.import;
+  const target = exports?.["./runtime"]?.bun ?? exports?.["./runtime"]?.import;
 
   if (target === undefined) {
     throw new Error(
@@ -380,28 +308,14 @@ async function loadHead(): Promise<RuntimeModule> {
     );
   }
 
-  const file = join(projectRoot, target);
-  if (!existsSync(file)) {
+  const url = new URL(`../${target}`, import.meta.url);
+  if (!existsSync(url)) {
     throw new Error(
-      `The head build is missing: ${file}. Run \`bun run build:js\` first.`,
+      `The head build is missing: ${fileURLToPath(url)}. Run \`bun run build:js\` first.`,
     );
   }
 
-  return (await import(pathToFileURL(file).href)) as RuntimeModule;
-}
-
-function parseArgs(args: readonly string[]): { readonly quick: boolean } {
-  let quick = false;
-
-  for (const arg of args) {
-    if (arg === "--quick") {
-      quick = true;
-    } else {
-      throw new Error(`Unknown argument: ${arg}. Known flags: --quick`);
-    }
-  }
-
-  return { quick };
+  return (await import(url.href)) as RuntimeModule;
 }
 
 function formatRate(callsPerSecond: number): string {
@@ -409,13 +323,12 @@ function formatRate(callsPerSecond: number): string {
 }
 
 async function main(args: readonly string[]): Promise<number> {
-  let quick: boolean;
-  try {
-    ({ quick } = parseArgs(args));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+  const unknown = args.find((arg) => arg !== "--quick");
+  if (unknown !== undefined) {
+    console.error(`Unknown argument: ${unknown}. Known flags: --quick`);
     return 2;
   }
+  const quick = args.includes("--quick");
 
   const threshold = await readThreshold();
   const baseline: RuntimeModule = await import("dx-styles-1x/runtime");
@@ -434,15 +347,13 @@ async function main(args: readonly string[]): Promise<number> {
     );
   }
 
-  const results = measureComposition(
-    { baseline, head },
-    quick ? QUICK : MEASURED,
-  );
+  const options = quick ? QUICK : MEASURED;
+  const results = measureComposition({ baseline, head }, options);
 
   for (const result of results) {
     console.log(
       `${result.name.padEnd(11)} ratio ${result.ratio.toFixed(3)} ` +
-        `(min ${result.minRatio.toFixed(3)}, max ${result.maxRatio.toFixed(3)} over ${result.rounds} rounds), ` +
+        `(min ${result.minRatio.toFixed(3)}, max ${result.maxRatio.toFixed(3)} over ${options.rounds} rounds), ` +
         `1.7.1 ${formatRate(result.baselineCallsPerSecond)}, head ${formatRate(result.headCallsPerSecond)}`,
     );
   }
