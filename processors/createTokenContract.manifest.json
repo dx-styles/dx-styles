@@ -4,7 +4,8 @@
   "implementation": "./createTokenContract.js",
   "tags": ["createTokenContract"],
   "semantics": {
-    "kind": "token-contract-call",
-    "prefixOption": "prefix"
+    "kind": "preeval-call",
+    "module": "../preeval-runtime.js",
+    "export": "preevalCreateTokenContract"
   }
 }

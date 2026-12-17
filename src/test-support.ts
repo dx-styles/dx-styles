@@ -84,6 +84,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 export { cx };
 export const cxTest = cx;
+export type { CssVar } from "./internal.js";
+export { createVar, setVar, varName } from "./internal.js";
 
 export function recipe<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,

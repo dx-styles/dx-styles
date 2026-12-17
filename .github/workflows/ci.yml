@@ -18,8 +18,35 @@ jobs:
         with:
           bun-version: 1.4.3
 
+      # Jest, Vitest and the plain Node script of the consumer harness run on Node.
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.0
+
       - name: Install
         run: bun install --frozen-lockfile
 
       - name: Check
         run: bun run ci
+
+  # The minimum Bun that dx-styles states for `test-support` under `mock.module`.
+  mixed-mock-minimum-bun:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build:wyw && bun run build:js
+
+      - name: Mixed mock
+        run: bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts

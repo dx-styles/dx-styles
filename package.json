@@ -25,6 +25,8 @@
     "processors/*.d.ts",
     "processors/*.manifest.json",
     "preeval-runtime.js",
+    "src/contract-core.js",
+    "src/contract-core.d.ts",
     "src/style-handle-contract.js",
     "src/style-handle-contract.d.ts",
     "style-primitives.js",
@@ -43,7 +45,8 @@
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "bun": "./dist/runtime/index.js",
-      "import": "./dist/runtime/index.js"
+      "import": "./dist/runtime/index.js",
+      "default": "./dist/runtime/index.js"
     },
     "./preeval-runtime": {
       "types": "./preeval-runtime.d.ts",
@@ -65,6 +68,8 @@
     "stylis": "^4.3.0"
   },
   "devDependencies": {
+    "@babel/core": "7.29.20",
+    "@babel/preset-env": "7.29.20",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.31.0",
     "@eslint/js": "10.0.1",
@@ -78,12 +83,16 @@
     "@vitejs/plugin-react": "6.0.2",
     "@wyw-in-js/transform": "^2.7.2",
     "@wyw-in-js/vite": "^2.7.2",
+    "babel-jest": "30.5.2",
     "browserslist": "4.29.3",
     "bun-types": "1.3.14",
     "dx-styles-1x": "npm:dx-styles@1.7.1",
     "esbuild": "^0.28.1",
     "eslint": "9.39.1",
     "globals": "17.6.0",
+    "jest": "30.5.2",
+    "jest-environment-jsdom": "30.5.2",
+    "jsdom": "26.1.0",
     "lightningcss": "1.32.0",
     "marked": "^18.0.6",
     "prettier": "3.8.3",
@@ -92,7 +101,8 @@
     "shiki": "^4.3.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.57.2",
-    "vite": "8.1.6"
+    "vite": "8.1.6",
+    "vitest": "5.1.2"
   },
   "scripts": {
     "bench:compose": "bun run build:wyw && bun run build:js && bun tooling/bench-compose.ts",
@@ -109,7 +119,7 @@
     "site:build:app": "bun run --cwd apps/site build",
     "site:dev": "bun run --cwd apps/site dev",
     "site:test": "bun run --cwd apps/site test",
-    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts",
+    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts test/naming-vectors.test.ts test/published-package.test.ts test/test-support-parity.test.ts test/consumer-harness.test.ts && bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts",
     "typecheck": "bunx tsc -b tsconfig.json",
     "version": "bunx changeset version && bun install --lockfile-only --no-frozen-lockfile"
   },
@@ -130,10 +140,13 @@
   },
   "sharedLibBuild": {
     "ignoredSourceFiles": [
+      "src/contract-core.ts",
+      "src/contract-core.js",
       "src/style-handle-contract.ts",
       "src/style-handle-contract.js"
     ],
     "ignoredWatchFiles": [
+      "src/contract-core.js",
       "src/style-handle-contract.js"
     ],
     "obsoleteArtifactSuffixes": [

@@ -104,6 +104,8 @@ The public entrypoints are:
 - `dx-styles`
 - `dx-styles/runtime`
 - `dx-styles/preeval-runtime`
+- `dx-styles/test-support`, a replacement of the whole root entry for tests (see
+  [Testing without the plugin](#testing-without-the-plugin))
 
 Extracted class names come from WyW's slug generation: with `displayName: true` they read as
 `{displayName}_{slug}` (for example `button_bhhycyd`), and recipe/slot recipe entries append
@@ -114,3 +116,25 @@ rebuilds and machines.
 The `dxs_` prefix never appears in extracted CSS. It marks class names composed outside
 extraction: build-internal preeval references (visible in explain manifests) and the
 `dx-styles/test-support` runtime mocks.
+
+## Testing without the plugin
+
+Tests often run without WyW. `dx-styles/test-support` replaces the whole `dx-styles` module there:
+it exports every value of the root entry under the same name, and adds `cxTest` and
+`resolveStyle(classNames)`, which returns the style object behind the class names its functions
+gave. Replace the whole module rather than some of its exports:
+
+- Bun 1.4 or later: `mock.module("dx-styles", () => testSupport)` before any module imports
+  `dx-styles` (in a test preload, for example), with
+  `import * as testSupport from "dx-styles/test-support"`.
+- Vitest: `vi.mock("dx-styles", () => import("dx-styles/test-support"))`.
+- Jest: `moduleNameMapper: { "^dx-styles$": "dx-styles/test-support" }`. dx-styles ships ES modules
+  only, so let Babel transform it: `transformIgnorePatterns: ["/node_modules/(?!dx-styles/)"]`.
+- Angular: a `paths` alias in `tsconfig.spec.json` that points `dx-styles` to the package's
+  `dist/test-support` module.
+
+Components of a kit built with dx-styles import `dx-styles/runtime` from their published modules.
+Every subpath of the package has a `default` condition, so Jest in CommonJS mode resolves it
+without a mapper. Such a kit ships ES modules that import their CSS files: under Jest, add the kit
+to the `transformIgnorePatterns` exception and map `\.css$` to a stub module; under Vitest, list the
+kit in `test.server.deps.inline`.

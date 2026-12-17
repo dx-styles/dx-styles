@@ -21,5 +21,5 @@
     "test/**/*.ts",
     "tooling/**/*.ts"
   ],
-  "exclude": ["apps/site/dist", "dist", "node_modules"]
+  "exclude": ["apps/site/dist", "dist", "node_modules", "test/consumer-harness/**"]
 }
