@@ -348,22 +348,22 @@
       "prefix": "runtime-contract",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         },
         "size": {
           "rowHeight": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--runtime-contract-color-accent"
+      "path": ["color", "link"],
+      "name": "--runtime-contract-color-link"
     },
     {
       "line": "1.x",
       "prefix": "runtime-contract",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         },
         "size": {
@@ -378,7 +378,7 @@
       "prefix": "runtime-contract",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         },
         "size": {
@@ -413,19 +413,19 @@
       "prefix": "runtime-theme",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--runtime-theme-color-accent"
+      "path": ["color", "link"],
+      "name": "--runtime-theme-color-link"
     },
     {
       "line": "1.x",
       "prefix": "runtime-theme",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         }
       },
@@ -437,22 +437,22 @@
       "prefix": "layer-fixture",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--layer-fixture-color-accent"
+      "path": ["color", "link"],
+      "name": "--layer-fixture-color-link"
     },
     {
       "line": "1.x",
       "prefix": "layer-check",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--layer-check-color-accent"
+      "path": ["color", "link"],
+      "name": "--layer-check-color-link"
     },
     {
       "line": "1.x",
@@ -470,30 +470,30 @@
       "prefix": "tc-transform",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--tc-transform-color-accent"
+      "path": ["color", "link"],
+      "name": "--tc-transform-color-link"
     },
     {
       "line": "1.x",
       "prefix": "tc-static",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         },
         "spacing": "gap"
       },
-      "path": ["color", "accent"],
-      "name": "--tc-static-color-accent"
+      "path": ["color", "link"],
+      "name": "--tc-static-color-link"
     },
     {
       "line": "1.x",
       "prefix": "tc-static",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         },
         "spacing": "gap"
       },
@@ -505,30 +505,30 @@
       "prefix": "theme-transform",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--theme-transform-color-accent"
+      "path": ["color", "link"],
+      "name": "--theme-transform-color-link"
     },
     {
       "line": "1.x",
       "prefix": "theme-invalid",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--theme-invalid-color-accent"
+      "path": ["color", "link"],
+      "name": "--theme-invalid-color-link"
     },
     {
       "line": "1.x",
       "prefix": "theme-invalid",
       "shape": {
         "color": {
-          "accent": null,
+          "link": null,
           "muted": null
         }
       },
@@ -540,22 +540,22 @@
       "prefix": "theme-invalid-root",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--theme-invalid-root-color-accent"
+      "path": ["color", "link"],
+      "name": "--theme-invalid-root-color-link"
     },
     {
       "line": "1.x",
       "prefix": "explain-metadata",
       "shape": {
         "color": {
-          "accent": null
+          "link": null
         }
       },
-      "path": ["color", "accent"],
-      "name": "--explain-metadata-color-accent"
+      "path": ["color", "link"],
+      "name": "--explain-metadata-color-link"
     },
     {
       "line": "1.x",
