@@ -9,7 +9,10 @@ import {
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./src/style-handle-contract.js";
 
-export { isPlainObject, type TokenContractObject } from "./src/contract-core.js";
+export {
+  isPlainObject,
+  type TokenContractObject,
+} from "./src/contract-core.js";
 
 export {
   DX_STYLES_DESCRIPTOR_KEY,
