@@ -1,5 +1,15 @@
 # dx-styles
 
+## 2.0.0-next.0
+
+### Major Changes
+
+- [#67](https://github.com/dx-styles/dx-styles/pull/67) [`b9c504d`](https://github.com/dx-styles/dx-styles/commit/b9c504d0a515a5f5a27326c33b577edab55ddbbe) Thanks [@Anber](https://github.com/Anber)! - Start the 2.0 prerelease line. Versions `2.0.0-next.N` publish under the `next` dist-tag; `latest` stays on 1.x, which gets patches from the `release/1.x` branch.
+
+### Minor Changes
+
+- [#71](https://github.com/dx-styles/dx-styles/pull/71) [`1df5640`](https://github.com/dx-styles/dx-styles/commit/1df56403dd496f8ed8cfc2514ee3791739db2e8f) Thanks [@Anber](https://github.com/Anber)! - `dx-styles/test-support` now exports `createVar`, `setVar` and `varName`, so it replaces every value export of the root entry in tests. `dx-styles/runtime` gains a `default` condition next to `import`, so Node's `require` and Jest in CommonJS mode resolve it from the published modules of a kit built with recipes. The docs describe how to replace `dx-styles` with `dx-styles/test-support` under Bun, Vitest, Jest and Angular.
+
 ## 1.7.1
 
 ### Patch Changes

@@ -4,5 +4,8 @@
   "initialVersions": {
     "dx-styles": "1.7.1"
   },
-  "changesets": []
+  "changesets": [
+    "open-the-2-0-line",
+    "test-support-parity-and-runtime-default"
+  ]
 }
