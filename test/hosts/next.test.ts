@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { slugify } from "@wyw-in-js/shared";
 import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
@@ -18,13 +22,24 @@ import {
 const engines = { chromium, firefox, webkit } as const;
 const quiet = { NEXT_TELEMETRY_DISABLED: "1" };
 
+/** The name the default salt gives a call of the app's style module: `<name>:<path in the package>:<call index>`. */
+const salted = (title: string, index: number) =>
+  `${title}_${title.charAt(0).toLowerCase()}${slugify(`host-next:app/styles.ts:${index}`)}`;
+
+function filesUnder(dir: string, extension: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
+}
+
 for (const bundler of ["turbopack", "webpack"] as const) {
   describe(`Next.js App Router with ${bundler}, next build and next start`, () => {
     let browser: Browser;
     let server: RunningServer;
+    let dir: string;
 
     beforeAll(async () => {
-      const { dir } = await prepareHost(`next-${bundler}`, { "app/styles.ts": appStylesModule() }, hostKits, "next");
+      ({ dir } = await prepareHost(`next-${bundler}`, { "app/styles.ts": appStylesModule() }, hostKits, "next"));
       runIn(dir, "next", ["build", `--${bundler}`], quiet);
       const port = await freePort();
       server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
@@ -34,6 +49,20 @@ for (const bundler of ["turbopack", "webpack"] as const) {
     afterAll(async () => {
       await browser?.close();
       await server?.stop();
+    });
+
+    test("the app module without classNameSlug gets the default salt's names in the server's HTML, the server bundle, the client JS and the CSS", async () => {
+      const names = [salted("appTheme", 1), salted("appBox", 2)];
+      const html = await (await fetch(new URL("server-only", server.url))).text();
+      const sources = {
+        css: filesUnder(join(dir, ".next/static"), ".css").join("\n"),
+        "client JS": filesUnder(join(dir, ".next/static"), ".js").join("\n"),
+        html,
+        "server bundle": filesUnder(join(dir, ".next/server"), ".js").join("\n"),
+      };
+      for (const [where, text] of Object.entries(sources)) {
+        for (const name of names) expect(text.includes(name), `${name} in the ${where}`).toBe(true);
+      }
     });
 
     for (const route of ["server-only", "client-only"]) {
