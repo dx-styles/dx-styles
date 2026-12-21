@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
+
+import { listPackedFiles } from "./packed-package.ts";
 
 /**
  * Regression tests for https://github.com/dx-styles/dx-styles/issues/49.
@@ -132,5 +134,24 @@ describe("published declarations", () => {
         skipLibCheck: true,
       }),
     ).toBe("");
+  });
+
+  it("ship no module or global augmentation in any packed declaration file", async () => {
+    const declarations = listPackedFiles(projectRoot).filter(
+      (file) =>
+        file.endsWith(".d.ts") && (file.startsWith("dist/") || file.startsWith("processors/")),
+    );
+    expect(declarations.some((file) => file.startsWith("dist/"))).toBe(true);
+    expect(declarations.some((file) => file.startsWith("processors/"))).toBe(true);
+
+    const augmenting: string[] = [];
+    for (const file of declarations) {
+      const text = await readFile(join(projectRoot, file), "utf8");
+      if (/^\s*(?:export\s+)?declare\s+(?:module|global)\b/mu.test(text)) {
+        augmenting.push(file);
+      }
+    }
+
+    expect(augmenting).toEqual([]);
   });
 });
