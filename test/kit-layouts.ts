@@ -100,14 +100,20 @@ export async function serveKits(
   tarballs: string,
   sets: Readonly<Record<string, (name: string, version: string) => boolean>>,
 ): Promise<{ readonly close: () => Promise<void>; readonly url: (set: string) => string }> {
-  const packages = new Map<string, Map<string, { file: string; integrity: string; manifest: Record<string, unknown>; shasum: string }>>();
+  interface PackedVersion {
+    readonly file: string;
+    readonly integrity: string;
+    readonly manifest: Record<string, unknown>;
+    readonly shasum: string;
+  }
+  const packages = new Map<string, Map<string, PackedVersion>>();
 
   for (const file of readdirSync(tarballs).filter((entry) => entry.endsWith(".tgz") && entry.startsWith("kits-"))) {
     const bytes = readFileSync(join(tarballs, file));
     const manifest = JSON.parse(
       run("tar", ["-xzOf", join(tarballs, file), "package/package.json"], tarballs),
     ) as Record<string, unknown> & { name: string; version: string };
-    const versions = packages.get(manifest.name) ?? new Map();
+    const versions = packages.get(manifest.name) ?? new Map<string, PackedVersion>();
     versions.set(manifest.version, {
       file,
       integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,

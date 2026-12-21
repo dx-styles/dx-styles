@@ -633,7 +633,7 @@ export const other = css({ animation: "acme-pulse 2s" });
     for (const style of styles) {
       for (const dxStyles of [{}, { layer: "dx" }]) {
         for (const preprocessor of ["stylis", "none"] as const) {
-          await expect(build(probe(style), "rows-1x", dxStyles, preprocessor)).resolves.toBeDefined();
+          expect(typeof (await build(probe(style), "rows-1x", dxStyles, preprocessor)).cssText).toBe("string");
         }
       }
     }
@@ -689,23 +689,22 @@ describe(":global() keys under cascade with stylis", () => {
 
   for (const [name, style] of Object.entries(allowed)) {
     it(`allows ${name}`, async () => {
-      await expect(buildCascade(probe(style), "global-allowed")).resolves.toBeDefined();
+      expect(typeof (await buildCascade(probe(style), "global-allowed")).cssText).toBe("string");
     });
   }
 
   it("keeps the failing forms building, with no error, under the 1.x layer option and without cascade", async () => {
     for (const [style] of Object.values(failing)) {
       for (const dxStyles of [{}, { layer: "dx" }]) {
-        await expect(build(probe(style), "global-1x", dxStyles)).resolves.toBeDefined();
+        expect(typeof (await build(probe(style), "global-1x", dxStyles)).cssText).toBe("string");
       }
     }
   });
 
   it("does not check :global() keys under none", async () => {
     for (const [style] of Object.values(failing).slice(0, 5)) {
-      await expect(
-        buildCascade(probe(style), "global-none", { layer: "acme" }, "none"),
-      ).resolves.toBeDefined();
+      const { cssText } = await buildCascade(probe(style), "global-none", { layer: "acme" }, "none");
+      expect(typeof cssText).toBe("string");
     }
   });
 });

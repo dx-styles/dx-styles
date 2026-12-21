@@ -372,7 +372,7 @@ function unpublishedNameMessage(
       }
 
       const found = findDependency(pkg.dir, name);
-      let layers: null | string[] = null;
+      let layers: null | string[];
 
       try {
         layers = found === null ? null : readPublishedLayers(found.json, name);

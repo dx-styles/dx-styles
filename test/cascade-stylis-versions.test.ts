@@ -12,7 +12,7 @@ const header = `import { createTheme, createTokenContract, css, recipe, slotReci
 const statement = "@layer acme.tokens,acme.themes,acme.components;";
 
 const copies = [
-  { name: "stylis 4.4.0", preprocessor: async () => undefined },
+  { name: "stylis 4.4.0", preprocessor: () => Promise.resolve(undefined) },
   { name: "stylis 4.3.6", preprocessor: (filename: string) => createStylis43Preprocessor(filename) },
 ] as const;
 
