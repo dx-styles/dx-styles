@@ -89,3 +89,48 @@ for (const bundler of ["turbopack", "webpack"] as const) {
     }
   });
 }
+
+// The layout, a server component, imports a kit above the application's global CSS. 06-verification records the kit
+// first in `next build` with Turbopack, and with webpack when the kit's CSS comes only through server components.
+const LAYOUT_ABOVE = `import { theme as northwindTheme } from "northwind";
+import "./globals.css";
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body className={northwindTheme}>{children}</body>
+    </html>
+  );
+}
+`;
+
+/** The names of the first layer statement of the page, in its first stylesheet that has one. */
+const firstStatementScript = `(() => {
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules) if (rule instanceof CSSLayerStatementRule) return [...rule.nameList];
+  }
+  return [];
+})()`;
+
+for (const bundler of ["turbopack", "webpack"] as const) {
+  test(`docs: with ${bundler}, an import that uses the kit above the statement puts the kit's CSS first`, async () => {
+    const { dir } = await prepareHost(`next-${bundler}-above`, { "app/layout.jsx": LAYOUT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
+    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const port = await freePort();
+    const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
+    const browser = await engines[inject("hostEngine")].launch();
+    try {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto(new URL("server-only", server.url).href);
+      const first: string[] = await page.evaluate(firstStatementScript);
+      console.log(`${bundler}, kit import above the statement: first statement ${first.join(", ")}`);
+      expect(first).not.toEqual(["acme", "northwind", "app"]);
+      // A name that only the kit's own statement has: its sublayers.
+      expect(first.some((name) => name.startsWith("northwind."))).toBe(true);
+    } finally {
+      await browser.close();
+      await server.stop();
+    }
+  });
+}
