@@ -187,6 +187,7 @@ async function runWywTransform(
     readonly eventEmitter?: EventEmitter;
     readonly layer?: string;
     readonly output?: "atomic" | "semantic";
+    readonly cascade?: Record<string, unknown>;
     readonly prefixer?: boolean;
     readonly preprocessor?: "none" | "stylis" | ((selector: string, cssText: string) => string);
     /** Plugin options next to the dx-styles ones, as a WyW config file gives them. */
@@ -225,9 +226,13 @@ async function runWywTransform(
                 minifyClassNames: options.minifyClassNames ?? false,
                 ...(options.layer === undefined ? {} : { layer: options.layer }),
                 ...(options.output === undefined ? {} : { output: options.output }),
+                ...(options.cascade === undefined ? {} : { cascade: options.cascade }),
               },
             },
-            ...(options.classNameSlug === undefined ? {} : { classNameSlug: options.classNameSlug }),
+            // The explicit slug that reproduces WyW's unsalted names turns the
+            // default salt off; a test that sets its own classNameSlug keeps it.
+            classNameSlug:
+              options.classNameSlug ?? ((options.displayName ?? true) ? "[title]_[hash]" : "[hash]"),
             outputMetadata: options.outputMetadata ?? false,
             features: {
               happyDOM: false,
@@ -2180,9 +2185,12 @@ function testLayerOptionAcceptsCssIdentifiers() {
 function testLayerOptionKeepsTopLevelKeyframesOutside() {
   const options = { processors: { dxStyles: { layer: "dx" } } };
   const wrap = (cssText: string): string => {
-    const [, [rules]] = createCssArtifact(options, {
-      ".c": { className: "c", cssText, displayName: "c", start: undefined },
-    });
+    const [, [rules]] = createCssArtifact(
+      options,
+      {},
+      { ".c": { className: "c", cssText, displayName: "c", start: undefined } },
+      "components",
+    );
     return rules[".c"].cssText;
   };
   const frames = "@keyframes pulse{from{opacity:0;}}";
@@ -2403,10 +2411,11 @@ async function testCssRtlTransform() {
   assert.match(cssText, /margin-right:8px;/u);
   assert.match(cssText, /padding-left:4px;/u);
   assert.match(cssText, /text-align:left;/u);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*left:auto;[^}]*right:0;/u);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*margin-left:8px;[^}]*margin-right:0;/u);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*padding-left:0;[^}]*padding-right:4px;/u);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*text-align:right;/u);
+  assert.match(cssText, /\.root_[\w-]+:dir\(rtl\)\{[^}]*left:auto;[^}]*right:0;/u);
+  assert.match(cssText, /\.root_[\w-]+:dir\(rtl\)\{[^}]*margin-left:8px;[^}]*margin-right:0;/u);
+  assert.match(cssText, /\.root_[\w-]+:dir\(rtl\)\{[^}]*padding-left:0;[^}]*padding-right:4px;/u);
+  assert.match(cssText, /\.root_[\w-]+:dir\(rtl\)\{[^}]*text-align:right;/u);
+  assert.equal(cssText.includes(":dir(rtl) ."), false);
   assert.equal(cssText.includes("$rtl"), false);
 }
 
@@ -2432,11 +2441,11 @@ async function testCssRtlTransformPreservesNestedScopes() {
 
   assert.match(
     cssText,
-    /:dir\(rtl\) \.root_[^{]+:hover\{[^}]*padding-left:6px;[^}]*padding-right:0;/u,
+    /\.root_[\w-]+:hover:dir\(rtl\)\{[^}]*padding-left:6px;[^}]*padding-right:0;/u,
   );
   assert.match(
     cssText,
-    /@media \(width >= 48rem\)\{[\s\S]*:dir\(rtl\) \.root_[^{]+\{[^}]*left:auto;[^}]*right:1px;/u,
+    /@media \(width >= 48rem\)\{[\s\S]*\.root_[\w-]+:dir\(rtl\)\{[^}]*left:auto;[^}]*right:1px;/u,
   );
 }
 
@@ -2459,9 +2468,9 @@ async function testCssRtlTransformRespectsNoFlip() {
 
   const cssText = result.cssText ?? "";
 
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*padding-right:4px;/u);
+  assert.match(cssText, /\.root_[\w-]+:dir\(rtl\)\{[^}]*padding-right:4px;/u);
   assert.match(cssText, /\.root_[^{]+::before\{left:0;\}/u);
-  assert.equal(/:dir\(rtl\) \.root_[^{]+::before/u.test(cssText), false);
+  assert.equal(/\.root_[\w-]+:dir\(rtl\)::before/u.test(cssText), false);
   assert.equal(cssText.includes("$noflip"), false);
 }
 
@@ -2485,8 +2494,13 @@ async function testCssRtlTransformPreservesAuthoredRtlSelector() {
   const cssText = result.cssText ?? "";
 
   assert.equal(cssText.includes(":dir(rtl) :dir(rtl)"), false);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*left:auto;[^}]*right:10px;/u);
-  assert.match(cssText, /:dir\(rtl\) \.root_[^{]+\{[^}]*padding-left:2px;/u);
+  // The authored `:dir(rtl) &` keeps its selector, stays exempt from mirroring
+  // and comes after the generated override on the element itself.
+  const generated = /\.root_[\w-]+:dir\(rtl\)\{[^}]*left:auto;[^}]*right:0;/u.exec(cssText);
+  const authored = /:dir\(rtl\) \.root_[\w-]+\{[^}]*padding-left:2px;[^}]*right:10px;/u.exec(cssText);
+  assert.ok(generated !== null);
+  assert.ok(authored !== null);
+  assert.ok(generated.index < authored.index);
   assert.equal(cssText.includes("left:10px"), false);
 }
 
@@ -3547,9 +3561,9 @@ async function testRecipeRtlTransform() {
   const cssText = result.cssText ?? "";
 
   assert.equal(cssText.match(/:dir\(rtl\)/gu)?.length, 3);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*padding-right:4px;/u);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*text-align:left;/u);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*left:0;[^}]*right:auto;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*padding-right:4px;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*text-align:left;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*left:0;[^}]*right:auto;/u);
 }
 
 async function testRecipeTransformUsesSafeVariantSelectors() {
@@ -3860,9 +3874,9 @@ async function testSlotRecipeRtlTransform() {
   const cssText = result.cssText ?? "";
 
   assert.equal(cssText.match(/:dir\(rtl\)/gu)?.length, 3);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*margin-right:4px;/u);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*left:0;[^}]*right:auto;/u);
-  assert.match(cssText, /:dir\(rtl\) \.[^{]+\{[^}]*text-align:right;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*margin-right:4px;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*left:0;[^}]*right:auto;/u);
+  assert.match(cssText, /\.[\w-]+:dir\(rtl\)\{[^}]*text-align:right;/u);
 }
 
 async function testSlotRecipeTransformUsesSafeSlotSelectors() {
@@ -5796,7 +5810,7 @@ async function testAtomicOrderRules() {
   );
   const rtl = readExportedClassName(result.code, "rtl");
   assert.ok(
-    readAtoms(rtl).some((atom) => /:dir\(rtl\) \./u.test(readSelectorOf(cssText, atom))),
+    readAtoms(rtl).some((atom) => /^(?:\.[\w-]+)+:dir\(rtl\)$/u.test(readSelectorOf(cssText, atom))),
     cssText,
   );
 }

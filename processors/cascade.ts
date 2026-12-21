@@ -1,0 +1,589 @@
+import { isPlainObject, isStyleObject, type StyleObject } from "../style-primitives.js";
+
+/**
+ * The `cascade` option of the processors: its parsing and errors, the roles and
+ * their ranges, the order statement, and the checks of the keys of a style that
+ * a build under `cascade` cannot carry. Only the build reads it.
+ */
+
+/** The roles that dx-styles fixes, in ascending priority. */
+export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
+
+/** The sublayer a call routes to, by role name; `"none"` for calls outside layers. */
+export type CascadeRole = "components" | "none" | "themes";
+
+export type CascadePreprocessor = "none" | "stylis";
+
+export interface CascadeConfig {
+  readonly after: readonly string[];
+  readonly layer: string;
+  readonly preprocessor: CascadePreprocessor;
+  readonly sublayers: readonly string[];
+}
+
+const KNOWN_CASCADE_KEYS = ["layer", "sublayers", "after", "preprocessor"];
+const APPLICATION_LAYER_KEYS = new Set(["anchors", "placement"]);
+
+// Dot-separated CSS identifiers, without escapes.
+const IDENTIFIER_PATTERN = /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*$/u;
+// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
+// the browser would drop every style inside it.
+const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
+
+function isLayerSegment(value: string): boolean {
+  return IDENTIFIER_PATTERN.test(value) && !CSS_WIDE_KEYWORDS.has(value.toLowerCase());
+}
+
+/** A CSS layer name: CSS identifiers joined by dots, none a CSS-wide keyword. */
+export function isCssLayerName(value: unknown): value is string {
+  return typeof value === "string" && value.split(".").every(isLayerSegment);
+}
+
+/** A sublayer name: one CSS identifier without dots, not a CSS-wide keyword. */
+export function isSublayerName(value: unknown): value is string {
+  return typeof value === "string" && isLayerSegment(value);
+}
+
+function describe(value: unknown): string {
+  return value === undefined ? "undefined" : JSON.stringify(value);
+}
+
+function readSublayers(value: unknown): readonly string[] {
+  if (value === undefined) {
+    return ROLE_SUBLAYERS;
+  }
+
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `dx-styles: cascade.sublayers must be a list of sublayer names such as ["tokens", "themes", "components"], got ${describe(value)}.`,
+    );
+  }
+
+  if (value.length === 0) {
+    throw new Error(
+      `dx-styles: cascade.sublayers is empty. cascade always declares the roles "tokens", "themes" and "components": leave sublayers out for those three, add your own names around them, or use the 1.x layer option for one layer without sublayers.`,
+    );
+  }
+
+  const seen = new Set<string>();
+  for (const name of value as readonly unknown[]) {
+    if (!isSublayerName(name)) {
+      throw new Error(
+        `dx-styles: cascade.sublayers names ${describe(name)}, which is not a sublayer name: each sublayer is one CSS identifier without dots and not a CSS-wide keyword, such as "contrast".`,
+      );
+    }
+
+    if (seen.has(name)) {
+      throw new Error(`dx-styles: cascade.sublayers lists "${name}" twice. List each sublayer once.`);
+    }
+
+    seen.add(name);
+  }
+
+  const names = value as readonly string[];
+  const missing = ROLE_SUBLAYERS.filter((role) => !seen.has(role));
+  if (missing.length > 0) {
+    throw new Error(
+      `dx-styles: cascade.sublayers ${JSON.stringify(names)} lacks the role${missing.length > 1 ? "s" : ""} ${missing.map((role) => `"${role}"`).join(" and ")}. cascade always declares the roles "tokens", "themes" and "components", in that order, and extra names may go anywhere around them: add ${missing.length > 1 ? "them" : "it"} to the list.`,
+    );
+  }
+
+  const roles = names.filter((name) => ROLE_SUBLAYERS.includes(name));
+  if (roles.some((role, index) => role !== ROLE_SUBLAYERS[index])) {
+    throw new Error(
+      `dx-styles: cascade.sublayers ${JSON.stringify(names)} lists the roles out of order. cascade always declares the roles "tokens", "themes" and "components", in that order, and extra names may go anywhere around them: list them as ${JSON.stringify(roles.toSorted((left, right) => ROLE_SUBLAYERS.indexOf(left) - ROLE_SUBLAYERS.indexOf(right)))}.`,
+    );
+  }
+
+  return [...names];
+}
+
+function readAfter(value: unknown): readonly string[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `dx-styles: cascade.after must be a list of the layers of the kits this build is built on, such as ["acme"], got ${describe(value)}.`,
+    );
+  }
+
+  return [...(value as readonly string[])];
+}
+
+function readPreprocessor(value: unknown): CascadePreprocessor {
+  if (value === undefined || value === "stylis") {
+    return "stylis";
+  }
+
+  if (value === "none") {
+    return "none";
+  }
+
+  throw new Error(
+    `dx-styles: cascade.preprocessor must be "stylis" or "none", got ${describe(value)}. Set "none" when WyW runs with preprocessor: "none" or with a custom preprocessor that leaves nested statements in place; otherwise leave it out.`,
+  );
+}
+
+/**
+ * Parses the `cascade` option of the dx-styles processor options; undefined
+ * without it. Throws the option's build errors.
+ */
+export function parseCascadeOption(
+  dxStyles: Readonly<Record<string, unknown>>,
+  output: "atomic" | "semantic",
+): CascadeConfig | undefined {
+  const { cascade } = dxStyles;
+
+  if (cascade === undefined) {
+    return undefined;
+  }
+
+  if (!isPlainObject(cascade)) {
+    throw new Error(
+      `dx-styles: processors.dxStyles.cascade must be an object such as { layer: "acme" }, got ${describe(cascade)}.`,
+    );
+  }
+
+  for (const key of Object.keys(cascade)) {
+    if (APPLICATION_LAYER_KEYS.has(key)) {
+      throw new Error(
+        `dx-styles: cascade.${key} is not an option: the library's CSS never names the application's layers. Applications write the statement that orders their layers and yours (see "The application's statement" in the dx-styles docs), and checkCascade({ anchors }) reports a wrong order in development.`,
+      );
+    }
+
+    if (!KNOWN_CASCADE_KEYS.includes(key)) {
+      throw new Error(
+        `dx-styles: cascade has an unknown key "${key}". Known keys: ${KNOWN_CASCADE_KEYS.join(", ")}.`,
+      );
+    }
+  }
+
+  if (!isCssLayerName(cascade.layer)) {
+    throw new Error(
+      `dx-styles: cascade.layer must be a CSS layer name such as "acme" or "vendor.acme" (CSS identifiers joined by dots, none a CSS-wide keyword), got ${describe(cascade.layer)}.`,
+    );
+  }
+
+  if (dxStyles.layer !== undefined) {
+    throw new Error(
+      `dx-styles: processors.dxStyles sets both layer and cascade. cascade.layer takes the name of the 1.x layer option and adds the roles and the order statement: remove layer, or remove cascade to keep the 1.x output.`,
+    );
+  }
+
+  if (output === "atomic") {
+    throw new Error(
+      `dx-styles: cascade is not available with output: "atomic". An atom's name carries no layer, so a layered build and an unlayered build would share atoms on one page. A library that wants layers ships the semantic output: remove output: "atomic", or remove cascade.`,
+    );
+  }
+
+  return {
+    after: readAfter(cascade.after),
+    layer: cascade.layer,
+    preprocessor: readPreprocessor(cascade.preprocessor),
+    sublayers: readSublayers(cascade.sublayers),
+  };
+}
+
+/** The full names of a build's own sublayers, in their order. */
+export function sublayerNames(cascade: Pick<CascadeConfig, "layer" | "sublayers">): string[] {
+  return cascade.sublayers.map((sublayer) => `${cascade.layer}.${sublayer}`);
+}
+
+/**
+ * The order statement of a build: every library layer below this kit (its
+ * chain), base first, then the build's own sublayers in full.
+ */
+export function cascadeStatement(
+  cascade: Pick<CascadeConfig, "layer" | "sublayers">,
+  chain: readonly string[],
+): string {
+  return `@layer ${[...chain, ...sublayerNames(cascade)].join(", ")};`;
+}
+
+/** The layer a call of a role routes to, in full; undefined outside layers. */
+export function roleLayer(cascade: Pick<CascadeConfig, "layer">, role: CascadeRole): string | undefined {
+  return role === "none" ? undefined : `${cascade.layer}.${role}`;
+}
+
+export type ThemeCall = "createGlobalTheme" | "createTheme";
+
+/**
+ * The range rule of the theme calls: `createGlobalTheme()` may name any
+ * declared sublayer before `components`; `createTheme()` may name `themes` or
+ * a declared sublayer between `themes` and `components`. Throws an error that
+ * names the range otherwise.
+ */
+export function checkSublayerRange(
+  call: ThemeCall,
+  sublayer: string,
+  sublayers: readonly string[] = ROLE_SUBLAYERS,
+): void {
+  const themes = sublayers.indexOf("themes");
+  const components = sublayers.indexOf("components");
+  const range =
+    call === "createGlobalTheme"
+      ? sublayers.slice(0, components)
+      : sublayers.slice(themes, components);
+
+  if (!range.includes(sublayer)) {
+    const description =
+      call === "createGlobalTheme"
+        ? `a sublayer declared before "components"`
+        : `"themes", or a sublayer declared between "themes" and "components"`;
+    throw new Error(
+      `dx-styles: ${call}() names the sublayer ${JSON.stringify(sublayer)}, outside its range: ${description} (here: ${range.join(", ")}).`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The keys of a style under `cascade`.
+// ---------------------------------------------------------------------------
+
+/** The at-rules a style may hold nested under `cascade.preprocessor: "none"`. */
+const NESTABLE_AT_RULES = new Set(["container", "layer", "media", "starting-style", "supports"]);
+/** The at-rules that dx-styles knows; any other gets the message for an unknown at-rule. */
+const KNOWN_AT_RULES = new Set([
+  ...NESTABLE_AT_RULES,
+  "counter-style",
+  "font-face",
+  "font-feature-values",
+  "font-palette-values",
+  "keyframes",
+  "page",
+  "position-try",
+  "property",
+  "scope",
+  "view-transition",
+]);
+
+const GLOBAL_BLOCK_KEY = ":global()";
+const GLOBAL_PATTERN = /:global\(/u;
+
+export interface StyleKeyCheck {
+  readonly cascade: Pick<CascadeConfig, "layer" | "preprocessor">;
+  /** Whether `$rtl` would mirror a declaration of this style object (its override is a nested key). */
+  readonly mirrorsUnderRtl: (style: StyleObject) => boolean;
+  /** The call and its node, as the errors name it: `css() "button"`. */
+  readonly place: string;
+}
+
+interface AtRuleKey {
+  /** The at-keyword in lower case, without a vendor prefix: `keyframes`. */
+  readonly name: string;
+  /** The text after the at-keyword, trimmed. */
+  readonly prelude: string;
+}
+
+function readAtRuleKey(key: string): AtRuleKey | null {
+  const match = /^@(?:-[a-z]+-)?([\w-]+)(.*)$/isu.exec(key.trim());
+  return match === null ? null : { name: match[1].toLowerCase(), prelude: match[2].trim() };
+}
+
+function isGlobalName(prelude: string): boolean {
+  return /^:global\(.*\)$/su.test(prelude);
+}
+
+function isNestedStyle(value: unknown): value is StyleObject {
+  return isStyleObject(value);
+}
+
+function noneMessage(place: string, key: string, name: string, componentsLayer: string): string {
+  const fileRoute = `write the rule in a CSS file inside @layer ${componentsLayer} { … }.`;
+  const stays =
+    "With cascade.preprocessor \"none\" the rule stays inside the style rule, where CSS does not allow it, and browsers drop it.";
+
+  if (name === "keyframes") {
+    return `dx-styles: ${place} uses "${key}". ${stays} Use keyframes(), or build with WyW's stylis preprocessor and write the key at the top level of the style.`;
+  }
+
+  if (name === "scope") {
+    return `dx-styles: ${place} uses "${key}". With cascade.preprocessor "none" the rule stays nested in the style rule, where it styles matching elements inside the styled element, not the styled element inside a scope root as with stylis. Build with WyW's stylis preprocessor, or ${fileRoute}`;
+  }
+
+  if (name === "font-feature-values" || !KNOWN_AT_RULES.has(name)) {
+    return `dx-styles: ${place} uses "${key}". ${stays} Write the rule in a CSS file inside @layer ${componentsLayer} { … }.`;
+  }
+
+  return `dx-styles: ${place} uses "${key}". ${stays} Build with WyW's stylis preprocessor, or ${fileRoute}`;
+}
+
+/** The items of a selector list, split at its top-level commas. */
+function splitSelectorList(selector: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let quote: null | string = null;
+  let start = 0;
+
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(" || char === "[") {
+      depth += 1;
+    } else if (char === ")" || char === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (char === "," && depth === 0) {
+      items.push(selector.slice(start, index));
+      start = index + 1;
+    }
+  }
+
+  items.push(selector.slice(start));
+  return items;
+}
+
+/** The index after the ")" that closes the bracket opened at `open`. */
+function findClosingBracket(text: string, open: number): number {
+  let depth = 0;
+  let quote: null | string = null;
+
+  for (let index = open; index < text.length; index += 1) {
+    const char = text[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(") {
+      depth += 1;
+    } else if (char === ")") {
+      depth -= 1;
+
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+
+  return text.length;
+}
+
+interface GlobalItem {
+  /** The text after the first `:global(…)`, trimmed. */
+  readonly after: string;
+  /** The text before the first `:global(`, trimmed of white space on its right. */
+  readonly before: string;
+  /** The selector inside the first `:global(…)`, trimmed. */
+  readonly inner: string;
+}
+
+function readGlobalItem(item: string): GlobalItem | null {
+  const trimmed = item.trim();
+  const at = trimmed.indexOf(":global(");
+
+  if (at === -1) {
+    return null;
+  }
+
+  const open = at + ":global".length;
+  const end = findClosingBracket(trimmed, open);
+
+  return {
+    after: trimmed.slice(end).trim(),
+    before: trimmed.slice(0, at),
+    inner: trimmed.slice(open + 1, end - 1).trim(),
+  };
+}
+
+function hasNestedSelectorKey(style: StyleObject): boolean {
+  return Object.entries(style).some(([key, value]) => {
+    if (!isNestedStyle(value)) {
+      return false;
+    }
+
+    return key.trim().startsWith("@") ? hasNestedSelectorKey(value) : true;
+  });
+}
+
+function mirrorsAtAnyAtRuleDepth(
+  style: StyleObject,
+  mirrorsUnderRtl: (style: StyleObject) => boolean,
+): boolean {
+  return (
+    mirrorsUnderRtl(style) ||
+    Object.entries(style).some(
+      ([key, value]) =>
+        key.trim().startsWith("@") &&
+        isNestedStyle(value) &&
+        mirrorsAtAnyAtRuleDepth(value, mirrorsUnderRtl),
+    )
+  );
+}
+
+interface WalkState {
+  /** The keys above this style object, outermost first. */
+  readonly path: readonly string[];
+  readonly rtl: boolean;
+  /** Whether a selector key is among the keys above. */
+  readonly underSelector: boolean;
+}
+
+function readRtlState(style: StyleObject, inherited: boolean): boolean {
+  if (style.$noflip === true) {
+    return false;
+  }
+
+  return inherited || style.$rtl === true;
+}
+
+function globalKeyMessage(place: string, key: string): string {
+  return `dx-styles: ${place} uses "${key}". WyW keeps only the selector inside :global(…) and drops the rest of the key and every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's element, a key without :global() (".acme-dark &").`;
+}
+
+function checkGlobalKey(
+  key: string,
+  value: StyleObject,
+  state: WalkState,
+  rtl: boolean,
+  check: StyleKeyCheck,
+): void {
+  if (state.underSelector && (GLOBAL_PATTERN.test(key) || key.trim() === GLOBAL_BLOCK_KEY)) {
+    throw new Error(
+      `dx-styles: ${check.place} uses "${key}" inside "${state.path[state.path.length - 1]}". WyW drops the parent selector of a :global() rule, so the rule applies without its condition. Write the condition into the selectors of a ":global()" block at the top level of the style.`,
+    );
+  }
+
+  for (const item of splitSelectorList(key)) {
+    const global = readGlobalItem(item);
+
+    if (global === null || global.inner.length === 0) {
+      continue;
+    }
+
+    const before = global.before.trim();
+    if (global.after.length > 0 || (before !== "" && before !== "&")) {
+      throw new Error(globalKeyMessage(check.place, key));
+    }
+
+    if (
+      hasNestedSelectorKey(value) ||
+      (readRtlState(value, rtl) && mirrorsAtAnyAtRuleDepth(value, check.mirrorsUnderRtl))
+    ) {
+      throw new Error(globalKeyMessage(check.place, key));
+    }
+  }
+}
+
+function checkAtRuleKeys(style: StyleObject, state: WalkState, check: StyleKeyCheck): void {
+  const rtl = readRtlState(style, state.rtl);
+  const componentsLayer = `${check.cascade.layer}.components`;
+
+  for (const [key, value] of Object.entries(style)) {
+    if (!isNestedStyle(value)) {
+      continue;
+    }
+
+    const atRule = readAtRuleKey(key);
+
+    if (atRule !== null) {
+      if (check.cascade.preprocessor === "none") {
+        if (!NESTABLE_AT_RULES.has(atRule.name)) {
+          throw new Error(noneMessage(check.place, key, atRule.name, componentsLayer));
+        }
+      } else if (atRule.name === "font-feature-values") {
+        throw new Error(
+          `dx-styles: ${check.place} uses "${key}". WyW's stylis preprocessor drops its @styleset, @stylistic and @swash blocks, and the rule when no other block is left. Write it in a CSS file inside @layer ${componentsLayer} { … }.`,
+        );
+      } else if (
+        atRule.name === "keyframes" &&
+        state.path.length > 0 &&
+        !isGlobalName(atRule.prelude)
+      ) {
+        throw new Error(
+          `dx-styles: ${check.place} uses "${key}" inside "${state.path[state.path.length - 1]}". WyW renames a @keyframes rule there but not the animations that use it, so they never run. Write the key at the top level of the style, or use keyframes().`,
+        );
+      }
+
+      if (atRule.name === "keyframes") {
+        continue;
+      }
+    } else if (check.cascade.preprocessor === "stylis") {
+      checkGlobalKey(key, value, state, rtl, check);
+    }
+
+    const isGlobalBlock = key.trim() === GLOBAL_BLOCK_KEY;
+    checkAtRuleKeys(
+      value,
+      {
+        path: [...state.path, key],
+        rtl,
+        underSelector: state.underSelector || (atRule === null && !isGlobalBlock),
+      },
+      check,
+    );
+  }
+}
+
+function nestedLayerReason(prelude: string, insideReset: boolean, isBlock: boolean): string | null {
+  if (!isBlock) {
+    return "a @layer statement is not allowed in a style";
+  }
+
+  if (insideReset) {
+    return "a @layer inside reset is not allowed";
+  }
+
+  if (prelude.length === 0) {
+    return "an anonymous @layer is not allowed";
+  }
+
+  if (prelude.includes(",") || prelude.includes(".")) {
+    return "a dotted name or a name list is not allowed";
+  }
+
+  return prelude === "reset" ? null : "another name is not allowed";
+}
+
+function checkNestedLayers(
+  style: StyleObject,
+  path: readonly string[],
+  insideReset: boolean,
+  check: StyleKeyCheck,
+): void {
+  for (const [key, value] of Object.entries(style)) {
+    const atRule = readAtRuleKey(key);
+
+    if (atRule?.name === "layer") {
+      const reason = nestedLayerReason(atRule.prelude, insideReset, isNestedStyle(value));
+
+      if (reason !== null) {
+        throw new Error(
+          `dx-styles: ${check.place} uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in ${check.cascade.layer}.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
+        );
+      }
+    }
+
+    if (isNestedStyle(value) && atRule?.name !== "keyframes") {
+      checkNestedLayers(value, [...path, key], insideReset || atRule?.name === "layer", check);
+    }
+  }
+}
+
+/**
+ * Checks the keys of a style under `cascade`: first the at-rule keys (under
+ * `"none"` every key but five; under stylis the two keys that stylis breaks)
+ * and the `:global()` keys that WyW breaks, then the nested layers, of which
+ * only `@layer reset` is allowed.
+ */
+export function checkCascadeStyleKeys(style: StyleObject, check: StyleKeyCheck): void {
+  checkAtRuleKeys(style, { path: [], rtl: false, underSelector: false }, check);
+  checkNestedLayers(style, [], false, check);
+}

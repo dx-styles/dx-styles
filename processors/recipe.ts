@@ -3,7 +3,7 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { createValueNode } from "./serialization.js";
 import {
-  assertLayerOption,
+  assertDxStylesOptions,
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
@@ -28,7 +28,7 @@ import {
   ruleForSelector,
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
-  toCSSStyle,
+  toCascadeCSSStyle,
 } from "./shared.js";
 
 export default class RecipeProcessor extends BaseProcessor {
@@ -59,7 +59,7 @@ export default class RecipeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
-    assertLayerOption(this.options);
+    assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
     const localRuntimeDefinition = createRecipeRuntimeDefinition(
@@ -124,12 +124,14 @@ export default class RecipeProcessor extends BaseProcessor {
         this.artifacts.push(
           createCssArtifact(
             this.options,
+            this.context,
             ruleForSelector(
               localRuntimeDefinition.baseClassName ?? "",
               `${this.displayName}Base`,
-              toCSSStyle(baseStyle),
+              toCascadeCSSStyle(this.options, baseStyle, `recipe() "${this.displayName}" base`),
               this.location,
             ),
+            "components",
           ),
         );
       }
@@ -151,12 +153,18 @@ export default class RecipeProcessor extends BaseProcessor {
           this.artifacts.push(
             createCssArtifact(
               this.options,
+              this.context,
               ruleForSelector(
                 localRuntimeDefinition.variants[axis][value],
                 `${this.displayName}${axis}${value}`,
-                toCSSStyle(normalizedStyle),
+                toCascadeCSSStyle(
+                  this.options,
+                  normalizedStyle,
+                  `recipe() "${this.displayName}" variant "${axis}.${value}"`,
+                ),
                 this.location,
               ),
+              "components",
             ),
           );
         }
@@ -181,12 +189,18 @@ export default class RecipeProcessor extends BaseProcessor {
         this.artifacts.push(
           createCssArtifact(
             this.options,
+            this.context,
             ruleForSelector(
               localRuntimeDefinition.compoundVariants[index].className,
               `${this.displayName}Compound${index}`,
-              toCSSStyle(normalizedStyle),
+              toCascadeCSSStyle(
+                this.options,
+                normalizedStyle,
+                `recipe() "${this.displayName}" compound variant #${index}`,
+              ),
               this.location,
             ),
+            "components",
           ),
         );
       }
@@ -282,7 +296,7 @@ export default class RecipeProcessor extends BaseProcessor {
         ]),
       ),
     };
-    this.artifacts.push(createCssArtifact(this.options, rules));
+    this.artifacts.push(createCssArtifact(this.options, this.context, rules, "components"));
 
     if (nodes.length > 0) {
       this.artifacts.push(

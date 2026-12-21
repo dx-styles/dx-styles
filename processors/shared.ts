@@ -1,5 +1,5 @@
 import {
-  BaseProcessor,
+  type BaseProcessor,
   type CallParam,
   type ObjectWithSelectors,
   type ProcessorParams,
@@ -39,6 +39,17 @@ import {
 } from "./atomic.js";
 import { type CascadePart, checkAtomicCascade } from "./atomic-cascade.js";
 import { toCSS } from "./serialization.js";
+import {
+  type CascadeConfig,
+  type CascadeRole,
+  cascadeStatement,
+  checkCascadeStyleKeys,
+  isCssLayerName,
+  parseCascadeOption,
+  roleLayer,
+} from "./cascade.js";
+import { resolveCascadeAfter } from "./cascade-after.js";
+import { DxStylesBaseProcessor } from "./default-salt.js";
 
 export {
   buildTokenContract,
@@ -471,33 +482,175 @@ function createRtlOverride(style: StyleObject): StyleObject {
   return override;
 }
 
-function mergeRtlOverride(existing: unknown, override: StyleObject): ObjectWithSelectors {
-  if (existing === undefined) {
-    return transformStyleObject(override, { disabled: false, enabled: false });
-  }
+const GLOBAL_BLOCK_KEY = ":global()";
+const RTL_ELEMENT_KEY = "&:dir(rtl)";
+const LEGACY_PSEUDO_ELEMENTS = new Set([":after", ":before", ":first-letter", ":first-line"]);
 
-  if (!isStyleObject(existing)) {
-    throw new Error(`dx-styles ${RTL_SELECTOR} selector must be a style object.`);
-  }
-
-  return {
-    ...transformStyleObject(override, { disabled: false, enabled: false }),
-    ...transformStyleObject(existing, { disabled: true, enabled: false }),
-  };
+function normalizeSelectorKey(key: string): string {
+  return key.trim().replace(/\s+/gu, " ");
 }
 
-function transformStyleObject(
+/** An authored `&:dir(rtl)` merges with the generated override. */
+function isAuthoredElementRtlKey(key: string): boolean {
+  return normalizeSelectorKey(key) === RTL_ELEMENT_KEY;
+}
+
+/** An authored `:dir(rtl) &` keeps its selector and comes after the generated override. */
+function isAuthoredAncestorRtlKey(key: string): boolean {
+  return normalizeSelectorKey(key) === RTL_SELECTOR;
+}
+
+/** The items of a selector list, split at its top-level commas. */
+function splitSelectorItems(selector: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let quote: null | string = null;
+  let start = 0;
+
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(" || char === "[") {
+      depth += 1;
+    } else if (char === ")" || char === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (char === "," && depth === 0) {
+      items.push(selector.slice(start, index));
+      start = index + 1;
+    }
+  }
+
+  items.push(selector.slice(start));
+  return items;
+}
+
+/** The index of the first pseudo-element of a selector, or -1. */
+function findPseudoElement(selector: string): number {
+  let depth = 0;
+  let quote: null | string = null;
+
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index];
+
+    if (quote !== null) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
+    } else if (char === "\\") {
+      index += 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(" || char === "[") {
+      depth += 1;
+    } else if (char === ")" || char === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (char === ":" && depth === 0) {
+      if (selector[index + 1] === ":") {
+        return index;
+      }
+
+      const name = /^:[\w-]+/u.exec(selector.slice(index))?.[0].toLowerCase() ?? "";
+      if (LEGACY_PSEUDO_ELEMENTS.has(name)) {
+        return index;
+      }
+    }
+  }
+
+  return -1;
+}
+
+function hasPseudoElement(selector: string): boolean {
+  return splitSelectorItems(selector).some((item) => findPseudoElement(item) !== -1);
+}
+
+/**
+ * Splices `:dir(rtl)` into the last compound of each item of a selector list,
+ * before any pseudo-element: `&::before` gives `&:dir(rtl)::before`.
+ */
+function spliceRtlCondition(selector: string): string {
+  return splitSelectorItems(selector)
+    .map((item) => {
+      const trimmed = item.trim();
+      const at = findPseudoElement(trimmed);
+
+      return at === -1
+        ? `${trimmed}:dir(rtl)`
+        : `${trimmed.slice(0, at)}:dir(rtl)${trimmed.slice(at)}`;
+    })
+    .join(", ");
+}
+
+type StyleEntries = [string, ObjectWithSelectors[string]][];
+
+/** Sets an override key; an authored rule of the same selector wins over it. */
+function mergeOverrideEntry(entries: StyleEntries, key: string, override: ObjectWithSelectors): void {
+  const existing = entries.findIndex(([entryKey]) => normalizeSelectorKey(entryKey) === key);
+
+  if (existing !== -1) {
+    const authored = entries[existing][1];
+
+    if (!isStyleObject(authored)) {
+      throw new Error(`dx-styles ${key} selector must be a style object.`);
+    }
+
+    entries[existing] = [entries[existing][0], { ...override, ...(authored as ObjectWithSelectors) }];
+    return;
+  }
+
+  // The generated override comes before an authored `:dir(rtl) &`.
+  const ancestor = entries.findIndex(([entryKey]) => isAuthoredAncestorRtlKey(entryKey));
+  entries.splice(ancestor === -1 ? entries.length : ancestor, 0, [key, override]);
+}
+
+interface TransformedStyle {
+  /** The override of this level when it must go one level up, beside its key. */
+  readonly lifted?: ObjectWithSelectors;
+  readonly result: ObjectWithSelectors;
+}
+
+function toObjectWithSelectors(entries: StyleEntries): ObjectWithSelectors {
+  const result: ObjectWithSelectors = {};
+  entries.forEach(([key, value]) => {
+    setRecordEntry(result, key, value);
+  });
+
+  return result;
+}
+
+/**
+ * Turns a style into the object WyW compiles. `$rtl` writes its override in
+ * the styled element's own compound: a nested `&:dir(rtl)` key, or, for a key
+ * that ends in a pseudo-element, a sibling key with `:dir(rtl)` spliced in
+ * before it. Inside a `":global()"` block each key is an element's own
+ * selector.
+ */
+function transformStyleLevel(
   style: StyleObject,
   inheritedState: RtlTransformState,
-): ObjectWithSelectors {
+  level: { readonly isGlobalBlock: boolean; readonly liftOverride: boolean },
+): TransformedStyle {
   const state = createRtlTransformState(style, inheritedState);
-  const result = Object.entries(style).reduce<ObjectWithSelectors>((acc, [key, value]) => {
+  const entries: StyleEntries = [];
+
+  for (const [key, value] of Object.entries(style)) {
     if (isRtlMarkerKey(key)) {
-      return acc;
+      continue;
     }
 
     if (value === undefined || value === null || value === false) {
-      return acc;
+      continue;
     }
 
     if (value === true) {
@@ -517,20 +670,24 @@ function transformStyleObject(
     }
 
     if (isStyleObject(value)) {
-      setRecordEntry(
-        acc,
-        key,
-        transformStyleObject(
-          value,
-          key === RTL_SELECTOR ? { disabled: true, enabled: false } : state,
-        ),
-      );
-      return acc;
+      const authored = isAuthoredElementRtlKey(key) || isAuthoredAncestorRtlKey(key);
+      const isAtRule = key.trim().startsWith("@");
+      const child = transformStyleLevel(value, authored ? { disabled: true, enabled: false } : state, {
+        isGlobalBlock: key.trim() === GLOBAL_BLOCK_KEY,
+        liftOverride: !authored && !isAtRule && hasPseudoElement(key),
+      });
+      entries.push([key, child.result]);
+
+      if (child.lifted !== undefined) {
+        mergeOverrideEntry(entries, spliceRtlCondition(key), child.lifted);
+      }
+
+      continue;
     }
 
     if (isStyleLeafArray(value)) {
-      setRecordEntry(acc, key, [...value]);
-      return acc;
+      entries.push([key, [...value]]);
+      continue;
     }
 
     if (!isStylePrimitive(value)) {
@@ -539,19 +696,35 @@ function transformStyleObject(
       );
     }
 
-    setRecordEntry(acc, key, value);
-    return acc;
-  }, {});
+    entries.push([key, value]);
+  }
 
-  if (state.enabled && !state.disabled) {
+  if (state.enabled && !state.disabled && !level.isGlobalBlock) {
     const override = createRtlOverride(style);
 
     if (hasEntries(override)) {
-      setRecordEntry(result, RTL_SELECTOR, mergeRtlOverride(result[RTL_SELECTOR], override));
+      const transformed = transformStyleLevel(override, { disabled: false, enabled: false }, {
+        isGlobalBlock: false,
+        liftOverride: false,
+      }).result;
+
+      if (level.liftOverride) {
+        return { lifted: transformed, result: toObjectWithSelectors(entries) };
+      }
+
+      mergeOverrideEntry(entries, RTL_ELEMENT_KEY, transformed);
     }
   }
 
-  return result;
+  return { result: toObjectWithSelectors(entries) };
+}
+
+function transformStyleObject(
+  style: StyleObject,
+  inheritedState: RtlTransformState,
+): ObjectWithSelectors {
+  return transformStyleLevel(style, inheritedState, { isGlobalBlock: false, liftOverride: false })
+    .result;
 }
 
 export function toCSSStyle(style: StyleObject): string {
@@ -730,27 +903,95 @@ function splitTopLevelStatements(cssText: string): string[] {
 /**
  * Puts the CSS text of a rule into the cascade layer. Top-level @keyframes
  * stay after the layer: WyW scopes keyframes inline in a style, and the
- * references to them, only among the top-level statements of the rule.
+ * references to them, only among the top-level statements of the rule. A
+ * statement, when given, goes directly before the layer block.
  */
-function wrapInLayer(layer: string, cssText: string): string {
+function wrapInLayer(layer: string, cssText: string, statement = ""): string {
   const statements = splitTopLevelStatements(cssText);
   const keyframes = statements.filter((statement) => KEYFRAMES_STATEMENT_PATTERN.test(statement));
   const layered = statements
     .filter((statement) => !KEYFRAMES_STATEMENT_PATTERN.test(statement))
     .join("");
 
-  return `${layered.trim().length > 0 ? `@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+  return `${layered.trim().length > 0 ? `${statement}@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+}
+
+/** The file a processor compiles, as WyW gives it. */
+export interface ProcessorFileContext {
+  readonly filename?: null | string;
 }
 
 /**
- * The css artifact of the rules. With the `layer` option each rule goes into
- * that cascade layer, so that unlayered application styles override it
- * whatever their specificity and the order of the stylesheets.
+ * The order statement of a build with `cascade`: its chain from
+ * `cascade.after`, then its own sublayers. Resolved once per package.
  */
-export function createCssArtifact(options: unknown, rules: Record<string, ICSSRule>): CssArtifact {
+function readCascadeStatement(cascade: CascadeConfig, context: ProcessorFileContext): string {
+  const { chain } = resolveCascadeAfter({
+    after: cascade.after,
+    filename: context.filename,
+    layer: cascade.layer,
+    sublayers: cascade.sublayers,
+  });
+
+  return cascadeStatement(cascade, chain);
+}
+
+/**
+ * The css artifact of the rules.
+ *
+ * With `cascade`, each rule goes into the sublayer of its role, written in full
+ * with dots (`@layer acme.components{…}`); the order statement comes first,
+ * as a verbatim rule of its own and, with `cascade.preprocessor: "stylis"`,
+ * also directly before each layer block. `keyframes()` passes the role
+ * `"none"`: its rules stay outside layers and carry the verbatim statement.
+ *
+ * With the 1.x `layer` option each rule goes into that cascade layer, so that
+ * unlayered application styles override it whatever their specificity and the
+ * order of the stylesheets.
+ */
+export function createCssArtifact(
+  options: unknown,
+  context: ProcessorFileContext,
+  rules: Record<string, ICSSRule>,
+  role: CascadeRole,
+): CssArtifact {
+  const cascade = readCascade(options);
+
+  if (cascade !== undefined) {
+    const statement = readCascadeStatement(cascade, context);
+    const target = roleLayer(cascade, role);
+    const [first] = Object.values(rules);
+    const statementRule: ICSSRule = {
+      atom: true,
+      className: "",
+      cssText: statement,
+      displayName: first?.displayName ?? "",
+      start: first?.start ?? { column: 0, line: 1 },
+    };
+    const carrier = cascade.preprocessor === "stylis" ? statement : "";
+
+    return [
+      "css",
+      [
+        {
+          [statement]: statementRule,
+          ...(target === undefined
+            ? rules
+            : Object.fromEntries(
+                Object.entries(rules).map(([selector, rule]) => [
+                  selector,
+                  { ...rule, cssText: wrapInLayer(target, rule.cssText, carrier) },
+                ]),
+              )),
+        },
+        [],
+      ],
+    ];
+  }
+
   const layer = readCssLayer(options);
 
-  if (layer === undefined) {
+  if (layer === undefined || role === "none") {
     return ["css", [rules, []]];
   }
 
@@ -1150,23 +1391,38 @@ function createScopedClassNameLookup(
 }
 
 export function shouldMinifyClassNames(options: unknown): boolean {
-  if (!isPlainObject(options) || !isPlainObject(options.processors)) {
-    return false;
-  }
-
-  const { dxStyles } = options.processors;
-  return isPlainObject(dxStyles) && dxStyles.minifyClassNames === true;
+  return readDxStylesOptions(options).minifyClassNames === true;
 }
 
 export type DxStylesOutputModel = "atomic" | "semantic";
 
-function readDxStylesOptions(options: unknown): Record<string, unknown> {
+const KNOWN_DX_STYLES_OPTIONS = ["minifyClassNames", "layer", "output", "cascade"];
+
+/**
+ * The processor options under `processors.dxStyles`, the object that only
+ * dx-styles reads. An unknown key there is a build error; WyW's top-level
+ * processor options are never checked.
+ */
+export function readDxStylesOptions(options: unknown): Record<string, unknown> {
   if (!isPlainObject(options) || !isPlainObject(options.processors)) {
     return {};
   }
 
   const { dxStyles } = options.processors;
-  return isPlainObject(dxStyles) ? dxStyles : {};
+
+  if (!isPlainObject(dxStyles)) {
+    return {};
+  }
+
+  for (const key of Object.keys(dxStyles)) {
+    if (!KNOWN_DX_STYLES_OPTIONS.includes(key)) {
+      throw new Error(
+        `dx-styles: processors.dxStyles has an unknown key "${key}". Known keys: ${KNOWN_DX_STYLES_OPTIONS.join(", ")}. Remove or correct the key.`,
+      );
+    }
+  }
+
+  return dxStyles;
 }
 
 export function readOutputModel(options: unknown): DxStylesOutputModel {
@@ -1182,21 +1438,6 @@ export function readOutputModel(options: unknown): DxStylesOutputModel {
 
   throw new Error(
     `dx-styles processors.dxStyles.output must be "semantic" or "atomic", got ${JSON.stringify(output)}.`,
-  );
-}
-
-// Dot-separated CSS identifiers, without escapes.
-const LAYER_NAME_PATTERN =
-  /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*(?:\.(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*)*$/u;
-// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
-// the browser would drop every style inside it.
-const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
-
-function isCssLayerName(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    LAYER_NAME_PATTERN.test(value) &&
-    value.split(".").every((segment) => !CSS_WIDE_KEYWORDS.has(segment.toLowerCase()))
   );
 }
 
@@ -1222,9 +1463,42 @@ export function readCssLayer(options: unknown): string | undefined {
   return layer;
 }
 
-/** Fails the build on an invalid `layer` option, also for calls that emit no rule. */
-export function assertLayerOption(options: unknown): void {
+/** The `cascade` option of the processor options; undefined without it. */
+export function readCascade(options: unknown): CascadeConfig | undefined {
+  return parseCascadeOption(readDxStylesOptions(options), readOutputModel(options));
+}
+
+/**
+ * Fails the build on invalid processor options, also for calls that emit no
+ * rule: an unknown key under `processors.dxStyles`, an invalid `layer`, and
+ * the errors of `cascade` and its `after`.
+ */
+export function assertDxStylesOptions(options: unknown, context: ProcessorFileContext): void {
   readCssLayer(options);
+  const cascade = readCascade(options);
+
+  if (cascade !== undefined) {
+    readCascadeStatement(cascade, context);
+  }
+}
+
+/** Whether `$rtl` would mirror a declaration of this style object. */
+function mirrorsUnderRtl(style: StyleObject): boolean {
+  return hasEntries(createRtlOverride(style));
+}
+
+/**
+ * The CSS text of a style of the semantic output. Under `cascade` it first
+ * checks the keys that the build cannot carry, naming `place` (`css() "button"`).
+ */
+export function toCascadeCSSStyle(options: unknown, style: StyleObject, place: string): string {
+  const cascade = readCascade(options);
+
+  if (cascade !== undefined) {
+    checkCascadeStyleKeys(style, { cascade, mirrorsUnderRtl, place });
+  }
+
+  return toCSSStyle(style);
 }
 
 /**
@@ -1567,4 +1841,4 @@ export function createSlotRecipeRuntimeDefinition(
   };
 }
 
-export { BaseProcessor };
+export { DxStylesBaseProcessor as BaseProcessor };

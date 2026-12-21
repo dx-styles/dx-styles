@@ -4,9 +4,10 @@ import type { ExpressionValue } from "@wyw-in-js/shared";
 import { expectKeyframesConfig } from "../style-primitives.js";
 import { toCSS } from "./serialization.js";
 import {
-  assertLayerOption,
+  assertDxStylesOptions,
   BaseProcessor,
   collectDependencies,
+  createCssArtifact,
   createExplainArtifact,
   createRuntimeClassName,
   getCallExpressions,
@@ -48,15 +49,20 @@ export default class KeyframesProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
-    assertLayerOption(this.options);
+    assertDxStylesOptions(this.options, this.context);
     const frames = expectKeyframesConfig(resolveExpressionValue(this.expressions[0], values));
 
-    // Outside the `layer` option: @keyframes take no part in the cascade of
-    // element styles, and a layer would only rank @keyframes of the same name.
-    this.artifacts.push([
-      "css",
-      [ruleForKeyframes(this.className, this.displayName, toCSS(frames), this.location), []],
-    ]);
+    // Outside layers: @keyframes take no part in the cascade of element
+    // styles, and a layer would only rank @keyframes of the same name. With
+    // `cascade` the artifact also carries the verbatim order statement.
+    this.artifacts.push(
+      createCssArtifact(
+        this.options,
+        this.context,
+        ruleForKeyframes(this.className, this.displayName, toCSS(frames), this.location),
+        "none",
+      ),
+    );
     this.artifacts.push(
       createExplainArtifact([
         {
