@@ -1,0 +1,61 @@
+import { chromium, firefox, webkit, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
+
+import {
+  HOST_UNIVERSE,
+  appStylesModule,
+  declaredLayersScript,
+  expectedWinners,
+  freePort,
+  pairWinnersScript,
+  prepareHost,
+  runIn,
+  startServer,
+  type RunningServer,
+} from "./hosts.ts";
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    hostEngine: "chromium" | "firefox" | "webkit";
+  }
+}
+
+const engines = { chromium, firefox, webkit } as const;
+
+describe("React Router 8 in framework mode, built and served by react-router-serve", () => {
+  let browser: Browser;
+  let server: RunningServer;
+
+  beforeAll(async () => {
+    const { dir } = await prepareHost("react-router", { "app/styles.ts": appStylesModule() });
+    runIn(dir, "react-router", ["build"]);
+    server = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort());
+    browser = await engines[inject("hostEngine")].launch();
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.stop();
+  });
+
+  for (const javaScriptEnabled of [false, true]) {
+    test(`with JavaScript ${javaScriptEnabled ? "on, after hydration" : "off, the server's page"}, the statement is declared first and the winners follow it, the app with cascade.after: ["northwind"]`, async () => {
+      const context = await browser.newContext({ javaScriptEnabled });
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("console", (message) => {
+          if (message.type() === "error") errors.push(message.text());
+        });
+        await page.goto(server.url);
+        if (javaScriptEnabled) await page.waitForSelector('#probe[data-hydrated="yes"]');
+        const declared: string[] = await page.evaluate(declaredLayersScript);
+        expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+        expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+        expect(errors.filter((text) => /hydrat/iu.test(text))).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});

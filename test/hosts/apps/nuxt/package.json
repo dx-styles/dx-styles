@@ -1,0 +1,13 @@
+{
+  "name": "host-nuxt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "acme": "1.0.0",
+    "contoso": "1.0.0",
+    "dx-styles": "*",
+    "globex": "1.0.0",
+    "northwind": "1.0.0"
+  }
+}

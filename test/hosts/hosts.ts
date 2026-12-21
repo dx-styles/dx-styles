@@ -1,0 +1,230 @@
+// The host rows: applications of real hosts, copied from test/hosts/apps/<app>/ into
+// test/hosts/.tmp/<app>/, with this checkout's dx-styles and the kits it builds installed as
+// packed tarballs. Every other dependency of a copy resolves up the tree from test/hosts/, whose
+// own lockfile pins the hosts' versions.
+import { spawn, type ChildProcess } from "node:child_process";
+import { cpSync, readFileSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { createRequire } from "node:module";
+import { isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { buildKits, chainKits, type BuiltKit, type KitSpec } from "../kits.ts";
+import { packDxStyles, run } from "../kit-layouts.ts";
+import { installTarball, packPackage } from "../packed-package.ts";
+
+export const hostsRoot = fileURLToPath(new URL(".", import.meta.url));
+export const hostsBin = join(hostsRoot, "node_modules/.bin");
+const work = join(hostsRoot, ".tmp");
+
+/** The layers whose order the host pages read, in the order the cascade should give them. */
+export const HOST_UNIVERSE = ["acme.themes", "acme.components", "northwind.themes", "northwind.components", "app.themes", "app.components"];
+
+/** acme, and northwind built on it with `cascade.after: ["acme"]`. */
+export const hostKits: readonly KitSpec[] = [
+  { layer: "acme", name: "acme", universe: HOST_UNIVERSE },
+  { after: ["acme"], bases: ["acme"], layer: "northwind", name: "northwind", universe: HOST_UNIVERSE },
+];
+
+/** The value each pair property takes in the application's own layer, as the kits' sources set them. */
+function appPairValues(layer: string): Record<string, string> {
+  const own = HOST_UNIVERSE.indexOf(layer);
+  const values: Record<string, string> = {};
+  HOST_UNIVERSE.forEach((_other, index) => {
+    if (index === own) return;
+    const [i, j] = own < index ? [own, index] : [index, own];
+    values[`w${i}${j}`] = String(own);
+  });
+  return values;
+}
+
+/** The application's own style module: its theme and its component in the app layer. */
+export function appStylesModule(): string {
+  const themes = appPairValues("app.themes");
+  const components = Object.fromEntries(Object.entries(appPairValues("app.components")).map(([key, value]) => [`--pr-${key}`, value]));
+  return `import { createTheme, createTokenContract, css } from "dx-styles";
+
+export const appTokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themes).map((key) => [key, null])))}, { prefix: "pr" });
+
+export const appTheme = createTheme(appTokens, ${JSON.stringify(themes)});
+
+export const appBox = css(${JSON.stringify({ ...components, padding: "1px" })});
+`;
+}
+
+export interface PreparedHost {
+  readonly dir: string;
+  readonly kits: Readonly<Record<string, BuiltKit>>;
+}
+
+/**
+ * Builds the kits, packs them with dx-styles and copies the application's sources into its own
+ * folder, with the tarballs unpacked into its node_modules.
+ */
+export async function prepareHost(
+  app: string,
+  files: Readonly<Record<string, string>> = {},
+  specs: readonly KitSpec[] = hostKits,
+): Promise<PreparedHost> {
+  const dir = join(work, app);
+  const kitsRoot = join(work, `${app}-kits`);
+  const tarballs = join(work, `${app}-tarballs`);
+  await rm(dir, { force: true, recursive: true });
+  await rm(kitsRoot, { force: true, recursive: true });
+  await rm(tarballs, { force: true, recursive: true });
+  await mkdir(kitsRoot, { recursive: true });
+
+  const kits = await buildKits(kitsRoot, specs);
+  const dxStyles = await packDxStyles(tarballs);
+  cpSync(join(hostsRoot, "apps", app), dir, { recursive: true, verbatimSymlinks: true });
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(join(dir, path, ".."), { recursive: true });
+    await writeFile(join(dir, path), text);
+  }
+  await installTarball(dxStyles, join(dir, "node_modules"), "dx-styles");
+  for (const spec of specs) {
+    await installTarball(packPackage(kits[spec.name].dir, tarballs), join(dir, "node_modules"), spec.name);
+  }
+
+  const vite = resolvedViteVersion(dir);
+  if (vite !== "8.4.2") {
+    throw new Error(`the host copy ${dir} resolves vite ${vite}, not 8.4.2: install test/hosts with its lockfile`);
+  }
+  return { dir, kits };
+}
+
+/** The version of `vite` that a module of the copy resolves. */
+export function resolvedViteVersion(dir: string): string {
+  try {
+    const manifest = createRequire(join(dir, "package.json")).resolve("vite/package.json");
+    return (JSON.parse(readFileSync(manifest, "utf8")) as { version: string }).version;
+  } catch {
+    return "none";
+  }
+}
+
+export function runIn(dir: string, bin: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
+  return run(join(hostsBin, bin), args, dir, env);
+}
+
+export async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+export interface RunningServer {
+  readonly url: string;
+  stop(): Promise<void>;
+}
+
+/** Starts a host's server and waits until it answers on its port. */
+export async function startServer(dir: string, bin: string, args: readonly string[], port: number, env: NodeJS.ProcessEnv = {}): Promise<RunningServer> {
+  const child: ChildProcess = spawn(isAbsolute(bin) ? bin : join(hostsBin, bin), args, {
+    cwd: dir,
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+  child.stderr?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+  const url = `http://127.0.0.1:${port}/`;
+  const started = Date.now();
+  for (;;) {
+    if (child.exitCode !== null) throw new Error(`${bin} exited with ${child.exitCode}:\n${output}`);
+    try {
+      const response = await fetch(url);
+      if (response.status < 500) break;
+    } catch {
+      // Not listening yet.
+    }
+    if (Date.now() - started > 60_000) throw new Error(`${bin} did not answer on ${url}:\n${output}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return {
+    stop: () =>
+      new Promise((resolve) => {
+        if (child.exitCode !== null) return resolve();
+        child.once("exit", () => resolve());
+        child.kill("SIGTERM");
+      }),
+    url,
+  };
+}
+
+/**
+ * The winner of every pair of layers of the universe on one element: for the pair (i, j), the
+ * index of the layer whose rule sets the pair's property, read from the computed style.
+ */
+export const pairWinnersScript = (selector: string, size: number) => `(() => {
+  const style = getComputedStyle(document.querySelector(${JSON.stringify(selector)}));
+  const winners = {};
+  for (let i = 0; i < ${size}; i++) for (let j = i + 1; j < ${size}; j++) {
+    winners[i + "-" + j] = style.getPropertyValue("--pr-w" + i + j).trim();
+  }
+  return winners;
+})()`;
+
+/** The winners when the layers rank in the universe's order: the later layer of each pair. */
+export function expectedWinners(size: number): Record<string, string> {
+  const winners: Record<string, string> = {};
+  for (let i = 0; i < size; i++) for (let j = i + 1; j < size; j++) winners[`${i}-${j}`] = String(j);
+  return winners;
+}
+
+/** The layer names that the page's stylesheets declare, in the order they first declare them. */
+export const declaredLayersScript = `(() => {
+  const names = [];
+  const visit = (rules, prefix) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSLayerStatementRule) {
+        for (const name of rule.nameList) { const full = prefix + name; if (!names.includes(full)) names.push(full); }
+      } else if (rule instanceof CSSLayerBlockRule) {
+        const full = prefix + rule.name;
+        if (!names.includes(full)) names.push(full);
+        visit(rule.cssRules, full + ".");
+      } else if (rule.cssRules) visit(rule.cssRules, prefix);
+    }
+  };
+  for (const sheet of document.styleSheets) visit(sheet.cssRules, "");
+  return names;
+})()`;
+
+/** The kits of the chain (contoso on northwind on acme) and of the diamond (northwind and globex on acme). */
+export const CHAIN_UNIVERSE = chainKits[0].universe;
+
+/** The bases of each kit of the chain and the diamond, transitive ones included. */
+const BASES: Readonly<Record<string, readonly string[]>> = { contoso: ["northwind", "acme"], globex: ["acme"], northwind: ["acme"] };
+
+/**
+ * The pairs whose winner the cascade sets without the application's statement: in each kit its
+ * components above its themes, and every layer of a kit above every layer of each of its bases.
+ * Pairs of kits that do not build on each other (globex and northwind) have no expected winner.
+ */
+export function chainExpectations(): Record<string, string> {
+  const index = (name: string) => CHAIN_UNIVERSE.indexOf(name);
+  const expected: Record<string, string> = {};
+  const above = (lower: string, upper: string) => {
+    const [i, j] = [index(lower), index(upper)];
+    expected[`${Math.min(i, j)}-${Math.max(i, j)}`] = String(j);
+  };
+  for (const kit of ["acme", "northwind", "contoso", "globex"]) {
+    above(`${kit}.themes`, `${kit}.components`);
+    for (const base of BASES[kit] ?? []) {
+      for (const lower of ["themes", "components"]) for (const upper of ["themes", "components"]) above(`${base}.${lower}`, `${kit}.${upper}`);
+    }
+  }
+  return expected;
+}
+
+/** The winners of the pairs that `chainExpectations()` names, from all the winners of a page. */
+export function chainWinners(winners: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(Object.keys(chainExpectations()).map((pair) => [pair, winners[pair] ?? ""]));
+}

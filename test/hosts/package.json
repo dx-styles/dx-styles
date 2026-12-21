@@ -1,0 +1,27 @@
+{
+  "name": "dx-styles-test-hosts",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@react-router/dev": "8.5.4",
+    "@react-router/node": "8.5.4",
+    "@react-router/serve": "8.5.4",
+    "@sveltejs/kit": "3.5.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@wyw-in-js/nextjs": "^2.7.2",
+    "@wyw-in-js/processor-utils": "^2.7.2",
+    "@wyw-in-js/shared": "^2.7.2",
+    "@wyw-in-js/transform": "^2.7.2",
+    "@wyw-in-js/vite": "^2.7.2",
+    "csstype": "^3.2.3",
+    "isbot": "5.2.5",
+    "next": "16.5.1",
+    "nuxt": "4.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.4",
+    "stylis": "^4.3.0",
+    "svelte": "5.60.2",
+    "vite": "8.4.2"
+  }
+}

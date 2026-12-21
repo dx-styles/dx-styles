@@ -133,6 +133,7 @@
     "site:test": "bun run --cwd apps/site test",
     "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts test/naming-vectors.test.ts test/published-package.test.ts test/test-support-parity.test.ts test/consumer-harness.test.ts test/cascade-option.test.ts test/cascade-stylis-versions.test.ts test/cascade-after.test.ts test/default-salt.test.ts test/rtl-vectors.test.ts test/layer-dx-byte-identity.test.ts test/cross-copy-types.test.ts && bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts",
     "test:browser": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.browser.config.ts",
+    "test:hosts": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.hosts.config.ts",
     "test:pipeline": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.pipeline.config.ts",
     "test:published": "bun run build:wyw && bun run build:js && bun run build:types && bun test test/published-declarations.test.ts test/published-dependencies.test.ts test/published-package.test.ts",
     "typecheck": "bunx tsc -b tsconfig.json",

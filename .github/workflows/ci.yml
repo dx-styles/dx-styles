@@ -70,6 +70,10 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # The browser cases read the CSS of builds that resolve dx-styles from dist/.
+      - name: Build dx-styles
+        run: bun run build:wyw && bun run build:js && bun run build:types
+
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps chromium firefox webkit
 
@@ -78,3 +82,9 @@ jobs:
 
       - name: Pipeline matrix
         run: bun run test:pipeline
+
+      - name: Install hosts
+        run: bun install --frozen-lockfile --cwd test/hosts
+
+      - name: Host rows
+        run: bun run test:hosts
