@@ -225,9 +225,9 @@ statements in place), dx-styles writes the statement only as its own rule, never
 rule, and WyW nests each layer in its style rule, which needs CSS nesting in the browser or a
 minifier that lowers it.
 
-A build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"` keeps the statements
-nested in its rules: it passes esbuild, which leaves them in place, and fails under Lightning CSS,
-Vite's default minifier, with "Unexpected token Semicolon".
+A build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"` writes the statements
+nested in its rules: it passes esbuild and fails under Lightning CSS, Vite's default minifier, with
+"Unexpected token Semicolon".
 
 Under `"none"`, an at-rule key in a style, at any depth, is a build error unless it is `@media`,
 `@supports`, `@container`, `@layer` or `@starting-style`: other at-rules are not allowed inside a

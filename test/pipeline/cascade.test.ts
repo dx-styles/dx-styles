@@ -1,0 +1,419 @@
+import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { transform as lightningcssLatestTransform } from "lightningcss-latest";
+import { parse } from "postcss";
+import { beforeAll, describe, expect, test } from "vitest";
+
+import {
+  declaredLayerOrder,
+  hasStatementInsideStyleRule,
+  layerOfDeclaration,
+} from "../cascade-css";
+import { buildKits, chainKits, tailwindKits, vendorKits, type BuiltKit } from "../kits";
+import { buildError, buildStyles as buildStylesIn, module } from "../style-builds";
+import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
+import {
+  minify,
+  nestingTarget,
+  pipelineRoot,
+  viteDefaultCssTarget,
+} from "./builds";
+
+// The cases of the cascade option in the pipeline: builds of small libraries with Vite 8 and WyW,
+// read as CSS text in Node. Where a case reads an order, it reads the order in which the
+// stylesheets, concatenated in their load order, first declare each layer, as a browser does.
+
+const root = join(pipelineRoot, "cascade");
+const buildStyles = (name: string, files: Readonly<Record<string, string>>, options: Parameters<typeof buildStylesIn>[3] = {}) =>
+  buildStylesIn(root, name, files, options);
+const buildErrorOf = (name: string, files: Readonly<Record<string, string>>, options: Parameters<typeof buildStylesIn>[3] = {}) =>
+  buildError(root, name, files, options);
+const probesFile = join(pipelineRoot, "probes.json");
+const probes: Record<string, unknown> = {};
+
+const roles = (layer: string, sublayers = ["tokens", "themes", "components"]) =>
+  sublayers.map((sublayer) => `${layer}.${sublayer}`);
+/** The order of the given layers, as stylesheets loaded in this order declare them. */
+const orderOf = (sheets: readonly string[], names: readonly string[]) =>
+  declaredLayerOrder(sheets.join("\n")).filter((name) => names.includes(name));
+
+let viteTarget: string[] = [];
+
+beforeAll(async () => {
+  await rm(root, { force: true, recursive: true });
+  viteTarget = await viteDefaultCssTarget();
+});
+
+describe("builds without stylis", () => {
+  const files = { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)", "&:hover": { color: "rgb(4, 5, 6)" }, "@layer reset": { "& > *": { margin: 0 } } });`) };
+
+  test('WyW\'s none with cascade.preprocessor: "none" passes Vite 8 and Lightning CSS', async () => {
+    const [css] = await buildStyles("none-matched", files, {
+      cascade: { layer: "acme", preprocessor: "none" },
+      wywPreprocessor: "none",
+    });
+    expect(hasStatementInsideStyleRule(css)).toBe(false);
+    expect(orderOf([css], roles("acme"))).toEqual(roles("acme"));
+    expect(layerOfDeclaration(css, "margin", "0")).toBe("acme.components.reset");
+  });
+
+  test("WyW's none with cascade.preprocessor left at stylis fails under Lightning CSS", async () => {
+    expect(
+      await buildErrorOf("none-mismatched", files, { cascade: { layer: "acme" }, wywPreprocessor: "none" }),
+    ).toMatch(/Unexpected token Semicolon/u);
+  });
+
+  test("WyW's none with cascade.preprocessor left at stylis passes esbuild", async () => {
+    const [css] = await buildStyles("none-mismatched-esbuild", files, {
+      cascade: { layer: "acme" },
+      cssMinify: "esbuild",
+      wywPreprocessor: "none",
+    });
+    expect(css).toContain("@layer");
+  });
+});
+
+describe("the nested reset and the statements under cssnano", () => {
+  for (const preprocessor of ["stylis", "none"] as const) {
+    test(`keep components.reset and the order with ${preprocessor}`, async () => {
+      const [css] = await buildStyles(
+        `cssnano-${preprocessor}`,
+        { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)", "@media (min-width: 1px)": { "@layer reset": { "& > *": { margin: 1 } } }, "&:hover": { "@layer reset": { "& > *": { padding: 1 } } } });`) },
+        {
+          cascade: { layer: "acme", preprocessor },
+          cssMinify: false,
+          ...(preprocessor === "none" ? { wywPreprocessor: "none" as const } : {}),
+        },
+      );
+      const minified = await minify("cssnano", css, nestingTarget);
+      expect(layerOfDeclaration(minified, "margin", "1px")).toBe("acme.components.reset");
+      expect(layerOfDeclaration(minified, "padding", "1px")).toBe("acme.components.reset");
+      expect(orderOf([minified], roles("acme"))).toEqual(roles("acme"));
+      expect(hasStatementInsideStyleRule(minified)).toBe(false);
+    });
+  }
+});
+
+describe("the at-rule fixture in Vite 8 builds", () => {
+  const rows: Readonly<Record<string, string>> = {
+    A1: `export const probe = css({ animation: "acme-fade 1s", "@keyframes acme-fade": { from: { opacity: 0 }, to: { opacity: 1 } } });`,
+    A5: `export const probe = css({ "@font-face": { fontFamily: "AcmeProbe", src: "url(data:font/woff2;base64,AA==)" } });`,
+    A6: `export const probe = css({ "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" }, width: "var(--acme-size)" });`,
+    A7: `export const probe = css({ "@counter-style acme-wide": { system: "cyclic", symbols: '"*"', suffix: '" "' } });`,
+    A8: `export const probe = css({ "@page": { margin: "1cm" } });`,
+    A10: `export const probe = css({ "@font-palette-values --acme-pal": { fontFamily: "AcmeProbe", basePalette: 0 } });`,
+    A11: `export const probe = css({ "@position-try --acme-flip-up": { bottom: "anchor(top)" }, positionTryFallbacks: "--acme-flip-up" });`,
+    A12: `export const probe = css({ "@scope (.acme-root)": { color: "red" } });`,
+    A14: `export const probe = css({ "@media (min-width: 1px)": { color: "red" }, "@supports (display: grid)": { color: "green" }, "@container (min-width: 1px)": { color: "blue" }, "@layer reset": { "& > *": { margin: 0 } }, "@starting-style": { opacity: 0 } });`,
+    A15: `export const probe = css({ "&.acme-on": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } });`,
+  };
+  const atRuleOf: Readonly<Record<string, string>> = {
+    A1: "@keyframes",
+    A5: "@font-face",
+    A6: "@property",
+    A7: "@counter-style",
+    A8: "@page",
+    A10: "@font-palette-values",
+    A11: "@position-try",
+    A12: "@scope",
+    A14: "@starting-style",
+    A15: "@keyframes",
+  };
+
+  for (const [row, body] of Object.entries(rows)) {
+    test(`${row} builds with stylis and keeps its at-rule`, async () => {
+      const [css] = await buildStyles(`row-${row}`, { "index.ts": module(body) }, { cascade: { layer: "acme" } });
+      expect(css).toContain(atRuleOf[row]);
+      expect(orderOf([css], roles("acme"))).toEqual(roles("acme"));
+    });
+  }
+
+  const noneError = (key: string) => `css() "probe" uses "${key}"`;
+
+  test("P1: A1's module under none stops with dx-styles' error before the minifier runs", async () => {
+    const message = await buildErrorOf("p1", { "index.ts": module(rows.A1) }, { cascade: { layer: "acme", preprocessor: "none" }, wywPreprocessor: "none" });
+    expect(message).toContain(noneError("@keyframes acme-fade"));
+    expect(message).not.toContain("Unknown at rule");
+  });
+
+  test("P2: A6's module at a nesting-capable target stops with dx-styles' error", async () => {
+    expect(
+      await buildErrorOf("p2", { "index.ts": module(rows.A6) }, { cascade: { layer: "acme", preprocessor: "none" }, cssTarget: nestingTarget, wywPreprocessor: "none" }),
+    ).toContain(noneError("@property --acme-size"));
+  });
+
+  test("P3: the A modules with esbuild and with CSS minification off stop with dx-styles' error", async () => {
+    for (const cssMinify of ["esbuild", false] as const) {
+      expect(
+        await buildErrorOf(`p3-${String(cssMinify)}`, { "index.ts": module(rows.A5) }, { cascade: { layer: "acme", preprocessor: "none" }, cssMinify, wywPreprocessor: "none" }),
+      ).toContain(noneError("@font-face"));
+    }
+  });
+
+  test("P4: A14's module builds under none with Vite's defaults and at a nesting-capable target", async () => {
+    for (const cssTarget of [undefined, nestingTarget]) {
+      const [css] = await buildStyles(`p4-${cssTarget === undefined ? "default" : "nesting"}`, { "index.ts": module(rows.A14) }, {
+        cascade: { layer: "acme", preprocessor: "none" },
+        ...(cssTarget === undefined ? {} : { cssTarget }),
+        wywPreprocessor: "none",
+      });
+      for (const atRule of ["@media", "@supports", "@container", "@starting-style"]) {
+        expect(css).toContain(atRule);
+      }
+      expect(layerOfDeclaration(css, "margin", "0")).toBe("acme.components.reset");
+    }
+  });
+});
+
+describe(":global() keys as text", () => {
+  const block = `export const chip = css({
+  ":global()": {
+    ".acme-chip:hover": { color: "rgb(1, 0, 0)" },
+    ".acme-dark .acme-chip": { color: "rgb(2, 0, 0)" },
+    ".acme-chip::before": { color: "rgb(3, 0, 0)" },
+    ".acme-a, .acme-b": { color: "rgb(4, 0, 0)" },
+    "@media (min-width: 1px)": { ".acme-chip": { color: "rgb(5, 0, 0)" } },
+  },
+});`;
+
+  test("the :global() block emits its selectors as written, in the components layer", async () => {
+    const [css] = await buildStyles("global-block", { "index.ts": module(block) }, { cascade: { layer: "acme" }, cssMinify: false });
+    for (const [selector, color] of [
+      [".acme-chip:hover", "rgb(1, 0, 0)"],
+      [".acme-dark .acme-chip", "rgb(2, 0, 0)"],
+      [".acme-chip::before", "rgb(3, 0, 0)"],
+      [".acme-a,.acme-b", "rgb(4, 0, 0)"],
+    ]) {
+      expect(css.replaceAll(/\s+/gu, "")).toContain(`${selector.replaceAll(/\s+/gu, "")}{color:${color.replaceAll(/\s+/gu, "")}`);
+      expect(layerOfDeclaration(css, "color", color)).toBe("acme.components");
+    }
+    expect(css).toMatch(/@media \(min-width: 1px\)\s*\{\s*\.acme-chip/u);
+  });
+
+  test("the allowed forms compile unchanged: the selectors that a build without cascade writes", async () => {
+    const allowed = module(
+      `export const chip = css({ ":global(.acme-a), :global(.acme-b)": { color: "rgb(6, 0, 0)" }, "& :global(.acme-c)": { color: "rgb(7, 0, 0)" }, ":global(.acme-d)": { color: "rgb(8, 0, 0)", "@media (min-width: 1px)": { color: "rgb(9, 0, 0)" } } });`,
+    );
+    const selectors = (css: string) => {
+      const found: string[] = [];
+      parse(css).walkRules((rule) => {
+        found.push(rule.selector.replaceAll(/\s+/gu, " ").trim());
+      });
+      return found;
+    };
+    const [layered] = await buildStyles("global-allowed", { "index.ts": allowed }, { cascade: { layer: "acme" }, cssMinify: false });
+    const [plain] = await buildStyles("global-allowed-plain", { "index.ts": allowed }, { cssMinify: false });
+
+    expect(selectors(layered)).toEqual(selectors(plain));
+    expect(selectors(layered).length).toBe(4);
+  });
+
+  test("the forms that WyW breaks are build errors under cascade and build under the 1.x layer option", async () => {
+    const broken = module(`export const chip = css({ ":global(.acme-dark) &": { color: "rgb(8, 0, 0)" } });`);
+    expect(await buildErrorOf("global-broken", { "index.ts": broken }, { cascade: { layer: "acme" } })).toContain(
+      `css() "chip" uses ":global(.acme-dark) &". WyW keeps only the selector inside :global(…)`,
+    );
+    const [css] = await buildStyles("global-broken-1x", { "index.ts": broken }, { cssMinify: false, layer: "dx" });
+    expect(css).toContain("@layer dx");
+  });
+});
+
+describe("@media <ident> under cascade through the latest Lightning CSS", () => {
+  test("passes unchanged inside the components wrapper", async () => {
+    const [css] = await buildStyles(
+      "media-ident",
+      { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)", "@media print": { color: "rgb(0, 0, 0)" } });`) },
+      { cascade: { layer: "acme" }, cssMinify: false },
+    );
+    const minified = Buffer.from(lightningcssLatestTransform({ code: Buffer.from(css), filename: "x.css", minify: true }).code).toString();
+    expect(minified).toMatch(/@layer acme\.components\{(?:[^@]*)@media print\{/u);
+    expect(layerOfDeclaration(minified, "color", "#000")).toBe("acme.components");
+  });
+});
+
+describe("nested layer names under the 1.x layer option", () => {
+  const first = module(`export const first = css({ "@layer one": { color: "rgb(1, 0, 0)" }, "@layer two": { color: "rgb(2, 0, 0)" } });`);
+  const second = module(`export const second = css({ "@layer two": { color: "rgb(3, 0, 0)" }, "@layer one": { color: "rgb(4, 0, 0)" } });`);
+
+  test("rank in the order the first loaded chunk declares them: the reason cascade accepts only reset", async () => {
+    const [a] = await buildStyles("two-chunks-a", { "index.ts": first }, { cssMinify: false, layer: "dx" });
+    const [b] = await buildStyles("two-chunks-b", { "index.ts": second }, { cssMinify: false, layer: "dx" });
+
+    expect(orderOf([a, b], ["dx.one", "dx.two"])).toEqual(["dx.one", "dx.two"]);
+    expect(orderOf([b, a], ["dx.one", "dx.two"])).toEqual(["dx.two", "dx.one"]);
+  });
+
+  test("probe, not gated: the dotted form of two nested names under each minifier", async () => {
+    const dotted = "@layer dx.one,dx.two;@layer dx.two{.b{color:red}}@layer dx.one{.a{color:blue}}";
+    const result: Record<string, string[]> = {};
+    for (const minifier of ["lightningcss-latest", "esbuild", "cssnano"] as const) {
+      const css = await minify(minifier, dotted, viteTarget);
+      expect(css.length).toBeGreaterThan(0);
+      result[minifier] = orderOf([css], ["dx.one", "dx.two"]);
+    }
+    probes["dotted nested names under each minifier"] = result;
+  });
+});
+
+describe("dotted names", () => {
+  test("a four-segment name keeps the nested reset inside vendor.acme.components", async () => {
+    const [css] = await buildStyles(
+      "four-segments",
+      { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)", "@layer reset": { "& > *": { margin: 0 } } });`) },
+      { cascade: { layer: "vendor.acme" } },
+    );
+    expect(layerOfDeclaration(css, "margin", "0")).toBe("vendor.acme.components.reset");
+    expect(orderOf([css], roles("vendor.acme"))).toEqual(roles("vendor.acme"));
+  });
+
+  test("a dotted library layer keeps its roles in order under an application statement that names the outer layer", async () => {
+    const [css] = await buildStyles("vendor-under-app", { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)" });`) }, { cascade: { layer: "vendor.acme" } });
+    for (const minifier of ["lightningcss-latest", "esbuild", "cssnano"] as const) {
+      const minified = await minify(minifier, `@layer reset, vendor, app;\n${css}`, viteTarget);
+      expect(orderOf([minified], ["reset", "vendor", "app"])).toEqual(["reset", "vendor", "app"]);
+      expect(orderOf([minified], roles("vendor.acme"))).toEqual(roles("vendor.acme"));
+    }
+  });
+
+  test("Lightning CSS keeps dotted output in order under an application statement, and reorders nested syntax", () => {
+    const app = "@layer theme, base, acme, components, utilities;";
+    const statement = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
+    const run = (code: string) =>
+      Buffer.from(lightningcssLatestTransform({ code: Buffer.from(code), filename: "x.css", minify: true }).code).toString();
+    const dotted = run(`${app}${statement}@layer acme.components{.c{color:red}}@layer acme.themes{.c{color:blue}}`);
+    const nested = run(`${app}${statement.replace(/acme\.components,?/u, "").replace(",;", ";")}@layer acme{@layer components{.c{color:red}}}@layer acme.themes{.c{color:blue}}`);
+
+    expect(orderOf([dotted], roles("acme", ["tokens", "themes", "contrast", "components"]))).toEqual(
+      roles("acme", ["tokens", "themes", "contrast", "components"]),
+    );
+    // The reason for dotted names only: the nested-syntax block declares components first.
+    expect(orderOf([nested], ["acme.themes", "acme.components"])).toEqual(["acme.components", "acme.themes"]);
+  });
+});
+
+describe("hand-written files of a library", () => {
+  const sublayers = ["tokens", "themes", "contrast", "components", "utilities"];
+  let moduleCss = "";
+
+  beforeAll(async () => {
+    [moduleCss] = await buildStyles("hand-written", { "index.ts": module(`export const box = css({ color: "rgb(1, 2, 3)" });`) }, {
+      cascade: { layer: "acme", sublayers },
+      cssMinify: false,
+    });
+  });
+
+  const utilities = "@layer acme.utilities{.acme-text-red{color:red}}";
+  const withStatement = `@layer ${roles("acme", sublayers).join(", ")};${utilities}`;
+
+  test("a dotted acme.utilities file with the full statement ranks last, loaded before or after the first module", () => {
+    expect(orderOf([withStatement, moduleCss], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+    expect(orderOf([moduleCss, withStatement], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+  });
+
+  test("the same file without the statement, loaded first, ranks lowest: pinned", () => {
+    expect(orderOf([utilities, moduleCss], roles("acme", sublayers))[0]).toBe("acme.utilities");
+    expect(orderOf([moduleCss, utilities], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+  });
+
+  test("documentation: a stale statement loaded first puts a new sublayer after the last name it declares", () => {
+    const stale = `@layer ${roles("acme", ["tokens", "themes", "components", "utilities"]).join(", ")};`;
+    expect(orderOf([stale, moduleCss], roles("acme", sublayers))).toEqual(
+      roles("acme", ["tokens", "themes", "components", "utilities", "contrast"]),
+    );
+  });
+});
+
+describe("the statement's size at a few hundred modules", () => {
+  test("is recorded per module and in one-file packaging", async () => {
+    const files: Record<string, string> = { "index.ts": "" };
+    const exports: string[] = [];
+    for (let index = 0; index < 300; index += 1) {
+      files[`part${index}.styles.ts`] = module(`export const part${index} = css({ color: "rgb(${index % 256}, 0, 0)" });`);
+      exports.push(`export { part${index} } from "./part${index}.styles";`);
+    }
+    files["index.ts"] = `${exports.join("\n")}\n`;
+    const options = { cascade: { layer: "acme", sublayers: ["tokens", "themes", "contrast", "components"] }, cssMinify: false as const };
+    const statementBytes = (sheets: readonly string[]) =>
+      sheets.reduce((sum, css) => sum + [...css.matchAll(/@layer [^{};]+;/gu)].reduce((total, match) => total + Buffer.byteLength(match[0]), 0), 0);
+
+    const perModule = await buildStyles("size-modules", files, { ...options, modules: true });
+    const oneFile = await buildStyles("size-one-file", files, options);
+    expect(perModule.length).toBeGreaterThan(100);
+    expect(oneFile.length).toBe(1);
+    probes["statement bytes at 300 modules"] = {
+      "one file": statementBytes(oneFile),
+      "per module (preserveModules)": statementBytes(perModule),
+    };
+  });
+});
+
+describe("kits on kits in the pipeline", () => {
+  let kits: Record<string, BuiltKit> = {};
+
+  beforeAll(async () => {
+    kits = await buildKits(join(root, "kits"), [...chainKits, ...vendorKits, ...tailwindKits]);
+  });
+
+  const firstStatement = (kit: BuiltKit) => /@layer [^{;]+;/u.exec(kit.files[0]?.css ?? "")?.[0];
+
+  test.each([
+    ["acme", "@layer acme.tokens, acme.themes, acme.components;"],
+    ["northwind", "@layer acme, northwind.tokens, northwind.themes, northwind.components;"],
+    ["contoso", "@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;"],
+    ["globex", "@layer acme, globex.tokens, globex.themes, globex.components;"],
+    ["vendor-northwind", "@layer vendor.acme, vendor.northwind.tokens, vendor.northwind.themes, vendor.northwind.components;"],
+    ["northwind-on-components", "@layer components.acme, northwind.tokens, northwind.themes, northwind.components;"],
+  ])("%s emits its statement with its chain", (name, statement) => {
+    expect(firstStatement(kits[name])).toBe(statement);
+  });
+
+  test.each([
+    ["acme", ["acme"]],
+    ["northwind", ["acme", "northwind"]],
+    ["contoso", ["acme", "northwind", "contoso"]],
+    ["globex", ["acme", "globex"]],
+    ["vendor-acme", ["vendor.acme"]],
+    ["vendor-northwind", ["vendor.acme", "vendor.northwind"]],
+    ["components-acme", ["components.acme"]],
+    ["northwind-on-components", ["components.acme", "northwind"]],
+  ])("%s publishes the layers its build declares", (name, layers) => {
+    expect(kits[name].manifest["dx-styles"]).toEqual({ layers });
+  });
+});
+
+describe("newer CSS under stylis 4.4.0, stylis 4.3.6 and none", () => {
+  const newer = module(`export const popover = css({
+  anchorName: "--acme-Anchor-A",
+  positionAnchor: "--acme-Anchor-A",
+  positionArea: "block-end",
+  top: "anchor(--acme-Anchor-A bottom)",
+  width: "anchor-size(--acme-Anchor-A width)",
+  positionTry: "--acme-Flip",
+  anchorScope: "--acme-Anchor-A",
+  viewTransitionName: "acme-card",
+  "@starting-style": { opacity: 0 },
+});`);
+
+  for (const variant of ["stylis 4.4.0", "stylis 4.3.6", "preprocessor: \"none\""] as const) {
+    test(`keeps every name with its text and case, ${variant}`, async () => {
+      const filename = join(root, `newer-${variant.replaceAll(/\W+/gu, "-")}`, "src/index.ts");
+      const [css] = await buildStyles(`newer-${variant.replaceAll(/\W+/gu, "-")}`, { "index.ts": newer }, {
+        cascade: { layer: "acme", ...(variant.includes("none") ? { preprocessor: "none" } : {}) },
+        ...(variant === "stylis 4.3.6" ? { wywPreprocessor: await createStylis43Preprocessor(filename) } : {}),
+        ...(variant.includes("none") ? { wywPreprocessor: "none" as const } : {}),
+      });
+      for (const text of ["--acme-Anchor-A", "anchor(--acme-Anchor-A bottom)", "anchor-size(--acme-Anchor-A width)", "--acme-Flip", "acme-card", "@starting-style"]) {
+        expect(css).toContain(text);
+      }
+    });
+  }
+});
+
+describe("the probes' report", () => {
+  test("is written to .tmp/pipeline/probes.json", async () => {
+    await writeFile(probesFile, `${JSON.stringify(probes, null, 2)}\n`);
+    console.log(`pipeline probes: ${JSON.stringify(probes)}`);
+    expect(Object.keys(probes).length).toBeGreaterThan(0);
+  });
+});

@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import {
   buildConfig,
   directionTarget,
+  fixtureCascade,
   pipelineRoot,
   prepareFixtureLibrary,
   readCssFiles,
@@ -37,25 +38,34 @@ const variants: Record<Variant, Pick<InlineConfig, "build" | "css">> = {
 const builds = new Map<string, CssRule[]>();
 let library = "";
 
+// Each build once without cascade and once with the fixture's cascade.
+const cascades = { "": undefined, ", with cascade": fixtureCascade } as const;
+
 beforeAll(async () => {
   library = await prepareFixtureLibrary("acme-rtl");
   for (const kind of [
     "application",
     "library-one-file",
   ] as const satisfies readonly BuildKind[]) {
-    for (const [variant, overrides] of Object.entries(variants)) {
-      const outDir = join(pipelineRoot, "rtl", `${kind}--${variant}`);
-      await build(buildConfig(library, kind, outDir, overrides));
-      builds.set(`${kind}/${variant}`, readRules(await readCssFiles(outDir)));
+    for (const [label, cascade] of Object.entries(cascades)) {
+      for (const [variant, overrides] of Object.entries(variants)) {
+        const outDir = join(pipelineRoot, "rtl", `${kind}--${variant}${cascade ? "--cascade" : ""}`);
+        await build(buildConfig(library, kind, outDir, { ...overrides, cascade }));
+        builds.set(`${kind}/${variant}${label}`, readRules(await readCssFiles(outDir)));
+      }
     }
   }
 });
 
-describe.each(["application", "library-one-file"] as const)(
-  "$rtl in a Vite 8 %s build",
-  (kind) => {
+describe.each(
+  (["application", "library-one-file"] as const).flatMap((kind) =>
+    Object.keys(cascades).map((label) => [kind, label] as const),
+  ),
+)(
+  "$rtl in a Vite 8 %s build%s",
+  (kind, label) => {
     const rules = (variant: Variant) => {
-      const found = builds.get(`${kind}/${variant}`);
+      const found = builds.get(`${kind}/${variant}${label}`);
       if (!found) throw new Error(`No build ${kind}/${variant}`);
       return found;
     };
@@ -111,7 +121,10 @@ async function fetchText(
 }
 
 /** The CSS that the dev server sends for the stylesheets a module imports, as a browser asks for it. */
-async function devServerCss(css: InlineConfig["css"]): Promise<CssRule[]> {
+async function devServerCss(
+  css: InlineConfig["css"],
+  cascade?: typeof fixtureCascade,
+): Promise<CssRule[]> {
   const server = await createServer({
     root: library,
     configFile: false,
@@ -119,7 +132,7 @@ async function devServerCss(css: InlineConfig["css"]): Promise<CssRule[]> {
     css,
     appType: "custom",
     server: { host: "127.0.0.1", ws: false, hmr: false },
-    plugins: wywPlugins(),
+    plugins: wywPlugins({ cascade }),
   });
   try {
     await server.listen();
@@ -151,9 +164,9 @@ async function devServerCss(css: InlineConfig["css"]): Promise<CssRule[]> {
   }
 }
 
-describe("$rtl through the Vite 8 dev server", () => {
+describe.each(Object.entries(cascades))("$rtl through the Vite 8 dev server%s", (_label, cascade) => {
   test("the CSS of a module keeps :dir(rtl)", async () => {
-    expect(directionForm(await devServerCss(undefined), "inlineStart_")).toBe(
+    expect(directionForm(await devServerCss(undefined, cascade), "inlineStart_")).toBe(
       "kept",
     );
   });
@@ -161,7 +174,7 @@ describe("$rtl through the Vite 8 dev server", () => {
   test('css.transformer: "lightningcss" rewrites :dir(rtl)', async () => {
     expect(
       directionForm(
-        await devServerCss({ transformer: "lightningcss" }),
+        await devServerCss({ transformer: "lightningcss" }, cascade),
         "inlineStart_",
       ),
     ).toBe("rewritten");

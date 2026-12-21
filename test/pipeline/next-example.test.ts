@@ -9,8 +9,20 @@ import { readManifest, type NextExampleVariant } from "./matrix";
 // A copy of the Next.js example with a route that imports a kit's prebuilt CSS (built with `:dir()`
 // kept) and styles of the application's own, built by Next.js 16.5.1 with Turbopack. Expected forms:
 // the same builds.
+// Each build once without cascade and once with the kit's CSS and the application's styles built
+// with the fixture's cascade.
+describe.each([
+  ["", false],
+  [" with cascade", true],
+] as const)("the Next.js example%s", (_label, withCascade) => {
 const nextCss = async (variant: NextExampleVariant) =>
-  readCssFiles(join(readManifest().nextExample[variant], ".next", "static"));
+  readCssFiles(
+    join(
+      (withCascade ? readManifest().nextExampleCascade : readManifest().nextExample)[variant],
+      ".next",
+      "static",
+    ),
+  );
 
 describe.each([
   "next-default-targets",
@@ -62,4 +74,5 @@ describe("a kit's prebuilt CSS with :dir(rtl) in the Next.js build", () => {
       ),
     ).toBe("kept");
   });
+});
 });

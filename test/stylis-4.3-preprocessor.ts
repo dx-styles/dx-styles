@@ -27,7 +27,10 @@ async function loadCopy(): Promise<StylisPreprocessorModule> {
   const transformEntry = createRequire(join(projectRoot, "package.json")).resolve("@wyw-in-js/transform");
   const source = join(dirname(transformEntry), "transform/generators/createStylisPreprocessor.js");
   const text = await readFile(source, "utf8");
-  const stylis43 = import.meta.resolve("stylis-4.3");
+  // The ES module entry of the copy, from its package.json.
+  const manifestPath = createRequire(join(projectRoot, "package.json")).resolve("stylis-4.3/package.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { readonly module: string };
+  const stylis43 = pathToFileURL(join(dirname(manifestPath), manifest.module)).href;
   const patched = text.replace(STYLIS_IMPORT, `from ${JSON.stringify(stylis43)};`);
 
   if (patched === text) {

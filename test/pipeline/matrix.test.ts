@@ -6,6 +6,8 @@ import {
   readRules,
   recipeOrderProblems,
 } from "./css-rows";
+import { declaredLayerOrder } from "../cascade-css";
+import { fixtureCascade } from "./builds";
 import { matrixCases, readCase } from "./matrix";
 
 const recipeParts = {
@@ -49,6 +51,33 @@ describe.each(
     expect(recipeOrderProblems(all, "button_", recipeParts)).toEqual([]);
     if (matrixCase.build === "next-example") {
       expect(recipeOrderProblems(all, "appButton_", recipeParts)).toEqual([]);
+    }
+  });
+});
+
+const declaredSublayers = fixtureCascade.sublayers.map(
+  (sublayer) => `${fixtureCascade.layer}.${sublayer}`,
+);
+
+describe.each(
+  matrixCases()
+    .filter((matrixCase) => matrixCase.cascade)
+    .map((matrixCase) => [matrixCase.name, matrixCase] as const),
+)("%s", (_name, matrixCase) => {
+  test("emits the statement before the first layered rule, with the sublayers in declared order", async () => {
+    // The order in which a file first declares the full names, by its
+    // statements and blocks, as a browser reads it: minifiers rewrite the
+    // statement's text.
+    const layeredFiles = (await readCase(matrixCase)).filter((css) =>
+      declaredLayerOrder(css).some((name) => name.startsWith(`${fixtureCascade.layer}.`)),
+    );
+    expect(layeredFiles.length).toBeGreaterThan(0);
+    for (const css of layeredFiles) {
+      expect(
+        declaredLayerOrder(css).filter((name) =>
+          (declaredSublayers as readonly string[]).includes(name),
+        ),
+      ).toEqual(declaredSublayers);
     }
   });
 });
