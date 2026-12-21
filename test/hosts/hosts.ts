@@ -66,6 +66,7 @@ export async function prepareHost(
   app: string,
   files: Readonly<Record<string, string>> = {},
   specs: readonly KitSpec[] = hostKits,
+  source: string = app,
 ): Promise<PreparedHost> {
   const dir = join(work, app);
   const kitsRoot = join(work, `${app}-kits`);
@@ -77,7 +78,7 @@ export async function prepareHost(
 
   const kits = await buildKits(kitsRoot, specs);
   const dxStyles = await packDxStyles(tarballs);
-  cpSync(join(hostsRoot, "apps", app), dir, { recursive: true, verbatimSymlinks: true });
+  cpSync(join(hostsRoot, "apps", source), dir, { recursive: true, verbatimSymlinks: true });
   for (const [path, text] of Object.entries(files)) {
     await mkdir(join(dir, path, ".."), { recursive: true });
     await writeFile(join(dir, path), text);
