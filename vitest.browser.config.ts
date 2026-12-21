@@ -44,6 +44,9 @@ export default defineConfig({
   },
   test: {
     include: ["test/browser/**/*.test.ts"],
+    // Builds the CSS of the cascade cases in Node and provides it to the tests.
+    globalSetup: ["test/browser/global-setup.ts"],
+    hookTimeout: 600_000,
     // Off as a precaution: with Vitest's on-disk module cache, warm reruns of WyW-transformed
     // modules failed to import the plugin's CSS module in jsdom and happy-dom.
     fsModuleCache: false,
