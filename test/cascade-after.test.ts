@@ -418,65 +418,65 @@ describe("the walk rule", () => {
     });
   }, 60_000);
 
-  it("W1: a module in a package belongs to the package", () => {
+  it("a module in a package belongs to the package", () => {
     expect(resolveFrom(join(repo(), "kit/src/a.ts")).packageName).toBe(scoped("kit"));
     expect(cascadeStatement({ layer: "kit", sublayers: ["tokens", "themes", "components"] }, resolveFrom(join(repo(), "kit/src/a.ts")).chain)).toBe(kitStatement);
   });
 
-  it("W2: an unnamed marker package.json is passed", () => {
+  it("an unnamed marker package.json is passed", () => {
     expect(resolveFrom(join(repo(), "kit/src/esm/b.ts")).packageName).toBe(scoped("kit"));
   });
 
-  it("W3: an unnamed sub-path stub is passed", () => {
+  it("an unnamed sub-path stub is passed", () => {
     expect(resolveFrom(join(repo(), "kit/Button/c.ts")).packageName).toBe(scoped("kit"));
   });
 
-  it("W4: a named package.json inside dist/ counts, its dependencies found upward from there", () => {
+  it("a named package.json inside dist/ counts, its dependencies found upward from there", () => {
     const result = resolveFrom(join(repo(), "kit/dist-named/a.js"));
     expect(result.packageName).toBe(scoped("kit"));
     expect(result.chain).toEqual(["acme", "northwind"]);
   });
 
-  it("W5: an unnamed marker inside dist/ is passed: the output belongs to the package above", () => {
+  it("an unnamed marker inside dist/ is passed: the output belongs to the package above", () => {
     expect(resolveFrom(join(repo(), "kit/dist-tshy/esm/a.js")).packageName).toBe(scoped("kit"));
   });
 
-  it("W6: an unnamed package.json that declares dependencies stops the walk", () => {
+  it("an unnamed package.json that declares dependencies stops the walk", () => {
     const file = join(repo(), "examples/demo/src/d.ts");
     expect(() => resolveFrom(file)).toThrow(
       noPackage(file, `its nearest package.json, ${join(repo(), "examples/demo/package.json")}, declares dependencies but no "name"`),
     );
   });
 
-  it("W7: a folder without a package.json belongs to the named repository root", () => {
+  it("a folder without a package.json belongs to the named repository root", () => {
     expect(() => resolveFrom(join(repo(), "tools/e.ts"))).toThrow(
       `dx-styles: cascade.after of ${scoped("repo-root")} names "northwind", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${scoped("repo-root")} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: no dependency publishes any). The application orders its own layers in its statement, and checkCascade() reports a wrong order. ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${scoped("repo-root")}: list it in peerDependencies.`,
     );
   });
 
-  it("W8: the walk never leaves a node_modules folder", () => {
+  it("the walk never leaves a node_modules folder", () => {
     const file = join(repo(), "node_modules/.cache/dx/f.ts");
     expect(() => resolveFrom(file)).toThrow(
       noPackage(file, `the walk up from it reached the folder ${join(repo(), "node_modules")} first`),
     );
   });
 
-  it("W9: a file with no package.json up to the root has no package", () => {
+  it("a file with no package.json up to the root has no package", () => {
     const file = "/dx-styles-walk-case-without-package/g.ts";
     expect(() => resolveFrom(file)).toThrow(noPackage(file, `no package.json with a "name" is in its folder or above`));
   });
 
-  it("W10 and W11: a virtual id, with and without \\0, is no file path", () => {
+  it("a virtual id, with and without \\0, is no file path", () => {
     for (const id of ["\0virtual:theme.ts", "virtual:theme.ts"]) {
       expect(() => resolveFrom(id)).toThrow(noPackage(JSON.stringify(id), "it is not a file path"));
     }
   });
 
-  it("W12: a query is removed for the walk", () => {
+  it("a query is removed for the walk", () => {
     expect(resolveFrom(join(repo(), "kit/src/Comp.vue?vue&type=script&lang.ts")).packageName).toBe(scoped("kit"));
   });
 
-  it("W13: a workspace package has its own package.json", () => {
+  it("a workspace package has its own package.json", () => {
     const result = resolveFrom(join(repo(), "packages/ui/src/button.ts"));
     expect(result.packageName).toBe(scoped("ui"));
     expect(result.chain).toEqual(["acme", "northwind"]);

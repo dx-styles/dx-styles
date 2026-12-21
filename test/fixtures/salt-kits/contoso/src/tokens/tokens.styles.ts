@@ -2,12 +2,12 @@ import { createTheme, createTokenContract, createVar, css, setVar } from "dx-sty
 
 // The same readable prefix in both kits: readable names are the author's, outside any salt.
 export const tokens = createTokenContract(
-  { color: { surface: null, text: null, accent: null } },
+  { color: { surface: null, text: null, brand: null } },
   { prefix: "kit" },
 );
 
 export const theme = createTheme(tokens, {
-  color: { surface: "rgb(255, 228, 225)", text: "rgb(72, 61, 139)", accent: "rgb(255, 140, 0)" },
+  color: { surface: "rgb(255, 228, 225)", text: "rgb(72, 61, 139)", brand: "rgb(255, 140, 0)" },
 });
 
 export const gapVar = createVar();

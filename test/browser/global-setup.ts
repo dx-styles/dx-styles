@@ -227,16 +227,16 @@ async function twoInstancesCases(): Promise<void> {
   await writeFile(
     join(dir, "src/components/ui/button.styles.ts"),
     module(`export const spin = keyframes({ from: { opacity: 0.25 }, to: { opacity: 0.75 } });
-export const tokens = createTokenContract({ accent: null }, { prefix: "ui" });
-export const uiTheme = createTheme(tokens, { accent: "rgb(0, 128, 0)" });
+export const tokens = createTokenContract({ brand: null }, { prefix: "ui" });
+export const uiTheme = createTheme(tokens, { brand: "rgb(0, 128, 0)" });
 export const uiButton = css({ color: "rgb(0, 0, 255)", "--acme-probe": "ui" });`),
   );
   await writeFile(join(dir, "src/components/ui/index.ts"), `export * from "./button.styles";\n`);
   await writeFile(
     join(dir, "src/app.styles.ts"),
-    `import { css } from "dx-styles";\nimport * as ui from "@ui";\nexport const appButton = css({ color: "rgb(255, 0, 0)", "--acme-probe": "app", borderTopStyle: "solid", borderTopColor: ui.tokens.accent, animation: \`\${ui.spin} 100s linear paused\` });\n`,
+    `import { css } from "dx-styles";\nimport * as ui from "@ui";\nexport const appButton = css({ color: "rgb(255, 0, 0)", "--acme-probe": "app", borderTopStyle: "solid", borderTopColor: ui.tokens.brand, animation: \`\${ui.spin} 100s linear paused\` });\n`,
   );
-  // As in S19's d6: the application reads the kit at build time only, and the entry exports the kit's handles itself.
+  // The application reads the kit at build time only, and the entry exports the kit's handles itself.
   await writeFile(join(dir, "src/main.ts"), `export { appButton } from "./app.styles";\nexport { uiButton, uiTheme } from "./components/ui";\n`);
 
   const variants = {

@@ -64,8 +64,8 @@ function writeScene(scene: Scene): WrittenScene {
 
   // The token contract and its theme in the first module, the other calls round-robin.
   const bodies: string[][] = Array.from({ length: scene.modules }, () => []);
-  bodies[0].push(`export const tokens = createTokenContract({ accent: null }, { prefix: "s" });`);
-  bodies[0].push(`export const theme = createTheme(tokens, { accent: "red" });`);
+  bodies[0].push(`export const tokens = createTokenContract({ brand: null }, { prefix: "s" });`);
+  bodies[0].push(`export const theme = createTheme(tokens, { brand: "red" });`);
   for (let i = 0; i < scene.css + scene.recipes; i++) {
     const call = i < scene.css ? `css({ color: "rgb(${i % 256}, 0, 0)" })` : `recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } } })`;
     bodies[i % scene.modules].push(`export const s${i} = ${call};`);

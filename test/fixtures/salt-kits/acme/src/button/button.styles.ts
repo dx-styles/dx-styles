@@ -7,7 +7,7 @@ export const button = recipe({
     display: "inline-flex",
     borderStyle: "solid",
     borderTopWidth: "1px",
-    backgroundColor: tokens.color.accent,
+    backgroundColor: tokens.color.brand,
   },
   variants: {
     tone: { primary: { color: "rgb(0, 0, 255)" }, neutral: { color: "rgb(128, 128, 128)" } },

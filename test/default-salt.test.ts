@@ -257,14 +257,14 @@ describe("the walk rule's cases in WyW CLI builds", () => {
   }
 
   const cases: readonly (readonly [string, string, string, string | null])[] = [
-    ["W1 a module in a package", "packages/kit/src/a.ts", "packages/kit/src", "@acme/kit:src/a.ts"],
-    ["W2 under an unnamed marker", "packages/kit/src/esm/b.ts", "packages/kit/src", "@acme/kit:src/esm/b.ts"],
-    ["W3 under an unnamed sub-path stub", "packages/kit/Button/c.ts", "packages/kit", "@acme/kit:Button/c.ts"],
-    ["W4 under a named package.json inside dist/", "packages/kit/dist/a.js", "packages/kit/dist", "@acme/kit:a.js"],
-    ["W5 under an unnamed marker inside dist/", "packages/kit/dist-tshy/esm/a.js", "packages/kit/dist-tshy/esm", "@acme/kit:dist-tshy/esm/a.js"],
-    ["W6 under an unnamed package.json with dependencies", "examples/demo/src/d.ts", "examples/demo/src", null],
-    ["W7 under a named repository root", "tools/e.ts", "tools", "@acme/repo:tools/e.ts"],
-    ["W8 in a node_modules folder outside any package", "node_modules/.cache/dx/f.ts", "node_modules/.cache/dx", null],
+    ["a module in a package", "packages/kit/src/a.ts", "packages/kit/src", "@acme/kit:src/a.ts"],
+    ["under an unnamed marker", "packages/kit/src/esm/b.ts", "packages/kit/src", "@acme/kit:src/esm/b.ts"],
+    ["under an unnamed sub-path stub", "packages/kit/Button/c.ts", "packages/kit", "@acme/kit:Button/c.ts"],
+    ["under a named package.json inside dist/", "packages/kit/dist/a.js", "packages/kit/dist", "@acme/kit:a.js"],
+    ["under an unnamed marker inside dist/", "packages/kit/dist-tshy/esm/a.js", "packages/kit/dist-tshy/esm", "@acme/kit:dist-tshy/esm/a.js"],
+    ["under an unnamed package.json with dependencies", "examples/demo/src/d.ts", "examples/demo/src", null],
+    ["under a named repository root", "tools/e.ts", "tools", "@acme/repo:tools/e.ts"],
+    ["in a node_modules folder outside any package", "node_modules/.cache/dx/f.ts", "node_modules/.cache/dx", null],
   ];
 
   for (const [name, file, root, input] of cases) {
@@ -278,7 +278,7 @@ describe("the walk rule's cases in WyW CLI builds", () => {
     }, 60_000);
   }
 
-  it("W9 with no package.json up to the root: keeps WyW's name", async () => {
+  it("with no package.json up to the root: keeps WyW's name", async () => {
     const path = await write(join(outside, "g.ts"), MODULE());
     expect(await cliName(outside, path)).toBe(wywName("g.ts"));
   }, 60_000);

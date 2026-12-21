@@ -74,10 +74,9 @@ jobs:
       - name: CLI and Rollup builds
         run: bun run build:wyw && bun run build:js && bun run build:types && bun test ./test/cascade-after.test.ts ./test/default-salt.test.ts ./test/layer-dx-byte-identity.test.ts
 
+      # Bun 1.4.3's `bun update --cwd ./test/hosts` looked for test/hosts/test/hosts, so it gets the absolute path.
       - name: Newest WyW in the hosts
-        run: |
-          bun install --frozen-lockfile --cwd test/hosts
-          bun update --cwd test/hosts @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
+        run: bun install --frozen-lockfile --cwd test/hosts && bun update --cwd "$PWD/test/hosts" @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
 
       - name: Host rows
         run: |
