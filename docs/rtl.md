@@ -23,8 +23,15 @@ export const arrow = css({
 });
 ```
 
-The extractor emits the authored declarations and a sibling `:dir(rtl) &` override in the same
-selector or at-rule scope. The marker is stripped from emitted CSS.
+The extractor emits the authored declarations and an override in the styled element's own compound,
+in the same at-rule scope: `.arrow:dir(rtl)` for the style itself, `.arrow:hover:dir(rtl)` for a
+`&:hover` key, and, for a key that ends in a pseudo-element, the condition before it:
+`.arrow:dir(rtl)::before` for `&::before`. The override follows the element's own direction, so an
+`ltr` island inside an `rtl` page keeps the authored sides. Each item of a selector list gets the
+condition, and inside a `":global()"` block it goes into each key's own selector
+(`.acme-chip:dir(rtl)`). An authored `&:dir(rtl)` key merges with the generated override; an
+authored `:dir(rtl) &` key keeps its selector, is not mirrored, and comes after the generated rule.
+The marker is stripped from emitted CSS.
 
 Supported mirrored declarations:
 

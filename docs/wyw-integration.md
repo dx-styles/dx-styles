@@ -27,15 +27,300 @@ prefixer, which targets legacy IE-era browsers (see [Getting Started](./getting-
 
 The `dxStyles` options are:
 
+- `cascade` (default none): the library's layer, with the sublayers of its roles, the order
+  statement and the kits it is built on. Only the semantic output model supports it. See
+  [The cascade option](#the-cascade-option).
 - `layer` (default none): the name of a cascade layer, such as `"dx"` or `"dx.components"`, for
   every style rule that `css()`, `recipe()`, `slotRecipe()` and `createTheme()` emit. Only the
-  semantic output model supports it. See [Cascade layer](#cascade-layer).
+  semantic output model supports it, and not together with `cascade`. See
+  [Cascade layer](#cascade-layer).
 - `minifyClassNames` (default `false`): collapse recipe and slot recipe class names to short
   hashes, and drop the style label of the atomic output.
 - `output` (default `"semantic"`): the output model. `output: "atomic"` emits one shared class per
   declaration instead of one class per style, and fails the build when a style's result would
   depend on declaration order. It is tested with WyW's stylis preprocessor (the `preprocessor`
   option unset or `"stylis"`). See [Atomic output](./atomic-output.md).
+
+Any other key under `processors.dxStyles` is a build error that lists the known keys: remove or
+correct the key. The other keys of WyW's options are WyW's and are not checked.
+
+## The config's types
+
+dx-styles adds no key to WyW's `WywInJsProcessorOptions`, so `import "dx-styles"` no longer types
+`processors.dxStyles`. A config written as a plain literal still compiles, with its `dxStyles`
+value unchecked. `dxStylesProcessors(options)`, exported from the root entry and from
+`dx-styles/test-support`, returns `{ dxStyles: options }` and types the options through its
+parameter, so a misspelled key fails there:
+
+```ts
+import wyw from "@wyw-in-js/vite";
+import { dxStylesProcessors } from "dx-styles";
+
+wyw({ processors: dxStylesProcessors({ cascade: { layer: "acme" } }) });
+
+// Next to another processor's options:
+wyw({ processors: { ...dxStylesProcessors({ cascade: { layer: "acme" } }), other: { enabled: true } } });
+```
+
+## The cascade option
+
+`cascade` gives a UI library one model of the cascade:
+
+```ts
+wyw({
+  processors: dxStylesProcessors({
+    cascade: {
+      layer: "acme",
+      sublayers: ["tokens", "themes", "contrast", "components"],
+    },
+  }),
+});
+```
+
+- `layer`: the library's layer, the one name applications write in their statement. It takes the
+  names of the 1.x `layer` option: CSS identifiers joined by dots, none a CSS-wide keyword.
+- `sublayers` (default `["tokens", "themes", "components"]`): the sublayers in ascending
+  priority. The three role names come in that order; extra names may go anywhere around them. Each
+  name is one CSS identifier without dots, listed once.
+- `after` (default `[]`): the layers of the dx-styles kits this build is built on (below).
+- `preprocessor` (default `"stylis"`): what WyW's `preprocessor` is (below).
+
+`anchors` and `placement` are build errors: the library's CSS never names the application's layers.
+Applications write [the statement](#the-applications-statement) that orders their layers and the
+library's, and `checkCascade({ anchors })` reports a wrong order in development. Any other unknown
+key in `cascade` is a build error that lists the known keys.
+
+### Roles and how calls reach them
+
+dx-styles fixes three roles, routed by name, never by position:
+
+- `tokens`: the defaults.
+- `themes`: the switchable themes; every `createTheme()` class lands in `<layer>.themes`.
+- `components`: the component styles; every rule of `css()`, `recipe()` and `slotRecipe()` lands in
+  `<layer>.components`.
+- `components.reset`: the one nested layer a style may open, `@layer reset { … }`, at any depth of
+  the style (inside `@media`, `&:hover` and so on). It ranks below every rule of `components`
+  itself, for the rules a library scopes to its own parts. Write the selectors inside it with `&`
+  (`& > *`): CSS nesting reads a selector without `&` there as a descendant of the style.
+
+`keyframes()` and `@keyframes` at the top level of a style stay outside layers. Any other nested
+layer in a style is a build error: another name, a dotted name or a name list, an anonymous
+`@layer { … }`, a `@layer` inside `reset`, or a `@layer a, b;` statement. Rename such a layer
+`reset` if it normalizes the library's own parts, or keep the 1.x `layer` option for free nested
+names.
+
+### Extra sublayers
+
+- A second theme axis that must win, such as a high-contrast theme over the colour scheme, goes in
+  a sublayer between `themes` and `components`: `["tokens", "themes", "contrast", "components"]`.
+- Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
+  writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
+  CSS reorders under an application statement that names the bare layer.
+- A library's own CSS opens with the statement its build writes, its chain included, so that a file
+  loaded before any dx-styles module declares the sublayers in their order. Generate that line from
+  the constant that feeds `cascade.sublayers`:
+
+  ```ts
+  export const sublayers = ["tokens", "themes", "components", "utilities"] as const;
+  export const statement = `@layer ${sublayers.map((name) => `acme.${name}`).join(", ")};`;
+  ```
+
+The rules that a style cannot carry in every build go into a hand-written CSS file inside the
+library's layer: `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`,
+`@font-feature-values` and `@font-palette-values` inside `@layer acme.components { … }`, and
+`@keyframes` at the top level.
+
+### The order statement
+
+Every CSS module that dx-styles emits with `cascade` opens with the statement of its sublayers,
+before its first layered rule:
+
+```css
+@layer acme.tokens, acme.themes, acme.components;
+```
+
+The order of the library's sublayers then never depends on which module loads first. The build
+writes the statement in two carriers: as a rule of its own, first in the module, and, with
+`cascade.preprocessor: "stylis"`, also directly before each layer block, where stylis moves it in
+front of its rule. A minifier that understands layers may merge or rewrite the statements; the order
+they declare stays.
+
+A dotted layer writes every name in full: `cascade: { layer: "vendor.acme" }` gives
+`@layer vendor.acme.tokens, vendor.acme.themes, vendor.acme.components;` and blocks such as
+`@layer vendor.acme.components { … }`. A user of a dotted 1.x `layer` keeps `layer`, with its 1.7
+output, or moves to `cascade` with the same name and gets the roles and the statement.
+
+### A kit built on another kit: `cascade.after`
+
+A kit built on another kit has a layer of its own after its base's. It lists the base's layer in
+`cascade.after`, and every library layer below it comes first in its statement, base first:
+
+```ts
+// northwind, built on acme
+dxStylesProcessors({ cascade: { layer: "northwind", after: ["acme"] } });
+// @layer acme, northwind.tokens, northwind.themes, northwind.components;
+```
+
+Each entry is a layer that a package in this package's `dependencies` or `peerDependencies`
+publishes in its `package.json`:
+
+```json
+{
+  "name": "northwind",
+  "peerDependencies": { "acme": "^2.0.0" },
+  "dx-styles": { "layers": ["acme", "northwind"] }
+}
+```
+
+The `"dx-styles"` field lists the layers the kit's CSS declares, base first, each a full
+`cascade.layer` name with its dots, ending with the kit's own. When the field is present, the build
+checks that it equals what the build declares, and its message gives the value to write. A kit that
+no one builds on needs no field. contoso, built on northwind, writes `after: ["northwind"]` and gets
+`@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;`: the build reads acme
+from northwind's field, and acme's own list from acme's folder.
+
+The field's reading rule holds for all of 2.x:
+
+1. `"dx-styles"` is an object. A reader ignores the keys it does not know.
+2. `layers` keeps its meaning: the layers the kit's CSS declares, base first, ending with its own.
+3. A `"dx-styles"` value that is not an object, a `layers` value that is not a non-empty list of
+   CSS layer names, and a `layers` list that names a layer twice are build errors that name the
+   package. An object without `layers` publishes no layers.
+
+`cascade.after` names only layers that a dependency publishes, never an application layer, this
+build's own layer, a name inside it or around it, or a sublayer of a published layer
+(`acme.components`). A cycle among the published lists, a published chain that holds this build's
+own layer, and a compiled file that belongs to no package are build errors, each with the fix. A
+dependency built with dx-styles 1.x or another tool publishes no field: a layered one is ordered by
+the application's statement, and over an unlayered one this build stays unlayered until that kit's
+CSS is in a layer. A base listed only in `devDependencies` belongs in `peerDependencies`.
+
+A kit further down a chain may list the whole chain, with each base in `peerDependencies`, which
+needs no transitive read: `after: ["acme", "northwind"]` gives the same statement as
+`["northwind"]` while each base's field is current. Under Yarn PnP, a kit provides its bases' peers.
+Kits that do not build on each other keep the order in which they are listed, and on a page they
+rank in the order the page first loads them.
+
+The build finds the package of a compiled file as the nearest `package.json` above it that has a
+`name`, and each dependency's `package.json` in `node_modules` upward from the package, never
+through `exports`. It reads them once per build process: an edit of a kit's `"dx-styles"` field
+reaches a running dev server after a restart.
+
+A second build in the same package, such as `cascade.layer: "acme.utilities"`, lies inside the
+last entry of the package's field and is checked against that entry's chain: acme's second build
+passes against `["acme"]` with no `after`, and northwind's second build lists the `after` of its
+main build. Each module of the second build imports the library's statement file before its own CSS,
+so that `acme.utilities` follows the main sublayers whatever loads first.
+
+A base's `!important` declarations, in a component rule or a theme value, beat every declaration
+of the kits built on it, their own `!important` included. A base that wants a downstream to
+override such a value reads it from a token (`background-color: var(--acme-chip-bg, …) !important`)
+that the downstream sets with a normal declaration in its own layer.
+
+### Builds without stylis: `cascade.preprocessor`
+
+The processors cannot see WyW's own `preprocessor` setting, so `cascade.preprocessor` says what it
+is. With `"none"` (WyW's `preprocessor: "none"`, or a custom preprocessor that leaves nested
+statements in place), dx-styles writes the statement only as its own rule, never inside a style
+rule, and WyW nests each layer in its style rule, which needs CSS nesting in the browser or a
+minifier that lowers it.
+
+A build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"` keeps the statements
+nested in its rules: it passes esbuild, which leaves them in place, and fails under Lightning CSS,
+Vite's default minifier, with "Unexpected token Semicolon".
+
+Under `"none"`, an at-rule key in a style, at any depth, is a build error unless it is `@media`,
+`@supports`, `@container`, `@layer` or `@starting-style`: other at-rules are not allowed inside a
+style rule, and browsers drop them there. `@scope` is refused too, since nested in the style rule it
+styles matching elements inside the styled element. Use `keyframes()` for animations, and the
+hand-written file above for the rest. `:global()` rules need stylis: under `none` their text reaches
+the browser, which drops them.
+
+### At-rule keys that stylis breaks
+
+With stylis, two at-rule keys are build errors under `cascade`:
+
+- a `@keyframes` key whose name is not `:global(…)` inside a nested key of a style: WyW renames the
+  rule there but not the animations that use it. Write it at the top level of the style, or use
+  `keyframes()`. A `:global(…)` name is not renamed and runs at any depth.
+- a `@font-feature-values` key: stylis drops its `@styleset`, `@stylistic` and `@swash` blocks.
+
+A `@scope (.acme-root)` key under stylis gives `@scope (.acme-root) { .x { … } }`: it styles the
+style's element inside a `.acme-root`.
+
+### `:global()` keys
+
+WyW's `:global()` handling keeps only the selector inside `:global(…)`. With stylis and `cascade`,
+a style key is a build error when an item of its selector list holds `:global(<selector>)` followed
+by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
+before it other than `&`, a nested selector key or a `$rtl` override inside it, or when it sits
+below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
+style or inside an at-rule key:
+
+```ts
+export const base = css({
+  "@layer reset": {
+    ":global()": {
+      ".acme-chip": { margin: 0, "&:hover": { margin: 1 } },
+    },
+  },
+});
+```
+
+One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
+`& :global(<selector>)` without nested selector keys, `@keyframes :global(<name>)` and `:global(…)`
+names in `animation` values stay allowed. The 1.x `layer` option and builds without `cascade` still
+compile the failing forms, to the wrong selector.
+
+### One top-level layer per build
+
+Every style rule of a build sits in `cascade.layer`; keyframes stay outside layers. Against each
+application layer the library's rules all lose or all win, and unlayered application CSS always
+wins. Applications override a library from their own layers or from unlayered CSS, never by writing
+into the library's sublayers. For a trailing layer of the library (`acme-final`), hand-written CSS
+in its own top-level layer, ordered by the application's statement.
+
+Name the top-level layer after whose CSS it is (`acme`, `acme-ui`), avoid the usual layer words of
+applications (`properties`, `theme`, `base`, `components`, `utilities`, `reset`, `app`), and dot it
+to sit inside a vendor layer (`vendor.acme`). It need not equal the class prefix.
+
+### Two dx-styles configurations in one build
+
+Two WyW plugin instances, each with its own `cascade`, work in one Vite build when every module is
+matched by exactly one instance (an unfiltered instance placed before the kit's moves the kit's
+rules into its own layer, with no error), when the instances agree on every option that shapes a
+name (`displayName`, `classNameSlug`, `minifyClassNames`), and when the application's statement
+orders both top-level layers. The Next.js integration gives one set of loader options to every
+module outside `node_modules`, so a kit compiled from its sources in a Next.js application gets the
+application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
+
+### The host matters twice
+
+For a kit author the host matters twice: in the kit's own build, and in every application that
+imports the kit's CSS. A default Vite 8 production build, and Next.js at its default targets,
+rewrite `:dir()` into `:is(:lang(…))`, which the `$rtl` override then follows (see
+[RTL authoring](./rtl.md)).
+
+## The application's statement
+
+The library documents, and applications write, one statement that orders the application's layers
+and the library's, as the first rule of the first stylesheet the application loads (the first import
+of its root layout or root route):
+
+| Setup | Statement |
+| --- | --- |
+| No layers of its own | none while no kit has a trailing layer and every kit built on another builds with `cascade.after` |
+| Tailwind CSS v4 | `@layer properties, theme, base, acme, components, utilities;` above `@import "tailwindcss"` |
+| A library inside Tailwind's `components` (`cascade.layer: "components.acme"`) | none when Tailwind's CSS is parsed first; otherwise `@layer properties, theme, base, components, utilities;` |
+| A library with a trailing layer (`acme-final`) | `@layer properties, theme, base, acme, components, utilities, acme-final;` |
+| A base with a trailing layer, and a kit built on it | `@layer acme, northwind, acme-final;` |
+| A reset and its own CSS in layers | `@layer reset, acme, app;` with `@import "./reset.css" layer(reset);` |
+| Another library that must not beat this one | `@layer other-library, acme, app;` |
+| Several libraries built with dx-styles | `@layer reset, acme, globex, app;`; a chain names every kit, base first: `@layer reset, acme, northwind, contoso, app;` |
+
+A statement that names only the kit the application imports (`@layer reset, contoso, app;`) puts
+its bases above it and above `app`. Under any statement, applications override a library from their
+own layers or unlayered CSS.
 
 ## Cascade layer
 
@@ -112,6 +397,16 @@ Extracted class names come from WyW's slug generation: with `displayName: true` 
 readable scoped suffixes such as `button_bhhycyd__appearance-primary` (collapsed to short hashes
 with `minifyClassNames: true`). For an unchanged source tree the names are deterministic across
 rebuilds and machines.
+
+When WyW's `classNameSlug` is unset, dx-styles mixes the `name` of the nearest `package.json` above
+the style module that has one, and the module's path within that package, into the hash of every
+name that WyW's slug makes: classes, `createVar()` properties and keyframes names. Two kits with one
+file layout then share no hashed name, and the names do not depend on which folder a build takes as
+its WyW root. A module with no such `package.json` keeps WyW's name, and a set `classNameSlug` decides
+alone: `"[title]_[hash]"` with `displayName: true` and `"[hash]"` without it give WyW's unsalted
+names. A kit whose versions may share a page sets `classNameSlug` with its package name and major
+version. The build reads each `package.json` once per process: a renamed package reaches a running
+dev server after a restart.
 
 The `dxs_` prefix never appears in extracted CSS. It marks class names composed outside
 extraction: build-internal preeval references (visible in explain manifests) and the
