@@ -390,7 +390,7 @@ Notes:
 - In layers the priority of `!important` inverts: an `!important` declaration in the layer wins over
   an `!important` one outside it.
 - The layer name is one or more CSS identifiers separated by dots, without escapes. A CSS-wide
-  keyword (`inherit`, `initial`, `revert`, `revert-layer`, `unset`) is not a valid part. Any other
+  keyword (`inherit`, `initial`, `revert`, `revert-layer`, `revert-rule`, `unset`) is not a valid part. Any other
   value fails the build of every file that calls dx-styles.
 - The atomic output model does not support the option: atom class names are shared between builds,
   so an atom in the layer and the same atom of a build without it would apply to one element at

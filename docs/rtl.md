@@ -30,12 +30,24 @@ in the same at-rule scope: `.arrow:dir(rtl)` for the style itself, `.arrow:hover
 a key get the same selector inside that at-rule or key (`.arrow:dir(rtl)::before:hover`). Each item
 of a selector list gets the condition, and inside a `":global()"` block it goes into each key's own
 selector (`.acme-chip:dir(rtl)`). Below a `& :global(.acme-dark)` key the condition stays on the
-styled element (`.acme-dark .arrow:dir(rtl)`). An authored `&:dir(rtl)` key, or `&:dir(rtl)::before`
-beside a `&::before` key, merges with the generated override and is not mirrored: the merged rule
-holds the generated declarations the author did not set, then the author's. An authored
-`:dir(rtl) &` key keeps its selector, is not mirrored, and comes after the generated rule. In the
-atomic output an authored `:dir(rtl) &` that sets a mirrored property is a build error, whose
-message names the key that merges (`"&:dir(rtl)"`). The marker is stripped from emitted CSS.
+styled element (`.acme-dark .arrow:dir(rtl)`). Nothing inside an at-rule that holds no rules of the
+element is mirrored: `@keyframes`, `@position-try`, `@page`, `@font-face`, `@property`,
+`@counter-style`, `@font-feature-values`, `@font-palette-values` and `@view-transition`.
+
+Only three authored keys are exempt from mirroring: `&:dir(rtl)`, `&:dir(rtl)` before a
+pseudo-element (`&:dir(rtl)::before`), and `:dir(rtl) &`. Write the value that right-to-left should
+have in them. An authored `&:dir(rtl)` key, or `&:dir(rtl)::before` beside a `&::before` key, goes
+with the generated override: the author's declarations win, and the generated ones the author did
+not set stay. An authored `:dir(rtl) &` key keeps its selector and comes after the generated rule.
+`$rtl` still mirrors a key that holds `:dir(rtl)` in another place, such as `&:hover:dir(rtl)` or
+`.acme-chip:dir(rtl)`: write `&:dir(rtl)` inside the `&:hover` key, or set `$noflip: true`. A key
+with a right-to-left condition on an ancestor, such as `[dir="rtl"] &`, is mirrored like any other
+key, also when `dir` is on `<html>`, where 1.x did not mirror it: write `&:dir(rtl)` or add
+`$noflip: true`. In the atomic output an authored `:dir(rtl) &` that sets a property which the
+`$rtl` override of the same key also sets is a build error, whose message names the key to write
+instead: `"&:dir(rtl)"` in place of `":dir(rtl) &"`, inside the key it stands in (`"&:hover"`), or,
+for a key that is only a pseudo-element, `"&:dir(rtl)::before"` beside the `"&::before"` key. The
+marker is stripped from emitted CSS.
 
 The override follows the element's own direction where the build keeps `:dir()`, so an `ltr`
 island inside an `rtl` page keeps the authored sides. A build whose CSS targets include browsers
