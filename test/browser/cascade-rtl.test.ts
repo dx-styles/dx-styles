@@ -49,8 +49,10 @@ for (const [fixture, rewritten] of [
     });
 
     test("the top element of a shadow tree and an element below it mirror", async () => {
-      // The host carries the direction. On the rewritten build the top element of the shadow tree
-      // carries the language, and the element below it inherits it inside the tree.
+      // The host carries the direction. The rewritten build matches the language only, so there the
+      // top element of the shadow tree carries `lang`, and the element below it inherits it inside
+      // the tree. Not covered: a language on the host or on <html>. HTML gives it to the top element
+      // of the tree, but Firefox 162 does not match :lang() there.
       const language = rewritten ? ' lang="ar"' : "";
       await inFrameAsync([], `<div id="host" dir="rtl"></div>`, (frame) => {
         const shadow = element(frame, "#host").attachShadow({ mode: "open" });

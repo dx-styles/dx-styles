@@ -62,6 +62,10 @@ export async function inFrameAsync<T>(
       style.textContent = css;
       frameDocument.head.appendChild(style);
     }
+    // WebKit gives a new frame a 0x0 viewport until its parent is laid out, and a read of a custom
+    // property inside it does not lay the parent out. This stands after the sheets: in WebKit an
+    // earlier layout would give the body a style without them, and no @starting-style rule applies then.
+    iframe.getBoundingClientRect();
     return await read({ document: frameDocument, window: frameWindow });
   } finally {
     iframe.remove();
