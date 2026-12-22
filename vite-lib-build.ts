@@ -560,6 +560,9 @@ export default defineConfig(async (): Promise<UserConfig> => {
     // Keep readable `displayName_slug` names in dev; drop the prefix in prod so the
     // base class name collapses to the bare slug.
     displayName: !minifyClassNames,
+    // The explicit slug that reproduces WyW's unsalted names, which turns the
+    // default salt of dx-styles off for the builds of its tests.
+    classNameSlug: minifyClassNames ? "[hash]" : "[title]_[hash]",
     // Minify dx-styles recipe/slotRecipe scoped class names. Namespaced under
     // `dxStyles`; read back from `this.options.processors.dxStyles` in the processors.
     processors: { dxStyles: { minifyClassNames } },

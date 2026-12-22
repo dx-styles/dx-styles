@@ -6,6 +6,8 @@ import {
   readRules,
   recipeOrderProblems,
 } from "./css-rows";
+import { declaredLayerOrder } from "../cascade-css";
+import { fixtureCascade } from "./builds";
 import { matrixCases, readCase } from "./matrix";
 
 const recipeParts = {
@@ -50,5 +52,48 @@ describe.each(
     if (matrixCase.build === "next-example") {
       expect(recipeOrderProblems(all, "appButton_", recipeParts)).toEqual([]);
     }
+  });
+});
+
+const declaredSublayers = fixtureCascade.sublayers.map(
+  (sublayer) => `${fixtureCascade.layer}.${sublayer}`,
+);
+
+describe.each(
+  matrixCases()
+    .filter((matrixCase) => matrixCase.cascade)
+    .map((matrixCase) => [matrixCase.name, matrixCase] as const),
+)("%s", (_name, matrixCase) => {
+  test("emits the statement before the first layered rule, with the sublayers in declared order", async () => {
+    // The order in which a file first declares the full names, by its
+    // statements and blocks, as a browser reads it: minifiers rewrite the
+    // statement's text.
+    const layeredFiles = (await readCase(matrixCase)).filter((css) =>
+      declaredLayerOrder(css).some((name) => name.startsWith(`${fixtureCascade.layer}.`)),
+    );
+    expect(layeredFiles.length).toBeGreaterThan(0);
+    for (const css of layeredFiles) {
+      expect(
+        declaredLayerOrder(css).filter((name) =>
+          (declaredSublayers as readonly string[]).includes(name),
+        ),
+      ).toEqual(declaredSublayers);
+    }
+  });
+
+  test("puts every style rule outside keyframes and atoms in a layer of the library, in every emitted file", async () => {
+    const unlayered = readRules(await readCase(matrixCase))
+      .filter((rule) => !rule.atRules.some((atRule) => /^@(?:-\w+-)?keyframes/u.test(atRule)))
+      .filter((rule) => !rule.selectors.some((selector) => selector.includes(".dx-")))
+      .filter((rule) => {
+        const layer = rule.atRules
+          .filter((atRule) => atRule.startsWith("@layer"))
+          .map((atRule) => atRule.slice("@layer".length))
+          .join(".");
+        return !layer.startsWith(`${fixtureCascade.layer}.`);
+      })
+      .map((rule) => rule.selectors.join(", "));
+
+    expect(unlayered).toEqual([]);
   });
 });

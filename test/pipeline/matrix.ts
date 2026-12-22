@@ -13,6 +13,7 @@ import {
   checkoutRoot,
   cssFiles,
   directionTarget,
+  fixtureCascade,
   fixturesRoot,
   minifiers,
   minify,
@@ -35,8 +36,10 @@ export type TargetName = "vite-default" | "nesting";
 export type CaseBuild = BuildKind | "next-example";
 
 export interface MatrixCase {
-  /** `<build> / <minifier> / <target>`. */
+  /** `<build> / <minifier> / <target>`, and ` / cascade` for the cascade variant. */
   readonly name: string;
+  /** Whether the semantic styles were built with `fixtureCascade`. */
+  readonly cascade: boolean;
   readonly build: CaseBuild;
   readonly minifier: Minifier;
   readonly target: TargetName;
@@ -53,6 +56,8 @@ export interface MatrixManifest {
   readonly cases: readonly MatrixCase[];
   /** The production build of the Next.js example copy per variant: its directory. */
   readonly nextExample: Readonly<Record<NextExampleVariant, string>>;
+  /** The same builds with the kit's CSS and the application's styles built with `fixtureCascade`. */
+  readonly nextExampleCascade: Readonly<Record<NextExampleVariant, string>>;
   /** The fixture library built with `preserveModules` and Vite's defaults. */
   readonly libraryModules: string;
   readonly targets: Readonly<Record<TargetName, readonly string[]>>;
@@ -109,7 +114,7 @@ async function minifyDir(
 async function prepareNextExample(
   dir: string,
   kitCss: string,
-  options: NextAppOptions,
+  options: NextAppOptions & { readonly cascade?: boolean },
 ): Promise<void> {
   const example = join(checkoutRoot, "examples", "next");
   await prepareNextApp(dir, options);
@@ -123,11 +128,26 @@ async function prepareNextExample(
     recursive: true,
   });
   await writeFile(join(dir, "app", "acme", "kit.css"), kitCss);
+  if (options.cascade === true) {
+    // The application's own styles get the cascade through the options of
+    // @wyw-in-js/nextjs; examples/next itself does not change.
+    const source = await readFile(join(dir, "next.config.mjs"), "utf8");
+    const config = source.replace(
+      /\}\);\n$/u,
+      `}, ${JSON.stringify({
+        loaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
+        turbopackLoaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
+      })});\n`,
+    );
+    if (config === source) {
+      throw new Error(`The cascade options were not added to ${join(dir, "next.config.mjs")}: its ending changed.`);
+    }
+    await writeFile(join(dir, "next.config.mjs"), config);
+  }
 }
 
 /** Builds every case and writes the manifest. */
 export async function buildMatrix(): Promise<MatrixManifest> {
-  const library = await prepareFixtureLibrary("acme");
   const targets: Record<TargetName, readonly string[]> = {
     "vite-default": await viteDefaultCssTarget(),
     nesting: nestingTarget,
@@ -135,98 +155,112 @@ export async function buildMatrix(): Promise<MatrixManifest> {
   const cases: MatrixCase[] = [];
   const caseDir = (name: string) =>
     join(pipelineRoot, "cases", name.replaceAll(" / ", "--"));
+  const nextExample = {} as Record<NextExampleVariant, string>;
+  const nextExampleCascade = {} as Record<NextExampleVariant, string>;
+  let libraryModules = "";
 
-  for (const kind of buildKinds) {
+  // Every case once without cascade and once with it.
+  for (const withCascade of [false, true]) {
+    const library = await prepareFixtureLibrary(withCascade ? "acme-cascade" : "acme");
+    const cascade = withCascade ? fixtureCascade : undefined;
+    const suffix = withCascade ? " / cascade" : "";
+    const variantDir = withCascade ? "cascade--" : "";
+
+    for (const kind of buildKinds) {
+      for (const [targetName, target] of Object.entries(targets) as [
+        TargetName,
+        readonly string[],
+      ][]) {
+        const unminified = join(
+          pipelineRoot,
+          "builds",
+          `${variantDir}${kind}--unminified--${targetName}`,
+        );
+        await build(
+          buildConfig(library, kind, unminified, {
+            build: { cssMinify: false, cssTarget: [...target] },
+            cascade,
+          }),
+        );
+        for (const minifier of minifiers) {
+          const name = `${kind} / ${minifier} / ${targetName}${suffix}`;
+          const dir = caseDir(name);
+          if (minifier === "lightningcss-vite" || minifier === "esbuild") {
+            const cssMinify = minifier === "esbuild" ? "esbuild" : "lightningcss";
+            await build(
+              buildConfig(library, kind, dir, {
+                build: { cssMinify, cssTarget: [...target] },
+                cascade,
+              }),
+            );
+          } else {
+            await minifyDir(minifier, unminified, target, dir);
+          }
+          cases.push({ name, build: kind, cascade: withCascade, minifier, target: targetName, dir });
+        }
+      }
+    }
+
+    if (!withCascade) {
+      // The library as the harness applications consume it: preserveModules, Vite's defaults.
+      libraryModules = join(library, "dist");
+      await build(buildConfig(library, "library-modules", libraryModules));
+    }
+
+    // The kit's CSS for the Next.js example: one file, at a target that keeps `:dir()`.
+    const kitDir = join(pipelineRoot, "builds", `${variantDir}kit-for-next`);
+    await build(
+      buildConfig(library, "library-one-file", kitDir, {
+        build: { cssTarget: directionTarget },
+        cascade,
+      }),
+    );
+    const kitCss = (await readCssFiles(kitDir)).join("\n");
+
+    const variants: Record<NextExampleVariant, NextAppOptions> = {
+      "next-default-targets": { browserslist: nextDefaultBrowserslist() },
+      "browserslist-120": { browserslist: nextExampleBrowserslist120 },
+      "dir-selector-excluded": {
+        browserslist: nextDefaultBrowserslist(),
+        experimental: { lightningCssFeatures: { exclude: ["dir-selector"] } },
+      },
+    };
+    const examples = withCascade ? nextExampleCascade : nextExample;
+    for (const [variant, options] of Object.entries(variants) as [
+      NextExampleVariant,
+      NextAppOptions,
+    ][]) {
+      const dir = join(pipelineRoot, `next-example--${variantDir}${variant}`);
+      await prepareNextExample(dir, kitCss, { ...options, cascade: withCascade });
+      await nextBuild(dir);
+      examples[variant] = dir;
+    }
+
+    const nextStatic = join(examples["next-default-targets"], ".next", "static");
     for (const [targetName, target] of Object.entries(targets) as [
       TargetName,
       readonly string[],
     ][]) {
-      const unminified = join(
-        pipelineRoot,
-        "builds",
-        `${kind}--unminified--${targetName}`,
-      );
-      await build(
-        buildConfig(library, kind, unminified, {
-          build: { cssMinify: false, cssTarget: [...target] },
-        }),
-      );
       for (const minifier of minifiers) {
-        const name = `${kind} / ${minifier} / ${targetName}`;
+        const name = `next-example / ${minifier} / ${targetName}${suffix}`;
         const dir = caseDir(name);
-        if (minifier === "lightningcss-vite" || minifier === "esbuild") {
-          const cssMinify = minifier === "esbuild" ? "esbuild" : "lightningcss";
-          await build(
-            buildConfig(library, kind, dir, {
-              build: { cssMinify, cssTarget: [...target] },
-            }),
-          );
-        } else {
-          await minifyDir(minifier, unminified, target, dir);
-        }
-        cases.push({ name, build: kind, minifier, target: targetName, dir });
+        await minifyDir(minifier, nextStatic, target, dir);
+        cases.push({
+          name,
+          build: "next-example",
+          cascade: withCascade,
+          minifier,
+          target: targetName,
+          dir,
+        });
       }
-    }
-  }
-
-  // The library as the harness applications consume it: preserveModules, Vite's defaults.
-  const libraryModules = join(library, "dist");
-  await build(buildConfig(library, "library-modules", libraryModules));
-
-  // The kit's CSS for the Next.js example: one file, at a target that keeps `:dir()`.
-  const kitDir = join(pipelineRoot, "builds", "kit-for-next");
-  await build(
-    buildConfig(library, "library-one-file", kitDir, {
-      build: { cssTarget: directionTarget },
-    }),
-  );
-  const kitCss = (await readCssFiles(kitDir)).join("\n");
-
-  const variants: Record<NextExampleVariant, NextAppOptions> = {
-    "next-default-targets": { browserslist: nextDefaultBrowserslist() },
-    "browserslist-120": { browserslist: nextExampleBrowserslist120 },
-    "dir-selector-excluded": {
-      browserslist: nextDefaultBrowserslist(),
-      experimental: { lightningCssFeatures: { exclude: ["dir-selector"] } },
-    },
-  };
-  const nextExample = {} as Record<NextExampleVariant, string>;
-  for (const [variant, options] of Object.entries(variants) as [
-    NextExampleVariant,
-    NextAppOptions,
-  ][]) {
-    const dir = join(pipelineRoot, `next-example--${variant}`);
-    await prepareNextExample(dir, kitCss, options);
-    await nextBuild(dir);
-    nextExample[variant] = dir;
-  }
-
-  const nextStatic = join(
-    nextExample["next-default-targets"],
-    ".next",
-    "static",
-  );
-  for (const [targetName, target] of Object.entries(targets) as [
-    TargetName,
-    readonly string[],
-  ][]) {
-    for (const minifier of minifiers) {
-      const name = `next-example / ${minifier} / ${targetName}`;
-      const dir = caseDir(name);
-      await minifyDir(minifier, nextStatic, target, dir);
-      cases.push({
-        name,
-        build: "next-example",
-        minifier,
-        target: targetName,
-        dir,
-      });
     }
   }
 
   const manifest: MatrixManifest = {
     cases,
     nextExample,
+    nextExampleCascade,
     libraryModules,
     targets,
   };

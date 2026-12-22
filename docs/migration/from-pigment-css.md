@@ -79,8 +79,9 @@ apply the theme class at a stable boundary and swap it to switch themes — no p
 ## RTL
 
 `generateForBothDir: true` flips the entire output; dx-styles inverts the default: physical
-declarations stay as authored unless a subtree opts in with `$rtl: true`, which emits a scoped
-`:dir(rtl) &` override (details and the supported property list in [RTL authoring](../rtl.md)).
+declarations stay as authored unless a subtree opts in with `$rtl: true`, which emits an override
+in the element's own selector, `.x:dir(rtl)` (details and the supported property list in
+[RTL authoring](../rtl.md)).
 Prefer logical properties for new code; use markers for the remainder.
 
 ## Incremental migration

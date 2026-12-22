@@ -86,6 +86,8 @@ export { cx };
 export const cxTest = cx;
 export type { CssVar } from "./internal.js";
 export { createVar, setVar, varName } from "./internal.js";
+export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
+export { dxStylesProcessors } from "./wyw-options.js";
 
 export function recipe<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,

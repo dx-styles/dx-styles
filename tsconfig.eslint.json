@@ -28,6 +28,11 @@
     "test/consumer-harness/**",
     "test/fixtures/next-app",
     "test/fixtures/next-example-route",
-    "test/fixtures/vite-ssr"
+    "test/fixtures/vite-ssr",
+    "test/hosts/apps",
+    "test/hosts/node_modules",
+    "test/hosts/.tmp",
+    "test/fixtures/cross-copy-types",
+    "test/fixtures/salt-kits"
   ]
 }

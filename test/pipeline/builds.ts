@@ -75,10 +75,27 @@ export async function prepareFixtureLibrary(name: string): Promise<string> {
   return root;
 }
 
+/** The cascade of the fixture library's semantic builds in the matrix's cascade variant. */
+export const fixtureCascade = {
+  layer: "acme",
+  sublayers: ["tokens", "themes", "contrast", "components"],
+} as const;
+
+export interface WywPluginOptions {
+  /** The `cascade` of the semantic instance; the atomic instance never has one. */
+  readonly cascade?: Readonly<Record<string, unknown>>;
+}
+
 /** WyW for the fixture library: semantic output, and atomic output for `*.atomic.ts` modules. */
-export function wywPlugins(): PluginOption[] {
+export function wywPlugins(options: WywPluginOptions = {}): PluginOption[] {
+  const { cascade } = options;
   return [
-    wyw({ configFile: false, displayName: true, exclude: [/\.atomic\.ts$/] }),
+    wyw({
+      configFile: false,
+      displayName: true,
+      exclude: [/\.atomic\.ts$/],
+      ...(cascade === undefined ? {} : { processors: { dxStyles: { cascade } } }),
+    }),
     wyw({
       configFile: false,
       displayName: true,
@@ -97,7 +114,11 @@ export function buildConfig(
   root: string,
   kind: BuildKind,
   outDir: string,
-  overrides: { build?: InlineConfig["build"]; css?: InlineConfig["css"] } = {},
+  overrides: {
+    build?: InlineConfig["build"];
+    cascade?: WywPluginOptions["cascade"];
+    css?: InlineConfig["css"];
+  } = {},
 ): InlineConfig {
   const base: InlineConfig["build"] =
     kind === "library-one-file"
@@ -137,7 +158,7 @@ export function buildConfig(
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: wywPlugins(),
+    plugins: wywPlugins({ cascade: overrides.cascade }),
     css: overrides.css,
     build: { outDir, emptyOutDir: true, ...base, ...overrides.build },
   };

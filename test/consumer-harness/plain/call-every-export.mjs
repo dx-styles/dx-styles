@@ -23,6 +23,7 @@ const calls = {
   createVar: () => dxStyles.createVar(),
   css: () => dxStyles.css({ color: "red" }),
   cx: () => dxStyles.cx("a", false, "b"),
+  dxStylesProcessors: () => dxStyles.dxStylesProcessors({ cascade: { layer: "plain" } }),
   keyframes: () => dxStyles.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } }),
   recipe: () => buttonRecipe({ tone: "brand" }),
   setVar: () => dxStyles.setVar(dxStyles.createVar(), "1px"),

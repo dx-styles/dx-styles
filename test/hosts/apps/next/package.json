@@ -1,0 +1,11 @@
+{
+  "name": "host-next",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "acme": "1.0.0",
+    "dx-styles": "*",
+    "northwind": "1.0.0"
+  }
+}

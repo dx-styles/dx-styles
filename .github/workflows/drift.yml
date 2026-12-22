@@ -57,7 +57,7 @@ jobs:
         run: bun install --no-frozen-lockfile
 
       - name: Newest WyW in dx-styles' ranges
-        run: bun update @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
+        run: bun update @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs @wyw-in-js/cli @wyw-in-js/rollup
 
       - name: Newest Lightning CSS
         run: bun add -d lightningcss@latest lightningcss-latest@npm:lightningcss@latest
@@ -70,3 +70,19 @@ jobs:
 
       - name: Pipeline matrix
         run: bun run test:pipeline
+
+      - name: CLI and Rollup builds
+        run: bun run build:wyw && bun run build:js && bun run build:types && bun test ./test/cascade-after.test.ts ./test/default-salt.test.ts ./test/layer-dx-byte-identity.test.ts
+
+      # Bun 1.4.3's `bun update --cwd ./test/hosts` looked for test/hosts/test/hosts, so it gets the absolute path.
+      - name: Newest WyW in the hosts
+        run: bun install --frozen-lockfile --cwd test/hosts && bun update --cwd "$PWD/test/hosts" @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
+
+      - name: Installed versions in the hosts
+        run: |
+          grep -E '^    "([^"]+/)?@wyw-in-js/[a-z-]+": \[' test/hosts/bun.lock
+
+      - name: Host rows
+        run: |
+          bunx playwright install --with-deps chromium
+          bun run test:hosts --project chromium
