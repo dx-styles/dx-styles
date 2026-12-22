@@ -142,7 +142,7 @@ async function rtlCases(): Promise<void> {
   const styles = module(`export const start = css({ $rtl: true, paddingLeft: "4px" });
 export const before = css({ position: "relative", "&::before": { $rtl: true, content: '""', position: "absolute", left: "3px" } });
 export const list = css({ "&::before, &::after": { $rtl: true, content: '""', paddingLeft: "2px" } });
-export const authored = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { paddingTop: "6px" } });
+export const authored = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px", paddingTop: "6px" } });
 export const globalSet = css({ ":global()": { ".acme-chip": { $rtl: true, paddingLeft: "8px" } } });
 export const globalInherited = css({ $rtl: true, ":global()": { ".acme-tag": { paddingLeft: "9px" } } });`);
   await library("rtl-kept", { "index.ts": styles }, { cssMinify: "lightningcss", cssTarget: directionTarget });
