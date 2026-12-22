@@ -2,7 +2,7 @@
 // the fixtures that the global setup built.
 import { expect, inject } from "vitest";
 
-import type { Frame } from "./render";
+import { type Frame, renderCase } from "./render";
 
 export const fixtures = () => inject("cascadeFixtures");
 
@@ -37,39 +37,36 @@ export function classOf(name: string, binding: string): string {
   return value;
 }
 
-/** Like `inFrame`, for a read that waits: the iframe stays until `read` settles. */
-export async function inFrameAsync<T>(
+/**
+ * Renders `body` after the sheets, and keeps the iframe until `read` settles.
+ *
+ * The body's content is set once the sheets are in: `@starting-style` applies only to an element
+ * that has no style yet, and WebKit computes styles in `document.close()`. The extra read is for
+ * Firefox 162, whose first computed style of a new element gives the end value of its transition.
+ */
+export function inFrameAsync<T>(
   sheets: readonly string[],
   body: string,
   read: (frame: Frame) => Promise<T> | T,
   options: { readonly html?: string; readonly width?: number; readonly height?: number } = {},
 ): Promise<T> {
-  const iframe = document.createElement("iframe");
-  iframe.style.width = `${options.width ?? 400}px`;
-  iframe.style.height = `${options.height ?? 300}px`;
-  document.body.appendChild(iframe);
-  try {
-    const frameDocument = iframe.contentDocument;
-    const frameWindow = iframe.contentWindow as (Window & typeof globalThis) | null;
-    if (!frameDocument || !frameWindow) {
-      throw new Error("The iframe has no document");
-    }
-    frameDocument.open();
-    frameDocument.write(`<!doctype html><html${options.html ?? ""}><head></head><body style="margin:0">${body}</body></html>`);
-    frameDocument.close();
-    for (const css of sheets) {
-      const style = frameDocument.createElement("style");
-      style.textContent = css;
-      frameDocument.head.appendChild(style);
-    }
-    // WebKit gives a new frame a 0x0 viewport until its parent is laid out, and a read of a custom
-    // property inside it does not lay the parent out. This stands after the sheets: in WebKit an
-    // earlier layout would give the body a style without them, and no @starting-style rule applies then.
-    iframe.getBoundingClientRect();
-    return await read({ document: frameDocument, window: frameWindow });
-  } finally {
-    iframe.remove();
-  }
+  return renderCase(
+    {
+      order: "sheets-recalc-body",
+      sheets,
+      body,
+      htmlAttrs: options.html?.trim(),
+      bodyAttrs: 'style="margin:0"',
+      frameStyle: `width:${options.width ?? 400}px;height:${options.height ?? 300}px`,
+    },
+    read,
+    (frame) => {
+      const first = frame.document.body.firstElementChild;
+      if (first) {
+        void frame.window.getComputedStyle(first).opacity;
+      }
+    },
+  );
 }
 
 /** The element of a frame that matches a selector. */

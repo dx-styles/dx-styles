@@ -11,7 +11,9 @@ export interface Frame {
  *
  * - `whole-document`: one `document.write` of the whole document, the sheets as `<style>`
  *   elements in its `<head>`.
- * - `body-then-sheets`: the document with its body, then each sheet appended to the head.
+ * - `body-then-sheets`: the document with its body, then each sheet appended to the head. WebKit
+ *   computes the body's style in `document.close()`, before the sheets, so there no
+ *   `@starting-style` rule applies to it.
  * - `sheets-recalc-body`: an empty body, the sheets appended to the head, a style recalc, then
  *   the body set through `innerHTML`.
  * - `sheets-body-recalc`: an empty body, the sheets appended to the head, the body set through
@@ -72,9 +74,7 @@ function writeDocument(iframe: HTMLIFrameElement, page: CaseDocument): Frame {
   }
   // Lays the parent page out, so the frame has its size before a style is computed in it: WebKit
   // gives a new frame a 0x0 viewport until then, and a read of a custom property inside the frame
-  // does not lay the parent out, so `@media (min-width: 1px)` would not match. This stands after
-  // the sheets, because with a laid out frame WebKit styles the body as soon as the document is
-  // closed, and an element that has a style already takes no `@starting-style`.
+  // does not lay the parent out, so `@media (min-width: 1px)` would not match.
   iframe.getBoundingClientRect();
   if (page.order === "sheets-recalc-body") {
     void frameWindow.getComputedStyle(frameDocument.body).color;
