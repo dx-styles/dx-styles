@@ -26,6 +26,10 @@ export interface KitSpec {
    * those two layers' rules set, each to its own index.
    */
   readonly universe: readonly string[];
+  /** A contract of its own, `chip`, with a theme that sets its one token. */
+  readonly chip?: boolean;
+  /** The base whose `chip` contract this kit imports and re-themes. */
+  readonly rethemes?: string;
 }
 
 export interface BuiltKit {
@@ -34,6 +38,8 @@ export interface BuiltKit {
   readonly files: readonly { readonly path: string; readonly css: string }[];
   /** The classes a page puts on one element for the kit: its theme and its component. */
   readonly classes: readonly string[];
+  /** The classes of the `chip` theme and of the re-theme of a base's `chip`, when the kit has them. */
+  readonly chipClasses: Readonly<Record<string, string>>;
   readonly manifest: Readonly<Record<string, unknown>>;
 }
 
@@ -63,15 +69,26 @@ function kitSource(spec: KitSpec): string {
   const components = Object.fromEntries(
     Object.entries(pairValues(spec.universe, `${spec.layer}.components`)).map(([key, value]) => [`--pr-${key}`, value]),
   );
+  const chip = spec.chip === true
+    ? `\n// A contract that a kit built on this one re-themes.
+export const chip = createTokenContract({ bg: null }, { prefix: "acme-chip" });
+export const chipTheme = createTheme(chip, { bg: "rgb(1, 1, 1)" });
+`
+    : "";
+  const retheme = spec.rethemes === undefined
+    ? ""
+    : `\n// The base's own contract, re-themed in this kit's layer.
+export const chipRetheme = createTheme(baseChip, { bg: "rgb(2, 2, 2)" });
+`;
   return `import { createTheme, createTokenContract, css } from "dx-styles";
-
+${spec.rethemes === undefined ? "" : `import { chip as baseChip } from ${JSON.stringify(spec.rethemes)};\n`}
 // The order probe's theme values: readable names, shared by every kit.
 export const tokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themeValues).map((key) => [key, null])))}, { prefix: "pr" });
 
 export const theme = createTheme(tokens, ${JSON.stringify(themeValues)});
 
 export const box = css(${JSON.stringify({ ...components, color: "rgb(1, 2, 3)" })});
-`;
+${chip}${retheme}`;
 }
 
 /** Writes and builds one kit; its bases must be built already. */
@@ -152,6 +169,11 @@ export async function buildKitFromSpec(
   const js = await readFile(join(dir, "dist/index.js"), "utf8");
   const classOf = (binding: string) => new RegExp(`(?:const|var|let) ${binding} = "([^"]+)"`, "u").exec(js)?.[1] ?? "";
   return {
+    chipClasses: Object.fromEntries(
+      ["chipTheme", "chipRetheme"]
+        .map((binding): [string, string] => [binding, classOf(binding)])
+        .filter(([, name]) => name !== ""),
+    ),
     classes: [classOf("theme"), classOf("box")].filter((name) => name !== ""),
     dir,
     files,
@@ -184,8 +206,8 @@ const TAILWIND = ["base", "components", "utilities", "components.acme.themes", "
 
 /** The kits of the chain acme ← northwind ← contoso and of the diamond, northwind and globex on acme. */
 export const chainKits: readonly KitSpec[] = [
-  { layer: "acme", name: "acme", universe: [...new Set([...CHAIN, ...DIAMOND])] },
-  { after: ["acme"], bases: ["acme"], layer: "northwind", name: "northwind", universe: [...new Set([...CHAIN, ...DIAMOND])] },
+  { chip: true, layer: "acme", name: "acme", universe: [...new Set([...CHAIN, ...DIAMOND])] },
+  { after: ["acme"], bases: ["acme"], layer: "northwind", name: "northwind", rethemes: "acme", universe: [...new Set([...CHAIN, ...DIAMOND])] },
   { after: ["northwind"], bases: ["northwind"], layer: "contoso", name: "contoso", universe: [...new Set([...CHAIN, ...DIAMOND])] },
   { after: ["acme"], bases: ["acme"], layer: "globex", name: "globex", universe: [...new Set([...CHAIN, ...DIAMOND])] },
 ];

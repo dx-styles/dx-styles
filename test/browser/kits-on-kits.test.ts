@@ -101,8 +101,47 @@ describe("the chain acme ← northwind ← contoso, contoso built with cascade.a
 
   test("documentation: a kit built against its base's old chain, parsed first, ranks the base above it", async () => {
     const stale = sheetOf("contoso").replaceAll("@layer acme, northwind, contoso.", "@layer northwind, contoso.");
-    const found = await readPage([stale, sheetOf("northwind"), sheetOf("acme")], classes(), CHAIN, chainRank);
-    expect(found["acme.components|contoso.components"]).toBe("acme.components");
+    for (const rest of permutations(["northwind", "acme"])) {
+      const found = await readPage([stale, ...rest.map(sheetOf)], classes(), CHAIN, chainRank);
+      expect(found["acme.components|contoso.components"]).toBe("acme.components");
+    }
+  });
+});
+
+describe("the chain and the diamond packed, installed from tarballs and built into a Vite application", () => {
+  const appCss = (shape: string, order: readonly string[]) => cssOf(`kits-app-${shape}-${order.join("-")}`);
+  const chip = () => `${classOf("kit-acme", "chipTheme")} ${classOf("kit-northwind", "chipRetheme")}`;
+
+  test("ranks acme < northwind < contoso in every import order, with and without the application's statement", async () => {
+    const classes = ["acme", "northwind", "contoso"].map(classesOf).join(" ");
+    for (const order of permutations(["acme", "northwind", "contoso"])) {
+      for (const prefix of [[], ["@layer acme, northwind, contoso;"]]) {
+        expect(await readPage([...prefix, appCss("chain", order)], classes, CHAIN, chainRank)).toEqual(expectedWinners(CHAIN, chainRank));
+      }
+    }
+  });
+
+  test("ranks northwind and globex above acme in every import order, in the order the application imports them", async () => {
+    const layers = ["acme.themes", "acme.components", "northwind.themes", "northwind.components", "globex.themes", "globex.components"];
+    const classes = ["acme", "northwind", "globex"].map(classesOf).join(" ");
+    for (const order of permutations(["acme", "northwind", "globex"])) {
+      const siblings = order.filter((kit) => kit !== "acme");
+      const rank = ["acme.themes", "acme.components", ...siblings.flatMap((kit) => [`${kit}.themes`, `${kit}.components`])];
+      expect(await readPage([appCss("diamond", order)], classes, CHAIN, layers)).toEqual(expectedWinners(CHAIN, rank));
+    }
+  });
+
+  test("a downstream's re-theme of its base's contract wins over the base's theme in every import order", async () => {
+    for (const shape of ["chain", "diamond"] as const) {
+      for (const order of permutations(["acme", "northwind", shape === "chain" ? "contoso" : "globex"])) {
+        for (const prefix of [[], ["@layer acme, northwind;"]]) {
+          await inFrameAsync([...prefix, appCss(shape, order)], `<div id="probe" class="${chip()}"></div>`, (frame) => {
+            const style = frame.window.getComputedStyle(frame.document.querySelector("#probe") as Element);
+            expect(style.getPropertyValue("--acme-chip-bg").trim()).toBe("rgb(2, 2, 2)");
+          });
+        }
+      }
+    }
   });
 });
 
@@ -148,8 +187,31 @@ describe("the two pages of a downstream's hand-written dotted file", () => {
 
   test("documentation: a statement that names a role of the base, parsed first, breaks the base's role order", async () => {
     const file = "@layer acme.components, northwind.tokens, northwind.themes, northwind.components;";
-    const found = await readPage([file, sheetOf("acme"), sheetOf("northwind")], classes(), CHAIN, layers);
-    expect(found["acme.themes|acme.components"]).toBe("acme.themes");
+    for (const order of permutations(["acme", "northwind"])) {
+      const found = await readPage([file, ...order.map(sheetOf)], classes(), CHAIN, layers);
+      expect(found["acme.themes|acme.components"]).toBe("acme.themes");
+    }
+  });
+
+  test("documentation: a statement that puts the kit's own layer before its base, parsed first, ranks the base above it", async () => {
+    const file = "@layer northwind.tokens, northwind.themes, northwind.components, acme;";
+    for (const order of permutations(["acme", "northwind"])) {
+      const found = await readPage([file, ...order.map(sheetOf)], classes(), CHAIN, layers);
+      expect(found["acme.components|northwind.components"]).toBe("acme.components");
+    }
+  });
+
+  test("documentation: a statement that lists an application layer, utilities or base, before the kit, parsed first, ranks that layer below the kit", async () => {
+    for (const appLayer of ["utilities", "base"]) {
+      const kitFile = `@layer ${appLayer}, northwind.tokens, northwind.themes, northwind.components; @layer northwind.components { #probe { --doc-w: northwind } }`;
+      const appFile = `@layer theme, base, components, utilities; @layer ${appLayer} { #probe { --doc-w: ${appLayer} } }`;
+      for (const sheets of permutations([kitFile, appFile]).filter(([first]) => first === kitFile)) {
+        await inFrameAsync(sheets, `<div id="probe"></div>`, (frame) => {
+          const style = frame.window.getComputedStyle(frame.document.querySelector("#probe") as Element);
+          expect(style.getPropertyValue("--doc-w").trim()).toBe("northwind");
+        });
+      }
+    }
   });
 });
 

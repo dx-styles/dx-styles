@@ -10,6 +10,7 @@ import { build } from "vite";
 import type { TestProject } from "vitest/node";
 
 import { buildKits, chainKits, tailwindKits, vendorKits } from "../kits";
+import { installTarball, packPackage } from "../packed-package";
 import { checkoutRoot, cssFiles, directionTarget, minifiers, minify, nestingTarget, viteDefaultCssTarget } from "../pipeline/builds";
 import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
 import { buildError, buildLibrary, module, type StyleBuild } from "../style-builds";
@@ -149,12 +150,59 @@ export const globalInherited = css({ $rtl: true, ":global()": { ".acme-tag": { p
   await library("rtl-default", { "index.ts": styles }, { cssMinify: "lightningcss" });
 }
 
-/** Kits on kits, built by WyW with cascade.after, and the files a page adds. */
+/** The orders of a list. */
+function permutations<T>(items: readonly T[]): T[][] {
+  if (items.length <= 1) return [[...items]];
+  return items.flatMap((item, index) =>
+    permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]),
+  );
+}
+
+/**
+ * Kits on kits, built by WyW with cascade.after, and the files a page adds. The chain and the
+ * diamond are also packed, installed from the tarballs into one application folder, and consumed
+ * by a Vite production build of an application in each import order.
+ */
 async function kitCases(): Promise<void> {
   const kits = await buildKits(join(root, "kits"), [...chainKits, ...vendorKits, ...tailwindKits]);
   for (const [name, kit] of Object.entries(kits)) {
     fixtures.css[`kit-${name}`] = kit.files.map((file) => file.css).join("\n");
-    fixtures.classes[`kit-${name}`] = { box: kit.classes[1] ?? "", theme: kit.classes[0] ?? "" };
+    fixtures.classes[`kit-${name}`] = { box: kit.classes[1] ?? "", theme: kit.classes[0] ?? "", ...kit.chipClasses };
+  }
+
+  const app = join(root, "kits-app");
+  const tarballs = join(root, "kits-tarballs");
+  await rm(app, { force: true, recursive: true });
+  await rm(tarballs, { force: true, recursive: true });
+  await mkdir(join(app, "node_modules"), { recursive: true });
+  await mkdir(tarballs, { recursive: true });
+  await symlink(checkoutRoot, join(app, "node_modules/dx-styles"), "junction");
+  await writeFile(join(app, "package.json"), JSON.stringify({ name: "kits-app", type: "module" }));
+  for (const name of ["acme", "northwind", "contoso", "globex"]) {
+    await installTarball(packPackage(kits[name].dir, tarballs), join(app, "node_modules"), name);
+  }
+  for (const [shape, names] of [
+    ["chain", ["acme", "northwind", "contoso"]],
+    ["diamond", ["acme", "northwind", "globex"]],
+  ] as const) {
+    for (const order of permutations(names)) {
+      const entry = `main-${shape}-${order.join("-")}.js`;
+      // The kits declare no side effects but their CSS, so the application uses what it imports.
+      await writeFile(
+        join(app, entry),
+        `${order.map((name, index) => `import * as kit${index} from ${JSON.stringify(name)};`).join("\n")}\nconsole.log(${order.map((_name, index) => `kit${index}`).join(", ")});\n`,
+      );
+      const out = join(app, `dist-${shape}-${order.join("-")}`);
+      await build({
+        build: { cssMinify: false, emptyOutDir: true, minify: false, outDir: out, rolldownOptions: { input: join(app, entry) } },
+        configFile: false,
+        logLevel: "silent",
+        root: app,
+      });
+      fixtures.css[`kits-app-${shape}-${order.join("-")}`] = (
+        await Promise.all((await cssFiles(out)).map((file) => readFile(join(out, file), "utf8")))
+      ).join("\n");
+    }
   }
 }
 
