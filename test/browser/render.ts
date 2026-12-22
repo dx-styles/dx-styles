@@ -70,6 +70,12 @@ function writeDocument(iframe: HTMLIFrameElement, page: CaseDocument): Frame {
       frameDocument.head.appendChild(style);
     }
   }
+  // Lays the parent page out, so the frame has its size before a style is computed in it: WebKit
+  // gives a new frame a 0x0 viewport until then, and a read of a custom property inside the frame
+  // does not lay the parent out, so `@media (min-width: 1px)` would not match. This stands after
+  // the sheets, because with a laid out frame WebKit styles the body as soon as the document is
+  // closed, and an element that has a style already takes no `@starting-style`.
+  iframe.getBoundingClientRect();
   if (page.order === "sheets-recalc-body") {
     void frameWindow.getComputedStyle(frameDocument.body).color;
     frameDocument.body.innerHTML = page.body;
