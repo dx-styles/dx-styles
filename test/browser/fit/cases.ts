@@ -2,7 +2,10 @@
 // case stands behind, the fixtures, and the computed-style reads of a case.
 //
 // Each case was first judged on a standalone HTML page in headless Chrome 158. The comments of these
-// tests call those pages the probe pages; they are not in this repository.
+// tests call those pages the probe pages; they are not in this repository. Ten cases are not as
+// their pages had them: the seven sign rows of rtl-probe and the two anchor cases "absolute like their
+// triggers" changed their sheets, and the anchor case "triggers in the flow" is new. Their test files
+// say why; their values were confirmed in the suite's Chromium.
 //
 // Each case is one test. A test writes every `meta` field it sets before its first `expect`, so the
 // result file of an engine keeps the engine, the skipped features and the recorded values of a case
