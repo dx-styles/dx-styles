@@ -1,0 +1,167 @@
+[
+  {
+    "name": "plain",
+    "style": { "$rtl": true, "paddingLeft": "4px" },
+    "rules": [{ "selector": ".x:dir(rtl)", "declarations": ["padding-left:0", "padding-right:4px"] }]
+  },
+  {
+    "name": ":hover",
+    "style": { "$rtl": true, "&:hover": { "paddingLeft": "4px" } },
+    "rules": [{ "selector": ".x:hover:dir(rtl)", "declarations": ["padding-left:0", "padding-right:4px"] }]
+  },
+  {
+    "name": "& .child",
+    "style": { "$rtl": true, "& .child": { "marginLeft": "2px" } },
+    "rules": [{ "selector": ".x .child:dir(rtl)", "declarations": ["margin-left:0", "margin-right:2px"] }]
+  },
+  {
+    "name": "::before",
+    "style": { "$rtl": true, "&::before": { "left": "1px" } },
+    "rules": [{ "selector": ".x:dir(rtl)::before", "declarations": ["left:auto", "right:1px"] }]
+  },
+  {
+    "name": "a selector list with pseudo-elements",
+    "style": { "$rtl": true, "&::before, &::after": { "paddingLeft": "3px" } },
+    "rules": [
+      {
+        "selector": ".x:dir(rtl)::before, .x:dir(rtl)::after",
+        "declarations": ["padding-left:0", "padding-right:3px"]
+      }
+    ]
+  },
+  {
+    "name": "@media",
+    "style": { "$rtl": true, "@media (min-width: 1px)": { "textAlign": "left" } },
+    "rules": [
+      { "atRules": ["@media (min-width: 1px)"], "selector": ".x:dir(rtl)", "declarations": ["text-align:right"] }
+    ]
+  },
+  {
+    "name": ".parent &",
+    "style": { "$rtl": true, ".parent &": { "right": "5px" } },
+    "rules": [{ "selector": ".parent .x:dir(rtl)", "declarations": ["left:5px", "right:auto"] }]
+  },
+  {
+    "name": "&::picker(select)",
+    "style": { "$rtl": true, "&::picker(select)": { "paddingLeft": "2px" } },
+    "rules": [{ "selector": ".x:dir(rtl)::picker(select)", "declarations": ["padding-left:0", "padding-right:2px"] }]
+  },
+  {
+    "name": "&::-webkit-slider-thumb",
+    "style": { "$rtl": true, "&::-webkit-slider-thumb": { "marginLeft": "1px" } },
+    "rules": [
+      { "selector": ".x:dir(rtl)::-webkit-slider-thumb", "declarations": ["margin-left:0", "margin-right:1px"] }
+    ]
+  },
+  {
+    "name": "&:hover::before",
+    "style": { "$rtl": true, "&:hover::before": { "left": "6px" } },
+    "rules": [{ "selector": ".x:hover:dir(rtl)::before", "declarations": ["left:auto", "right:6px"] }]
+  },
+  {
+    "name": "&::before::marker",
+    "style": { "$rtl": true, "&::before::marker": { "paddingLeft": "7px" } },
+    "rules": [{ "selector": ".x:dir(rtl)::before::marker", "declarations": ["padding-left:0", "padding-right:7px"] }]
+  },
+  {
+    "name": "$rtl set inside a :global() block",
+    "style": { ":global()": { ".acme-chip": { "$rtl": true, "paddingLeft": "1px" } } },
+    "rules": [{ "selector": ".acme-chip:dir(rtl)", "declarations": ["padding-left:0", "padding-right:1px"] }]
+  },
+  {
+    "name": "$rtl inherited into a :global() block from the top of the style",
+    "style": { "$rtl": true, ":global()": { ".acme-chip": { "paddingLeft": "1px" } } },
+    "rules": [{ "selector": ".acme-chip:dir(rtl)", "declarations": ["padding-left:0", "padding-right:1px"] }]
+  },
+  {
+    "name": "a key without & that ends in a pseudo-element inside a :global() block",
+    "style": { "$rtl": true, ":global()": { ".acme-chip::before": { "left": "2px" } } },
+    "rules": [{ "selector": ".acme-chip:dir(rtl)::before", "declarations": ["left:auto", "right:2px"] }]
+  },
+  {
+    "name": "a selector list inside a :global() block",
+    "style": { "$rtl": true, ":global()": { ".acme-a, .acme-b": { "left": "3px" } } },
+    "rules": [
+      { "selector": ".acme-a:dir(rtl), .acme-b:dir(rtl)", "declarations": ["left:auto", "right:3px"] }
+    ]
+  },
+  {
+    "name": "@media inside ::before",
+    "style": { "$rtl": true, "&::before": { "content": "''", "@media (min-width: 600px)": { "left": "8px" } } },
+    "rules": [
+      {
+        "atRules": ["@media (min-width: 600px)"],
+        "selector": ".x:dir(rtl)::before",
+        "declarations": ["left:auto", "right:8px"]
+      }
+    ]
+  },
+  {
+    "name": "@supports and @media inside ::after, with declarations at each level",
+    "style": {
+      "$rtl": true,
+      "&::after": {
+        "marginLeft": "1px",
+        "@supports (display: grid)": { "left": "2px", "@media print": { "paddingRight": "3px" } }
+      }
+    },
+    "rules": [
+      { "selector": ".x:dir(rtl)::after", "declarations": ["margin-left:0", "margin-right:1px"] },
+      {
+        "atRules": ["@supports (display: grid)"],
+        "selector": ".x:dir(rtl)::after",
+        "declarations": ["left:auto", "right:2px"]
+      },
+      {
+        "atRules": ["@supports (display: grid)", "@media print"],
+        "selector": ".x:dir(rtl)::after",
+        "declarations": ["padding-left:3px", "padding-right:0"]
+      }
+    ]
+  },
+  {
+    "name": "&:hover inside ::-webkit-scrollbar-thumb",
+    "style": { "$rtl": true, "&::-webkit-scrollbar-thumb": { "&:hover": { "left": "2px" } } },
+    "rules": [
+      { "selector": ".x:dir(rtl)::-webkit-scrollbar-thumb:hover", "declarations": ["left:auto", "right:2px"] }
+    ]
+  },
+  {
+    "name": "@media inside a key that ends in a pseudo-element inside a :global() block",
+    "style": { "$rtl": true, ":global()": { ".acme-chip::before": { "@media print": { "left": "2px" } } } },
+    "rules": [
+      { "atRules": ["@media print"], "selector": ".acme-chip:dir(rtl)::before", "declarations": ["left:auto", "right:2px"] }
+    ]
+  },
+  {
+    "name": "& :global(<selector>)",
+    "style": { "$rtl": true, "& :global(.acme-dark)": { "left": "2px" } },
+    "rules": [{ "selector": ".acme-dark .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }]
+  },
+  {
+    "name": "a list of two & :global(<selector>) items, with @media inside",
+    "style": {
+      "$rtl": true,
+      "& :global(.acme-a), & :global(.acme-b)": { "@media print": { "paddingLeft": "4px" } }
+    },
+    "rules": [
+      {
+        "atRules": ["@media print"],
+        "selector": ".acme-a .x:dir(rtl), .acme-b .x:dir(rtl)",
+        "declarations": ["padding-left:0", "padding-right:4px"]
+      }
+    ]
+  },
+  {
+    "name": "text before the & of a & :global(<selector>) key",
+    "style": { "$rtl": true, ".acme-page & :global(.acme-dark)": { "left": "2px" } },
+    "rules": [{ "selector": ".acme-dark .acme-page .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }]
+  },
+  {
+    "name": "two levels of brackets and a quoted bracket in :global(<selector>)",
+    "style": { "$rtl": true, "& :global(.acme-dark:not(:is(.acme-a, [data-a=')'])))": { "left": "2px" } },
+    "rules": [
+      { "selector": ".acme-dark:not(:is(.acme-a, [data-a=')'])) .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }
+    ]
+  }
+]

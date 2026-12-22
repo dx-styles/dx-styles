@@ -35,6 +35,14 @@ export default defineConfig([
     // Fixtures of the consumer harness: the harness builds, type-checks and runs
     // them with the tools of each consumer setup.
     "test/consumer-harness/",
+    // Sources that the cases copy into folders of their own and compile there:
+    // the applications of the host rows, the cells of the cross-copy types, and
+    // the kits of the default salt.
+    "test/hosts/.tmp",
+    "test/hosts/apps",
+    "test/hosts/node_modules",
+    "test/fixtures/cross-copy-types",
+    "test/fixtures/salt-kits",
   ]),
   js.configs.recommended,
   ...typedTypeScriptConfigs,

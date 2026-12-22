@@ -70,11 +70,48 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # The browser config loads the compiled processors, which only build:wyw writes, and the
+      # browser cases read the CSS of builds that resolve dx-styles from dist/.
+      - name: Build dx-styles
+        run: bun run build:wyw && bun run build:js && bun run build:types
+
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps chromium firefox webkit
 
-      - name: Browser tests
-        run: bun run test:browser
+      # One step per engine, each writing its JSON report, so that a red engine does not stop
+      # the others.
+      - name: Browser tests (Chromium)
+        run: bunx vitest run --config vitest.browser.config.ts --project chromium --reporter=default --reporter=json --outputFile.json=.tmp/browser-results/chromium.json
+
+      - name: Browser tests (Firefox)
+        if: ${{ !cancelled() }}
+        run: bunx vitest run --config vitest.browser.config.ts --project firefox --reporter=default --reporter=json --outputFile.json=.tmp/browser-results/firefox.json
+
+      - name: Browser tests (WebKit)
+        if: ${{ !cancelled() }}
+        run: bunx vitest run --config vitest.browser.config.ts --project webkit --reporter=default --reporter=json --outputFile.json=.tmp/browser-results/webkit.json
+
+      - name: Upload browser results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-results
+          path: .tmp/browser-results/
+          if-no-files-found: error
+          # The results lie under the hidden .tmp directory.
+          include-hidden-files: true
+
+      # A skipped test does not fail its engine's step: this checks the skips and the test counts
+      # of Firefox and WebKit against Chromium.
+      - name: Check engine results
+        if: ${{ !cancelled() }}
+        run: node test/browser/check-engine-results.mjs .tmp/browser-results
 
       - name: Pipeline matrix
         run: bun run test:pipeline
+
+      - name: Install hosts
+        run: bun install --frozen-lockfile --cwd test/hosts
+
+      - name: Host rows
+        run: bun run test:hosts

@@ -1,0 +1,32 @@
+{
+"sheets": [
+
+],
+"groups": [
+{"title":"the text of a pseudo-element selector","page":"text","cases": [
+{"name":"selector text of .x::backdrop","kind":"selectorText","selector":".x::backdrop","checks":["selector(.x::backdrop)"],"expect":{"serialized":".x::backdrop","error":null}},
+{"name":"selector text of .x::BACKDROP","kind":"selectorText","selector":".x::BACKDROP","checks":["selector(.x::BACKDROP)"],"expect":{"serialized":".x::backdrop","error":null}},
+{"name":"selector text of .x::Picker(select)","kind":"selectorText","selector":".x::Picker(select)","checks":["selector(.x::Picker(select))"],"expect":{"serialized":".x::picker(select)","error":null}},
+{"name":"selector text of select::picker( select )","kind":"selectorText","selector":"select::picker( select )","checks":["selector(select::picker( select ))"],"expect":{"serialized":"select::picker(select)","error":null}},
+{"name":"selector text of select::picker(SELECT)","kind":"selectorText","selector":"select::picker(SELECT)","checks":["selector(select::picker(SELECT))"],"expect":{"serialized":"select::picker(select)","error":null}},
+{"name":"selector text of .x:before","kind":"selectorText","selector":".x:before","checks":["selector(.x:before)"],"expect":{"serialized":".x::before","error":null}},
+{"name":"selector text of .x:BEFORE","kind":"selectorText","selector":".x:BEFORE","checks":["selector(.x:BEFORE)"],"expect":{"serialized":".x::before","error":null}},
+{"name":"selector text of .x::before::marker","kind":"selectorText","selector":".x::before::marker","checks":["selector(.x::before::marker)"],"expect":{"serialized":".x::before::marker","error":null}},
+{"name":"selector text of select::picker-icon:hover is recorded","kind":"selectorText","selector":"select::picker-icon:hover","checks":["selector(select::picker-icon)"],"record":true},
+{"name":"selector text of .x::-webkit-scrollbar-thumb:hover","kind":"selectorText","selector":".x::-webkit-scrollbar-thumb:hover","checks":["selector(.x::-webkit-scrollbar-thumb:hover)"],"expect":{"serialized":".x::-webkit-scrollbar-thumb:hover","error":null}},
+{"name":"selector text of .x::scroll-marker:target-current","kind":"selectorText","selector":".x::scroll-marker:target-current","checks":["selector(.x::scroll-marker:target-current)"],"expect":{"serialized":".x::scroll-marker:target-current","error":null}},
+{"name":"selector text of x-el::part(Label)","kind":"selectorText","selector":"x-el::part(Label)","checks":["selector(x-el::part(Label))"],"expect":{"serialized":"x-el::part(Label)","error":null}},
+{"name":"selector text of x-el::part(label)","kind":"selectorText","selector":"x-el::part(label)","checks":["selector(x-el::part(label))"],"expect":{"serialized":"x-el::part(label)","error":null}},
+{"name":"content of ::before from a one-colon :before rule","kind":"content","rules":[".x:before { content: \"one-colon\" }"],"expect":"\"one-colon\""},
+{"name":"a lowercase ::part() name does not match a part named Label","kind":"part","checks":["selector(x-el::part(label))"],"rules":["x-el::part(label) { color: rgb(255, 0, 0) }"],"expect":"rgb(0, 0, 0)"},
+{"name":"::part() with the part's own case matches a part named Label","kind":"part","checks":["selector(x-el::part(Label))"],"rules":["x-el::part(label) { color: rgb(255, 0, 0) }","x-el::part(Label) { color: rgb(0, 128, 0) }"],"expect":"rgb(0, 128, 0)"}
+]},
+{"title":"custom properties set above a part reach its pseudo-elements","page":"inherit","sheet":"\n  .acme-select, .acme-select::picker(select) { appearance: base-select; }\n  .acme-select::picker(select) { background-color: var(--acme-select-picker-bg, rgb(1, 1, 1)); }\n  .acme-select::picker-icon { color: var(--acme-select-icon-color, rgb(1, 1, 1)); }\n  .acme-select__option::checkmark { color: var(--acme-select-checkmark-color, rgb(1, 1, 1)); }\n  .acme-dialog::backdrop { background-color: var(--acme-dialog-backdrop-bg, rgb(1, 1, 1)); }\n  .acme-dialog.hiding::backdrop { --acme-dialog-backdrop-bg: rgb(0, 0, 255); }\n  /* the application's values, on an ancestor of the parts */\n  .app { --acme-select-picker-bg: rgb(0, 128, 0); --acme-select-icon-color: rgb(0, 128, 0);\n         --acme-select-checkmark-color: rgb(0, 128, 0); --acme-dialog-backdrop-bg: rgb(0, 128, 0); }\n","body":"<div class=\"app\">\n  <select class=\"acme-select\" id=\"sel\"><option class=\"acme-select__option\" id=\"opt\" selected>a</option><option>b</option></select>\n  <dialog class=\"acme-dialog\" id=\"dlg\">d</dialog>\n  <dialog class=\"acme-dialog hiding\" id=\"dlg2\">e</dialog>\n</div>","cases": [
+{"name":"a value set on an ancestor reaches a dialog's ::backdrop","id":"dlg","pseudo":"::backdrop","prop":"backgroundColor","open":"dlg","checks":["selector(::backdrop)"],"expect":"rgb(0, 128, 0)"},
+{"name":"a value the kit declares on ::backdrop wins over the ancestor's value","id":"dlg2","pseudo":"::backdrop","prop":"backgroundColor","open":"dlg2","checks":["selector(::backdrop)"],"expect":"rgb(0, 0, 255)"},
+{"name":"a value set on an ancestor reaches a select's ::picker(select)","id":"sel","pseudo":"::picker(select)","prop":"backgroundColor","checks":["appearance: base-select","selector(::picker(select))"],"expect":"rgb(0, 128, 0)"},
+{"name":"a value set on an ancestor reaches a select's ::picker-icon","id":"sel","pseudo":"::picker-icon","prop":"color","checks":["appearance: base-select","selector(::picker-icon)"],"expect":"rgb(0, 128, 0)"},
+{"name":"a value set on an ancestor reaches an option's ::checkmark","id":"opt","pseudo":"::checkmark","prop":"color","checks":["appearance: base-select","selector(::checkmark)"],"expect":"rgb(0, 128, 0)"}
+]}
+]
+}

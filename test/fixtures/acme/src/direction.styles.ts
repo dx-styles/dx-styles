@@ -1,6 +1,7 @@
 import { css } from "dx-styles";
 
-// `$rtl` mirrors the physical sides: the extractor emits a `:dir(rtl) &` override.
+// `$rtl` mirrors the physical sides: the extractor emits an override in the
+// element's own selector, `.x:dir(rtl)`.
 export const inlineStart = css({ $rtl: true, paddingLeft: "4px" });
 
 // `:dir()` inside other selectors, written as keys.

@@ -2,7 +2,7 @@ import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import {
-  assertLayerOption,
+  assertDxStylesOptions,
   assertNotAtomShapedClassName,
   BaseProcessor,
   checkAtomicStyleOrder,
@@ -25,7 +25,7 @@ import {
   ruleForSelector,
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
-  toCSSStyle,
+  toCascadeCSSStyle,
 } from "./shared.js";
 
 export default class CssProcessor extends BaseProcessor {
@@ -59,7 +59,7 @@ export default class CssProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
-    assertLayerOption(this.options);
+    assertDxStylesOptions(this.options, this.context);
     assertNotAtomShapedClassName(this.className);
     const resolvedParts = this.expressions.map((expression) =>
       resolveExpressionValue(expression, values),
@@ -86,12 +86,14 @@ export default class CssProcessor extends BaseProcessor {
       this.artifacts.push(
         createCssArtifact(
           this.options,
+          this.context,
           ruleForSelector(
             this.className,
             this.displayName,
-            toCSSStyle(this.resolvedStyle),
+            toCascadeCSSStyle(this.options, this.context, this.resolvedStyle, `css() "${this.displayName}"`),
             this.location,
           ),
+          "components",
         ),
       );
     }
@@ -122,7 +124,7 @@ export default class CssProcessor extends BaseProcessor {
     this.resolvedStyle = normalizeStyleParts(resolvedParts);
     this.runtimeClassName = part.className;
     registerExtractedStyle(this.className, this.resolvedStyle);
-    this.artifacts.push(createCssArtifact(this.options, part.rules));
+    this.artifacts.push(createCssArtifact(this.options, this.context, part.rules, "components"));
     this.artifacts.push(
       createExplainArtifact([
         {

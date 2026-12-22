@@ -22,12 +22,11 @@ wyw({
 });
 ```
 
-`output` accepts `"semantic"` (the default) and `"atomic"`. Without the option, or with
-`output: "semantic"`, the CSS and the class names are byte for byte what they were before the
-option existed. The runtime does grow: `cx`, which recipes and style handles use too, now
-recognizes atoms in any model
+`output` accepts `"semantic"` (the default) and `"atomic"`. `"semantic"` gives the same CSS and
+class names as no option. The runtime is the same with every value: `cx`, which recipes and style
+handles use too, recognizes atoms in any model
 (see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so the JavaScript of an
-application that imports dx-styles gets slightly larger.
+application that imports dx-styles is slightly larger than before this option existed.
 
 ## What changes and what does not
 
@@ -219,6 +218,20 @@ css({
 });
 ```
 
+**`$rtl` and an at-rule key.** In a style with `$rtl`, a mirrored side in `&:hover`, `&:focus`,
+`&:focus-visible`, `&:focus-within`, `&:active` or `&:disabled` builds next to one on a level around
+it that is not such a key itself. Two of these keys of different ranks that set sides of one pair,
+such as `&:hover` and `&:active`, fail the build: make them exclusive with `&:hover:not(:active)`,
+and set both sides in `&:active` when the two keys set opposite ones. A mirrored side outside an
+at-rule key and a side of that pair directly inside it fail the build; [RTL Authoring](rtl.md) says
+which cases build and how to rewrite the others:
+
+```ts
+css({ $rtl: true, left: "8px", "&:hover": { right: "4px" } }); // fine
+css({ $rtl: true, left: "8px", "@media print": { right: "4px" } }); // error
+css({ $rtl: true, left: "8px", "@media print": { "&:hover": { right: "4px" } } }); // fine
+```
+
 **A physical and a flow-relative property.** The writing mode is not known at build time, and in
 a vertical one the inline start is the top or the bottom, so `marginTop` and `marginInlineStart`
 can set the same side. Both are of level 2, so there is no order rule for them, even under one
@@ -298,9 +311,9 @@ fails the build. Move such rules to a regular stylesheet, or build in the semant
 
 **`@layer` and `@scope` inside a style.** Atoms are shared between styles, so the atomic model
 cannot express a layer order or a scope proximity. Move such rules to a regular stylesheet, or
-build in the semantic model. For the same reason the `layer` option of the semantic model (see
-[WyW integration](./wyw-integration.md#cascade-layer)) fails the atomic build: atoms stay outside
-layers.
+build in the semantic model. For the same reason the `layer` and `cascade` options of the semantic
+model (see [WyW integration](./wyw-integration.md#cascade-layer)) fail the atomic build: atoms stay
+outside layers.
 
 **A hash collision.** Atom names are hashes. When two different declarations get one name, or
 two properties or conditions get one code, in the same build process, the build fails and names
@@ -341,11 +354,27 @@ The atom name is `dx-<P><C>_<V>`, in lowercase base36:
 - `P`, the property code: two characters from the property code table, or `z` and seven
   characters of hash for a property outside it (custom properties, vendor properties, new ones);
 - `C`, the condition code: empty without a condition, otherwise seven characters of hash of the
-  at-rules and the selector;
+  at-rules and the selector, where `:dir(rtl)` on the element itself counts as `:dir(rtl)` on an
+  ancestor: `&:dir(rtl)` and `:dir(rtl) &` have one code. This holds for `:dir(rtl)` at the end of
+  the selector, or right before a pseudo-element or a pseudo-class with no space, `>`, `+` or `~` in
+  it. `:dir(rtl)` between an ancestor and `&`, with a space on each side of it, counts as one before
+  the ancestor: `.p :dir(rtl) &` has the code of `:dir(rtl) .p &`;
 - `V`, the value code: eight characters of hash of the values and `!important` (and of the
-  absolute module directory, for a relative `url()`: `url(./a.png)` or `url(icon.svg)`, but not
-  `url(/a.png)`, `url(#id)` or a URL with a scheme). An atom with a relative `url()` therefore
-  differs between checkouts in different directories.
+  selector, when `C` reads its `:dir(rtl)` in another place than it is written, as in `&:dir(rtl)`
+  or `.p :dir(rtl) &`; and of the absolute module directory, for a relative `url()`: `url(./a.png)`
+  or `url(icon.svg)`, but not `url(/a.png)`, `url(#id)` or a URL with a scheme). An atom with a
+  relative `url()` therefore differs between checkouts in different directories.
+
+```ts
+css({ color: "red" }); // dx-39_vtc9dhbe
+css({ ":dir(rtl) &": { color: "red" } }); // dx-39mg6oa60_vtc9dhbe
+css({ "&:dir(rtl)": { color: "red" } }); // dx-39mg6oa60_0hp8x1j0, the key of ":dir(rtl) &"
+css({ ":dir(rtl) .p &": { color: "red" } }); // dx-39f4oiekn_vtc9dhbe
+css({ ".p :dir(rtl) &": { color: "red" } }); // dx-39f4oiekn_sn11mxig, the key of ":dir(rtl) .p &"
+```
+
+`cx("dx-39mg6oa60_vtc9dhbe", "dx-39mg6oa60_0hp8x1j0")` keeps only `dx-39mg6oa60_0hp8x1j0`, the later
+atom of the key.
 
 `cx` matches `^dx-(?:[0-9a-y][0-9a-z]|z[0-9a-z]{7})(?:[0-9a-z]{7})?_[0-9a-z]{8}$`. The name does
 not depend on the file, `displayName`, `minifyClassNames` or the build mode, so atoms of a
@@ -488,13 +517,14 @@ that gets an atom through a style handle is listed too.
 
 ## Rules that style other elements
 
-A rule of a style can select another element: a descendant (`"& span"`), a child
-(`"& > summary"`), a sibling (`"& + *"`). In the atomic model it builds as before: its
-declarations become atoms with that selector. The order check compares only the declarations
-that a style sets on its own element, within one style, one recipe or a composition with handles
-that the build knows. The build does not know the DOM, so it cannot see that a rule for a
-descendant meets the descendant's own style on one property. There the result can differ from
-the semantic model, and nothing fails:
+A rule of a style can select another element: a descendant (`"& span"`), a child (`"& >
+summary"`), a sibling (`"& + *"`). In the atomic model it builds as before: its declarations
+become atoms with that selector. The order check compares only the declarations that a style sets
+on its own element, within one style, one recipe or a composition with handles that the build
+knows. The one exception is an authored `:dir(rtl) &` and the `$rtl` override of the same key,
+which are compared in the same places (see [RTL Authoring](rtl.md)). The build does not know the
+DOM, so it cannot see that a rule for a descendant meets the descendant's own style on one
+property. There the result can differ from the semantic model, and nothing fails:
 
 - **The order of rules decides.** A list sets `"& [data-on]": { opacity: 0.25 }`, and the item has
   its own `"&[data-on]": { opacity: 0.5 }`. Both atoms, `.<atom> [data-on]` and

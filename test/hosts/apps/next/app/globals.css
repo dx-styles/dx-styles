@@ -1,0 +1,2 @@
+/* The application's statement, first in its global CSS. */
+@layer acme, northwind, app;

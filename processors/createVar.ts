@@ -1,6 +1,6 @@
 import type { TailProcessorParams } from "@wyw-in-js/processor-utils";
 
-import { assertLayerOption, BaseProcessor } from "./shared.js";
+import { assertDxStylesOptions, BaseProcessor } from "./shared.js";
 
 /**
  * `createVar()` declares a private CSS custom property whose name is hashed at
@@ -33,7 +33,7 @@ export default class CreateVarProcessor extends BaseProcessor {
   }
 
   build(): void {
-    assertLayerOption(this.options);
+    assertDxStylesOptions(this.options, this.context);
     // createVar() only names a custom property; the declaring css()/assignVars call
     // emits the actual CSS, so there is nothing to extract here.
   }

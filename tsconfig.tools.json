@@ -11,6 +11,7 @@
     "vite-lib-watch.ts",
     "vitest.browser.config.ts",
     "vitest.pipeline.config.ts",
+    "vitest.hosts.config.ts",
     "eslint.config.js"
   ]
 }

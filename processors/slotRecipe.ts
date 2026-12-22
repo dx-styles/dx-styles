@@ -4,7 +4,7 @@ import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
-  assertLayerOption,
+  assertDxStylesOptions,
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
@@ -30,7 +30,7 @@ import {
   ruleForSelector,
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
-  toCSSStyle,
+  toCascadeCSSStyle,
 } from "./shared.js";
 
 export default class SlotRecipeProcessor extends BaseProcessor {
@@ -61,7 +61,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
   }
 
   build(values: ValueCache): void {
-    assertLayerOption(this.options);
+    assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
@@ -175,12 +175,19 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           this.artifacts.push(
             createCssArtifact(
               this.options,
+              this.context,
               ruleForSelector(
                 localRuntimeDefinition.baseClassNames[slot],
                 `${this.displayName}Base${slot}`,
-                toCSSStyle(normalizedStyle),
+                toCascadeCSSStyle(
+                  this.options,
+                  this.context,
+                  normalizedStyle,
+                  `slotRecipe() "${this.displayName}" base slot "${slot}"`,
+                ),
                 this.location,
               ),
+              "components",
             ),
           );
         }
@@ -216,12 +223,19 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             this.artifacts.push(
               createCssArtifact(
                 this.options,
+                this.context,
                 ruleForSelector(
                   localRuntimeDefinition.variants[axis][value][slot],
                   `${this.displayName}${axis}${value}${slot}`,
-                  toCSSStyle(normalizedStyle),
+                  toCascadeCSSStyle(
+                    this.options,
+                    this.context,
+                    normalizedStyle,
+                    `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`,
+                  ),
                   this.location,
                 ),
+                "components",
               ),
             );
           }
@@ -265,12 +279,19 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           this.artifacts.push(
             createCssArtifact(
               this.options,
+              this.context,
               ruleForSelector(
                 localRuntimeDefinition.compoundVariants[index].classNames[slot],
                 `${this.displayName}Compound${index}${slot}`,
-                toCSSStyle(normalizedStyle),
+                toCascadeCSSStyle(
+                  this.options,
+                  this.context,
+                  normalizedStyle,
+                  `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`,
+                ),
                 this.location,
               ),
+              "components",
             ),
           );
         }
@@ -423,7 +444,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
         ]),
       ),
     };
-    this.artifacts.push(createCssArtifact(this.options, rules));
+    this.artifacts.push(createCssArtifact(this.options, this.context, rules, "components"));
 
     if (explainEntries.length > 0) {
       this.artifacts.push(createExplainArtifact(explainEntries));
