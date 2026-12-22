@@ -491,7 +491,8 @@ A rule of a style can select another element: a descendant (`"& span"`), a child
 (`"& > summary"`), a sibling (`"& + *"`). In the atomic model it builds as before: its
 declarations become atoms with that selector. The order check compares only the declarations
 that a style sets on its own element, within one style, one recipe or a composition with handles
-that the build knows. The build does not know the DOM, so it cannot see that a rule for a
+that the build knows. The one exception is an authored `:dir(rtl) &` and the `$rtl` override of
+the same key, which are compared within one style (see [RTL Authoring](rtl.md)). The build does not know the DOM, so it cannot see that a rule for a
 descendant meets the descendant's own style on one property. There the result can differ from
 the semantic model, and nothing fails:
 
