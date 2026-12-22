@@ -5,16 +5,18 @@ import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import {
-  APP_CLASS_CALLS,
+  APP_RENDERED_CALLS,
   HOST_UNIVERSE,
   appStylesModule,
-  declaredLayersScript,
   expectedWinners,
+  firstStatement,
   freePort,
   hostKits,
-  pairWinnersScript,
   plainHostKits,
   prepareHost,
+  readHostPage,
+  renderedValues,
+  renderedValuesScript,
   runIn,
   saltedAppName,
   startServer,
@@ -53,20 +55,22 @@ describe("React Router 8 in framework mode, built and served by react-router-ser
     await server?.stop();
   });
 
+  const name = (title: AppCall) => saltedAppName("host-react-router", "app/styles.ts", title);
+
   test("each kind of hashed name of the app module without classNameSlug gets the default salt's name in the server's HTML, the server build, the client JS and the CSS", async () => {
-    const name = (title: AppCall) => saltedAppName("host-react-router", "app/styles.ts", title);
-    const css = filesUnder(join(dir, "build/client"), ".css").join("\n");
+    const html = await (await fetch(server.url)).text();
     const sources = {
-      css,
+      css: filesUnder(join(dir, "build/client"), ".css").join("\n"),
       "client JS": filesUnder(join(dir, "build/client"), ".js").join("\n"),
-      html: await (await fetch(server.url)).text(),
+      html,
       "server build": filesUnder(join(dir, "build/server"), ".js").join("\n"),
     };
     for (const [where, text] of Object.entries(sources)) {
-      for (const title of APP_CLASS_CALLS) expect(text.includes(name(title)), `${name(title)} in the ${where}`).toBe(true);
+      for (const title of APP_RENDERED_CALLS) expect(text.includes(name(title)), `${name(title)} in the ${where}`).toBe(true);
     }
-    // The custom property of createVar() and the name of keyframes() are used in the CSS.
-    for (const title of ["appVar", "appFade"] as const) expect(css.includes(name(title)), `${name(title)} in the CSS`).toBe(true);
+    const expected = renderedValues(name);
+    expect(html).toContain(`data-var="${expected.var}"`);
+    expect(html).toContain(`data-keyframes="${expected.keyframes}"`);
   });
 
   for (const javaScriptEnabled of [false, true]) {
@@ -80,9 +84,11 @@ describe("React Router 8 in framework mode, built and served by react-router-ser
         });
         await page.goto(server.url);
         if (javaScriptEnabled) await page.waitForSelector('#probe[data-hydrated="yes"]');
-        const declared: string[] = await page.evaluate(declaredLayersScript);
-        expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
-        expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+        const read = await readHostPage(page, HOST_UNIVERSE.length, `React Router, JavaScript ${javaScriptEnabled ? "on" : "off"}`);
+        expect(firstStatement(read).slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+        expect(read.declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+        expect(read.winners).toEqual(expectedWinners(HOST_UNIVERSE.length));
+        expect(await page.evaluate(renderedValuesScript)).toEqual(renderedValues(name));
         expect(errors.filter((text) => /hydrat/iu.test(text))).toEqual([]);
       } finally {
         await context.close();
@@ -101,9 +107,10 @@ describe("React Router 8 with northwind built without cascade.after", () => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
       await page.goto(server.url);
-      const declared: string[] = await page.evaluate(declaredLayersScript);
-      expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
-      expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+      const read = await readHostPage(page, HOST_UNIVERSE.length, "React Router, northwind without cascade.after");
+      expect(firstStatement(read).slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(read.declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(read.winners).toEqual(expectedWinners(HOST_UNIVERSE.length));
     } finally {
       await browser.close();
       await server.stop();
@@ -171,14 +178,6 @@ const HOME_WITHOUT_KITS = `export default function Home() {
 }
 `;
 
-/** The names of the first layer statement of the page, in its first stylesheet that has one. */
-const firstStatementScript = `(() => {
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) if (rule instanceof CSSLayerStatementRule) return [...rule.nameList];
-  }
-  return [];
-})()`;
-
 test("docs: React Router, a kit that only the root imports, above the statement, puts the kit's CSS first", async () => {
   const { dir } = await prepareHost("react-router-root-above", { "app/root.jsx": ROOT_ABOVE, "app/routes/home.jsx": HOME_WITHOUT_KITS, "app/styles.ts": appStylesModule() }, hostKits, "react-router");
   runIn(dir, "react-router", ["build"]);
@@ -188,8 +187,7 @@ test("docs: React Router, a kit that only the root imports, above the statement,
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto(server.url);
-    const first: string[] = await page.evaluate(firstStatementScript);
-    console.log(`React Router, kit imported only by the root above the statement: first statement ${first.join(", ")}`);
+    const first = firstStatement(await readHostPage(page, HOST_UNIVERSE.length, "React Router, kit imported only by the root above the statement"));
     expect(first).not.toEqual(["acme", "northwind", "app"]);
     // A name that only the kit's own statement has: its sublayers.
     expect(first.some((name) => name.startsWith("northwind."))).toBe(true);

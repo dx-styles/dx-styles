@@ -5,16 +5,18 @@ import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import {
-  APP_CLASS_CALLS,
+  APP_RENDERED_CALLS,
   HOST_UNIVERSE,
   appStylesModule,
-  declaredLayersScript,
   expectedWinners,
+  firstStatement,
   freePort,
   hostKits,
-  pairWinnersScript,
   plainHostKits,
   prepareHost,
+  readHostPage,
+  renderedValues,
+  renderedValuesScript,
   runIn,
   saltedAppName,
   startServer,
@@ -50,22 +52,25 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       await server?.stop();
     });
 
+    const name = (title: AppCall) => saltedAppName("host-next", "app/styles.ts", title);
+
     test("each kind of hashed name of the app module without classNameSlug gets the default salt's name in the server's HTML, the server bundle, the client JS and the CSS", async () => {
-      const name = (title: AppCall) => saltedAppName("host-next", "app/styles.ts", title);
-      const html = (await Promise.all(["server-only", "client-only"].map(async (route) => (await fetch(new URL(route, server.url))).text()))).join("\n");
-      const css = filesUnder(join(dir, ".next/static"), ".css").join("\n");
+      const pages = await Promise.all(["server-only", "client-only"].map(async (route) => (await fetch(new URL(route, server.url))).text()));
       const sources = {
-        css,
+        css: filesUnder(join(dir, ".next/static"), ".css").join("\n"),
         "client JS": filesUnder(join(dir, ".next/static"), ".js").join("\n"),
-        html,
+        html: pages.join("\n"),
         "server bundle": filesUnder(join(dir, ".next/server"), ".js").join("\n"),
       };
-      // The classes, rendered by a server component and by a "use client" component.
+      // The classes, the custom property and the keyframes name, rendered by a server component and by a "use client" component.
       for (const [where, text] of Object.entries(sources)) {
-        for (const title of APP_CLASS_CALLS) expect(text.includes(name(title)), `${name(title)} in the ${where}`).toBe(true);
+        for (const title of APP_RENDERED_CALLS) expect(text.includes(name(title)), `${name(title)} in the ${where}`).toBe(true);
       }
-      // The custom property of createVar() and the name of keyframes() are used in the CSS.
-      for (const title of ["appVar", "appFade"] as const) expect(css.includes(name(title)), `${name(title)} in the CSS`).toBe(true);
+      const expected = renderedValues(name);
+      for (const page of pages) {
+        expect(page).toContain(`data-var="${expected.var}"`);
+        expect(page).toContain(`data-keyframes="${expected.keyframes}"`);
+      }
     });
 
     const through = { "client-only": "a client component", "kit-client": "the kit's \"use client\" component module", "server-only": "server components only" };
@@ -81,9 +86,11 @@ for (const bundler of ["turbopack", "webpack"] as const) {
             });
             await page.goto(new URL(route, server.url).href);
             if (javaScriptEnabled) await page.waitForSelector('body[data-hydrated="yes"]');
-            const declared: string[] = await page.evaluate(declaredLayersScript);
-            expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
-            expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+            const read = await readHostPage(page, HOST_UNIVERSE.length, `Next.js ${bundler}, ${route}, JavaScript ${javaScriptEnabled ? "on" : "off"}`);
+            expect(firstStatement(read).slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+            expect(read.declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+            expect(read.winners).toEqual(expectedWinners(HOST_UNIVERSE.length));
+            if (route !== "kit-client") expect(await page.evaluate(renderedValuesScript)).toEqual(renderedValues(name));
             expect(errors.filter((text) => /hydrat/iu.test(text))).toEqual([]);
           } finally {
             await context.close();
@@ -108,14 +115,6 @@ export default function RootLayout({ children }) {
 }
 `;
 
-/** The names of the first layer statement of the page, in its first stylesheet that has one. */
-const firstStatementScript = `(() => {
-  for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) if (rule instanceof CSSLayerStatementRule) return [...rule.nameList];
-  }
-  return [];
-})()`;
-
 for (const bundler of ["turbopack", "webpack"] as const) {
   test(`docs: with ${bundler}, an import that uses the kit above the statement puts the kit's CSS first`, async () => {
     const { dir } = await prepareHost(`next-${bundler}-above`, { "app/layout.jsx": LAYOUT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
@@ -127,8 +126,7 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
       await page.goto(new URL("server-only", server.url).href);
-      const first: string[] = await page.evaluate(firstStatementScript);
-      console.log(`${bundler}, kit import above the statement: first statement ${first.join(", ")}`);
+      const first = firstStatement(await readHostPage(page, HOST_UNIVERSE.length, `Next.js ${bundler}, kit import above the statement`));
       expect(first).not.toEqual(["acme", "northwind", "app"]);
       // A name that only the kit's own statement has: its sublayers.
       expect(first.some((name) => name.startsWith("northwind."))).toBe(true);
@@ -167,8 +165,7 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
       await page.goto(new URL("server-only", server.url).href);
-      const first: string[] = await page.evaluate(firstStatementScript);
-      console.log(`${bundler}, the kit's "use client" module above the statement: first statement ${first.join(", ")}`);
+      const first = firstStatement(await readHostPage(page, HOST_UNIVERSE.length, `Next.js ${bundler}, the kit's "use client" module above the statement`));
       if (bundler === "webpack") {
         expect(first).toEqual(["acme", "northwind", "app"]);
       } else {
@@ -193,9 +190,10 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
       await page.goto(new URL("server-only", server.url).href);
-      const declared: string[] = await page.evaluate(declaredLayersScript);
-      expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
-      expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+      const read = await readHostPage(page, HOST_UNIVERSE.length, `Next.js ${bundler}, northwind without cascade.after`);
+      expect(firstStatement(read).slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(read.declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(read.winners).toEqual(expectedWinners(HOST_UNIVERSE.length));
     } finally {
       await browser.close();
       await server.stop();

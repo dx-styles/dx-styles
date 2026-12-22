@@ -11,6 +11,7 @@ import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { slugify } from "@wyw-in-js/shared";
+import type { Page } from "playwright";
 
 import { buildKits, chainKits, type BuiltKit, type KitSpec } from "../kits.ts";
 import { packDxStyles, run } from "../kit-layouts.ts";
@@ -85,6 +86,21 @@ export type AppCall = (typeof APP_CALLS)[number];
 
 /** The calls whose names are classes that an element of the page carries. */
 export const APP_CLASS_CALLS = ["appTheme", "appBox", "appCard", "appPulse", "appButton", "appField"] as const;
+
+/**
+ * The calls whose names a page renders: the classes, and the values of createVar() and keyframes(),
+ * which the element `#kinds-server` or `#kinds-client` shows as `data-var` and `data-keyframes`.
+ */
+export const APP_RENDERED_CALLS = [...APP_CLASS_CALLS, "appVar", "appFade"] as const;
+
+/** The `data-var` and `data-keyframes` that an element of the app's kinds shows, from the expected names. */
+export const renderedValues = (name: (title: AppCall) => string) => ({ keyframes: name("appFade"), var: `var(--${name("appVar")})` });
+
+/** Reads `data-var` and `data-keyframes` of the element of the app's kinds. */
+export const renderedValuesScript = `(() => {
+  const kinds = document.querySelector('[id^="kinds-"]');
+  return { keyframes: kinds.dataset.keyframes, var: kinds.dataset.var };
+})()`;
 
 /** The name the default salt gives a call of the app's style module: `<name>:<path in the package>:<call index>`. */
 export const saltedAppName = (pkg: string, path: string, title: AppCall) =>
@@ -203,30 +219,69 @@ export async function startServer(dir: string, bin: string, args: readonly strin
   return { stop, url };
 }
 
-/** The first `@layer` statement of the page's stylesheets, in their order, without white space. */
-export const firstLayerStatementScript = `(() => {
-  for (const sheet of document.styleSheets) {
-    let rules;
-    try { rules = sheet.cssRules; } catch { continue; }
-    for (const rule of rules) {
-      if (rule.constructor.name === "CSSLayerStatementRule") return rule.cssText.replace(/\\s+/g, "");
+/** A `link` or `style` element of a page, and the first layer statement of its sheet. */
+export interface PageSheet {
+  readonly element: string;
+  /** The path of a link's stylesheet; empty for a style element. */
+  readonly href: string;
+  /** The names of the sheet's first top-level layer statement; null when it has none. */
+  readonly statement: readonly string[] | null;
+}
+
+/** What a read of a host page records. */
+export interface PageRead {
+  /** The page's `link` and `style` elements, in document order. */
+  readonly sheets: readonly PageSheet[];
+  /** The layer names that the sheets declare, in the order they first declare them. */
+  readonly declared: readonly string[];
+  /** The winner of each pair of layers on `#probe`, as `pairWinnersScript` reads it. */
+  readonly winners: Readonly<Record<string, string>>;
+}
+
+/** The page's stylesheet `link` and `style` elements in document order, with their sheets' first layer statements. */
+const sheetsScript = `(() => [...document.querySelectorAll('link[rel~="stylesheet"], style')].map((node) => {
+  let statement = null;
+  try {
+    for (const rule of node.sheet ? node.sheet.cssRules : []) {
+      if (rule instanceof CSSLayerStatementRule) { statement = [...rule.nameList]; break; }
     }
-  }
-  return "(none)";
-})()`;
+  } catch {}
+  return { element: node.localName, href: node.localName === "link" ? new URL(node.href, location.href).pathname : "", statement };
+}))()`;
+
+/**
+ * Reads a host page once `#probe` is there: the order of its `link` and `style` elements, the
+ * layers its sheets declare and the winner of each pair of layers among the first `size` of the
+ * universe on `#probe`. The order of the elements is printed under `label`.
+ */
+export async function readHostPage(page: Page, size: number, label: string): Promise<PageRead> {
+  await page.waitForSelector("#probe");
+  const read: PageRead = {
+    declared: await page.evaluate(declaredLayersScript),
+    sheets: await page.evaluate(sheetsScript),
+    winners: await page.evaluate(pairWinnersScript("#probe", size)),
+  };
+  const sheets = read.sheets.map((sheet) => `${sheet.element}${sheet.href === "" ? "" : ` ${sheet.href}`} [${sheet.statement?.join(", ") ?? ""}]`);
+  console.log(`${label}: ${sheets.join(" | ")}`);
+  return read;
+}
+
+/** The names of the page's first layer statement: that of the first sheet, in element order, that has one. */
+export const firstStatement = (read: PageRead): readonly string[] =>
+  read.sheets.find((sheet) => sheet.statement !== null)?.statement ?? [];
 
 /**
  * The start of the statement each kit's CSS opens with: its chain, then its first sublayer. A
  * production build's minifier may drop the names that a later statement declares again.
  */
-export const chainStatementStartOf = (kit: "acme" | "contoso") =>
-  kit === "acme" ? "@layeracme.tokens" : "@layeracme,northwind,contoso.tokens";
+export const chainStatementStartOf = (kit: "acme" | "contoso"): readonly string[] =>
+  kit === "acme" ? ["acme.tokens"] : ["acme", "northwind", "contoso.tokens"];
 
 /**
  * The winner of every pair of layers of the universe on one element: for the pair (i, j), the
  * index of the layer whose rule sets the pair's property, read from the computed style.
  */
-export const pairWinnersScript = (selector: string, size: number) => `(() => {
+const pairWinnersScript = (selector: string, size: number) => `(() => {
   const style = getComputedStyle(document.querySelector(${JSON.stringify(selector)}));
   const winners = {};
   for (let i = 0; i < ${size}; i++) for (let j = i + 1; j < ${size}; j++) {
@@ -243,7 +298,7 @@ export function expectedWinners(size: number): Record<string, string> {
 }
 
 /** The layer names that the page's stylesheets declare, in the order they first declare them. */
-export const declaredLayersScript = `(() => {
+const declaredLayersScript = `(() => {
   const names = [];
   const visit = (rules, prefix) => {
     for (const rule of rules) {

@@ -5,7 +5,7 @@ import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import type { KitSpec } from "../kits.ts";
-import { declaredLayersScript, freePort, pairWinnersScript, prepareHost, runIn, startServer } from "./hosts.ts";
+import { firstStatement, freePort, prepareHost, readHostPage, runIn, startServer } from "./hosts.ts";
 
 const engines = { chromium, firefox, webkit } as const;
 
@@ -69,12 +69,11 @@ for (const { route, kits, statement, top, winner } of [
       const tab = await browser.newPage();
       try {
         await tab.goto(new URL(route, server.url).href);
-        await tab.waitForSelector("#probe");
-        const declared: string[] = await tab.evaluate(declaredLayersScript);
+        const read = await readHostPage(tab, FINAL_UNIVERSE.length, title);
         // The top-level layers in the order the page first declares them, a sublayer naming its own.
-        expect([...new Set(declared.map((name) => name.split(".")[0]))]).toEqual(top);
-        const winners: Record<string, string> = await tab.evaluate(pairWinnersScript("#probe", FINAL_UNIVERSE.length));
-        expect(winners[FINAL_PAIR]).toBe(String(FINAL_UNIVERSE.indexOf(winner)));
+        expect([...new Set(read.declared.map((name) => name.split(".")[0]))]).toEqual(top);
+        if (statement) expect(firstStatement(read)).toEqual(["acme", "northwind", "acme-final"]);
+        expect(read.winners[FINAL_PAIR]).toBe(String(FINAL_UNIVERSE.indexOf(winner)));
       } finally {
         await tab.close();
       }
