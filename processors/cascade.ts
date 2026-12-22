@@ -326,8 +326,14 @@ function noneMessage(place: string, key: string, name: string, componentsLayer: 
   return `dx-styles: ${place} uses "${key}". ${stays} Build with WyW's stylis preprocessor, or ${fileRoute}`;
 }
 
+/** The index of the last character of the comment that starts at `start`. */
+export function findCommentEnd(selector: string, start: number): number {
+  const end = selector.indexOf("*/", start + 2);
+  return end === -1 ? selector.length : end + 1;
+}
+
 /** The items of a selector list, split at its top-level commas. */
-function splitSelectorList(selector: string): string[] {
+export function splitSelectorItems(selector: string): string[] {
   const items: string[] = [];
   let depth = 0;
   let quote: null | string = null;
@@ -344,6 +350,8 @@ function splitSelectorList(selector: string): string[] {
       }
     } else if (char === "\\") {
       index += 1;
+    } else if (char === "/" && selector[index + 1] === "*") {
+      index = findCommentEnd(selector, index);
     } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === "(" || char === "[") {
@@ -503,7 +511,7 @@ function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place
     return;
   }
 
-  if (splitSelectorList(key).some((item) => hasAmpersand(item.trim(), 1))) {
+  if (splitSelectorItems(key).some((item) => hasAmpersand(item.trim(), 1))) {
     throw new Error(
       `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,
     );
@@ -534,7 +542,7 @@ function checkGlobalKey(
 
   let form: string | undefined;
 
-  for (const item of splitSelectorList(key)) {
+  for (const item of splitSelectorItems(key)) {
     const global = readGlobalItem(item);
 
     if (global === null) {
@@ -562,7 +570,7 @@ function checkGlobalKey(
       );
     }
 
-    if (before === "&" && splitSelectorList(global.inner).length > 1) {
+    if (before === "&" && splitSelectorItems(global.inner).length > 1) {
       throw new Error(
         `dx-styles: ${check.place} uses "${key}". Of a list inside & :global(…) WyW joins only the last selector to this style's element, so the others apply to the whole page. Write an item for each selector ("& :global(.acme-dark), & :global(.acme-dim)").`,
       );

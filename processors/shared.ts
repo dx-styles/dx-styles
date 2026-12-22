@@ -43,11 +43,13 @@ import {
   type CascadeRole,
   cascadeStatement,
   checkCascadeStyleKeys,
+  findCommentEnd,
   isCssLayerName,
   isNonElementAtRule,
   parseCascadeOption,
   readGlobalItem,
   roleLayer,
+  splitSelectorItems,
 } from "./cascade.js";
 import { resolveCascadeAfter } from "./cascade-after.js";
 import { DxStylesBaseProcessor } from "./default-salt.js";
@@ -539,48 +541,6 @@ function isAncestorGlobalItem(item: string): boolean {
 /** An item that holds a non-empty `:global(<selector>)` in any other form. */
 function isOtherGlobalItem(item: string): boolean {
   return /:global\(\s*[^\s)]/u.test(item) && !isAncestorGlobalItem(item);
-}
-
-/** The index of the last character of the comment that starts at `start`. */
-function findCommentEnd(selector: string, start: number): number {
-  const end = selector.indexOf("*/", start + 2);
-  return end === -1 ? selector.length : end + 1;
-}
-
-/** The items of a selector list, split at its top-level commas. */
-function splitSelectorItems(selector: string): string[] {
-  const items: string[] = [];
-  let depth = 0;
-  let quote: null | string = null;
-  let start = 0;
-
-  for (let index = 0; index < selector.length; index += 1) {
-    const char = selector[index];
-
-    if (quote !== null) {
-      if (char === "\\") {
-        index += 1;
-      } else if (char === quote) {
-        quote = null;
-      }
-    } else if (char === "\\") {
-      index += 1;
-    } else if (char === "/" && selector[index + 1] === "*") {
-      index = findCommentEnd(selector, index);
-    } else if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === "(" || char === "[") {
-      depth += 1;
-    } else if (char === ")" || char === "]") {
-      depth = Math.max(0, depth - 1);
-    } else if (char === "," && depth === 0) {
-      items.push(selector.slice(start, index));
-      start = index + 1;
-    }
-  }
-
-  items.push(selector.slice(start));
-  return items;
 }
 
 /** The index of the first pseudo-element of a selector, or -1. */
