@@ -154,6 +154,18 @@ export async function supportedForms<T extends { readonly checks?: readonly stri
   return kept;
 }
 
+/** The first element of the document that matches `selector`; throws when none does. */
+export function element<T extends Element = HTMLElement>(
+  document: Document,
+  selector: string | undefined,
+): T {
+  const found = document.querySelector(selector ?? "");
+  if (!found) {
+    throw new Error(`No element matches ${selector}`);
+  }
+  return found as unknown as T;
+}
+
 /** A computed-style read: `key` gets the value of `property` on the first match of `selector`. */
 export type PropertyRead = readonly [key: string, selector: string, property: string];
 
