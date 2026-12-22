@@ -273,6 +273,21 @@ below a selector key. Write such selectors as keys of a `":global()"` block at t
 style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
 either spelling below a block is a build error.
 
+These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
+wrong element or with no selector:
+
+- `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
+- `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;
+- a list with both `:global(…)` and `& :global(…)`, also with `:global() .acme-a` for the first: write
+  two keys;
+- `:global()` with something before it, inside its brackets or right after it, or as one item of a
+  list, and a second `:global(…)` after it: the key of a block is `":global()"` alone, and with one
+  selector after a space, `":global() .acme-chip"`, it is that selector;
+- a declaration directly in a block, also inside an at-rule key there: write it under a selector;
+- `&` in a key that stands directly in a block, and below such a key any `&` but one at the start of
+  a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
+  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed.
+
 ```ts
 export const base = css({
   "@layer reset": {
@@ -286,7 +301,7 @@ export const base = css({
 One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
 `& :global(<selector>)` without nested selector keys, `@keyframes :global(<name>)` and `:global(…)`
 names in `animation` values stay allowed. The 1.x `layer` option and builds without `cascade` still
-compile the failing forms, to the wrong selector.
+compile the failing forms as before.
 
 ### One top-level layer per build
 

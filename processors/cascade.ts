@@ -261,6 +261,8 @@ const KNOWN_AT_RULES = new Set([...NESTABLE_AT_RULES, ...NON_ELEMENT_AT_RULES, "
 
 const GLOBAL_BLOCK_KEY = ":global()";
 const GLOBAL_PATTERN = /:global\(/u;
+/** The key that `$rtl` reads as `&:dir(rtl)` inside a `":global()"` block. */
+const RTL_ANCESTOR_KEY = ":dir(rtl) &";
 
 /** The `$rtl` state of a style object, as the transform keeps it: `$noflip` disables every level below it. */
 export interface RtlState {
@@ -393,7 +395,7 @@ function findClosingBracket(text: string, open: number): number {
 interface GlobalItem {
   /** The text after the first `:global(…)`, trimmed. */
   readonly after: string;
-  /** The text before the first `:global(`, trimmed of white space on its right. */
+  /** The text before the first `:global(`, with the white space on its right. */
   readonly before: string;
   /** The selector inside the first `:global(…)`, trimmed. */
   readonly inner: string;
@@ -415,6 +417,11 @@ export function readGlobalItem(item: string): GlobalItem | null {
     before: trimmed.slice(0, at),
     inner: trimmed.slice(open + 1, end - 1).trim(),
   };
+}
+
+/** Whether an entry of a style object that is no nested style writes a declaration. */
+function isDeclaration(key: string, value: unknown): boolean {
+  return !key.startsWith("$") && !key.startsWith("@") && value !== undefined && value !== null && value !== false;
 }
 
 /** Whether a selector key lies below this style object, through at-rule keys other than `@keyframes`. */
@@ -449,8 +456,11 @@ function mirrorsAtAnyAtRuleDepth(style: StyleObject, inherited: RtlState, check:
 }
 
 interface WalkState {
-  /** Whether a `":global()"` block is among the keys above. */
-  readonly insideGlobalBlock: boolean;
+  /**
+   * Where the style object stands to a `":global()"` block: outside one, in it
+   * with no selector key between (`"top"`), or below a selector key of it.
+   */
+  readonly globalBlock: "nested" | "outside" | "top";
   /** The keys above this style object, outermost first. */
   readonly path: readonly string[];
   /** The `$rtl` state of the style object that holds the keys. */
@@ -468,6 +478,38 @@ function globalKeyMessage(place: string, key: string): string {
   return `dx-styles: ${place} uses "${key}". WyW keeps only the selector inside :global(…) and drops the rest of the key and every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's element, a key without :global() (".acme-dark &").`;
 }
 
+/** Whether `&` stands in a selector outside a quoted string, from the given index on. */
+function hasAmpersand(selector: string, from: number): boolean {
+  return selector.slice(from).replace(/\\.|\/\*.*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gsu, "").includes("&");
+}
+
+/** Checks a selector key inside a `":global()"` block, where WyW reads `&` only at the start of a nested key. */
+function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place: string): void {
+  if (GLOBAL_PATTERN.test(key)) {
+    throw new Error(
+      `dx-styles: ${place} uses "${key}" inside a ":global()" block. The keys of a ":global()" block are already global selectors, and WyW leaves a :global() in them as text, which browsers drop. Write the selector without :global() (".acme-chip" instead of ":global(.acme-chip)").`,
+    );
+  }
+
+  const isTop = state.globalBlock === "top";
+
+  if (isTop && hasAmpersand(key, 0)) {
+    throw new Error(
+      `dx-styles: ${place} uses "${key}" directly inside a ":global()" block. The block has no element for & to stand for, and WyW drops the & with the text next to it. Write the whole selector without & (".acme-chip").`,
+    );
+  }
+
+  if (isTop || (rtl.enabled && key.trim().replace(/\s+/gu, " ") === RTL_ANCESTOR_KEY)) {
+    return;
+  }
+
+  if (splitSelectorList(key).some((item) => hasAmpersand(item.trim(), 1))) {
+    throw new Error(
+      `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,
+    );
+  }
+}
+
 function checkGlobalKey(
   key: string,
   value: StyleObject,
@@ -475,10 +517,9 @@ function checkGlobalKey(
   rtl: RtlState,
   check: StyleKeyCheck,
 ): void {
-  if (state.insideGlobalBlock && GLOBAL_PATTERN.test(key)) {
-    throw new Error(
-      `dx-styles: ${check.place} uses "${key}" inside a ":global()" block. The keys of a ":global()" block are already global selectors, and WyW leaves a :global() in them as text, which browsers drop. Write the selector without :global() (".acme-chip" instead of ":global(.acme-chip)").`,
-    );
+  if (state.globalBlock !== "outside") {
+    checkGlobalBlockKey(key, state, rtl, check.place);
+    return;
   }
 
   if (state.underSelector && GLOBAL_PATTERN.test(key)) {
@@ -487,19 +528,55 @@ function checkGlobalKey(
     );
   }
 
+  if (key.trim() === GLOBAL_BLOCK_KEY) {
+    return;
+  }
+
+  let form: string | undefined;
+
   for (const item of splitSelectorList(key)) {
     const global = readGlobalItem(item);
 
-    if (global === null || global.inner.length === 0) {
+    if (global === null) {
       continue;
     }
 
     const before = global.before.trim();
-    if (global.after.length > 0 || (before !== "" && before !== "&")) {
+
+    // `:global() .acme-chip` is a global selector, as a key of the block is.
+    const isBlockSelector = /^:global\(\)\s/u.test(item.trim()) && !GLOBAL_PATTERN.test(global.after);
+
+    if (global.inner.length === 0 && !isBlockSelector) {
+      throw new Error(
+        `dx-styles: ${check.place} uses "${key}". WyW reads :global() as a block of global selectors only when it is the whole key. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }).`,
+      );
+    }
+
+    if (!isBlockSelector && (global.after.length > 0 || (before !== "" && before !== "&"))) {
       throw new Error(globalKeyMessage(check.place, key));
     }
 
-    if (hasNestedSelectorKey(value) || mirrorsAtAnyAtRuleDepth(value, rtl, check)) {
+    if (global.before === "&") {
+      throw new Error(
+        `dx-styles: ${check.place} uses "${key}". WyW drops an & with no space after it before :global(…), so the rule applies to every element that matches the selector. Write the selector after & without :global() ("&.acme-on").`,
+      );
+    }
+
+    if (before === "&" && splitSelectorList(global.inner).length > 1) {
+      throw new Error(
+        `dx-styles: ${check.place} uses "${key}". Of a list inside & :global(…) WyW joins only the last selector to this style's element, so the others apply to the whole page. Write an item for each selector ("& :global(.acme-dark), & :global(.acme-dim)").`,
+      );
+    }
+
+    form ??= before;
+
+    if (form !== before) {
+      throw new Error(
+        `dx-styles: ${check.place} uses "${key}". WyW gives every :global(…) of a selector list the form of the first one, with or without &, so the others style the wrong element. Write a key for each form.`,
+      );
+    }
+
+    if (!isBlockSelector && (hasNestedSelectorKey(value) || mirrorsAtAnyAtRuleDepth(value, rtl, check))) {
       throw new Error(globalKeyMessage(check.place, key));
     }
   }
@@ -511,6 +588,12 @@ function checkAtRuleKeys(style: StyleObject, state: WalkState, check: StyleKeyCh
 
   for (const [key, value] of Object.entries(style)) {
     if (!isNestedStyle(value)) {
+      if (state.globalBlock === "top" && check.cascade.preprocessor === "stylis" && isDeclaration(key, value)) {
+        throw new Error(
+          `dx-styles: ${check.place} sets "${key}" directly inside a ":global()" block. The block has no selector of its own, so browsers drop the rule. Write the declaration under a selector ({ ":global()": { ".acme-chip": { … } } }).`,
+        );
+      }
+
       continue;
     }
 
@@ -543,10 +626,15 @@ function checkAtRuleKeys(style: StyleObject, state: WalkState, check: StyleKeyCh
     }
 
     const isGlobalBlock = key.trim() === GLOBAL_BLOCK_KEY;
+    const globalBlock =
+      isGlobalBlock ? "top"
+      : state.globalBlock === "top" && atRule === null ? "nested"
+      : state.globalBlock;
     checkAtRuleKeys(
       value,
       {
-        insideGlobalBlock: state.insideGlobalBlock || isGlobalBlock,
+        // The descriptors of @font-face or @page need no selector.
+        globalBlock: isNonElementAtRule(key) ? "outside" : globalBlock,
         path: [...state.path, key],
         rtl,
         underSelector: state.underSelector || (atRule === null && !isGlobalBlock),
@@ -610,7 +698,7 @@ function checkNestedLayers(
 export function checkCascadeStyleKeys(style: StyleObject, check: StyleKeyCheck): void {
   checkAtRuleKeys(
     style,
-    { insideGlobalBlock: false, path: [], rtl: { disabled: false, enabled: false }, underSelector: false },
+    { globalBlock: "outside", path: [], rtl: { disabled: false, enabled: false }, underSelector: false },
     check,
   );
   checkNestedLayers(style, [], false, check);
