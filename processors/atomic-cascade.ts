@@ -699,7 +699,35 @@ function describeWritingModeHint(physical: string, flowRelative: string): null |
   return `"${physical}" is physical and "${flowRelative}" flow-relative, and the writing mode is not known at build time, so they can set the same physical property: write both in one system, "${flowRelativeOfPhysical}" instead of "${physical}"${physicalRewrite}`;
 }
 
+/**
+ * The hint for the override of `$rtl` (`&:dir(rtl)`, before any
+ * pseudo-element) and an authored `:dir(rtl) &` on the same element, or null.
+ */
+function describeAuthoredRtlHint(earlier: WeighedDeclaration, later: WeighedDeclaration): null | string {
+  const elementForm = /^&:dir\(rtl\)(.*)$/su;
+  const ancestorForm = /^:dir\(rtl\) &(.*)$/su;
+
+  for (const [element, ancestor] of [
+    [earlier, later],
+    [later, earlier],
+  ]) {
+    const elementRest = elementForm.exec(element.selector)?.[1];
+    const ancestorRest = ancestorForm.exec(ancestor.selector)?.[1];
+
+    if (elementRest !== undefined && elementRest === ancestorRest) {
+      return `write the key ":dir(rtl) &" as "&:dir(rtl)${elementRest}", which merges with the override of $rtl`;
+    }
+  }
+
+  return null;
+}
+
 function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration): string {
+  const authoredRtlHint = describeAuthoredRtlHint(earlier, later);
+  if (authoredRtlHint !== null) {
+    return authoredRtlHint;
+  }
+
   const earlierMedia = earlier.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
   const laterMedia = later.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
 

@@ -84,5 +84,72 @@
     "rules": [
       { "selector": ".acme-a:dir(rtl), .acme-b:dir(rtl)", "declarations": ["left:auto", "right:3px"] }
     ]
+  },
+  {
+    "name": "@media inside ::before",
+    "style": { "$rtl": true, "&::before": { "content": "''", "@media (min-width: 600px)": { "left": "8px" } } },
+    "rules": [
+      {
+        "atRules": ["@media (min-width: 600px)"],
+        "selector": ".x:dir(rtl)::before",
+        "declarations": ["left:auto", "right:8px"]
+      }
+    ]
+  },
+  {
+    "name": "@supports and @media inside ::after, with declarations at each level",
+    "style": {
+      "$rtl": true,
+      "&::after": {
+        "marginLeft": "1px",
+        "@supports (display: grid)": { "left": "2px", "@media print": { "paddingRight": "3px" } }
+      }
+    },
+    "rules": [
+      { "selector": ".x:dir(rtl)::after", "declarations": ["margin-left:0", "margin-right:1px"] },
+      {
+        "atRules": ["@supports (display: grid)"],
+        "selector": ".x:dir(rtl)::after",
+        "declarations": ["left:auto", "right:2px"]
+      },
+      {
+        "atRules": ["@supports (display: grid)", "@media print"],
+        "selector": ".x:dir(rtl)::after",
+        "declarations": ["padding-left:3px", "padding-right:0"]
+      }
+    ]
+  },
+  {
+    "name": "&:hover inside ::-webkit-scrollbar-thumb",
+    "style": { "$rtl": true, "&::-webkit-scrollbar-thumb": { "&:hover": { "left": "2px" } } },
+    "rules": [
+      { "selector": ".x:dir(rtl)::-webkit-scrollbar-thumb:hover", "declarations": ["left:auto", "right:2px"] }
+    ]
+  },
+  {
+    "name": "@media inside a key that ends in a pseudo-element inside a :global() block",
+    "style": { "$rtl": true, ":global()": { ".acme-chip::before": { "@media print": { "left": "2px" } } } },
+    "rules": [
+      { "atRules": ["@media print"], "selector": ".acme-chip:dir(rtl)::before", "declarations": ["left:auto", "right:2px"] }
+    ]
+  },
+  {
+    "name": "& :global(<selector>)",
+    "style": { "$rtl": true, "& :global(.acme-dark)": { "left": "2px" } },
+    "rules": [{ "selector": ".acme-dark .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }]
+  },
+  {
+    "name": "a list of two & :global(<selector>) items, with @media inside",
+    "style": {
+      "$rtl": true,
+      "& :global(.acme-a), & :global(.acme-b)": { "@media print": { "paddingLeft": "4px" } }
+    },
+    "rules": [
+      {
+        "atRules": ["@media print"],
+        "selector": ".acme-a .x:dir(rtl), .acme-b .x:dir(rtl)",
+        "declarations": ["padding-left:0", "padding-right:4px"]
+      }
+    ]
   }
 ]
