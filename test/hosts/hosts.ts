@@ -29,6 +29,11 @@ export const hostKits: readonly KitSpec[] = [
   { after: ["acme"], bases: ["acme"], clientComponent: true, layer: "northwind", name: "northwind", universe: HOST_UNIVERSE },
 ];
 
+/** The control: northwind built without `cascade.after`, publishing the field its build declares. */
+export const plainHostKits: readonly KitSpec[] = hostKits.map((spec) =>
+  spec.name === "northwind" ? { bases: spec.bases, clientComponent: true, layer: spec.layer, name: spec.name, universe: spec.universe } : spec,
+);
+
 /** The value each pair property takes in the application's own layer, as the kits' sources set them. */
 function appPairValues(layer: string): Record<string, string> {
   const own = HOST_UNIVERSE.indexOf(layer);

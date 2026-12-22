@@ -13,6 +13,7 @@ import {
   freePort,
   hostKits,
   pairWinnersScript,
+  plainHostKits,
   prepareHost,
   runIn,
   saltedAppName,
@@ -174,6 +175,27 @@ for (const bundler of ["turbopack", "webpack"] as const) {
         expect(first).not.toEqual(["acme", "northwind", "app"]);
         expect(first.some((name) => name.startsWith("northwind."))).toBe(true);
       }
+    } finally {
+      await browser.close();
+      await server.stop();
+    }
+  });
+}
+
+for (const bundler of ["turbopack", "webpack"] as const) {
+  test(`with ${bundler} and northwind built without cascade.after, the application's statement still ranks northwind above acme`, async () => {
+    const { dir } = await prepareHost(`next-${bundler}-plain`, { "app/styles.ts": appStylesModule() }, plainHostKits, "next");
+    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const port = await freePort();
+    const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
+    const browser = await engines[inject("hostEngine")].launch();
+    try {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto(new URL("server-only", server.url).href);
+      const declared: string[] = await page.evaluate(declaredLayersScript);
+      expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
     } finally {
       await browser.close();
       await server.stop();

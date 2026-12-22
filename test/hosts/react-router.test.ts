@@ -13,6 +13,7 @@ import {
   freePort,
   hostKits,
   pairWinnersScript,
+  plainHostKits,
   prepareHost,
   runIn,
   saltedAppName,
@@ -88,6 +89,26 @@ describe("React Router 8 in framework mode, built and served by react-router-ser
       }
     });
   }
+});
+
+describe("React Router 8 with northwind built without cascade.after", () => {
+  test("the application's statement still ranks northwind above acme, on the server's page", async () => {
+    const { dir } = await prepareHost("react-router-plain", { "app/styles.ts": appStylesModule() }, plainHostKits, "react-router");
+    runIn(dir, "react-router", ["build"]);
+    const server = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort());
+    const browser = await engines[inject("hostEngine")].launch();
+    try {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto(server.url);
+      const declared: string[] = await page.evaluate(declaredLayersScript);
+      expect(declared.slice(0, 3)).toEqual(["acme", "northwind", "app"]);
+      expect(await page.evaluate(pairWinnersScript("#probe", HOST_UNIVERSE.length))).toEqual(expectedWinners(HOST_UNIVERSE.length));
+    } finally {
+      await browser.close();
+      await server.stop();
+    }
+  });
 });
 
 describe("React Router 8 without the kits in ssr.noExternal", () => {
