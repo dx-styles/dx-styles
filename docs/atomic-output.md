@@ -218,6 +218,17 @@ css({
 });
 ```
 
+**`$rtl` and an at-rule key.** In a style with `$rtl`, a mirrored side in `&:hover`, `&:focus`,
+`&:focus-visible`, `&:focus-within`, `&:active` or `&:disabled` builds next to one outside it. A mirrored side outside an at-rule key and a side of
+that pair directly inside it fail the build; [RTL Authoring](rtl.md) says which cases build and
+how to rewrite the others:
+
+```ts
+css({ $rtl: true, left: "8px", "&:hover": { right: "4px" } }); // fine
+css({ $rtl: true, left: "8px", "@media (min-width: 40rem)": { right: "4px" } }); // error
+css({ $rtl: true, left: "8px", "@media (min-width: 40rem)": { "&:hover": { right: "4px" } } }); // fine
+```
+
 **A physical and a flow-relative property.** The writing mode is not known at build time, and in
 a vertical one the inline start is the top or the bottom, so `marginTop` and `marginInlineStart`
 can set the same side. Both are of level 2, so there is no order rule for them, even under one
@@ -340,11 +351,27 @@ The atom name is `dx-<P><C>_<V>`, in lowercase base36:
 - `P`, the property code: two characters from the property code table, or `z` and seven
   characters of hash for a property outside it (custom properties, vendor properties, new ones);
 - `C`, the condition code: empty without a condition, otherwise seven characters of hash of the
-  at-rules and the selector;
+  at-rules and the selector, where `:dir(rtl)` on the element itself counts as `:dir(rtl)` on an
+  ancestor: `&:dir(rtl)` and `:dir(rtl) &` have one code. This holds for `:dir(rtl)` at the end of
+  the selector, or right before a pseudo-element or a pseudo-class with no space, `>`, `+` or `~` in
+  it. `:dir(rtl)` between an ancestor and `&` counts as one before the ancestor: `.p :dir(rtl) &`
+  has the code of `:dir(rtl) .p &`;
 - `V`, the value code: eight characters of hash of the values and `!important` (and of the
-  absolute module directory, for a relative `url()`: `url(./a.png)` or `url(icon.svg)`, but not
-  `url(/a.png)`, `url(#id)` or a URL with a scheme). An atom with a relative `url()` therefore
-  differs between checkouts in different directories.
+  selector, when `C` reads its `:dir(rtl)` in another place than it is written, as in `&:dir(rtl)`
+  or `.p :dir(rtl) &`; and of the absolute module directory, for a relative `url()`: `url(./a.png)`
+  or `url(icon.svg)`, but not `url(/a.png)`, `url(#id)` or a URL with a scheme). An atom with a
+  relative `url()` therefore differs between checkouts in different directories.
+
+```ts
+css({ color: "red" }); // dx-39_vtc9dhbe
+css({ ":dir(rtl) &": { color: "red" } }); // dx-39mg6oa60_vtc9dhbe
+css({ "&:dir(rtl)": { color: "red" } }); // dx-39mg6oa60_0hp8x1j0, the key of ":dir(rtl) &"
+css({ ":dir(rtl) .p &": { color: "red" } }); // dx-39f4oiekn_vtc9dhbe
+css({ ".p :dir(rtl) &": { color: "red" } }); // dx-39f4oiekn_sn11mxig, the key of ":dir(rtl) .p &"
+```
+
+`cx("dx-39mg6oa60_vtc9dhbe", "dx-39mg6oa60_0hp8x1j0")` keeps only `dx-39mg6oa60_0hp8x1j0`, the later
+atom of the key.
 
 `cx` matches `^dx-(?:[0-9a-y][0-9a-z]|z[0-9a-z]{7})(?:[0-9a-z]{7})?_[0-9a-z]{8}$`. The name does
 not depend on the file, `displayName`, `minifyClassNames` or the build mode, so atoms of a
@@ -487,14 +514,14 @@ that gets an atom through a style handle is listed too.
 
 ## Rules that style other elements
 
-A rule of a style can select another element: a descendant (`"& span"`), a child
-(`"& > summary"`), a sibling (`"& + *"`). In the atomic model it builds as before: its
-declarations become atoms with that selector. The order check compares only the declarations
-that a style sets on its own element, within one style, one recipe or a composition with handles
-that the build knows. The one exception is an authored `:dir(rtl) &` and the `$rtl` override of
-the same key, which are compared within one style (see [RTL Authoring](rtl.md)). The build does not know the DOM, so it cannot see that a rule for a
-descendant meets the descendant's own style on one property. There the result can differ from
-the semantic model, and nothing fails:
+A rule of a style can select another element: a descendant (`"& span"`), a child (`"& >
+summary"`), a sibling (`"& + *"`). In the atomic model it builds as before: its declarations
+become atoms with that selector. The order check compares only the declarations that a style sets
+on its own element, within one style, one recipe or a composition with handles that the build
+knows. The one exception is an authored `:dir(rtl) &` and the `$rtl` override of the same key,
+which are compared in the same places (see [RTL Authoring](rtl.md)). The build does not know the
+DOM, so it cannot see that a rule for a descendant meets the descendant's own style on one
+property. There the result can differ from the semantic model, and nothing fails:
 
 - **The order of rules decides.** A list sets `"& [data-on]": { opacity: 0.25 }`, and the item has
   its own `"&[data-on]": { opacity: 0.5 }`. Both atoms, `.<atom> [data-on]` and

@@ -34,27 +34,109 @@ styled element (`.acme-dark .arrow:dir(rtl)`). Nothing inside an at-rule that ho
 element is mirrored: `@keyframes`, `@position-try`, `@page`, `@font-face`, `@property`,
 `@counter-style`, `@font-feature-values`, `@font-palette-values` and `@view-transition`.
 
+The override of a style or key comes right after its own declarations, before the at-rule and nested
+keys inside it. So a declaration inside an `@media` key, or inside `&:hover`, wins over the one
+outside it in both directions:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  left: "8px",
+  "@media (min-width: 600px)": { left: "16px" }, // right-to-left: right 8px, then 16px
+});
+```
+
+The atomic output does not build this example. There, on its own element or its pseudo-element, a
+style with `$rtl` that sets a mirrored side outside an at-rule key may not set a side of that pair
+inside it, directly or with a shorthand or a logical property. With `textAlign: "left"` outside the
+key, only `"right"` builds inside it, and with `"right"` only `"left"`. An `!important` value inside
+the key builds when the one outside is not `!important`, and so does a side in a key such as
+`&:hover` inside the at-rule key. Write each value under a range of its own:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  "@media (width < 600px)": { left: "8px" },
+  "@media (width >= 600px)": { left: "16px" },
+});
+```
+
+An at-rule key that sets only one side keeps, in right-to-left, the other side that the level around
+it sets with a mirrored declaration (the list below). When that level sets the other side with a
+shorthand, a logical property or a list of fallback values, or an authored right-to-left key before
+the at-rule key sets it, the key resets it (`auto` for `left` and `right`, `0` for margins and
+paddings): write both sides in the key. A more specific key, such as `&:hover` or `.acme-page &`, or
+a selector list that holds one, resets the side it does not set. Neither the reset nor a value kept
+from the level around that is not `!important` wins over an `!important` value of the same key: set
+both sides there too. When such a key sets one side with `!important` and the level around it sets
+the other side with `!important`, the outer value gets the weight of the key in right-to-left, so it
+also wins over a later recipe variant or a later class of `cx`: set both sides with `!important` in
+the same key of the later part.
+
+The override weighs one class more than the declarations it mirrors, so in right-to-left it wins
+over a shorthand, a logical property or `textAlign: "center"` that wins over them in left-to-right
+by order alone, or by an element name only (`html &`, `div&`). Inside an at-rule key the build
+repeats such a declaration for right-to-left when a level around the key sets a mirrored one; of
+`margin`, `padding` and `inset` it repeats the left and right sides. It does not do so in these
+places, where you set the physical sides instead, or `textAlign` under `&:dir(rtl)`:
+
+- a shorthand with `var()`, `calc()` or another function, with a keyword other than `auto`, or with a
+  list of fallback values: the build reads only numbers, `0`, `auto`, and lengths and percentages in
+  `ch`, `em`, `px`, `rem`, `vh`, `vw` and `%`;
+- in the atomic output, a shorthand in a key that also sets one side, and any such declaration in an
+  at-rule key inside or after another at-rule key that sets a mirrored value;
+- a property that an authored `&:dir(rtl)` or `:dir(rtl) &` before the at-rule key sets: write the
+  value under `&:dir(rtl)` inside the at-rule key too;
+- an `!important` declaration in an at-rule key, when the mirrored one around the key is
+  `!important` too;
+- in an at-rule key after another at-rule key that sets a mirrored side, when no level around them
+  sets one;
+- in a recipe variant or another part of a composition: `marginLeft: 0, marginRight: 0` with
+  `$rtl: true`, not `margin: 0`, over a base with `marginLeft: "8px"`;
+- in a more specific key before an at-rule key that sets the same sides;
+- in a key that is more specific by an element name only;
+- after an at-rule key, under `cascade.preprocessor: "none"`.
+
+With WyW's `preprocessor: "none"` a declaration after an at-rule key wins over it in left-to-right;
+the build mirrors that only under `cascade.preprocessor: "none"`. Under `"none"`, write
+`&:dir(rtl)`, not `:dir(rtl) &`, inside a key with a pseudo-element: browsers drop the latter there.
+
 Only three authored keys are exempt from mirroring: `&:dir(rtl)`, `&:dir(rtl)` before a
 pseudo-element (`&:dir(rtl)::before`), and `:dir(rtl) &`. Write the value that right-to-left should
-have in them. An authored `&:dir(rtl)` key in a style with `$rtl`, also inside a `&::before` key,
-goes with the generated override of its level: the author's declarations win, and the generated
-ones the author did not set stay. `&:dir(rtl)::before` beside a `&::before` key is an ordinary rule
-with the specificity of the override: of the two, the later one wins, as in 1.x. Under `$noflip`, or
-in a style without `$rtl`, write `&:dir(rtl)::before` beside the `&::before` key: `&:dir(rtl)`
-inside it gives a selector that browsers drop. An authored `:dir(rtl) &` key keeps its selector and
-comes after the generated rule. Inside a `":global()"` block of a style with `$rtl` it is read as
-`&:dir(rtl)`, since WyW drops what stands before `&` there. `$rtl` still mirrors a key that holds
-`:dir(rtl)` in another place, such as `&:hover:dir(rtl)` or `.acme-chip:dir(rtl)`: write
-`&:dir(rtl)` inside the `&:hover` key, or set `$noflip: true`. A key with a right-to-left condition
-on an ancestor, such as `[dir="rtl"] &`, is mirrored like any other key, also when `dir` is on
-`<html>`, where 1.x did not mirror it: write `&:dir(rtl)` or add `$noflip: true`. A key such as
-`.dark &` is now mirrored also when the class and `dir` are both on `<html>`, and the side it does
-not set is reset there. In the atomic output an authored `:dir(rtl) &` that gives another value to
-a property which the `$rtl` override of the same key sets is a build error, also below a key for
-another element, such as `& .acme-icon`. Its message says what to write instead: the value under
-`&:dir(rtl)`, inside the same key unless the key is the element itself, in a style that sets
-`$rtl: true` itself. A recipe variant does not take `$rtl` from its base. The marker is stripped
-from emitted CSS.
+have in them.
+
+An authored `&:dir(rtl)` key in a style with `$rtl`, also inside a `&::before` key, goes with the
+override generated for the same key: the author's declarations win, and the generated ones the
+author did not set stay. `&:dir(rtl)::before` beside a `&::before` key is an ordinary rule with the
+specificity of the override: of the two, the later one wins. Under `$noflip`, or in a style without
+`$rtl`, write `&:dir(rtl)::before` beside the `&::before` key: `&:dir(rtl)` inside it gives a
+selector that browsers drop. An authored `:dir(rtl) &` key keeps its selector and comes after the
+generated rule.
+
+`$rtl` still mirrors a key that holds `:dir(rtl)` in another place, such as `&:hover:dir(rtl)` or
+`.acme-chip:dir(rtl)`: write `&:dir(rtl)` inside the `&:hover` key, or set `$noflip: true`. A key
+with a right-to-left condition on an ancestor, such as `[dir="rtl"] &`, is mirrored like any other
+key, also when `dir` is on `<html>`, where 1.x did not mirror it: write `&:dir(rtl)` or add
+`$noflip: true`. A key such as `.dark &` is now mirrored also when the class and `dir` are both on
+`<html>`, and the side it does not set is reset there.
+
+Inside a `":global()"` block of a style with `$rtl`, an authored `:dir(rtl) &` is read as
+`&:dir(rtl)`, since WyW drops what stands before `&` there. The override weighs one class more than
+its key in the block, which it did not in 1.x: a key that is more specific by one class and is
+written before it, or by an element name only (`div.acme-chip`), no longer beats it in right-to-left
+when it sets `padding: 0` or `textAlign: "center"`, so set the sides there too, or write the value
+under `&:dir(rtl)`.
+
+In the atomic output an authored `:dir(rtl) &` that gives another value to a property which the
+`$rtl` override of the same key sets is a build error, also below a key for another element, such as
+`& .acme-icon`, and between the parts of one recipe or composition. Its message says what to write
+instead: the value under `&:dir(rtl)`, inside the same key unless the key is the element itself, in
+a style that sets `$rtl: true` itself. A recipe variant does not take `$rtl` from its base. The build
+does not see what `cx` joins: there the later of the two wins, as in 1.x, but an element with its
+own `dir="rtl"` on a left-to-right page can then lose that side or keep both, so write `&:dir(rtl)`
+there too.
+
+The `$rtl` marker is stripped from emitted CSS.
 
 The override follows the element's own direction where the build keeps `:dir()`, so an `ltr`
 island inside an `rtl` page keeps the authored sides. A build whose CSS targets include browsers
