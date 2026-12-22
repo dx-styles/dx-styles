@@ -22,11 +22,11 @@ wyw({
 });
 ```
 
-`output` accepts `"semantic"` (the default) and `"atomic"`. Without the option, or with
-`output: "semantic"`, the option changes nothing in the CSS or the class names. The runtime does grow: `cx`, which recipes and style handles use too, now
-recognizes atoms in any model
+`output` accepts `"semantic"` (the default) and `"atomic"`. `"semantic"` gives the same CSS and
+class names as no option. The runtime is the same with every value: `cx`, which recipes and style
+handles use too, recognizes atoms in any model
 (see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so the JavaScript of an
-application that imports dx-styles gets slightly larger.
+application that imports dx-styles is slightly larger than before this option existed.
 
 ## What changes and what does not
 
@@ -219,14 +219,17 @@ css({
 ```
 
 **`$rtl` and an at-rule key.** In a style with `$rtl`, a mirrored side in `&:hover`, `&:focus`,
-`&:focus-visible`, `&:focus-within`, `&:active` or `&:disabled` builds next to one outside it. A mirrored side outside an at-rule key and a side of
-that pair directly inside it fail the build; [RTL Authoring](rtl.md) says which cases build and
-how to rewrite the others:
+`&:focus-visible`, `&:focus-within`, `&:active` or `&:disabled` builds next to one on a level around
+it that is not such a key itself. Two of these keys of different ranks that set sides of one pair,
+such as `&:hover` and `&:active`, fail the build: make them exclusive with `&:hover:not(:active)`,
+and set both sides in `&:active` when the two keys set opposite ones. A mirrored side outside an
+at-rule key and a side of that pair directly inside it fail the build; [RTL Authoring](rtl.md) says
+which cases build and how to rewrite the others:
 
 ```ts
 css({ $rtl: true, left: "8px", "&:hover": { right: "4px" } }); // fine
-css({ $rtl: true, left: "8px", "@media (min-width: 40rem)": { right: "4px" } }); // error
-css({ $rtl: true, left: "8px", "@media (min-width: 40rem)": { "&:hover": { right: "4px" } } }); // fine
+css({ $rtl: true, left: "8px", "@media print": { right: "4px" } }); // error
+css({ $rtl: true, left: "8px", "@media print": { "&:hover": { right: "4px" } } }); // fine
 ```
 
 **A physical and a flow-relative property.** The writing mode is not known at build time, and in
@@ -354,8 +357,8 @@ The atom name is `dx-<P><C>_<V>`, in lowercase base36:
   at-rules and the selector, where `:dir(rtl)` on the element itself counts as `:dir(rtl)` on an
   ancestor: `&:dir(rtl)` and `:dir(rtl) &` have one code. This holds for `:dir(rtl)` at the end of
   the selector, or right before a pseudo-element or a pseudo-class with no space, `>`, `+` or `~` in
-  it. `:dir(rtl)` between an ancestor and `&` counts as one before the ancestor: `.p :dir(rtl) &`
-  has the code of `:dir(rtl) .p &`;
+  it. `:dir(rtl)` between an ancestor and `&`, with a space on each side of it, counts as one before
+  the ancestor: `.p :dir(rtl) &` has the code of `:dir(rtl) .p &`;
 - `V`, the value code: eight characters of hash of the values and `!important` (and of the
   selector, when `C` reads its `:dir(rtl)` in another place than it is written, as in `&:dir(rtl)`
   or `.p :dir(rtl) &`; and of the absolute module directory, for a relative `url()`: `url(./a.png)`

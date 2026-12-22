@@ -51,7 +51,8 @@ style with `$rtl` that sets a mirrored side outside an at-rule key may not set a
 inside it, directly or with a shorthand or a logical property. With `textAlign: "left"` outside the
 key, only `"right"` builds inside it, and with `"right"` only `"left"`. An `!important` value inside
 the key builds when the one outside is not `!important`, and so does a side in a key such as
-`&:hover` inside the at-rule key. Write each value under a range of its own:
+`&:hover` inside the at-rule key, when no such key outside it sets a side of that pair. The other
+side with the same value builds too. Write each value under a range of its own:
 
 ```ts
 export const badge = css({
@@ -66,12 +67,12 @@ it sets with a mirrored declaration (the list below). When that level sets the o
 shorthand, a logical property or a list of fallback values, or an authored right-to-left key before
 the at-rule key sets it, the key resets it (`auto` for `left` and `right`, `0` for margins and
 paddings): write both sides in the key. A more specific key, such as `&:hover` or `.acme-page &`, or
-a selector list that holds one, resets the side it does not set. Neither the reset nor a value kept
-from the level around that is not `!important` wins over an `!important` value of the same key: set
-both sides there too. When such a key sets one side with `!important` and the level around it sets
-the other side with `!important`, the outer value gets the weight of the key in right-to-left, so it
-also wins over a later recipe variant or a later class of `cx`: set both sides with `!important` in
-the same key of the later part.
+a selector list that holds one, resets the side it does not set, unless it has `$noflip: true`.
+Neither the reset nor a value kept from the level around that is not `!important` wins over an
+`!important` value of the same key: set both sides there too. When such a key sets one side with
+`!important` and the level around it sets the other side with `!important`, the outer value gets the
+weight of the key in right-to-left, so it also wins over a later recipe variant or a later class of
+`cx`: set both sides with `!important` in the same key of the later part.
 
 The override weighs one class more than the declarations it mirrors, so in right-to-left it wins
 over a shorthand, a logical property or `textAlign: "center"` that wins over them in left-to-right
@@ -80,9 +81,9 @@ repeats such a declaration for right-to-left when a level around the key sets a 
 `margin`, `padding` and `inset` it repeats the left and right sides. It does not do so in these
 places, where you set the physical sides instead, or `textAlign` under `&:dir(rtl)`:
 
-- a shorthand with `var()`, `calc()` or another function, with a keyword other than `auto`, or with a
-  list of fallback values: the build reads only numbers, `0`, `auto`, and lengths and percentages in
-  `ch`, `em`, `px`, `rem`, `vh`, `vw` and `%`;
+- a shorthand with `var()`, `calc()` or another function, with a keyword other than `auto`, or with
+  a list of fallback values: the build reads only numbers, `0`, `auto`, and lengths and percentages
+  in `ch`, `em`, `px`, `rem`, `vh`, `vw` and `%`;
 - in the atomic output, a shorthand in a key that also sets one side, and any such declaration in an
   at-rule key inside or after another at-rule key that sets a mirrored value;
 - a property that an authored `&:dir(rtl)` or `:dir(rtl) &` before the at-rule key sets: write the
@@ -106,12 +107,12 @@ pseudo-element (`&:dir(rtl)::before`), and `:dir(rtl) &`. Write the value that r
 have in them.
 
 An authored `&:dir(rtl)` key in a style with `$rtl`, also inside a `&::before` key, goes with the
-override generated for the same key: the author's declarations win, and the generated ones the
-author did not set stay. `&:dir(rtl)::before` beside a `&::before` key is an ordinary rule with the
-specificity of the override: of the two, the later one wins. Under `$noflip`, or in a style without
-`$rtl`, write `&:dir(rtl)::before` beside the `&::before` key: `&:dir(rtl)` inside it gives a
-selector that browsers drop. An authored `:dir(rtl) &` key keeps its selector and comes after the
-generated rule.
+override generated for the style or key that holds it: the author's declarations win, and the
+generated ones the author did not set stay. `&:dir(rtl)::before` beside a `&::before` key is an
+ordinary rule with the specificity of the override: of the two, the later one wins. Under `$noflip`,
+or in a style without `$rtl`, write `&:dir(rtl)::before` beside the `&::before` key: `&:dir(rtl)`
+inside it gives a selector that browsers drop. An authored `:dir(rtl) &` key keeps its selector and
+comes after the generated rule (in a `":global()"` block, see below).
 
 `$rtl` still mirrors a key that holds `:dir(rtl)` in another place, such as `&:hover:dir(rtl)` or
 `.acme-chip:dir(rtl)`: write `&:dir(rtl)` inside the `&:hover` key, or set `$noflip: true`. A key
@@ -121,20 +122,21 @@ key, also when `dir` is on `<html>`, where 1.x did not mirror it: write `&:dir(r
 `<html>`, and the side it does not set is reset there.
 
 Inside a `":global()"` block of a style with `$rtl`, an authored `:dir(rtl) &` is read as
-`&:dir(rtl)`, since WyW drops what stands before `&` there. The override weighs one class more than
-its key in the block, which it did not in 1.x: a key that is more specific by one class and is
-written before it, or by an element name only (`div.acme-chip`), no longer beats it in right-to-left
-when it sets `padding: 0` or `textAlign: "center"`, so set the sides there too, or write the value
-under `&:dir(rtl)`.
+`&:dir(rtl)`, since WyW drops what stands before `&` there. Under `$noflip: true` it is not, as in a
+style without `$rtl`: its values then apply in left-to-right too, so write `&:dir(rtl)` there. The
+override weighs one class more than its key in the block, which it did not in 1.x: a key that is
+more specific by one class and is written before it, or by an element name only (`div.acme-chip`),
+no longer beats it in right-to-left when it sets `padding: 0` or `textAlign: "center"`, so set the
+sides there too, or write the value under `&:dir(rtl)`.
 
 In the atomic output an authored `:dir(rtl) &` that gives another value to a property which the
 `$rtl` override of the same key sets is a build error, also below a key for another element, such as
 `& .acme-icon`, and between the parts of one recipe or composition. Its message says what to write
 instead: the value under `&:dir(rtl)`, inside the same key unless the key is the element itself, in
-a style that sets `$rtl: true` itself. A recipe variant does not take `$rtl` from its base. The build
-does not see what `cx` joins: there the later of the two wins, as in 1.x, but an element with its
-own `dir="rtl"` on a left-to-right page can then lose that side or keep both, so write `&:dir(rtl)`
-there too.
+a style that sets `$rtl: true` itself. A recipe variant does not take `$rtl` from its base. The
+build does not see what `cx` joins: there the later of the two wins, as in 1.x, but an element with
+its own `dir="rtl"` on a left-to-right page can then lose that side or keep both, so write
+`&:dir(rtl)` there too.
 
 The `$rtl` marker is stripped from emitted CSS.
 
@@ -166,6 +168,12 @@ export const icon = css({
   },
 });
 ```
+
+Such a key resets nothing: in right-to-left the element keeps the other side that the level around
+the key mirrors. With `paddingLeft: "8px"` outside and `$noflip: true, paddingLeft: "2px"` in
+`&:hover`, right-to-left has `padding-left: 2px` and `padding-right: 8px` on hover: set both sides
+in the key. Write an at-rule key that sets the same sides before such a key: written after it, the
+at-rule key can win in right-to-left.
 
 Shorthands, border families, transforms, shadows, arbitrary strings, and CSS variables stay under
 explicit author control.
