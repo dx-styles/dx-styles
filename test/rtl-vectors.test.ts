@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { type AtRule, type Container, parse, type Root, type Rule } from "postcss";
 
-import { composeAtomicClassNames } from "../src/style-handle-contract.ts";
+import { cx } from "../src/index.ts";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform.ts";
 
 interface ExpectedRule {
@@ -639,8 +639,8 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
         { dir: "rtl", ...(target === undefined ? {} : { target }) },
         new RegExp(`\\.(?:${className.split(" ").join("|")})(?![\\w-])`, "gu"),
       );
-    const cardLast = composeAtomicClassNames(read("dense"), read("card"));
-    const denseLast = composeAtomicClassNames(read("card"), read("dense"));
+    const cardLast = cx(read("dense"), read("card"));
+    const denseLast = cx(read("card"), read("dense"));
 
     expect(values(denseLast)).toEqual({ left: "4px", right: "1px" });
     expect(values(denseLast, "::before")).toEqual({
@@ -673,8 +673,8 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
       );
 
     for (const cssText of [card.cssText + dense.cssText, dense.cssText + card.cssText]) {
-      const denseLast = composeAtomicClassNames(card.className, dense.className);
-      const cardLast = composeAtomicClassNames(dense.className, card.className);
+      const denseLast = cx(card.className, dense.className);
+      const cardLast = cx(dense.className, card.className);
 
       expect(values(cssText, denseLast)).toEqual({ left: "4px", right: "1px" });
       expect(values(cssText, denseLast, "c")).toEqual({ left: "5px", right: "2px" });
