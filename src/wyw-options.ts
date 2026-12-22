@@ -1,5 +1,3 @@
-import type { WywInJsProcessorOptions } from "@wyw-in-js/shared";
-
 /**
  * The cascade of a library's build: its own layer, the sublayers of its roles,
  * the layers of the kits it is built on, and the preprocessor WyW runs.
@@ -85,7 +83,9 @@ export interface DxStylesProcessorOptions {
 
 /**
  * The processor options of a WyW config for dx-styles: returns
- * `{ dxStyles: options }`, typed by WyW's own interface.
+ * `{ dxStyles: options }`, which WyW's `processors` option takes. The return
+ * type names no type of WyW and does not repeat the options, so it also fits
+ * next to a dx-styles 1.x copy whose option types differ.
  *
  * dx-styles adds no key to WyW's `WywInJsProcessorOptions`. Next to a dx-styles
  * 1.x copy in the same program, which still adds `dxStyles` to that interface,
@@ -104,6 +104,6 @@ export interface DxStylesProcessorOptions {
  * });
  * ```
  */
-export function dxStylesProcessors(options: DxStylesProcessorOptions): WywInJsProcessorOptions {
+export function dxStylesProcessors(options: DxStylesProcessorOptions): { readonly dxStyles: object } {
   return { dxStyles: options };
 }

@@ -136,6 +136,24 @@ describe("published declarations", () => {
     ).toBe("");
   });
 
+  // WyW's own declarations may need types that a consumer does not have, such as `@types/node`.
+  it("import no declaration of WyW from the public entries", async () => {
+    const declarations = listPackedFiles(projectRoot).filter(
+      (file) => file.endsWith(".d.ts") && file.startsWith("dist/"),
+    );
+    expect(declarations).toContain("dist/index.d.ts");
+
+    const importing: string[] = [];
+    for (const file of declarations) {
+      const text = await readFile(join(projectRoot, file), "utf8");
+      if (/(?:from\s*|import\s*\(?\s*)["']@wyw-in-js\//u.test(text)) {
+        importing.push(file);
+      }
+    }
+
+    expect(importing).toEqual([]);
+  });
+
   it("ship no module or global augmentation in any packed declaration file", async () => {
     const declarations = listPackedFiles(projectRoot).filter(
       (file) =>
