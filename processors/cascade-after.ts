@@ -305,7 +305,15 @@ class Relations {
   }
 }
 
-function readPublishers(pkg: PackageRecord): { publishers: Publisher[]; withoutField: string[] } {
+interface Publishers {
+  /** The listed dependencies whose package.json was not found. */
+  readonly missing: string[];
+  readonly publishers: Publisher[];
+  readonly withoutField: string[];
+}
+
+function readPublishers(pkg: PackageRecord): Publishers {
+  const missing: string[] = [];
   const publishers: Publisher[] = [];
   const withoutField: string[] = [];
 
@@ -313,6 +321,7 @@ function readPublishers(pkg: PackageRecord): { publishers: Publisher[]; withoutF
     const found = findDependency(pkg.dir, name);
 
     if (found === null) {
+      missing.push(name);
       continue;
     }
 
@@ -324,15 +333,14 @@ function readPublishers(pkg: PackageRecord): { publishers: Publisher[]; withoutF
     }
   }
 
-  return { publishers, withoutField };
+  return { missing, publishers, withoutField };
 }
 
 function unpublishedNameMessage(
   who: string,
   entry: string,
   pkg: PackageRecord,
-  publishers: readonly Publisher[],
-  withoutField: readonly string[],
+  { missing, publishers, withoutField }: Publishers,
 ): string {
   const here =
     publishers.length > 0
@@ -393,6 +401,12 @@ function unpublishedNameMessage(
     }
   }
 
+  for (const name of missing) {
+    hints.push(
+      `${name} is in the dependencies or peerDependencies of ${who}, but its package.json was not found in node_modules: install it.`,
+    );
+  }
+
   return `dx-styles: cascade.after of ${who} names "${entry}", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${who} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: ${here}). The application orders its own layers in its statement, and checkCascade() reports a wrong order.${hints.length > 0 ? ` ${hints.join(" ")}` : ""}`;
 }
 
@@ -445,7 +459,8 @@ function addAfterEntries(
   transitiveFrom: TransitiveFrom,
   relations: Relations,
 ): void {
-  const { publishers, withoutField } = readPublishers(pkg);
+  const found = readPublishers(pkg);
+  const { publishers } = found;
   const visited = new Set<string>();
 
   const lookupFrom = (publisher: Publisher): string =>
@@ -507,7 +522,7 @@ function addAfterEntries(
         );
       }
 
-      throw new Error(unpublishedNameMessage(who, entry, pkg, publishers, withoutField));
+      throw new Error(unpublishedNameMessage(who, entry, pkg, found));
     }
 
     relations.touch(entry);

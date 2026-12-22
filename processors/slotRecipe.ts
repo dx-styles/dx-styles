@@ -181,6 +181,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
                 `${this.displayName}Base${slot}`,
                 toCascadeCSSStyle(
                   this.options,
+                  this.context,
                   normalizedStyle,
                   `slotRecipe() "${this.displayName}" base slot "${slot}"`,
                 ),
@@ -228,6 +229,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
                   `${this.displayName}${axis}${value}${slot}`,
                   toCascadeCSSStyle(
                     this.options,
+                    this.context,
                     normalizedStyle,
                     `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`,
                   ),
@@ -283,6 +285,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
                 `${this.displayName}Compound${index}${slot}`,
                 toCascadeCSSStyle(
                   this.options,
+                  this.context,
                   normalizedStyle,
                   `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`,
                 ),

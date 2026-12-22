@@ -57,12 +57,15 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Reads a package.json; a file that is no JSON object is a build error. */
+/**
+ * Reads a package.json, a leading byte order mark left out, as Node and npm
+ * read it; a file that is no JSON object is a build error.
+ */
 export function readPackageJson(file: string): PackageJson {
   let json: unknown;
 
   try {
-    json = JSON.parse(readFileSync(file, "utf8"));
+    json = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/u, ""));
   } catch {
     throw new Error(`dx-styles: ${file} is not valid JSON.`);
   }

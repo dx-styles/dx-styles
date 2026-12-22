@@ -1627,13 +1627,25 @@ function mirrorsUnderRtl(style: StyleObject): boolean {
 
 /**
  * The CSS text of a style of the semantic output. Under `cascade` it first
- * checks the keys that the build cannot carry, naming `place` (`css() "button"`).
+ * checks the keys that the build cannot carry, naming the module file and
+ * `place` (`src/button.styles.ts: css() "button"`), as the atomic output's
+ * errors do.
  */
-export function toCascadeCSSStyle(options: unknown, style: StyleObject, place: string): string {
+export function toCascadeCSSStyle(
+  options: unknown,
+  context: AtomicStylePartRequest["context"],
+  style: StyleObject,
+  place: string,
+): string {
   const cascade = readCascade(options);
 
   if (cascade !== undefined) {
-    checkCascadeStyleKeys(style, { cascade, mirrorsUnderRtl, place });
+    checkCascadeStyleKeys(style, {
+      cascade,
+      mirrorsUnderRtl,
+      nextRtlState: createRtlTransformState,
+      place: `${readModuleFile(context)}: ${place}`,
+    });
   }
 
   return toCSSStyle(style);

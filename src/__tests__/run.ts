@@ -2142,6 +2142,7 @@ async function testLayerOptionRejectsInvalidNames() {
     "dx..components",
     ".dx",
     "dx.inherit",
+    "dx.revert-rule",
     "dx\\2e x",
   ];
 

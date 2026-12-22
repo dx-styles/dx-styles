@@ -28,7 +28,7 @@ const APPLICATION_LAYER_KEYS = new Set(["anchors", "placement"]);
 const IDENTIFIER_PATTERN = /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*$/u;
 // A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
 // the browser would drop every style inside it.
-const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "unset"]);
+const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "revert-rule", "unset"]);
 
 function isLayerSegment(value: string): boolean {
   return IDENTIFIER_PATTERN.test(value) && !CSS_WIDE_KEYWORDS.has(value.toLowerCase());
@@ -262,10 +262,18 @@ const KNOWN_AT_RULES = new Set([
 const GLOBAL_BLOCK_KEY = ":global()";
 const GLOBAL_PATTERN = /:global\(/u;
 
+/** The `$rtl` state of a style object, as the transform keeps it: `$noflip` disables every level below it. */
+export interface RtlState {
+  readonly disabled: boolean;
+  readonly enabled: boolean;
+}
+
 export interface StyleKeyCheck {
   readonly cascade: Pick<CascadeConfig, "layer" | "preprocessor">;
   /** Whether `$rtl` would mirror a declaration of this style object (its override is a nested key). */
   readonly mirrorsUnderRtl: (style: StyleObject) => boolean;
+  /** The `$rtl` state of a style object below a parent of the given state, by the transform's rule. */
+  readonly nextRtlState: (style: StyleObject, inherited: RtlState) => RtlState;
   /** The call and its node, as the errors name it: `css() "button"`. */
   readonly place: string;
 }
@@ -403,45 +411,48 @@ function readGlobalItem(item: string): GlobalItem | null {
   };
 }
 
+/** Whether a selector key lies below this style object, through at-rule keys other than `@keyframes`. */
 function hasNestedSelectorKey(style: StyleObject): boolean {
   return Object.entries(style).some(([key, value]) => {
     if (!isNestedStyle(value)) {
       return false;
     }
 
-    return key.trim().startsWith("@") ? hasNestedSelectorKey(value) : true;
+    if (!key.trim().startsWith("@")) {
+      return true;
+    }
+
+    return readAtRuleKey(key)?.name !== "keyframes" && hasNestedSelectorKey(value);
   });
 }
 
-function mirrorsAtAnyAtRuleDepth(
-  style: StyleObject,
-  mirrorsUnderRtl: (style: StyleObject) => boolean,
-): boolean {
+/** Whether the transform mirrors a declaration of this style object or of an at-rule key below it. */
+function mirrorsAtAnyAtRuleDepth(style: StyleObject, inherited: RtlState, check: StyleKeyCheck): boolean {
+  const state = check.nextRtlState(style, inherited);
+
   return (
-    mirrorsUnderRtl(style) ||
+    (state.enabled && check.mirrorsUnderRtl(style)) ||
     Object.entries(style).some(
       ([key, value]) =>
-        key.trim().startsWith("@") &&
-        isNestedStyle(value) &&
-        mirrorsAtAnyAtRuleDepth(value, mirrorsUnderRtl),
+        key.trim().startsWith("@") && isNestedStyle(value) && mirrorsAtAnyAtRuleDepth(value, state, check),
     )
   );
 }
 
 interface WalkState {
+  /** Whether a `":global()"` block is among the keys above. */
+  readonly insideGlobalBlock: boolean;
   /** The keys above this style object, outermost first. */
   readonly path: readonly string[];
-  readonly rtl: boolean;
+  /** The `$rtl` state of the style object that holds the keys. */
+  readonly rtl: RtlState;
   /** Whether a selector key is among the keys above. */
   readonly underSelector: boolean;
 }
 
-function readRtlState(style: StyleObject, inherited: boolean): boolean {
-  if (style.$noflip === true) {
-    return false;
-  }
-
-  return inherited || style.$rtl === true;
+/** The nearest selector key above, or the innermost key when none is a selector. */
+function nearestSelectorKey(path: readonly string[]): string | undefined {
+  return [...path].reverse().find((key) => !key.trim().startsWith("@")) ?? path[path.length - 1];
 }
 
 function globalKeyMessage(place: string, key: string): string {
@@ -452,12 +463,18 @@ function checkGlobalKey(
   key: string,
   value: StyleObject,
   state: WalkState,
-  rtl: boolean,
+  rtl: RtlState,
   check: StyleKeyCheck,
 ): void {
-  if (state.underSelector && (GLOBAL_PATTERN.test(key) || key.trim() === GLOBAL_BLOCK_KEY)) {
+  if (state.insideGlobalBlock && GLOBAL_PATTERN.test(key)) {
     throw new Error(
-      `dx-styles: ${check.place} uses "${key}" inside "${state.path[state.path.length - 1]}". WyW drops the parent selector of a :global() rule, so the rule applies without its condition. Write the condition into the selectors of a ":global()" block at the top level of the style.`,
+      `dx-styles: ${check.place} uses "${key}" inside a ":global()" block. The keys of a ":global()" block are already global selectors, and WyW leaves a :global() in them as text, which browsers drop. Write the selector without :global() (".acme-chip" instead of ":global(.acme-chip)").`,
+    );
+  }
+
+  if (state.underSelector && GLOBAL_PATTERN.test(key)) {
+    throw new Error(
+      `dx-styles: ${check.place} uses "${key}" inside "${nearestSelectorKey(state.path)}". WyW drops the parent selector of a :global() rule, so the rule applies without its condition. Write the condition into the selectors of a ":global()" block at the top level of the style.`,
     );
   }
 
@@ -473,17 +490,14 @@ function checkGlobalKey(
       throw new Error(globalKeyMessage(check.place, key));
     }
 
-    if (
-      hasNestedSelectorKey(value) ||
-      (readRtlState(value, rtl) && mirrorsAtAnyAtRuleDepth(value, check.mirrorsUnderRtl))
-    ) {
+    if (hasNestedSelectorKey(value) || mirrorsAtAnyAtRuleDepth(value, rtl, check)) {
       throw new Error(globalKeyMessage(check.place, key));
     }
   }
 }
 
 function checkAtRuleKeys(style: StyleObject, state: WalkState, check: StyleKeyCheck): void {
-  const rtl = readRtlState(style, state.rtl);
+  const rtl = check.nextRtlState(style, state.rtl);
   const componentsLayer = `${check.cascade.layer}.components`;
 
   for (const [key, value] of Object.entries(style)) {
@@ -523,6 +537,7 @@ function checkAtRuleKeys(style: StyleObject, state: WalkState, check: StyleKeyCh
     checkAtRuleKeys(
       value,
       {
+        insideGlobalBlock: state.insideGlobalBlock || isGlobalBlock,
         path: [...state.path, key],
         rtl,
         underSelector: state.underSelector || (atRule === null && !isGlobalBlock),
@@ -584,6 +599,10 @@ function checkNestedLayers(
  * only `@layer reset` is allowed.
  */
 export function checkCascadeStyleKeys(style: StyleObject, check: StyleKeyCheck): void {
-  checkAtRuleKeys(style, { path: [], rtl: false, underSelector: false }, check);
+  checkAtRuleKeys(
+    style,
+    { insideGlobalBlock: false, path: [], rtl: { disabled: false, enabled: false }, underSelector: false },
+    check,
+  );
   checkNestedLayers(style, [], false, check);
 }

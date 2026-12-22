@@ -90,7 +90,7 @@ export default class CssProcessor extends BaseProcessor {
           ruleForSelector(
             this.className,
             this.displayName,
-            toCascadeCSSStyle(this.options, this.resolvedStyle, `css() "${this.displayName}"`),
+            toCascadeCSSStyle(this.options, this.context, this.resolvedStyle, `css() "${this.displayName}"`),
             this.location,
           ),
           "components",

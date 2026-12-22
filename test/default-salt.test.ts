@@ -84,6 +84,8 @@ beforeAll(async () => {
   await write(join(repo, "packages/kit/dist-tshy/esm/package.json"), { type: "module" });
   await write(join(repo, "examples/demo/package.json"), { dependencies: { "@acme/kit": "*" }, private: true });
   await write(join(repo, "packages/unnamed/package.json"), { peerDependencies: { "@acme/kit": "*" }, version: "1.0.0" });
+  // A package.json that starts with a byte order mark, as some editors write it.
+  await write(join(repo, "packages/bom/package.json"), `\uFEFF${JSON.stringify({ name: "@acme/bom" })}\n`);
   await mkdir(join(repo, "node_modules/.cache/dx"), { recursive: true });
   await symlink(dxStyles, join(repo, "node_modules/dx-styles"), "junction");
 
@@ -136,6 +138,10 @@ describe("the default salt in one module", () => {
   it("passes an unnamed marker and an unnamed sub-path stub", async () => {
     expect(await nameOf(join(repo, "packages/kit/src/esm/b.ts"))).toBe(salted("@acme/kit:src/esm/b.ts"));
     expect(await nameOf(join(repo, "packages/kit/Button/c.ts"))).toBe(salted("@acme/kit:Button/c.ts"));
+  });
+
+  it("reads a package.json that starts with a byte order mark", async () => {
+    expect(await nameOf(join(repo, "packages/bom/src/box.ts"))).toBe(salted("@acme/bom:src/box.ts"));
   });
 
   it("counts a named package.json inside dist/: the path is relative to dist/", async () => {

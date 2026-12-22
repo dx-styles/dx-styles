@@ -45,6 +45,23 @@ function cascadeError(
   return errorOf(() => buildCascade(body, name, cascade, preprocessor));
 }
 
+/**
+ * The error of a style key, which names the module file first: the file is
+ * checked here and left out of the message that the caller compares.
+ */
+async function styleKeyError(
+  body: string,
+  name: string,
+  cascade: Readonly<Record<string, unknown>> = { layer: "acme" },
+  preprocessor: Preprocessor = "stylis",
+) {
+  const message = await cascadeError(body, name, cascade, preprocessor);
+  const file = `dx-styles: test/fixtures/cascade/${name}.styles.ts: `;
+
+  expect(message.startsWith(file)).toBe(true);
+  return `dx-styles: ${message.slice(file.length)}`;
+}
+
 const plainStyle = `export const root = css({ color: "red" });\n`;
 const roleList = ["tokens", "themes", "components"];
 
@@ -59,7 +76,7 @@ describe("dxStylesProcessors()", () => {
 
 describe("cascade option errors", () => {
   it("refuses a cascade.layer that breaks the name rule of the 1.x layer option", async () => {
-    for (const layer of ["", "vendor..acme", "1acme", "acme.revert", "ac me", 4]) {
+    for (const layer of ["", "vendor..acme", "1acme", "acme.revert", "revert-rule", "acme.Revert-Rule", "ac me", 4]) {
       expect(await cascadeError(plainStyle, "layer-name", { layer })).toBe(
         `dx-styles: cascade.layer must be a CSS layer name such as "acme" or "vendor.acme" (CSS identifiers joined by dots, none a CSS-wide keyword), got ${JSON.stringify(layer)}.`,
       );
@@ -74,7 +91,7 @@ describe("cascade option errors", () => {
   });
 
   it("refuses a sublayer name that is empty, dotted, a CSS-wide keyword or not an identifier", async () => {
-    for (const name of ["", "con.trast", "inherit", "1x", "a b"]) {
+    for (const name of ["", "con.trast", "inherit", "revert-rule", "1x", "a b"]) {
       expect(
         await cascadeError(plainStyle, "sublayer-name", {
           layer: "acme",
@@ -476,7 +493,7 @@ describe("nested layers other than reset", () => {
       const key = /"(@layer[^"]*)"(?![\s\S]*"@layer)/u.exec(style)?.[1] ?? "";
       for (const preprocessor of ["stylis", "none"] as const) {
         expect(
-          await cascadeError(`export const probe = css(${style});\n`, "nested-layer", { layer: "acme" }, preprocessor),
+          await styleKeyError(`export const probe = css(${style});\n`, "nested-layer", { layer: "acme" }, preprocessor),
         ).toBe(
           `dx-styles: css() "probe" uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
         );
@@ -507,9 +524,9 @@ describe("the at-rule fixture", () => {
 
   const probe = (style: string) => `export const probe = css(${style});\n`;
   const stylisBuild = (style: string, name: string) => buildCascade(probe(style), name);
-  const stylisError = (style: string, name: string) => cascadeError(probe(style), name);
+  const stylisError = (style: string, name: string) => styleKeyError(probe(style), name);
   const noneError = (style: string, name: string) =>
-    cascadeError(probe(style), name, { layer: "acme" }, "none");
+    styleKeyError(probe(style), name, { layer: "acme" }, "none");
 
   it("A1: a top-level @keyframes goes after the layer block, the animation renamed with it", async () => {
     const style = `{ animation: "acme-fade 1s", "@keyframes acme-fade": { from: { opacity: 0 }, to: { opacity: 1 } } }`;
@@ -549,7 +566,7 @@ export const other = css({ animation: "acme-pulse 2s" });
 
     expect(cssText).toMatch(/\.other_[\w-]+\{(?:-webkit-animation:acme-pulse 2s;)?animation:acme-pulse 2s;\}/u);
     expect(cssText).not.toMatch(/@keyframes acme-pulse\{/u);
-    expect(await cascadeError(body, "a4", { layer: "acme" }, "none")).toBe(
+    expect(await styleKeyError(body, "a4", { layer: "acme" }, "none")).toBe(
       `dx-styles: css() "owner" uses "@keyframes acme-pulse". With cascade.preprocessor "none" the rule stays inside the style rule, where CSS does not allow it, and browsers drop it. Use keyframes(), or build with WyW's stylis preprocessor and write the key at the top level of the style.`,
     );
   });
@@ -656,6 +673,8 @@ describe(":global() keys under cascade with stylis", () => {
     `dx-styles: css() "probe" uses "${key}". WyW keeps only the selector inside :global(…) and drops the rest of the key and every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's element, a key without :global() (".acme-dark &").`;
   const second = (key: string, parent: string) =>
     `dx-styles: css() "probe" uses "${key}" inside "${parent}". WyW drops the parent selector of a :global() rule, so the rule applies without its condition. Write the condition into the selectors of a ":global()" block at the top level of the style.`;
+  const insideBlock = (key: string) =>
+    `dx-styles: css() "probe" uses "${key}" inside a ":global()" block. The keys of a ":global()" block are already global selectors, and WyW leaves a :global() in them as text, which browsers drop. Write the selector without :global() (".acme-chip" instead of ":global(.acme-chip)").`;
   const probe = (style: string) => `export const probe = css(${style});\n`;
 
   const failing: Record<string, readonly [string, string]> = {
@@ -669,11 +688,18 @@ describe(":global() keys under cascade with stylis", () => {
     "$rtl inherited into a :global() key": [`{ $rtl: true, ":global(.acme-chip)": { paddingLeft: 4 } }`, first(":global(.acme-chip)")],
     ":global() below &:hover": [`{ "&:hover": { ":global(.acme-chip)": { color: "red" } } }`, second(":global(.acme-chip)", "&:hover")],
     "a :global() block below &:hover": [`{ "&:hover": { ":global()": { ".acme-chip": { color: "red" } } } }`, second(":global()", "&:hover")],
+    ":global() below an at-rule below &:hover, naming &:hover": [`{ "&:hover": { "@media print": { ":global(.acme-chip)": { color: "red" } } } }`, second(":global(.acme-chip)", "&:hover")],
+    ":global(<selector>) inside a :global() block": [`{ ":global()": { ":global(.acme-y)": { color: "red" }, ".acme-z": { color: "blue" } } }`, insideBlock(":global(.acme-y)")],
+    ":global(<selector>) inside @layer reset inside a :global() block": [`{ "@layer reset": { ":global()": { ":global(html)": { margin: 0 } } } }`, insideBlock(":global(html)")],
+    "a :global() block inside a :global() block": [`{ ":global()": { ":global()": { ".acme-y": { color: "red" } } } }`, insideBlock(":global()")],
+    "a :global() block inside @media inside a :global() block": [`{ ":global()": { "@media print": { ":global()": { ".acme-y": { color: "red" } } } } }`, insideBlock(":global()")],
+    "$rtl set on an at-rule inside a :global() key": [`{ ":global(.acme-x)": { "@media print": { $rtl: true, marginLeft: 1 } } }`, first(":global(.acme-x)")],
+    "a plain @keyframes name inside a :global() key": [`{ ":global(.acme-chip)": { animation: "acme-x 1s", "@keyframes acme-x": { from: { opacity: 0 } } } }`, `dx-styles: css() "probe" uses "@keyframes acme-x" inside ":global(.acme-chip)". WyW renames a @keyframes rule there but not the animations that use it, so they never run. Write the key at the top level of the style, or use keyframes().`],
   };
 
   for (const [name, [style, message]] of Object.entries(failing)) {
     it(`fails for ${name}`, async () => {
-      expect(await cascadeError(probe(style), "global-keys")).toBe(message);
+      expect(await styleKeyError(probe(style), "global-keys")).toBe(message);
     });
   }
 
@@ -685,6 +711,11 @@ describe(":global() keys under cascade with stylis", () => {
     "the :global() block inside @media": `{ "@media (min-width: 1px)": { ":global()": { ".acme-chip": { color: "red" } } } }`,
     "a :global() keyframes name": `{ "@keyframes :global(acme-wave)": { from: { opacity: 0 } }, animation: ":global(acme-wave) 1s" }`,
     "$rtl inside a :global() block": `{ $rtl: true, ":global()": { ".acme-chip": { paddingLeft: 4 } } }`,
+    "$noflip on an at-rule inside a :global() key below $rtl": `{ $rtl: true, ":global(.acme-x)": { "@media print": { $noflip: true, marginLeft: 1 } } }`,
+    "$rtl on a :global() key below $noflip": `{ $noflip: true, ":global(.acme-x)": { $rtl: true, marginLeft: 0 } }`,
+    "$rtl on an at-rule below $noflip, above a :global() key": `{ $noflip: true, "@media print": { $rtl: true, ":global(.acme-x)": { marginLeft: 1 } } }`,
+    "a :global() keyframes name inside a :global() key": `{ ":global(.acme-chip)": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 }, to: { opacity: 1 } } } }`,
+    "a :global() keyframes name inside @media inside a :global() key": `{ ":global(.acme-chip)": { "@media print": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } } }`,
   };
 
   for (const [name, style] of Object.entries(allowed)) {

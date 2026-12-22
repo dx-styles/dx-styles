@@ -301,6 +301,51 @@ describe("one resolution per package", () => {
   }, 60_000);
 });
 
+describe("the package.json files that cascade.after reads", () => {
+  /** A package of its own that peers on northwind, with an own copy of the kits it names. */
+  async function packageWith(name: string, kits: readonly string[]): Promise<string> {
+    const dir = join(workRoot, name);
+    await rm(dir, { force: true, recursive: true });
+    const modules = join(dir, "node_modules");
+    await mkdir(join(modules, "@kits"), { recursive: true });
+    for (const short of kits) {
+      await installTarball(tarball(short), modules, scoped(short));
+    }
+    await symlink(join(layoutDirs.get("npm") ?? "", "node_modules/dx-styles"), join(modules, "dx-styles"), "junction");
+    await writeFile(
+      join(dir, "package.json"),
+      `${JSON.stringify({ name: WHO, peerDependencies: { [scoped("northwind")]: "^1.0.0" }, type: "module" }, null, 2)}\n`,
+    );
+
+    return dir;
+  }
+
+  it("reads a dependency's package.json that starts with a byte order mark", async () => {
+    const dir = await packageWith("bom-dependency", ["acme", "northwind"]);
+    const northwind = join(dir, "node_modules", scoped("northwind"), "package.json");
+    await writeFile(northwind, `\uFEFF${await readFile(northwind, "utf8")}`);
+    const cascade = { after: ["northwind"], layer: "contoso" };
+    const { cssText } = await transformStyles(STYLE, join(dir, "src/index.ts"), { dxStyles: { cascade }, root: dir });
+
+    expect(firstStatement(cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
+  }, 60_000);
+
+  it("says to install a listed base whose package.json is not in node_modules", async () => {
+    const dir = await packageWith("missing-base", []);
+    const cascade = { after: ["northwind"], layer: "contoso" };
+
+    expect(
+      await errorOf(() => transformStyles(STYLE, join(dir, "src/index.ts"), { dxStyles: { cascade }, root: dir })),
+    ).toBe(
+      unpublished(
+        "northwind",
+        "no dependency publishes any",
+        ` ${scoped("northwind")} is in the dependencies or peerDependencies of ${WHO}, but its package.json was not found in node_modules: install it.`,
+      ),
+    );
+  }, 60_000);
+});
+
 describe("a kit two levels below a base that changed its chain", () => {
   // acme 1.1.0 builds on acme-core; northwind 1.0.0 still publishes [acme, northwind].
   const stale = statementOf(["acme", "northwind"], "contoso");

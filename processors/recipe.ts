@@ -128,7 +128,7 @@ export default class RecipeProcessor extends BaseProcessor {
             ruleForSelector(
               localRuntimeDefinition.baseClassName ?? "",
               `${this.displayName}Base`,
-              toCascadeCSSStyle(this.options, baseStyle, `recipe() "${this.displayName}" base`),
+              toCascadeCSSStyle(this.options, this.context, baseStyle, `recipe() "${this.displayName}" base`),
               this.location,
             ),
             "components",
@@ -159,6 +159,7 @@ export default class RecipeProcessor extends BaseProcessor {
                 `${this.displayName}${axis}${value}`,
                 toCascadeCSSStyle(
                   this.options,
+                  this.context,
                   normalizedStyle,
                   `recipe() "${this.displayName}" variant "${axis}.${value}"`,
                 ),
@@ -195,6 +196,7 @@ export default class RecipeProcessor extends BaseProcessor {
               `${this.displayName}Compound${index}`,
               toCascadeCSSStyle(
                 this.options,
+                this.context,
                 normalizedStyle,
                 `recipe() "${this.displayName}" compound variant #${index}`,
               ),
