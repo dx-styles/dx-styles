@@ -238,7 +238,7 @@ function computedValues(
     }
 
     for (const name of atRule.params.split(",").map((part) => part.trim())) {
-      if (name === "") throw new Error("The evaluator does not read anonymous layers.");
+      if (name === "" || name.includes(".")) throw new Error("The evaluator reads neither anonymous nor dotted layers.");
       if (!layers.includes(name)) layers.push(name);
     }
   });
@@ -2311,11 +2311,10 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Random styles with `$rtl` whose keys are of the kinds that 1.7.1 already
- * mirrors right on a page with one direction. `N` in a key is the number of the
- * style, so that the classes and layers of two styles never meet. Some values
- * are `!important`, some nested levels set `$noflip`, and `G` is a `":global()"`
- * block whose key `.gN` is the element.
+ * Random styles with `$rtl`. `N` in a key is the number of the style, so that the classes and
+ * layers of two styles never meet. Some values are `!important`, some nested levels set `$noflip`,
+ * and `G` is a `":global()"` block whose key `.gN` is the element. The seed below is one sample:
+ * other seeds also give styles with known limits, which the check does not accept.
  */
 function generateStyles(
   seed: number,
@@ -2649,6 +2648,8 @@ describe("$rtl against 1.7.1 on random styles", () => {
       await generatedValues(styles, "dx-styles-1x", 1),
     ];
     const lost: object[] = [];
+    // The styles whose right-to-left values are compared, as text.
+    const compared: string[] = [];
     let repaired = 0;
 
     styles.forEach((style, n) => {
@@ -2658,20 +2659,32 @@ describe("$rtl against 1.7.1 on random styles", () => {
         Object.fromEntries(JSON.parse(values[n][i]) as [string, string][]);
 
       // An authored right-to-left key inside an at-rule key now wins there: the vectors above hold those.
-      if (text.includes(":dir(rtl)") && text.includes('"@')) return;
-      // A known limit, as in 1.7.1: a list with & :global() resets in right-to-left a side that a nested key of it does not set.
-      if (Object.entries(style).some(([key, value]) => key.includes(", & :global(") && hasNestedSelector(value))) return;
+      const isSkipped = text.includes(":dir(rtl)") && text.includes('"@');
+      if (!isSkipped) compared.push(text);
+      // A known limit: below .dN, WyW drops a nested selector of a list with & :global(), and the override of that
+      // nested key then resets the side it does not set. 1.7.1 kept that side and lost the one of the nested key.
+      const isCutList = Object.entries(style).some(([key, value]) => key.includes(", & :global(") && hasNestedSelector(value));
 
       const unflipped = noflipProperties(style);
       const sides = mirroredSides(style);
 
       contexts.forEach((context, i) => {
         if (branch[n][i] === published[n][i]) return;
-        // 1.7.1 writes the override of a key in a ":global()" block without :dir(rtl), so it applies in left-to-right too.
-        if (context.subject?.startsWith("g") === true && context.dir === "ltr") return;
-
         const [now, before] = [read(branch, i), read(published, i)];
-        const ltr = context.dir === "rtl" ? read(branch, i - contexts.length / 2) : {};
+
+        if (context.dir === "ltr") {
+          // Left-to-right keeps every value of 1.7.1. Only in a ":global()" block 1.7.1 writes an override without
+          // :dir(rtl), so there the check is that no property is lost, in styles without an authored right-to-left key.
+          const isKept =
+            context.subject?.startsWith("g") === true &&
+            (text.includes(":dir(rtl)") || Object.keys(before).every((key) => key in now || partnerOf(key) in now));
+          if (!isKept) lost.push({ before, context, now, style });
+          return;
+        }
+
+        if (isSkipped || (isCutList && context.ancestors?.includes(`d${n}`) === true)) return;
+
+        const ltr = read(branch, i - contexts.length / 2);
         const mirrored = mirrorValues(ltr);
         const isUnset = (value: string | undefined) =>
           value === undefined || value === "0" || value === "auto";
@@ -2684,7 +2697,6 @@ describe("$rtl against 1.7.1 on random styles", () => {
             // side of its pair is then not hidden as in left-to-right, and may take a mirrored value.
             !(unflipped.has(key) && now[key] === ltr[key]) &&
             !(
-              context.dir === "rtl" &&
               partnerOf(key) !== key &&
               unflipped.has(partnerOf(key)) &&
               sides.has(`${key}:${now[key]}`)
@@ -2698,10 +2710,7 @@ describe("$rtl against 1.7.1 on random styles", () => {
 
     expect(lost.slice(0, 3)).toEqual([]);
     for (const part of ['"@layer l', '":global()"', "!important", "$noflip"]) {
-      expect({ part, styles: styles.filter((style) => JSON.stringify(style).includes(part)).length > 30 }).toEqual({
-        part,
-        styles: true,
-      });
+      expect({ part, styles: compared.filter((text) => text.includes(part)).length > 20 }).toEqual({ part, styles: true });
     }
     expect(repaired).toBeGreaterThan(50);
     for (const values of [branch, published]) {
