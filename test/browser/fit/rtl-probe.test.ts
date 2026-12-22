@@ -185,6 +185,8 @@ describe("a mirrored ::before", () => {
   }
 });
 
+// `.x` is an inline-block here, which it was not on the probe page: a transform does not apply to an
+// inline box, and WebKit reports `none` for the `translate` of one.
 describe("a direction-sign custom property read in a transform", () => {
   for (const row of fixture.sign) {
     test(row.name, async (context) => {
