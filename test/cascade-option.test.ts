@@ -528,24 +528,24 @@ describe("the at-rule fixture", () => {
   const noneError = (style: string, name: string) =>
     styleKeyError(probe(style), name, { layer: "acme" }, "none");
 
-  it("A1: a top-level @keyframes goes after the layer block, the animation renamed with it", async () => {
+  it("a top-level @keyframes goes after the layer block, the animation renamed with it", async () => {
     const style = `{ animation: "acme-fade 1s", "@keyframes acme-fade": { from: { opacity: 0 }, to: { opacity: 1 } } }`;
-    const { cssText } = await stylisBuild(style, "a1");
+    const { cssText } = await stylisBuild(style, "keyframes-top");
     const name = /animation:(acme-fade-probe_[\w-]+) 1s;/u.exec(cssText)?.[1];
 
     expect(name).toBeDefined();
     expect(cssText).toMatch(new RegExp(`\\}\\}(?:@-webkit-keyframes [\\w-]+\\{[^@]*\\}\\})?@keyframes ${name}\\{`, "u"));
     expect(layerOfDeclaration(cssText, "opacity", "0")).toBeNull();
-    expect(await noneError(style, "a1")).toBe(noneKeyframes("@keyframes acme-fade"));
+    expect(await noneError(style, "keyframes-top")).toBe(noneKeyframes("@keyframes acme-fade"));
   });
 
-  it("A2: a @keyframes key inside a selector key fails under both", async () => {
+  it("a @keyframes key inside a selector key fails under both", async () => {
     const style = `{ "&.acme-on": { animation: "acme-grow 1s", "@keyframes acme-grow": { from: { opacity: 0 } } } }`;
-    expect(await stylisError(style, "a2")).toBe(stylisKeyframes("@keyframes acme-grow", "&.acme-on"));
-    expect(await noneError(style, "a2")).toBe(noneKeyframes("@keyframes acme-grow"));
+    expect(await stylisError(style, "keyframes-in-selector")).toBe(stylisKeyframes("@keyframes acme-grow", "&.acme-on"));
+    expect(await noneError(style, "keyframes-in-selector")).toBe(noneKeyframes("@keyframes acme-grow"));
   });
 
-  it("A3: a @keyframes key inside each nestable at-rule fails under both, before the nested-layer check", async () => {
+  it("a @keyframes key inside each nestable at-rule fails under both, before the nested-layer check", async () => {
     for (const parent of [
       "@media (min-width: 1px)",
       "@supports (display: grid)",
@@ -553,72 +553,72 @@ describe("the at-rule fixture", () => {
       "@layer inner",
     ]) {
       const style = `{ "${parent}": { animation: "acme-blink 1s", "@keyframes acme-blink": { from: { opacity: 0 } } } }`;
-      expect(await stylisError(style, "a3")).toBe(stylisKeyframes("@keyframes acme-blink", parent));
-      expect(await noneError(style, "a3")).toBe(noneKeyframes("@keyframes acme-blink"));
+      expect(await stylisError(style, "keyframes-in-at-rule")).toBe(stylisKeyframes("@keyframes acme-blink", parent));
+      expect(await noneError(style, "keyframes-in-at-rule")).toBe(noneKeyframes("@keyframes acme-blink"));
     }
   });
 
-  it("A4: a @keyframes key of one style stays local to it", async () => {
+  it("a @keyframes key of one style stays local to it", async () => {
     const body = `export const owner = css({ animation: "acme-pulse 1s", "@keyframes acme-pulse": { from: { opacity: 0 } } });
 export const other = css({ animation: "acme-pulse 2s" });
 `;
-    const { cssText } = await buildCascade(body, "a4");
+    const { cssText } = await buildCascade(body, "keyframes-local");
 
     expect(cssText).toMatch(/\.other_[\w-]+\{(?:-webkit-animation:acme-pulse 2s;)?animation:acme-pulse 2s;\}/u);
     expect(cssText).not.toMatch(/@keyframes acme-pulse\{/u);
-    expect(await styleKeyError(body, "a4", { layer: "acme" }, "none")).toBe(
+    expect(await styleKeyError(body, "keyframes-local", { layer: "acme" }, "none")).toBe(
       `dx-styles: css() "owner" uses "@keyframes acme-pulse". With cascade.preprocessor "none" the rule stays inside the style rule, where CSS does not allow it, and browsers drop it. Use keyframes(), or build with WyW's stylis preprocessor and write the key at the top level of the style.`,
     );
   });
 
   const inLayerBlock: Record<string, readonly [string, string, string]> = {
-    A5: [`{ "@font-face": { fontFamily: "AcmeProbe", src: "url(data:font/woff2;base64,AA==)" } }`, "@font-face", "font-family"],
-    A6: [`{ "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" }, width: "var(--acme-size)" }`, "@property --acme-size", "initial-value"],
-    A7: [`{ "@counter-style acme-wide": { system: "cyclic", symbols: '"*"', suffix: '" "' } }`, "@counter-style acme-wide", "system"],
-    A8: [`{ "@page": { margin: "1cm" } }`, "@page", "margin"],
-    A10: [`{ "@font-palette-values --acme-pal": { fontFamily: "AcmeProbe", basePalette: 0 } }`, "@font-palette-values --acme-pal", "base-palette"],
-    A11: [`{ "@position-try --acme-flip-up": { bottom: "anchor(top)" }, positionTryFallbacks: "--acme-flip-up" }`, "@position-try --acme-flip-up", "bottom"],
+    "font-face": [`{ "@font-face": { fontFamily: "AcmeProbe", src: "url(data:font/woff2;base64,AA==)" } }`, "@font-face", "font-family"],
+    "property": [`{ "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" }, width: "var(--acme-size)" }`, "@property --acme-size", "initial-value"],
+    "counter-style": [`{ "@counter-style acme-wide": { system: "cyclic", symbols: '"*"', suffix: '" "' } }`, "@counter-style acme-wide", "system"],
+    "page": [`{ "@page": { margin: "1cm" } }`, "@page", "margin"],
+    "font-palette-values": [`{ "@font-palette-values --acme-pal": { fontFamily: "AcmeProbe", basePalette: 0 } }`, "@font-palette-values --acme-pal", "base-palette"],
+    "position-try": [`{ "@position-try --acme-flip-up": { bottom: "anchor(top)" }, positionTryFallbacks: "--acme-flip-up" }`, "@position-try --acme-flip-up", "bottom"],
   };
 
   for (const [row, [style, key, property]] of Object.entries(inLayerBlock)) {
-    it(`${row}: "${key}" lands in the layer block with stylis and fails under none`, async () => {
-      const { cssText } = await stylisBuild(style, row.toLowerCase());
+    it(`"${key}" lands in the layer block with stylis and fails under none`, async () => {
+      const { cssText } = await stylisBuild(style, row);
       const atRule = key.split(" ")[0];
 
       expect(cssText).toMatch(new RegExp(`@layer acme\\.components\\{[^]*${atRule}[^{]*\\{[^}]*${property}:`, "u"));
-      expect(await noneError(style, row.toLowerCase())).toBe(noneMessage(key));
+      expect(await noneError(style, row)).toBe(noneMessage(key));
     });
   }
 
-  it("A9: @font-feature-values fails under stylis and under none, with a @styleset block and with @ornaments only", async () => {
+  it("@font-feature-values fails under stylis and under none, with a @styleset block and with @ornaments only", async () => {
     for (const block of [`"@styleset": { nice: 1 }`, `"@ornaments": { fancy: 1 }`]) {
       const style = `{ "@font-feature-values AcmeProbe": { ${block} } }`;
-      expect(await stylisError(style, "a9")).toBe(stylisFeatureValues("@font-feature-values AcmeProbe"));
-      expect(await noneError(style, "a9")).toBe(noneFileOnly("@font-feature-values AcmeProbe"));
+      expect(await stylisError(style, "font-feature-values")).toBe(stylisFeatureValues("@font-feature-values AcmeProbe"));
+      expect(await noneError(style, "font-feature-values")).toBe(noneFileOnly("@font-feature-values AcmeProbe"));
     }
   });
 
-  it("A12: @scope gives the style's selector inside the scope root with stylis and fails under none", async () => {
+  it("@scope gives the style's selector inside the scope root with stylis and fails under none", async () => {
     const style = `{ "@scope (.acme-root)": { color: "red" } }`;
-    const { cssText } = await stylisBuild(style, "a12");
+    const { cssText } = await stylisBuild(style, "scope");
 
     expect(cssText).toMatch(/@layer acme\.components\{@scope \(\.acme-root\)\{\.probe_[\w-]+\{color:red;\}\}\}/u);
-    expect(await noneError(style, "a12")).toBe(
+    expect(await noneError(style, "scope")).toBe(
       `dx-styles: css() "probe" uses "@scope (.acme-root)". With cascade.preprocessor "none" the rule stays nested in the style rule, where it styles matching elements inside the styled element, not the styled element inside a scope root as with stylis. Build with WyW's stylis preprocessor, or write the rule in a CSS file inside @layer acme.components { … }.`,
     );
   });
 
-  it("A13: @view-transition and an unknown at-rule fail under none, the unknown one in its own form", async () => {
-    expect(await noneError(`{ "@view-transition": { navigation: "auto" } }`, "a13")).toBe(
+  it("@view-transition and an unknown at-rule fail under none, the unknown one in its own form", async () => {
+    expect(await noneError(`{ "@view-transition": { navigation: "auto" } }`, "view-transition")).toBe(
       noneMessage("@view-transition"),
     );
-    expect(await noneError(`{ "@acme-x": { color: "red" } }`, "a13")).toBe(noneFileOnly("@acme-x"));
+    expect(await noneError(`{ "@acme-x": { color: "red" } }`, "view-transition")).toBe(noneFileOnly("@acme-x"));
   });
 
-  it("A14: the five nestable at-rules build under both, flattened with stylis and nested under none", async () => {
+  it("the five nestable at-rules build under both, flattened with stylis and nested under none", async () => {
     const style = `{ "@media (min-width: 1px)": { color: "red" }, "@supports (display: grid)": { color: "green" }, "@container (min-width: 1px)": { color: "blue" }, "@layer reset": { "& > *": { margin: 0 } }, "@starting-style": { opacity: 0 } }`;
-    const stylis = await stylisBuild(style, "a14");
-    const none = await buildCascade(probe(style), "a14", { layer: "acme" }, "none");
+    const stylis = await stylisBuild(style, "nestable-at-rules");
+    const none = await buildCascade(probe(style), "nestable-at-rules", { layer: "acme" }, "none");
 
     expect(stylis.cssText).toMatch(/@media \(min-width: 1px\)\{\.probe_[\w-]+\{color:red;\}\}/u);
     expect(stylis.cssText).toMatch(/@starting-style\{\.probe_[\w-]+\{opacity:0;\}\}/u);
@@ -630,13 +630,13 @@ export const other = css({ animation: "acme-pulse 2s" });
     }
   });
 
-  it("A15: a :global() keyframes name passes at any depth with stylis and fails under none", async () => {
+  it("a :global() keyframes name passes at any depth with stylis and fails under none", async () => {
     const style = `{ "&.acme-on": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } }, "@media (min-width: 1px)": { animation: "acme-wave 2s", "@keyframes :global(acme-wave)": { from: { opacity: 0.5 } } } }`;
-    const { cssText } = await stylisBuild(style, "a15");
+    const { cssText } = await stylisBuild(style, "global-keyframes");
 
     expect(cssText).toMatch(/@layer acme\.components\{[^]*@keyframes acme-wave\{from\{opacity:0;\}\}/u);
     expect(cssText).toMatch(/animation:acme-wave 1s;/u);
-    expect(await noneError(style, "a15")).toBe(noneKeyframes("@keyframes :global(acme-wave)"));
+    expect(await noneError(style, "global-keyframes")).toBe(noneKeyframes("@keyframes :global(acme-wave)"));
   });
 
   it("keeps the 1.x behaviour for every row under the 1.x layer option and without an option", async () => {

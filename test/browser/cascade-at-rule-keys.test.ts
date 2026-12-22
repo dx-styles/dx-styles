@@ -16,8 +16,8 @@ const fixtureName = (row: string, variant: (typeof variants)[number]) =>
 describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}`, variant] as const))(
   "at-rule keys with stylis, %s",
   (_label, variant) => {
-    test("A1: a top-level @keyframes key runs, its animation renamed with it", async () => {
-      const name = fixtureName("A1", variant);
+    test("a top-level @keyframes key runs, its animation renamed with it", async () => {
+      const name = fixtureName("keyframes", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync([cssOf(name)], `<div class="${probe}">a</div>`, (frame) => {
         const animations = element(frame, `.${probe}`).getAnimations();
@@ -26,8 +26,8 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       });
     });
 
-    test("A5: a @font-face key with a data: URL loads its font", async () => {
-      const name = fixtureName("A5", variant);
+    test("a @font-face key with a data: URL loads its font", async () => {
+      const name = fixtureName("font-face", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync(
         [cssOf(name)],
@@ -41,16 +41,16 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       );
     });
 
-    test("A6: the initial value of a @property key applies", async () => {
-      const name = fixtureName("A6", variant);
+    test("the initial value of a @property key applies", async () => {
+      const name = fixtureName("property", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync([cssOf(name)], `<div class="${probe}"></div>`, (frame) => {
         expect(property(frame, `.${probe}`, "width")).toBe("4px");
       });
     });
 
-    test("A7: counter() uses the style of a @counter-style key", async () => {
-      const name = fixtureName("A7", variant);
+    test("counter() uses the style of a @counter-style key", async () => {
+      const name = fixtureName("counter-style", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync(
         [cssOf(name)],
@@ -63,8 +63,8 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       );
     });
 
-    test("A11: the fallback of a @position-try key applies", async () => {
-      const name = fixtureName("A11", variant);
+    test("the fallback of a @position-try key applies", async () => {
+      const name = fixtureName("position-try", variant);
       const anchor = classOf(name, "anchor");
       const probe = classOf(name, "probe");
       await inFrameAsync(
@@ -80,8 +80,8 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       );
     });
 
-    test("A12: a @scope key styles the style's element inside the scope root, not the root's elements inside it", async () => {
-      const name = fixtureName("A12", variant);
+    test("a @scope key styles the style's element inside the scope root, not the root's elements inside it", async () => {
+      const name = fixtureName("scope", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync(
         [cssOf(name)],
@@ -94,8 +94,8 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       );
     });
 
-    test("A14: @media, @supports, @container, @layer reset and @starting-style keys apply", async () => {
-      const name = fixtureName("A14", variant);
+    test("@media, @supports, @container, @layer reset and @starting-style keys apply", async () => {
+      const name = fixtureName("nestable-at-rules", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync(
         [cssOf(name)],
@@ -111,8 +111,8 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
       );
     });
 
-    test("A15: @keyframes :global(acme-wave) inside &.acme-on and inside @media runs", async () => {
-      const name = fixtureName("A15", variant);
+    test("@keyframes :global(acme-wave) inside &.acme-on and inside @media runs", async () => {
+      const name = fixtureName("global-keyframes", variant);
       const probe = classOf(name, "probe");
       await inFrameAsync(
         [cssOf(name)],
@@ -128,9 +128,9 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
   },
 );
 
-describe.each(["vite-default", "nesting"])("P4: the module of row A14 under none, Vite 8 build, %s target", (target) => {
+describe.each(["vite-default", "nesting"])("the nestable at-rule keys with preprocessor none, Vite 8 build, %s target", (target) => {
   test("every rule applies, and the @starting-style rule as well", async () => {
-    const name = `P4-${target}`;
+    const name = `none-nestable-${target}`;
     const probe = classOf(name, "probe");
     await inFrameAsync(
       [cssOf(name)],

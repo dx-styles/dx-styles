@@ -75,8 +75,7 @@ export default defineConfig({
 `,
     }, hostKits, "react-router");
     runIn(dir, "react-router", ["build"]);
-    // The records of 06-verification saw React Router 8.5.4 answer 500 on each route with hand-written kits; with
-    // these built kits the server stops before it listens, on the CSS import of the kit's entry.
+    // With these built kits the server stops before it listens, on the CSS import of the kit's entry.
     const error = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort()).then(
       async (server) => {
         await server.stop();

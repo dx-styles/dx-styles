@@ -94,7 +94,6 @@ interface Case {
   readonly cascade: { readonly after?: readonly string[]; readonly layer: string };
   readonly changes?: Readonly<Record<string, unknown>>;
   readonly expected: { readonly error: string } | { readonly statement: string };
-  readonly id: string;
   /** Only the folder of the compiled file: a package.json there without a name. */
   readonly noPackage?: boolean;
   readonly peers: readonly string[];
@@ -102,54 +101,54 @@ interface Case {
 }
 
 const CASES: readonly Case[] = [
-  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, id: "A1", peers: ["northwind"], title: "the direct base only" },
-  { cascade: { after: ["acme", "northwind"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, id: "A2", peers: ["northwind"], title: "the whole chain, base first" },
-  { cascade: { after: ["northwind", "acme"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, id: "A3", peers: ["northwind"], title: "the whole chain, downstream first" },
-  { cascade: { after: ["acme"], layer: "contoso" }, expected: { statement: statementOf(["acme"], "contoso") }, id: "A4", peers: ["northwind"], title: "a deeper base alone, northwind left out" },
-  { cascade: { after: ["x", "y"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind", "globex", "x", "y"], "contoso") }, id: "A5", peers: ["x", "y"], title: "a kit built on two kits that list the same independent bases in different orders" },
-  { cascade: { after: ["unknownkey"], layer: "contoso" }, expected: { statement: statementOf(["acme", "unknownkey"], "contoso") }, id: "A6", peers: ["unknownkey"], title: "a dependency whose field carries a key the reader does not know" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, id: "A7", peers: ["northwind"], title: "this package's own field agrees with the build" },
-  { cascade: { after: ["northwind"], layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { statement: statementOf(["acme", "northwind"], "contoso.utilities") }, id: "A8", peers: ["northwind"], title: "a second build inside the field's last entry, with the main build's after" },
-  { cascade: { layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["contoso"] } }, expected: { statement: statementOf([], "contoso.utilities") }, id: "A9", peers: [], title: "a second build with no after in a package that publishes its own layer only" },
-  { cascade: { after: [], layer: "contoso" }, expected: { statement: statementOf([], "contoso") }, id: "A10", peers: ["northwind"], title: "after: [] writes nothing more" },
-  { cascade: { after: ["vendor.acme"], layer: "vendor.contoso" }, expected: { statement: statementOf(["vendor.acme"], "vendor.contoso") }, id: "A11", peers: ["vendor-acme"], title: "a published dotted name from a build inside the same outer layer" },
-  { cascade: { after: ["utilities"], layer: "contoso" }, expected: { error: unpublished("utilities", NORTHWIND_HERE) }, id: "E1", peers: ["northwind"], title: "an application layer of Tailwind CSS" },
-  { cascade: { after: ["reset"], layer: "contoso" }, expected: { error: unpublished("reset", NORTHWIND_HERE) }, id: "E2", peers: ["northwind"], title: "an application reset layer" },
-  { cascade: { after: ["northwnd"], layer: "contoso" }, expected: { error: unpublished("northwnd", NORTHWIND_HERE) }, id: "E3", peers: ["northwind"], title: "a misspelled base" },
-  { cascade: { after: ["contoso"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "contoso", this build's own layer. List only the layers of kits this one is built on.` }, id: "E4", peers: ["northwind"], title: "this build's own layer" },
-  { cascade: { after: ["vendor"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor", which holds this build's own layer "vendor.contoso". List only the layers of kits this one is built on.` }, id: "E5", peers: ["northwind"], title: "a dotted prefix of this build's own layer" },
-  { cascade: { after: ["contoso.tokens"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "contoso.tokens", which is inside this build's own layer "contoso". List only the layers of kits this one is built on.` }, id: "E6", peers: ["northwind"], title: "a name inside this build's own layer" },
-  { cascade: { after: ["acme.components"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "acme.components", a sublayer of "acme", which a dependency publishes. List the published layer ("acme"): a sublayer name declares that sublayer before the base kit's own statement does and changes the base's role order.` }, id: "E7", peers: ["northwind"], title: "a role sublayer of a published name" },
-  { cascade: { after: ["revert-layer"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "revert-layer", which is not a CSS layer name.` }, id: "E8", peers: ["northwind"], title: "a CSS-wide keyword" },
-  { cascade: { after: ["north wind"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "north wind", which is not a CSS layer name.` }, id: "E8b", peers: ["northwind"], title: "a name with a space" },
-  { cascade: { after: ["acme."], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "acme.", which is not a CSS layer name.` }, id: "E8c", peers: ["northwind"], title: "a name with an empty segment" },
-  { cascade: { after: ["northwind", "northwind"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "northwind" twice.` }, id: "E9", peers: ["northwind"], title: "a name listed twice" },
-  { cascade: { after: ["northwind", "legacy"], layer: "contoso" }, expected: { error: unpublished("legacy", NORTHWIND_HERE, legacyHint("legacy")) }, id: "E10", peers: ["northwind", "legacy"], title: "a dependency with no field" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: unpublished("northwind", "no dependency publishes any", ` ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, id: "E11", peers: [], title: "a base that is only a devDependency" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, peers: ["northwind"], title: "the direct base only" },
+  { cascade: { after: ["acme", "northwind"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, peers: ["northwind"], title: "the whole chain, base first" },
+  { cascade: { after: ["northwind", "acme"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, peers: ["northwind"], title: "the whole chain, downstream first" },
+  { cascade: { after: ["acme"], layer: "contoso" }, expected: { statement: statementOf(["acme"], "contoso") }, peers: ["northwind"], title: "a deeper base alone, northwind left out" },
+  { cascade: { after: ["x", "y"], layer: "contoso" }, expected: { statement: statementOf(["acme", "northwind", "globex", "x", "y"], "contoso") }, peers: ["x", "y"], title: "a kit built on two kits that list the same independent bases in different orders" },
+  { cascade: { after: ["unknownkey"], layer: "contoso" }, expected: { statement: statementOf(["acme", "unknownkey"], "contoso") }, peers: ["unknownkey"], title: "a dependency whose field carries a key the reader does not know" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { statement: statementOf(["acme", "northwind"], "contoso") }, peers: ["northwind"], title: "this package's own field agrees with the build" },
+  { cascade: { after: ["northwind"], layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { statement: statementOf(["acme", "northwind"], "contoso.utilities") }, peers: ["northwind"], title: "a second build inside the field's last entry, with the main build's after" },
+  { cascade: { layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["contoso"] } }, expected: { statement: statementOf([], "contoso.utilities") }, peers: [], title: "a second build with no after in a package that publishes its own layer only" },
+  { cascade: { after: [], layer: "contoso" }, expected: { statement: statementOf([], "contoso") }, peers: ["northwind"], title: "after: [] writes nothing more" },
+  { cascade: { after: ["vendor.acme"], layer: "vendor.contoso" }, expected: { statement: statementOf(["vendor.acme"], "vendor.contoso") }, peers: ["vendor-acme"], title: "a published dotted name from a build inside the same outer layer" },
+  { cascade: { after: ["utilities"], layer: "contoso" }, expected: { error: unpublished("utilities", NORTHWIND_HERE) }, peers: ["northwind"], title: "an application layer of Tailwind CSS" },
+  { cascade: { after: ["reset"], layer: "contoso" }, expected: { error: unpublished("reset", NORTHWIND_HERE) }, peers: ["northwind"], title: "an application reset layer" },
+  { cascade: { after: ["northwnd"], layer: "contoso" }, expected: { error: unpublished("northwnd", NORTHWIND_HERE) }, peers: ["northwind"], title: "a misspelled base" },
+  { cascade: { after: ["contoso"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "contoso", this build's own layer. List only the layers of kits this one is built on.` }, peers: ["northwind"], title: "this build's own layer" },
+  { cascade: { after: ["vendor"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor", which holds this build's own layer "vendor.contoso". List only the layers of kits this one is built on.` }, peers: ["northwind"], title: "a dotted prefix of this build's own layer" },
+  { cascade: { after: ["contoso.tokens"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "contoso.tokens", which is inside this build's own layer "contoso". List only the layers of kits this one is built on.` }, peers: ["northwind"], title: "a name inside this build's own layer" },
+  { cascade: { after: ["acme.components"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "acme.components", a sublayer of "acme", which a dependency publishes. List the published layer ("acme"): a sublayer name declares that sublayer before the base kit's own statement does and changes the base's role order.` }, peers: ["northwind"], title: "a role sublayer of a published name" },
+  { cascade: { after: ["revert-layer"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "revert-layer", which is not a CSS layer name.` }, peers: ["northwind"], title: "a CSS-wide keyword" },
+  { cascade: { after: ["north wind"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "north wind", which is not a CSS layer name.` }, peers: ["northwind"], title: "a name with a space" },
+  { cascade: { after: ["acme."], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "acme.", which is not a CSS layer name.` }, peers: ["northwind"], title: "a name with an empty segment" },
+  { cascade: { after: ["northwind", "northwind"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "northwind" twice.` }, peers: ["northwind"], title: "a name listed twice" },
+  { cascade: { after: ["northwind", "legacy"], layer: "contoso" }, expected: { error: unpublished("legacy", NORTHWIND_HERE, legacyHint("legacy")) }, peers: ["northwind", "legacy"], title: "a dependency with no field" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: unpublished("northwind", "no dependency publishes any", ` ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, peers: [], title: "a base that is only a devDependency" },
   ...(
     [
-      ["E12a", "bad-notobject", `dx-styles: package.json "dx-styles" of ${scoped("bad-notobject")} is not an object.`, "a field that is a string"],
-      ["E12b", "bad-array", `dx-styles: package.json "dx-styles" of ${scoped("bad-array")} is not an object.`, "a field that is an array"],
-      ["E12c", "bad-null", `dx-styles: package.json "dx-styles" of ${scoped("bad-null")} is not an object.`, "a field that is null"],
-      ["E13a", "bad-layers", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-layers")} is not a non-empty list of CSS layer names.`, "layers that is a string"],
-      ["E13b", "bad-empty", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-empty")} is not a non-empty list of CSS layer names.`, "empty layers"],
-      ["E13c", "bad-keyword", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-keyword")} is not a non-empty list of CSS layer names.`, "layers with a CSS-wide keyword"],
-      ["E13d", "bad-number", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-number")} is not a non-empty list of CSS layer names.`, "layers with a number"],
-      ["E13e", "bad-space", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-space")} is not a non-empty list of CSS layer names.`, "layers with a space in a name"],
-      ["E14", "bad-twice", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-twice")} lists "acme" twice.`, "layers that list a name twice"],
+      ["bad-notobject", `dx-styles: package.json "dx-styles" of ${scoped("bad-notobject")} is not an object.`, "a field that is a string"],
+      ["bad-array", `dx-styles: package.json "dx-styles" of ${scoped("bad-array")} is not an object.`, "a field that is an array"],
+      ["bad-null", `dx-styles: package.json "dx-styles" of ${scoped("bad-null")} is not an object.`, "a field that is null"],
+      ["bad-layers", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-layers")} is not a non-empty list of CSS layer names.`, "layers that is a string"],
+      ["bad-empty", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-empty")} is not a non-empty list of CSS layer names.`, "empty layers"],
+      ["bad-keyword", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-keyword")} is not a non-empty list of CSS layer names.`, "layers with a CSS-wide keyword"],
+      ["bad-number", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-number")} is not a non-empty list of CSS layer names.`, "layers with a number"],
+      ["bad-space", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-space")} is not a non-empty list of CSS layer names.`, "layers with a space in a name"],
+      ["bad-twice", `dx-styles: package.json "dx-styles".layers of ${scoped("bad-twice")} lists "acme" twice.`, "layers that list a name twice"],
     ] as const
-  ).map(([id, short, error, title]): Case => ({ cascade: { after: ["northwind"], layer: "contoso" }, expected: { error }, id, peers: ["northwind", short], title: `the reading rule: ${title}` })),
-  { cascade: { after: ["nolayers"], layer: "contoso" }, expected: { error: unpublished("nolayers", NORTHWIND_HERE, legacyHint("nolayers")) }, id: "E15", peers: ["northwind", "nolayers"], title: "the reading rule: a field without layers, named in after" },
-  { cascade: { after: ["ca", "cb"], layer: "contoso" }, expected: { error: `dx-styles: the published layers that cascade.after of ${WHO} reads form a cycle: ca < cb < ca (${scoped("cyc-b")} publishes ca, cb; ${scoped("cyc-a")} publishes cb, ca). Each list gives only that the names before the publishing kit's own layer rank below it, and these lists cannot all hold.` }, id: "E16", peers: ["cyc-a", "cyc-b"], title: "a cycle among the published relations" },
-  { cascade: { after: ["owna"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "contoso": ${scoped("own-a")} publishes contoso, owna. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, id: "E17", peers: ["own-a"], title: "a published chain that holds this build's own layer" },
-  { cascade: { after: ["ownb"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "vendor.contoso" (as "vendor"): ${scoped("own-b")} publishes vendor, ownb. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, id: "E17b", peers: ["own-b"], title: "a published chain that holds a dotted prefix of this build's own layer" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": { layers: ["northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["northwind","contoso"], but this build declares ["acme","northwind","contoso"]. Write "dx-styles": { "layers": ["acme","northwind","contoso"] } so that kits built on ${WHO} read the right order.` }, id: "E18", peers: ["northwind"], title: "this package's own field differs" },
-  { cascade: { layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["acme","northwind","contoso"], but this build, whose layer "contoso.utilities" lies inside "contoso", declares ["contoso"]. List in its cascade.after the kits that the build of "contoso" lists, so that it declares ["acme","northwind","contoso"].` }, id: "E19", peers: ["northwind"], title: "a second build inside the field's last entry without the main build's after" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": "contoso" }, expected: { error: `dx-styles: package.json "dx-styles" of ${WHO} is not an object.` }, id: "E20", peers: ["northwind"], title: "the reading rule on this package's own field" },
-  { cascade: { after: ["vendor"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor", which holds this build's own layer "vendor.contoso". List only the layers of kits this one is built on.` }, id: "E22", peers: ["vendor-acme"], title: "the outer layer of a published dotted name" },
-  { cascade: { after: ["vendor"], layer: "contoso" }, expected: { error: unpublished("vendor", `${scoped("vendor-acme")} publishes vendor.acme`, ` ${scoped("own-b")} publishes "vendor" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, id: "E22b", peers: ["vendor-acme"], title: "the outer layer of a published dotted name, from a build outside it" },
-  { cascade: { after: ["vendor.acme.components"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor.acme.components", a sublayer of "vendor.acme", which a dependency publishes. List the published layer ("vendor.acme"): a sublayer name declares that sublayer before the base kit's own statement does and changes the base's role order.` }, id: "E23", peers: ["vendor-acme"], title: "a role sublayer of a published dotted name" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: "" }, id: "E21", noPackage: true, peers: ["northwind"], title: "a compiled file whose nearest package.json declares dependencies and no name" },
+  ).map(([short, error, title]): Case => ({ cascade: { after: ["northwind"], layer: "contoso" }, expected: { error }, peers: ["northwind", short], title: `the reading rule: ${title}` })),
+  { cascade: { after: ["nolayers"], layer: "contoso" }, expected: { error: unpublished("nolayers", NORTHWIND_HERE, legacyHint("nolayers")) }, peers: ["northwind", "nolayers"], title: "the reading rule: a field without layers, named in after" },
+  { cascade: { after: ["ca", "cb"], layer: "contoso" }, expected: { error: `dx-styles: the published layers that cascade.after of ${WHO} reads form a cycle: ca < cb < ca (${scoped("cyc-b")} publishes ca, cb; ${scoped("cyc-a")} publishes cb, ca). Each list gives only that the names before the publishing kit's own layer rank below it, and these lists cannot all hold.` }, peers: ["cyc-a", "cyc-b"], title: "a cycle among the published relations" },
+  { cascade: { after: ["owna"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "contoso": ${scoped("own-a")} publishes contoso, owna. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, peers: ["own-a"], title: "a published chain that holds this build's own layer" },
+  { cascade: { after: ["ownb"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "vendor.contoso" (as "vendor"): ${scoped("own-b")} publishes vendor, ownb. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, peers: ["own-b"], title: "a published chain that holds a dotted prefix of this build's own layer" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": { layers: ["northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["northwind","contoso"], but this build declares ["acme","northwind","contoso"]. Write "dx-styles": { "layers": ["acme","northwind","contoso"] } so that kits built on ${WHO} read the right order.` }, peers: ["northwind"], title: "this package's own field differs" },
+  { cascade: { layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["acme","northwind","contoso"], but this build, whose layer "contoso.utilities" lies inside "contoso", declares ["contoso"]. List in its cascade.after the kits that the build of "contoso" lists, so that it declares ["acme","northwind","contoso"].` }, peers: ["northwind"], title: "a second build inside the field's last entry without the main build's after" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": "contoso" }, expected: { error: `dx-styles: package.json "dx-styles" of ${WHO} is not an object.` }, peers: ["northwind"], title: "the reading rule on this package's own field" },
+  { cascade: { after: ["vendor"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor", which holds this build's own layer "vendor.contoso". List only the layers of kits this one is built on.` }, peers: ["vendor-acme"], title: "the outer layer of a published dotted name" },
+  { cascade: { after: ["vendor"], layer: "contoso" }, expected: { error: unpublished("vendor", `${scoped("vendor-acme")} publishes vendor.acme`, ` ${scoped("own-b")} publishes "vendor" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, peers: ["vendor-acme"], title: "the outer layer of a published dotted name, from a build outside it" },
+  { cascade: { after: ["vendor.acme.components"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor.acme.components", a sublayer of "vendor.acme", which a dependency publishes. List the published layer ("vendor.acme"): a sublayer name declares that sublayer before the base kit's own statement does and changes the base's role order.` }, peers: ["vendor-acme"], title: "a role sublayer of a published dotted name" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: "" }, noPackage: true, peers: ["northwind"], title: "a compiled file whose nearest package.json declares dependencies and no name" },
 ];
 
 const tarballOf = new Map<string, string>();
@@ -209,8 +208,11 @@ afterAll(async () => {
   await rm(workRoot, { force: true, recursive: true });
 });
 
+/** A case's folder, named after its title. */
+const folderOf = (testCase: Case) => testCase.title.replace(/[^a-z0-9]+/giu, "-").replace(/^-|-$/gu, "").toLowerCase();
+
 async function writeCase(layout: "npm" | "pnpm", testCase: Case): Promise<{ dir: string; file: string; root: string }> {
-  const dir = join(workRoot, layout, "cases", testCase.id);
+  const dir = join(workRoot, layout, "cases", folderOf(testCase));
   const sourceRoot = testCase.noPackage === true ? "nopkg" : "src";
   const manifest = {
     name: WHO,
@@ -252,7 +254,7 @@ const firstStatement = (css: string) => /^@layer [^{]*?;/mu.exec(css)?.[0] ?? "(
 for (const layout of ["npm", "pnpm"] as const) {
   describe(`cascade.after under the ${layout} layout`, () => {
     for (const testCase of CASES) {
-      it(`${testCase.id}: ${testCase.title}`, async () => {
+      it(testCase.title, async () => {
         const { dir, file, root } = await writeCase(layout, testCase);
         const expected = expectedOf(testCase, dir);
         const build = () =>

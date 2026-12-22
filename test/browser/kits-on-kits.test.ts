@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { classOf, cssOf, inFrameAsync } from "./cascade-frame";
 import type { Frame } from "./render";
 
-// Kits built on kits with cascade.after, built by WyW with preserveModules and this branch's
+// Kits built on kits with cascade.after, built by WyW with preserveModules and this checkout's
 // processors, read in every engine of the runner. The pages read the order through one custom
 // property per pair of measured layers, which only those two layers' rules set to their own index,
 // on one element that carries each kit's theme and component classes.

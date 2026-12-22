@@ -1,5 +1,5 @@
 // Builds, in Node, the CSS that the browser cases of the cascade option read: libraries built by
-// Vite 8 and WyW with this branch's processors, and kits built on kits. The tests get the CSS
+// Vite 8 and WyW with this checkout's processors, and kits built on kits. The tests get the CSS
 // through Vitest's `provide` and `inject`, and render it with `inFrame`.
 import { readFileSync } from "node:fs";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -63,15 +63,15 @@ export const child = css({ "--acme-probe": "components" });`),
 /** The at-rule fixture's rows, each through every minifier at both targets. */
 async function atRuleCases(): Promise<void> {
   const rows: Record<string, string> = {
-    A1: `export const probe = css({ animation: "acme-fade 100s linear paused", "@keyframes acme-fade": { from: { opacity: 0.25 }, to: { opacity: 0.75 } } });`,
-    A5: `export const probe = css({ fontFamily: "AcmeProbe, monospace", fontSize: "20px", "@font-face": { fontFamily: "AcmeProbe", src: 'url(data:font/woff2;base64,${FONT}) format("woff2")' } });`,
-    A6: `export const probe = css({ width: "var(--acme-size)", height: "1px", "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" } });`,
-    A7: `export const probe = css({ counterReset: "acme-n 1", "&::before": { content: "counter(acme-n, acme-wide)" }, "@counter-style acme-wide": { system: "cyclic", symbols: '"WWWWWWWWWW"', suffix: '""' } });`,
-    A11: `export const anchor = css({ anchorName: "--acme-a", position: "absolute", top: "120px", left: "10px", width: "20px", height: "20px" });
+    keyframes: `export const probe = css({ animation: "acme-fade 100s linear paused", "@keyframes acme-fade": { from: { opacity: 0.25 }, to: { opacity: 0.75 } } });`,
+    "font-face": `export const probe = css({ fontFamily: "AcmeProbe, monospace", fontSize: "20px", "@font-face": { fontFamily: "AcmeProbe", src: 'url(data:font/woff2;base64,${FONT}) format("woff2")' } });`,
+    property: `export const probe = css({ width: "var(--acme-size)", height: "1px", "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" } });`,
+    "counter-style": `export const probe = css({ counterReset: "acme-n 1", "&::before": { content: "counter(acme-n, acme-wide)" }, "@counter-style acme-wide": { system: "cyclic", symbols: '"WWWWWWWWWW"', suffix: '""' } });`,
+    "position-try": `export const anchor = css({ anchorName: "--acme-a", position: "absolute", top: "120px", left: "10px", width: "20px", height: "20px" });
 export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top: "anchor(bottom)", left: "anchor(left)", width: "20px", height: "100px", positionTryFallbacks: "--acme-flip-up", "@position-try --acme-flip-up": { top: "auto", bottom: "anchor(top)" } });`,
-    A12: `export const probe = css({ "@scope (.acme-root)": { color: "rgb(10, 20, 30)" } });`,
-    A14: `export const probe = css({ "@media (min-width: 1px)": { color: "rgb(1, 1, 1)" }, "@supports (display: grid)": { backgroundColor: "rgb(2, 2, 2)" }, "@container (min-width: 1px)": { borderTopColor: "rgb(3, 3, 3)" }, borderTopStyle: "solid", "@layer reset": { "& > *": { marginTop: "5px" } }, opacity: 1, transition: "opacity 100s linear", "@starting-style": { opacity: 0 } });`,
-    A15: `export const probe = css({ "&.acme-on": { animation: "acme-wave 100s linear paused", "@keyframes :global(acme-wave)": { from: { opacity: 0.25 } } }, "@media (min-width: 1px)": { "&.acme-in-media": { animation: "acme-wave 100s linear paused" }, "@keyframes :global(acme-wave)": { from: { opacity: 0.25 } } } });`,
+    scope: `export const probe = css({ "@scope (.acme-root)": { color: "rgb(10, 20, 30)" } });`,
+    "nestable-at-rules": `export const probe = css({ "@media (min-width: 1px)": { color: "rgb(1, 1, 1)" }, "@supports (display: grid)": { backgroundColor: "rgb(2, 2, 2)" }, "@container (min-width: 1px)": { borderTopColor: "rgb(3, 3, 3)" }, borderTopStyle: "solid", "@layer reset": { "& > *": { marginTop: "5px" } }, opacity: 1, transition: "opacity 100s linear", "@starting-style": { opacity: 0 } });`,
+    "global-keyframes": `export const probe = css({ "&.acme-on": { animation: "acme-wave 100s linear paused", "@keyframes :global(acme-wave)": { from: { opacity: 0.25 } } }, "@media (min-width: 1px)": { "&.acme-in-media": { animation: "acme-wave 100s linear paused" }, "@keyframes :global(acme-wave)": { from: { opacity: 0.25 } } } });`,
   };
   const targets = { nesting: nestingTarget, "vite-default": await viteDefaultCssTarget() };
 
@@ -86,9 +86,9 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
     }
   }
 
-  // P4: A14's module under none, with Vite's defaults and at a nesting-capable target.
+  // The nestable at-rule keys under none, with Vite's defaults and at a nesting-capable target.
   for (const [targetName, target] of Object.entries(targets)) {
-    await library(`P4-${targetName}`, { "index.ts": module(rows.A14) }, {
+    await library(`none-nestable-${targetName}`, { "index.ts": module(rows["nestable-at-rules"]) }, {
       cascade: { layer: "acme", preprocessor: "none" },
       cssMinify: "lightningcss",
       cssTarget: target,
@@ -137,7 +137,7 @@ export const transitionName = css({ viewTransitionName: "acme-card", ":global(::
   }
 }
 
-/** `$rtl` on this task's output, in a build that keeps `:dir()` and in a default production build. */
+/** `$rtl` under a build that keeps `:dir()` and under a default production build. */
 async function rtlCases(): Promise<void> {
   const styles = module(`export const start = css({ $rtl: true, paddingLeft: "4px" });
 export const before = css({ position: "relative", "&::before": { $rtl: true, content: '""', position: "absolute", left: "3px" } });
@@ -158,7 +158,10 @@ async function kitCases(): Promise<void> {
   }
 }
 
-/** The second-build route for utilities: one package, a main build and a second build in acme.utilities. */
+/**
+ * A second build in acme.utilities beside the main build of one package, and
+ * an application built from its output that imports the utilities module first.
+ */
 async function utilitiesCases(): Promise<void> {
   // The folder's name must not match the second build's include pattern.
   const dir = join(root, "second-build");
@@ -169,7 +172,7 @@ async function utilitiesCases(): Promise<void> {
   await writeFile(join(dir, "package.json"), JSON.stringify({ "dx-styles": { layers: ["acme"] }, name: "acme", type: "module" }));
   await writeFile(join(dir, "src/index.ts"), `export { button } from "./button.styles";\nexport { textRed } from "./utilities/text.styles";\n`);
   await writeFile(join(dir, "src/button.styles.ts"), module(`export const button = css({ color: "rgb(0, 0, 255)" });`));
-  // The module of the second build imports the library's statement file before its own CSS.
+  // The source of the second build's module imports the library's statement file before its styles.
   await writeFile(join(dir, "src/utilities/text.styles.ts"), `import "../layers.css";\n${module(`export const textRed = css({ color: "rgb(255, 0, 0)" });`)}`);
   const sublayers = ["tokens", "themes", "components", "utilities"];
   const statement = `@layer ${sublayers.map((name) => `acme.${name}`).join(", ")};`;
@@ -205,11 +208,35 @@ async function utilitiesCases(): Promise<void> {
   };
   fixtures.css["utilities-main"] = await read(/button\.styles/u);
   fixtures.css["utilities-second"] = await read(/text\.styles/u);
-  fixtures.css["utilities-statement"] = statement;
   const textModule = await readFile(join(out, "utilities/text.styles.js"), "utf8");
-  // Whether WyW's CSS import of the module comes before an import of the statement file
-  // that the module would add at its top.
   fixtures.css["utilities-module-js"] = textModule;
+
+  // An application that imports the utilities module first and the button second.
+  const app = join(root, "second-build-app");
+  await rm(app, { force: true, recursive: true });
+  await mkdir(join(app, "node_modules"), { recursive: true });
+  await symlink(checkoutRoot, join(app, "node_modules/dx-styles"), "junction");
+  await writeFile(join(app, "package.json"), JSON.stringify({ name: "acme-app", type: "module" }));
+  await writeFile(
+    join(app, "main.js"),
+    `import { textRed } from ${JSON.stringify(join(out, "utilities/text.styles.js"))};\nimport { button } from ${JSON.stringify(join(out, "button.styles.js"))};\nexport { button, textRed };\n`,
+  );
+  const appOut = join(app, "dist");
+  await build({
+    build: {
+      cssMinify: false,
+      emptyOutDir: true,
+      minify: false,
+      outDir: appOut,
+      rolldownOptions: { input: join(app, "main.js"), preserveEntrySignatures: "strict" },
+    },
+    configFile: false,
+    logLevel: "silent",
+    root: app,
+  });
+  fixtures.css["utilities-app"] = (
+    await Promise.all((await cssFiles(appOut)).map((file) => readFile(join(appOut, file), "utf8")))
+  ).join("\n");
   fixtures.classes.utilities = {
     button: /"(button_[\w-]+)"/u.exec(await readFile(join(out, "button.styles.js"), "utf8"))?.[1] ?? "",
     textRed: /"(textRed_[\w-]+)"/u.exec(textModule)?.[1] ?? "",

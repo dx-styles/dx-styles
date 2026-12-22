@@ -476,7 +476,7 @@ describe("a Rollup build over two script blocks of one file", () => {
 });
 
 // The kits of the names matrix, built by the CLI (`-r src`) and a Vite
-// library build (root: the kit's folder), against this branch with the
+// library build (root: the kit's folder), against this checkout with the
 // default salt and against the published 1.7.1 with WyW's own names.
 const KITS = ["acme", "contoso"] as const;
 const MODULES = ["tokens/tokens.styles.ts", "card/card.styles.ts", "button/button.styles.ts", "field/field.styles.ts"];

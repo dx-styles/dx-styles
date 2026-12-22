@@ -8,7 +8,7 @@ import { projectRoot } from "./wyw-transform.ts";
 /**
  * The 1.x `layer` option keeps 1.7's output byte for byte: a kit with every
  * 1.7.1 call kind and a free nested `@layer` in a style, built by the WyW CLI
- * and a Vite library build against this branch and against the published
+ * and a Vite library build against this checkout and against the published
  * 1.7.1, with the explicit slug that reproduces WyW's unsalted names.
  */
 
@@ -69,9 +69,9 @@ describe("the 1.x layer option", () => {
 
 describe("the 1.x behaviour of at-rule keys", () => {
   const rows: Readonly<Record<string, string>> = {
-    "A2, a @keyframes key inside a selector key": `{ "&.acme-on": { animation: "acme-grow 1s", "@keyframes acme-grow": { from: { opacity: 0 } } } }`,
-    "A3, a @keyframes key inside @media and inside @layer inner": `{ "@media (min-width: 1px)": { "@keyframes acme-blink": { from: { opacity: 0 } } }, "@layer inner": { "@keyframes acme-blink": { from: { opacity: 0 } } } }`,
-    "A9, @font-feature-values": `{ "@font-feature-values AcmeProbe": { "@styleset": { nice: 1 } } }`,
+    "a @keyframes key inside a selector key": `{ "&.acme-on": { animation: "acme-grow 1s", "@keyframes acme-grow": { from: { opacity: 0 } } } }`,
+    "a @keyframes key inside @media and inside @layer inner": `{ "@media (min-width: 1px)": { "@keyframes acme-blink": { from: { opacity: 0 } } }, "@layer inner": { "@keyframes acme-blink": { from: { opacity: 0 } } } }`,
+    "@font-feature-values": `{ "@font-feature-values AcmeProbe": { "@styleset": { nice: 1 } } }`,
   };
 
   for (const [row, style] of Object.entries(rows)) {

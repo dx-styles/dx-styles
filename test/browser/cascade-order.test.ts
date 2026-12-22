@@ -155,30 +155,27 @@ describe("a base's !important over the kits built on it", () => {
   });
 });
 
-describe("the second-build route for utilities", () => {
+describe("a second build in acme.utilities", () => {
   const button = () => classOf("utilities", "button");
   const textRed = () => classOf("utilities", "textRed");
 
-  test("utilities beat component rules when the second build's module imports the statement file before its CSS", async () => {
-    for (const rest of bothOrders([cssOf("utilities-second"), cssOf("utilities-main")])) {
-      await inFrameAsync([cssOf("utilities-statement"), ...rest], `<div class="${button()} ${textRed()}"></div>`, (frame) => {
-        expect(property(frame, "div", "color")).toBe("rgb(255, 0, 0)");
-      });
-    }
+  test("an application that imports the utilities module first ranks acme.utilities below the main sublayers: the utility loses, pinned", async () => {
+    await inFrameAsync([cssOf("utilities-app")], `<div class="${button()} ${textRed()}"></div>`, (frame) => {
+      expect(property(frame, "div", "color")).toBe("rgb(0, 0, 255)");
+    });
   });
 
-  test("the unguarded form, the second build's CSS first, ranks acme.utilities below the main sublayers: pinned", async () => {
+  test("the second build's CSS loaded first loses in the same way: pinned", async () => {
     await inFrameAsync([cssOf("utilities-second"), cssOf("utilities-main")], `<div class="${button()} ${textRed()}"></div>`, (frame) => {
       expect(property(frame, "div", "color")).toBe("rgb(0, 0, 255)");
     });
   });
 
-  test("records whether WyW's CSS import of the module comes before its import of the statement file", () => {
+  test("the built module imports its own CSS and not the statement file that its source imports", () => {
     const js = cssOf("utilities-module-js");
-    const statementImport = js.indexOf("layers.css");
-    const ownImport = js.search(/text\.styles[^"']*\.css/u);
-    console.log(`the second build's module imports ${statementImport >= 0 && (ownImport < 0 || statementImport < ownImport) ? "the statement file first" : "its own CSS first"}`);
-    expect(js.length).toBeGreaterThan(0);
+
+    expect(js).toMatch(/import\s*["'][^"']*text\.styles[^"']*\.css["']/u);
+    expect(js).not.toContain("layers.css");
   });
 });
 

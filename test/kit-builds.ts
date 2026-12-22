@@ -8,7 +8,7 @@ import { projectRoot } from "./wyw-transform.ts";
 
 /**
  * Builds of a kit from its sources with the checkout's WyW CLI (`-r src`) and a
- * Vite library build (root: the kit's folder), against this branch's
+ * Vite library build (root: the kit's folder), against this checkout's
  * dx-styles or the published 1.7.1 (`dx-styles-1x`).
  */
 
@@ -28,7 +28,7 @@ export const explicitSlug = (displayName: boolean) => (displayName ? "[title]_[h
 const branchCopies = new Map<string, Promise<string>>();
 
 /**
- * This branch's dx-styles, packed and unpacked into `<workRoot>/branch/node_modules`
+ * This checkout's dx-styles, packed and unpacked into `<workRoot>/branch/node_modules`
  * as an install puts it; its own dependencies resolve from the checkout's.
  */
 export function branchCopy(workRoot: string): Promise<string> {

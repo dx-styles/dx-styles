@@ -87,21 +87,25 @@ wyw({
 
 `anchors` and `placement` are build errors: the library's CSS never names the application's layers.
 Applications write [the statement](#the-applications-statement) that orders their layers and the
-library's, and `checkCascade({ anchors })` reports a wrong order in development. Any other unknown
-key in `cascade` is a build error that lists the known keys.
+library's. Any other unknown key in `cascade` is a build error that lists the known keys.
 
 ### Roles and how calls reach them
 
 dx-styles fixes three roles, routed by name, never by position:
 
-- `tokens`: the defaults.
+- `tokens`: the defaults. No call writes here yet; a library fills it with its own CSS, in
+  `@layer acme.tokens { … }`.
 - `themes`: the switchable themes; every `createTheme()` class lands in `<layer>.themes`.
 - `components`: the component styles; every rule of `css()`, `recipe()` and `slotRecipe()` lands in
   `<layer>.components`.
-- `components.reset`: the one nested layer a style may open, `@layer reset { … }`, at any depth of
-  the style (inside `@media`, `&:hover` and so on). It ranks below every rule of `components`
-  itself, for the rules a library scopes to its own parts. Write the selectors inside it with `&`
-  (`& > *`): CSS nesting reads a selector without `&` there as a descendant of the style.
+
+`components.reset` is the one nested layer a style may open, `@layer reset { … }`, at any depth of
+the style (inside `@media`, `&:hover` and so on). It ranks below every rule of `components` itself,
+for the rules a library scopes to its own parts. Write the selectors inside it with `&` (`& > *`):
+CSS nesting reads a selector without `&` there as a descendant of the style. Such a rule also
+reaches elements that the application, or a base kit's component, puts inside the part. A kit built
+on another kit ranks above it, so its reset takes those styles from the base's component: put what
+only the part needs on `&` in the part's own style.
 
 `keyframes()` and `@keyframes` at the top level of a style stay outside layers. Any other nested
 layer in a style is a build error: another name, a dotted name or a name list, an anonymous
@@ -113,6 +117,8 @@ names.
 
 - A second theme axis that must win, such as a high-contrast theme over the colour scheme, goes in
   a sublayer between `themes` and `components`: `["tokens", "themes", "contrast", "components"]`.
+  `createTheme()` always writes to `themes`, so a library writes the contrast rules in its own CSS
+  file, in `@layer acme.contrast { … }`.
 - Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
   writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
   CSS reorders under an application statement that names the bare layer.
@@ -124,6 +130,10 @@ names.
   export const sublayers = ["tokens", "themes", "components", "utilities"] as const;
   export const statement = `@layer ${sublayers.map((name) => `acme.${name}`).join(", ")};`;
   ```
+
+  A kit with `cascade.after` puts every layer below it first, base first: the entries of its
+  `"dx-styles".layers` field without the last one, for example
+  `@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;`.
 
 The rules that a style cannot carry in every build go into a hand-written CSS file inside the
 library's layer: `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`,
@@ -147,8 +157,9 @@ they declare stays.
 
 A dotted layer writes every name in full: `cascade: { layer: "vendor.acme" }` gives
 `@layer vendor.acme.tokens, vendor.acme.themes, vendor.acme.components;` and blocks such as
-`@layer vendor.acme.components { … }`. A user of a dotted 1.x `layer` keeps `layer`, with its 1.7
-output, or moves to `cascade` with the same name and gets the roles and the statement.
+`@layer vendor.acme.components { … }`. A user of a dotted 1.x `layer` keeps `layer`, which writes
+the same layer blocks as in 1.7, or moves to `cascade` with the same name and gets the roles and the
+statement.
 
 ### A kit built on another kit: `cascade.after`
 
@@ -203,14 +214,18 @@ rank in the order the page first loads them.
 
 The build finds the package of a compiled file as the nearest `package.json` above it that has a
 `name`, and each dependency's `package.json` in `node_modules` upward from the package, never
-through `exports`. It reads them once per build process: an edit of a kit's `"dx-styles"` field
-reaches a running dev server after a restart.
+through `exports`. The walk passes a `package.json` that has neither a name nor dependencies. It
+stops with no package at one without a name that declares dependencies or workspaces, and at a
+`node_modules` folder; the build then fails and names the file where it stopped. It reads them once
+per build process: an edit of a kit's `"dx-styles"` field reaches a running dev server after a
+restart. In Next.js, also delete `.next`, which keeps compiled modules between runs.
 
-A second build in the same package, such as `cascade.layer: "acme.utilities"`, lies inside the
-last entry of the package's field and is checked against that entry's chain: acme's second build
-passes against `["acme"]` with no `after`, and northwind's second build lists the `after` of its
-main build. Each module of the second build imports the library's statement file before its own CSS,
-so that `acme.utilities` follows the main sublayers whatever loads first.
+dx-styles 2.0 has no build route for utilities: write them by hand in `@layer acme.utilities { … }`,
+in a file that opens with the library's statement (see [Extra sublayers](#extra-sublayers)). A
+second build of the package whose `cascade.layer` lies inside the last entry of the package's field,
+such as `"acme.utilities"`, is checked against that entry's chain. Its modules do not import the
+library's statement: an application that loads such a module first ranks `acme.utilities` below
+the main sublayers.
 
 A base's `!important` declarations, in a component rule or a theme value, beat every declaration
 of the kits built on it, their own `!important` included. A base that wants a downstream to
@@ -255,7 +270,8 @@ a style key is a build error when an item of its selector list holds `:global(<s
 by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
 before it other than `&`, a nested selector key or a `$rtl` override inside it, or when it sits
 below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
-style or inside an at-rule key:
+style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
+either spelling below a block is a build error.
 
 ```ts
 export const base = css({
@@ -297,9 +313,9 @@ application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
 ### The host matters twice
 
 For a kit author the host matters twice: in the kit's own build, and in every application that
-imports the kit's CSS. A default Vite 8 production build, and Next.js at its default targets,
-rewrite `:dir()` into `:is(:lang(…))`, which the `$rtl` override then follows (see
-[RTL authoring](./rtl.md)).
+imports the kit's CSS. A default Vite 8 production build, and a Next.js build with Turbopack at its
+default targets for the stylesheets it imports, rewrite `:dir(rtl)` to `:is(:lang(…))`, so the
+`$rtl` override follows the page's language there (see [RTL authoring](./rtl.md)).
 
 ## The application's statement
 
@@ -402,11 +418,14 @@ When WyW's `classNameSlug` is unset, dx-styles mixes the `name` of the nearest `
 the style module that has one, and the module's path within that package, into the hash of every
 name that WyW's slug makes: classes, `createVar()` properties and keyframes names. Two kits with one
 file layout then share no hashed name, and the names do not depend on which folder a build takes as
-its WyW root. A module with no such `package.json` keeps WyW's name, and a set `classNameSlug` decides
-alone: `"[title]_[hash]"` with `displayName: true` and `"[hash]"` without it give WyW's unsalted
-names. A kit whose versions may share a page sets `classNameSlug` with its package name and major
-version. The build reads each `package.json` once per process: a renamed package reaches a running
-dev server after a restart.
+its WyW root. The walk passes a `package.json` that has neither a name nor dependencies, and stops
+with no package at one without a name that declares dependencies or workspaces, and at a
+`node_modules` folder. A module with no package keeps WyW's name; give the package a name to salt
+it. A set `classNameSlug` decides alone: `"[title]_[hash]"` with `displayName: true` and `"[hash]"`
+without it give WyW's unsalted names. A kit whose versions may share a page sets `classNameSlug`
+with its package name and major version, for example `"acme-2_[title]_[hash]"`. The build reads
+each `package.json` once per process: a renamed package reaches a running dev server after a
+restart. In Next.js, also delete `.next`, which keeps compiled modules between runs.
 
 The `dxs_` prefix never appears in extracted CSS. It marks class names composed outside
 extraction: build-internal preeval references (visible in explain manifests) and the

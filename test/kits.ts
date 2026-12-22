@@ -1,4 +1,4 @@
-// Kits built on kits, built by WyW and this branch's processors in Vite library builds with
+// Kits built on kits, built by WyW and this checkout's processors in Vite library builds with
 // `preserveModules`, for the pipeline, browser and host cases. Each kit is a folder with its own
 // package.json (its published `"dx-styles".layers` field and peers) and node_modules links to
 // this checkout and to the folders of its bases, as a package manager would lay them out.

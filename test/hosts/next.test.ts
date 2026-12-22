@@ -90,8 +90,8 @@ for (const bundler of ["turbopack", "webpack"] as const) {
   });
 }
 
-// The layout, a server component, imports a kit above the application's global CSS. 06-verification records the kit
-// first in `next build` with Turbopack, and with webpack when the kit's CSS comes only through server components.
+// The layout, a server component, imports a kit above the application's global CSS. That puts the kit's CSS first
+// in `next build`, with Turbopack and with webpack when the kit's CSS comes only through server components.
 const LAYOUT_ABOVE = `import { theme as northwindTheme } from "northwind";
 import "./globals.css";
 

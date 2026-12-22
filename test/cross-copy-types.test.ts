@@ -22,27 +22,27 @@ const sources = join(projectRoot, "test/fixtures/cross-copy-types");
 type CopyName = "1.7.1" | "branch" | "branch, another version" | "stand-in";
 
 const PAIRS: Readonly<Record<string, { readonly app: CopyName; readonly kit: CopyName; readonly configs: readonly string[] }>> = {
-  "an application on 1.7.1 with a kit built on this branch": {
+  "an application on 1.7.1 with a kit built on this checkout": {
     app: "1.7.1",
     configs: ["plain-1x", "plain-2x", "satisfies-inline", "satisfies-variable"],
     kit: "branch",
   },
-  "an application on this branch with a kit built on 1.7.1": {
+  "an application on this checkout with a kit built on 1.7.1": {
     app: "branch",
     configs: ["plain-1x", "plain-2x", "satisfies-inline", "satisfies-variable", "helper"],
     kit: "1.7.1",
   },
-  "an application on this branch with a kit built on a later stand-in": {
+  "an application on this checkout with a kit built on a later stand-in": {
     app: "branch",
     configs: ["plain-1x", "plain-2x", "satisfies-inline", "satisfies-variable", "helper"],
     kit: "stand-in",
   },
-  "an application on a later stand-in with a kit built on this branch": {
+  "an application on a later stand-in with a kit built on this checkout": {
     app: "stand-in",
     configs: ["plain-1x", "plain-2x", "satisfies-inline", "satisfies-variable", "helper", "helper-extra", "plain-extra"],
     kit: "branch",
   },
-  "this branch under two version numbers, with identical options": {
+  "this checkout under two version numbers, with identical options": {
     app: "branch, another version",
     configs: ["plain-1x", "plain-2x", "satisfies-inline", "satisfies-variable", "helper"],
     kit: "branch",
@@ -55,8 +55,8 @@ interface Diagnostic {
   readonly line: number;
 }
 
-// The versions of this branch's copies in the program. TypeScript treats two
-// copies with one name and one version as one package, so this branch's copy
+// The versions of this checkout's copies in the program. TypeScript treats two
+// copies with one name and one version as one package, so this checkout's copy
 // carries the version of the prerelease line it ships in.
 const VERSIONS: Readonly<Record<Exclude<CopyName, "1.7.1">, string>> = {
   branch: "2.0.0-next.0",

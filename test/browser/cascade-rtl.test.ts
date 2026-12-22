@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { classOf, cssOf, element, inFrameAsync, property } from "./cascade-frame";
 import type { Frame } from "./render";
 
-// `$rtl` on this branch's output, whose override sits in the element's own compound, on the CSS of
+// `$rtl` on this checkout's output, whose override sits in the element's own compound, on the CSS of
 // a Vite 8 library build that keeps `:dir()` and on the CSS of a default production build, which
 // rewrites `:dir(rtl)` into `:is(:lang(…))`. Every case runs in every engine of the runner.
 const HEBREW = "אבג";

@@ -23,8 +23,7 @@ wyw({
 ```
 
 `output` accepts `"semantic"` (the default) and `"atomic"`. Without the option, or with
-`output: "semantic"`, the CSS and the class names are byte for byte what they were before the
-option existed. The runtime does grow: `cx`, which recipes and style handles use too, now
+`output: "semantic"`, the option changes nothing in the CSS or the class names. The runtime does grow: `cx`, which recipes and style handles use too, now
 recognizes atoms in any model
 (see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so the JavaScript of an
 application that imports dx-styles gets slightly larger.
@@ -298,9 +297,9 @@ fails the build. Move such rules to a regular stylesheet, or build in the semant
 
 **`@layer` and `@scope` inside a style.** Atoms are shared between styles, so the atomic model
 cannot express a layer order or a scope proximity. Move such rules to a regular stylesheet, or
-build in the semantic model. For the same reason the `layer` option of the semantic model (see
-[WyW integration](./wyw-integration.md#cascade-layer)) fails the atomic build: atoms stay outside
-layers.
+build in the semantic model. For the same reason the `layer` and `cascade` options of the semantic
+model (see [WyW integration](./wyw-integration.md#cascade-layer)) fail the atomic build: atoms stay
+outside layers.
 
 **A hash collision.** Atom names are hashes. When two different declarations get one name, or
 two properties or conditions get one code, in the same build process, the build fails and names

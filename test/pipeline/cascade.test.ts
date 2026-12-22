@@ -97,32 +97,32 @@ describe("the nested reset and the statements under cssnano", () => {
 
 describe("the at-rule fixture in Vite 8 builds", () => {
   const rows: Readonly<Record<string, string>> = {
-    A1: `export const probe = css({ animation: "acme-fade 1s", "@keyframes acme-fade": { from: { opacity: 0 }, to: { opacity: 1 } } });`,
-    A5: `export const probe = css({ "@font-face": { fontFamily: "AcmeProbe", src: "url(data:font/woff2;base64,AA==)" } });`,
-    A6: `export const probe = css({ "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" }, width: "var(--acme-size)" });`,
-    A7: `export const probe = css({ "@counter-style acme-wide": { system: "cyclic", symbols: '"*"', suffix: '" "' } });`,
-    A8: `export const probe = css({ "@page": { margin: "1cm" } });`,
-    A10: `export const probe = css({ "@font-palette-values --acme-pal": { fontFamily: "AcmeProbe", basePalette: 0 } });`,
-    A11: `export const probe = css({ "@position-try --acme-flip-up": { bottom: "anchor(top)" }, positionTryFallbacks: "--acme-flip-up" });`,
-    A12: `export const probe = css({ "@scope (.acme-root)": { color: "red" } });`,
-    A14: `export const probe = css({ "@media (min-width: 1px)": { color: "red" }, "@supports (display: grid)": { color: "green" }, "@container (min-width: 1px)": { color: "blue" }, "@layer reset": { "& > *": { margin: 0 } }, "@starting-style": { opacity: 0 } });`,
-    A15: `export const probe = css({ "&.acme-on": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } });`,
+    keyframes: `export const probe = css({ animation: "acme-fade 1s", "@keyframes acme-fade": { from: { opacity: 0 }, to: { opacity: 1 } } });`,
+    "font-face": `export const probe = css({ "@font-face": { fontFamily: "AcmeProbe", src: "url(data:font/woff2;base64,AA==)" } });`,
+    property: `export const probe = css({ "@property --acme-size": { syntax: '"<length>"', inherits: "false", initialValue: "4px" }, width: "var(--acme-size)" });`,
+    "counter-style": `export const probe = css({ "@counter-style acme-wide": { system: "cyclic", symbols: '"*"', suffix: '" "' } });`,
+    page: `export const probe = css({ "@page": { margin: "1cm" } });`,
+    "font-palette-values": `export const probe = css({ "@font-palette-values --acme-pal": { fontFamily: "AcmeProbe", basePalette: 0 } });`,
+    "position-try": `export const probe = css({ "@position-try --acme-flip-up": { bottom: "anchor(top)" }, positionTryFallbacks: "--acme-flip-up" });`,
+    scope: `export const probe = css({ "@scope (.acme-root)": { color: "red" } });`,
+    "nestable-at-rules": `export const probe = css({ "@media (min-width: 1px)": { color: "red" }, "@supports (display: grid)": { color: "green" }, "@container (min-width: 1px)": { color: "blue" }, "@layer reset": { "& > *": { margin: 0 } }, "@starting-style": { opacity: 0 } });`,
+    "global-keyframes": `export const probe = css({ "&.acme-on": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } });`,
   };
   const atRuleOf: Readonly<Record<string, string>> = {
-    A1: "@keyframes",
-    A5: "@font-face",
-    A6: "@property",
-    A7: "@counter-style",
-    A8: "@page",
-    A10: "@font-palette-values",
-    A11: "@position-try",
-    A12: "@scope",
-    A14: "@starting-style",
-    A15: "@keyframes",
+    keyframes: "@keyframes",
+    "font-face": "@font-face",
+    property: "@property",
+    "counter-style": "@counter-style",
+    page: "@page",
+    "font-palette-values": "@font-palette-values",
+    "position-try": "@position-try",
+    scope: "@scope",
+    "nestable-at-rules": "@starting-style",
+    "global-keyframes": "@keyframes",
   };
 
   for (const [row, body] of Object.entries(rows)) {
-    test(`${row} builds with stylis and keeps its at-rule`, async () => {
+    test(`the ${row} module builds with stylis and keeps its at-rule`, async () => {
       const [css] = await buildStyles(`row-${row}`, { "index.ts": module(body) }, { cascade: { layer: "acme" } });
       expect(css).toContain(atRuleOf[row]);
       expect(orderOf([css], roles("acme"))).toEqual(roles("acme"));
@@ -131,29 +131,29 @@ describe("the at-rule fixture in Vite 8 builds", () => {
 
   const noneError = (key: string) => `css() "probe" uses "${key}"`;
 
-  test("P1: A1's module under none stops with dx-styles' error before the minifier runs", async () => {
-    const message = await buildErrorOf("p1", { "index.ts": module(rows.A1) }, { cascade: { layer: "acme", preprocessor: "none" }, wywPreprocessor: "none" });
+  test("the keyframes module under none stops with dx-styles' error before the minifier runs", async () => {
+    const message = await buildErrorOf("none-keyframes", { "index.ts": module(rows.keyframes) }, { cascade: { layer: "acme", preprocessor: "none" }, wywPreprocessor: "none" });
     expect(message).toContain(noneError("@keyframes acme-fade"));
     expect(message).not.toContain("Unknown at rule");
   });
 
-  test("P2: A6's module at a nesting-capable target stops with dx-styles' error", async () => {
+  test("the @property module under none at a nesting-capable target stops with dx-styles' error", async () => {
     expect(
-      await buildErrorOf("p2", { "index.ts": module(rows.A6) }, { cascade: { layer: "acme", preprocessor: "none" }, cssTarget: nestingTarget, wywPreprocessor: "none" }),
+      await buildErrorOf("none-property-nesting", { "index.ts": module(rows.property) }, { cascade: { layer: "acme", preprocessor: "none" }, cssTarget: nestingTarget, wywPreprocessor: "none" }),
     ).toContain(noneError("@property --acme-size"));
   });
 
-  test("P3: the A modules with esbuild and with CSS minification off stop with dx-styles' error", async () => {
+  test("the @font-face module under none with esbuild and with CSS minification off stops with dx-styles' error", async () => {
     for (const cssMinify of ["esbuild", false] as const) {
       expect(
-        await buildErrorOf(`p3-${String(cssMinify)}`, { "index.ts": module(rows.A5) }, { cascade: { layer: "acme", preprocessor: "none" }, cssMinify, wywPreprocessor: "none" }),
+        await buildErrorOf(`none-font-face-${String(cssMinify)}`, { "index.ts": module(rows["font-face"]) }, { cascade: { layer: "acme", preprocessor: "none" }, cssMinify, wywPreprocessor: "none" }),
       ).toContain(noneError("@font-face"));
     }
   });
 
-  test("P4: A14's module builds under none with Vite's defaults and at a nesting-capable target", async () => {
+  test("the nestable at-rule keys build under none with Vite's defaults and at a nesting-capable target", async () => {
     for (const cssTarget of [undefined, nestingTarget]) {
-      const [css] = await buildStyles(`p4-${cssTarget === undefined ? "default" : "nesting"}`, { "index.ts": module(rows.A14) }, {
+      const [css] = await buildStyles(`none-nestable-${cssTarget === undefined ? "default" : "nesting"}`, { "index.ts": module(rows["nestable-at-rules"]) }, {
         cascade: { layer: "acme", preprocessor: "none" },
         ...(cssTarget === undefined ? {} : { cssTarget }),
         wywPreprocessor: "none",
