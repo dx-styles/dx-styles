@@ -96,20 +96,7 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
     });
 
     test("@media, @supports, @container, @layer reset and @starting-style keys apply", async () => {
-      const name = fixtureName("nestable-at-rules", variant);
-      const probe = classOf(name, "probe");
-      await inFrameAsync(
-        [cssOf(name)],
-        `<div style="container-type:inline-size"><div class="${probe}"><p>a</p></div></div>`,
-        (frame) => {
-          expect(property(frame, `.${probe}`, "color")).toBe("rgb(1, 1, 1)");
-          expect(property(frame, `.${probe}`, "background-color")).toBe("rgb(2, 2, 2)");
-          expect(property(frame, `.${probe}`, "border-top-color")).toBe("rgb(3, 3, 3)");
-          expect(property(frame, `.${probe} > p`, "margin-top")).toBe("5px");
-          // A 100s transition from the starting style has just begun.
-          expect(Number(property(frame, `.${probe}`, "opacity"))).toBeLessThan(0.1);
-        },
-      );
+      await expectNestableRulesApply(fixtureName("nestable-at-rules", variant));
     });
 
     test("@keyframes :global(acme-wave) inside &.acme-on and inside @media runs", async () => {
@@ -140,6 +127,7 @@ async function expectNestableRulesApply(name: string): Promise<void> {
       expect(property(frame, `.${probe}`, "background-color")).toBe("rgb(2, 2, 2)");
       expect(property(frame, `.${probe}`, "border-top-color")).toBe("rgb(3, 3, 3)");
       expect(property(frame, `.${probe} > p`, "margin-top")).toBe("5px");
+      // A 100s transition from the starting style has just begun.
       expect(Number(property(frame, `.${probe}`, "opacity"))).toBeLessThan(0.1);
     },
   );
