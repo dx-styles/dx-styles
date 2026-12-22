@@ -10,6 +10,14 @@ import { element, loadFixture, requireFeatures, type Fixture } from "./cases";
 // iframe, the sheets, the body, a style recalc), runs the page's actions and expects the reads that
 // Chrome 158 gave. The @position-try rules are compared whole as the page serializes them.
 //
+// Two cases are not from the probe page. "absolute like their triggers" had fixed popups there, and
+// engines differ on those: with no positioned ancestor, Firefox lets a fixed popup anchor to every
+// absolutely positioned trigger of the page and takes the last one, as css-position-3 orders the
+// viewport and the initial containing block (w3c/csswg-drafts#13468); Chromium and WebKit take the
+// nearest trigger before the popup. "triggers in the flow" is new: there Chromium takes the last
+// trigger, as the anchor code of Firefox and WebKit reads too, so the order in the document does not
+// keep a popup on its own trigger. The values of both were confirmed in the suite's Chromium.
+//
 // In the test names, the verbatim rule is the first, top-level part of a module's CSS, outside every
 // style rule, and the layer block is the library's layer block of one style,
 // `@layer acme.components{…}`.

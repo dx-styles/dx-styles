@@ -8,7 +8,8 @@ import { element, loadFixture, requireFeatures, type Fixture } from "./cases";
 // and view transitions, then overlapping anchor-positioning declarations. Each case renders its
 // sheets as the probe pages do (a 600×300 iframe, the sheets, a style recalc, then the body) and
 // expects the reads that Chrome 158 gave. Of the stylesheet object model a case compares only
-// whether a rule text is present, as the pages read it.
+// whether a rule text is present, as the pages read it. The control "absolute like their triggers"
+// had fixed popups on the probe page; anchors.test.ts says why it changed.
 //
 // In the test names, the statement is the library's role statement,
 // `@layer acme.tokens,acme.themes,acme.components;`, and the verbatim rule is the first, top-level
