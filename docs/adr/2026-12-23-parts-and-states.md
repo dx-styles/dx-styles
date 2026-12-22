@@ -343,13 +343,12 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   `tools.lightningcssLoader: { exclude: { dirSelector: true } }`. For a kit author the host matters twice: in the kit's
   own build, whose published CSS keeps a rewrite that its applications cannot undo, and in every application that
   imports the kit's CSS.
-- `$rtl` does not serve kits that switch to
-  right-to-left by a class that sets `direction`, or by `direction` alone. Such kits use logical properties, which
-  follow every keying, and for the rest: their condition as a declared selector state
-  (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`, or `":where(:dir(rtl))"` for a weight of
-  (0,1,0)); raw keys (`":where(.acme-rtl) &"`); or a direction-sign custom property set by global themes on mutually
-  exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element follows the handle
-  string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
+- `$rtl` does not serve kits that switch to right-to-left by a class that sets `direction`, or by `direction` alone.
+  Such kits use logical properties, which follow every keying, and for the rest: their condition as a declared
+  selector state (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`, or `":where(:dir(rtl))"`
+  for a weight of (0,1,0)); raw keys (`":where(.acme-rtl) &"`); or a direction-sign custom property set by global
+  themes on mutually exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element
+  follows the handle string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
 - Each module exports its extension, and an application styles a module's parts through that export and the other
   parts through the block's. An application that wants one object, or a package that bundles chosen modules, composes
   them:
@@ -437,8 +436,8 @@ variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" },
   base's `!important` beats them (see "A kit built on another kit" in the record on cascade layers). To rank later, a
   kit built on another builds with `cascade.after` naming the layers of the kits it is built on, which each publishes
   in its `package.json`, and lists those kits as peer dependencies (the record on cascade layers). A kit meant to be
-  extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute clashes
-  across packages are not checked.
+  extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute
+  clashes across packages are not checked.
 
 ### Published values
 
@@ -458,13 +457,12 @@ because WyW recognizes tags by their import.
 - Readers (`extendParts`, `composeParts`, recipes with parts) copy the strings that a published handle carries and
   never rebuild them; they build only the strings that their own declaration adds. They look up published records by
   own properties only, as the runtime and the test helpers do, so a part key, state name or value such as
-  `constructor` or `toString` reads right. They skip `description`,
-  `stability`, `deprecated` and a part's declared `className`, and stop with an error at any other field, entry form or
-  `version` they do not know: the message names the value and the reader's own version, and says that the value was
-  built by a later 2.x. `version` stays `1` through 2.x, and a minor writes a new field or form into a literal only
-  when a declaration uses it. An application on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless
-  they use a field or form added after 2.y. An application that only puts handle strings into its own styles runs no
-  reader.
+  `constructor` or `toString` reads right. They skip `description`, `stability`, `deprecated` and a part's declared
+  `className`, and stop with an error at any other field, entry form or `version` they do not know: the message names
+  the value and the reader's own version, and says that the value was built by a later 2.x. `version` stays `1`
+  through 2.x, and a minor writes a new field or form into a literal only when a declaration uses it. An application
+  on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless they use a field or form added after 2.y.
+  An application that only puts handle strings into its own styles runs no reader.
 - A library's styling entry, and a package that re-exports it, use named exports (`export { select } from …`): the
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
 - The types are structural, with string brand keys, and exported from the package's root entry. Public functions
@@ -571,10 +569,9 @@ Web-component kits reflect attributes on their hosts. A popover portaled from it
 teleported, carry variant attributes on two parts (Ariakit; Vue field components). Kits for Angular, and kits that
 share one design language across frameworks, keep their styles in framework-free packages (PrimeNG's styles, shared by
 its three frameworks; Kendo UI's themes; Taiga UI; Skeleton's common package, shared by its Svelte and React
-packages); kits publish components for the
-application's compiler under Solid's `solid` condition (Kobalte, Ark) or with svelte-package; copied component source
-runs in Analog projects (Spartan UI). After `::part()` only pseudo-classes and pseudo-elements may follow, never a class
-or attribute selector (CSS Pseudo-Elements 4, §5).
+packages); kits publish components for the application's compiler under Solid's `solid` condition (Kobalte, Ark) or
+with svelte-package; copied component source runs in Analog projects (Spartan UI). After `::part()` only
+pseudo-classes and pseudo-elements may follow, never a class or attribute selector (CSS Pseudo-Elements 4, §5).
 
 ## Consequences
 

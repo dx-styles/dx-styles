@@ -391,8 +391,7 @@ Prior art:
   on applications and libraries that type-check against a library that uses them, and are accepted as such. A
   library's declarations print the contract's whole shape, and an older copy's types read a group's `$` key as a
   required leaf, and a `$default` that is not a string or `0` as no contract at all in a flat contract and as a
-  required leaf in a nested one. Type tests pin both with a
-  hand-written declaration file.
+  required leaf in a nested one. Type tests pin both with a hand-written declaration file.
 - WyW can deprecate `token-contract-call`; that is WyW's decision.
 
 ## Verification
@@ -423,8 +422,8 @@ of a 1,000-leaf contract; the errors.
   classes, private properties, properties that a script writes at run time, and inputs that a script reads. It also
   covers `category`, units for numbers (`"0px"` inside `calc()`), the space-toggle recipe with `emptyValue`, prefixes
   fixed at a library's build and shared by its copies on one page, a prefix that names each hashed contract,
-  contracts across versions of dx-styles, the
-  minimum dx-styles version for applications that use a library built with 2.0, and a mapping from design-token files
-  in the Design Tokens Format Module to contracts, with a generator recipe.
+  contracts across versions of dx-styles, the minimum dx-styles version for applications that use a library built
+  with 2.0, and a mapping from design-token files in the Design Tokens Format Module to contracts, with a generator
+  recipe.
 - A WyW issue proposing to deprecate `token-contract-call`
   ([wyw-in-js/wyw-in-js issue 558](https://github.com/wyw-in-js/wyw-in-js/issues/558)).

@@ -251,10 +251,10 @@ relaxes the first error. The 1.x `layer` option keeps its 1.7 behaviour.
   which style every matching descendant of the library's part, children that the application renders into it
   included, on every property that the application does not set in a layer after the library's or unlayered, and
   leave application elements outside the library's parts alone; element rules as keys of a `":global()"` block
-  inside `@layer reset`, which style every matching element of the page and need stylis; a hand-written file in a declared sublayer before
-  `themes` (`acme.base`) that opens with the statement its build writes, which is also how a library layers its own
-  unlayered global file; or an opt-in file that applications import into their own reset layer
-  (`@import "acme/baseline.css" layer(reset);`).
+  inside `@layer reset`, which style every matching element of the page and need stylis; a hand-written file in a
+  declared sublayer before `themes` (`acme.base`) that opens with the statement its build writes, which is also how
+  a library layers its own unlayered global file; or an opt-in file that applications import into their own reset
+  layer (`@import "acme/baseline.css" layer(reset);`).
 - Applications override a library from their own layers or from unlayered CSS, never from inside the library's layer:
   a sublayer added later would change the priority of rules written there, and layer names belong to the library's
   build. Themes that an application writes go in a layer after the library's, or unlayered, never into
@@ -764,8 +764,8 @@ Prior art:
   layers as CSS around the layer of its components.
 - Nested names: Panda's plugin builds before 2.1.1 lacked the statement; 2.1.1 restored it as dotted statements, which
   Lightning CSS moved ([chakra-ui/panda issue 3933](https://github.com/chakra-ui/panda/issues/3933)); 2.1.2 made
-  them nested. daisyUI 5.5.0 shipped free sibling names whose order the first stylesheet to load decides. Vuetify 4.4.0 orders its nested layers with a nested statement, the
-  form a later version of this option would use.
+  them nested. daisyUI 5.5.0 shipped free sibling names whose order the first stylesheet to load decides. Vuetify
+  4.4.0 orders its nested layers with a nested statement, the form a later version of this option would use.
 - Builds: Angular kits keep framework-free style packages (PrimeNG, Kendo UI for Angular, Taiga UI); kits that share
   one design language across frameworks keep it in one framework-free package (PrimeUIX's `@primeuix/styles` for
   PrimeNG, PrimeReact and PrimeVue; Skeleton's `skeleton-common` for its Svelte and React packages); Kobalte and Ark
