@@ -244,9 +244,8 @@ export function checkSublayerRange(
 
 /** The at-rules a style may hold nested under `cascade.preprocessor: "none"`. */
 const NESTABLE_AT_RULES = new Set(["container", "layer", "media", "starting-style", "supports"]);
-/** The at-rules that dx-styles knows; any other gets the message for an unknown at-rule. */
-const KNOWN_AT_RULES = new Set([
-  ...NESTABLE_AT_RULES,
+/** The at-rules whose block holds no rules of the styled element: `$rtl` mirrors nothing inside them. */
+const NON_ELEMENT_AT_RULES = new Set([
   "counter-style",
   "font-face",
   "font-feature-values",
@@ -255,9 +254,10 @@ const KNOWN_AT_RULES = new Set([
   "page",
   "position-try",
   "property",
-  "scope",
   "view-transition",
 ]);
+/** The at-rules that dx-styles knows; any other gets the message for an unknown at-rule. */
+const KNOWN_AT_RULES = new Set([...NESTABLE_AT_RULES, ...NON_ELEMENT_AT_RULES, "scope"]);
 
 const GLOBAL_BLOCK_KEY = ":global()";
 const GLOBAL_PATTERN = /:global\(/u;
@@ -288,6 +288,12 @@ interface AtRuleKey {
 function readAtRuleKey(key: string): AtRuleKey | null {
   const match = /^@(?:-[a-z]+-)?([\w-]+)(.*)$/isu.exec(key.trim());
   return match === null ? null : { name: match[1].toLowerCase(), prelude: match[2].trim() };
+}
+
+/** Whether a key is an at-rule whose block holds no rules of the styled element, such as `@keyframes`. */
+export function isNonElementAtRule(key: string): boolean {
+  const atRule = readAtRuleKey(key);
+  return atRule !== null && NON_ELEMENT_AT_RULES.has(atRule.name);
 }
 
 function isGlobalName(prelude: string): boolean {
@@ -434,7 +440,10 @@ function mirrorsAtAnyAtRuleDepth(style: StyleObject, inherited: RtlState, check:
     (state.enabled && check.mirrorsUnderRtl(style)) ||
     Object.entries(style).some(
       ([key, value]) =>
-        key.trim().startsWith("@") && isNestedStyle(value) && mirrorsAtAnyAtRuleDepth(value, state, check),
+        key.trim().startsWith("@") &&
+        !isNonElementAtRule(key) &&
+        isNestedStyle(value) &&
+        mirrorsAtAnyAtRuleDepth(value, state, check),
     )
   );
 }

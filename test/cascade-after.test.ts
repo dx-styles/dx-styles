@@ -305,7 +305,11 @@ describe("one resolution per package", () => {
 
 describe("the package.json files that cascade.after reads", () => {
   /** A package of its own that peers on northwind, with an own copy of the kits it names. */
-  async function packageWith(name: string, kits: readonly string[]): Promise<string> {
+  async function packageWith(
+    name: string,
+    kits: readonly string[],
+    optionalPeers: readonly string[] = [],
+  ): Promise<string> {
     const dir = join(workRoot, name);
     await rm(dir, { force: true, recursive: true });
     const modules = join(dir, "node_modules");
@@ -314,10 +318,17 @@ describe("the package.json files that cascade.after reads", () => {
       await installTarball(tarball(short), modules, scoped(short));
     }
     await symlink(join(layoutDirs.get("npm") ?? "", "node_modules/dx-styles"), join(modules, "dx-styles"), "junction");
-    await writeFile(
-      join(dir, "package.json"),
-      `${JSON.stringify({ name: WHO, peerDependencies: { [scoped("northwind")]: "^1.0.0" }, type: "module" }, null, 2)}\n`,
-    );
+    const manifest = {
+      name: WHO,
+      peerDependencies: Object.fromEntries(
+        [scoped("northwind"), ...optionalPeers].map((peer) => [peer, "^1.0.0"]),
+      ),
+      ...(optionalPeers.length === 0
+        ? {}
+        : { peerDependenciesMeta: Object.fromEntries(optionalPeers.map((peer) => [peer, { optional: true }])) }),
+      type: "module",
+    };
+    await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
     return dir;
   }
@@ -345,6 +356,27 @@ describe("the package.json files that cascade.after reads", () => {
         ` ${scoped("northwind")} is in the dependencies or peerDependencies of ${WHO}, but its package.json was not found in node_modules: install it.`,
       ),
     );
+  }, 60_000);
+
+  it("does not say to install an absent optional peer, unless it is the kit the entry names", async () => {
+    const dir = await packageWith("absent-optional-peer", ["acme", "northwind"], ["@acme-ui/vue-bridge"]);
+    const install = "@acme-ui/vue-bridge is in the dependencies or peerDependencies";
+    const misspelled = await errorOf(() =>
+      transformStyles(STYLE, join(dir, "src/index.ts"), {
+        dxStyles: { cascade: { after: ["northwnd"], layer: "contoso" } },
+        root: dir,
+      }),
+    );
+    const named = await errorOf(() =>
+      transformStyles(STYLE, join(dir, "src/index.ts"), {
+        dxStyles: { cascade: { after: ["vue-bridge"], layer: "contoso" } },
+        root: dir,
+      }),
+    );
+
+    expect(misspelled).toContain('names "northwnd", which no dependency publishes');
+    expect(misspelled).not.toContain(install);
+    expect(named).toContain(`${install} of ${WHO}, but its package.json was not found in node_modules: install it.`);
   }, 60_000);
 });
 

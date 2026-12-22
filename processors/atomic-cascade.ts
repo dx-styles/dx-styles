@@ -700,23 +700,44 @@ function describeWritingModeHint(physical: string, flowRelative: string): null |
 }
 
 /**
- * The hint for the override of `$rtl` (`&:dir(rtl)`, before any
- * pseudo-element) and an authored `:dir(rtl) &` on the same element, or null.
+ * The hint for the override of `$rtl` (`:dir(rtl)` on the element) and an
+ * authored `:dir(rtl) &` on the same element, or null.
  */
 function describeAuthoredRtlHint(earlier: WeighedDeclaration, later: WeighedDeclaration): null | string {
-  const elementForm = /^&:dir\(rtl\)(.*)$/su;
-  const ancestorForm = /^:dir\(rtl\) &(.*)$/su;
+  if (earlier.property !== later.property || earlier.atRules.join("\n") !== later.atRules.join("\n")) {
+    return null;
+  }
+
+  const withoutElementRtl = (selector: string) => {
+    const match = /^(.*&\S*?):dir\(rtl\)(.*)$/su.exec(selector);
+    return match === null ? null : `${match[1]}${match[2]}`;
+  };
+  const withoutAncestorRtl = (selector: string) => {
+    const match = /^(|.* ):dir\(rtl\) (.*&.*)$/su.exec(selector);
+    return match === null ? null : `${match[1]}${match[2]}`;
+  };
+  const merges = "which merges with the override of $rtl";
 
   for (const [element, ancestor] of [
     [earlier, later],
     [later, earlier],
   ]) {
-    const elementRest = elementForm.exec(element.selector)?.[1];
-    const ancestorRest = ancestorForm.exec(ancestor.selector)?.[1];
+    const key = withoutElementRtl(element.selector);
 
-    if (elementRest !== undefined && elementRest === ancestorRest) {
-      return `write the key ":dir(rtl) &" as "&:dir(rtl)${elementRest}", which merges with the override of $rtl`;
+    if (key === null || key !== withoutAncestorRtl(ancestor.selector)) {
+      continue;
     }
+
+    if (key === "&") {
+      return `write the key ":dir(rtl) &" as "&:dir(rtl)", ${merges}`;
+    }
+
+    const pseudoElement = /^&((?:::[\w-]+(?:\(.*\))?|:(?:after|before|first-letter|first-line)))$/su.exec(key);
+    if (pseudoElement !== null) {
+      return `write the key ":dir(rtl) &" as "&:dir(rtl)${pseudoElement[1]}" beside the "${key}" key, not inside it, ${merges}`;
+    }
+
+    return `write the key ":dir(rtl) &" as "&:dir(rtl)" inside the "${key}" key, ${merges}`;
   }
 
   return null;

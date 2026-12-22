@@ -401,7 +401,14 @@ function unpublishedNameMessage(
     }
   }
 
-  for (const name of missing) {
+  const peersMeta = pkg.json.peerDependenciesMeta;
+  const isOptionalPeer = (name: string) => {
+    const meta = isJsonObject(peersMeta) ? peersMeta[name] : undefined;
+    return isJsonObject(meta) && meta.optional === true;
+  };
+
+  // An optional peer that is not installed is absent on purpose, unless it is the kit the entry names.
+  for (const name of missing.filter((missingName) => unscoped(missingName) === entry || !isOptionalPeer(missingName))) {
     hints.push(
       `${name} is in the dependencies or peerDependencies of ${who}, but its package.json was not found in node_modules: install it.`,
     );

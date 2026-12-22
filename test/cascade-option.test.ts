@@ -529,6 +529,18 @@ describe("nested layers other than reset", () => {
     });
   }
 
+  it("names a virtual module as it is given, without a leading \\0", async () => {
+    for (const filename of ["virtual:acme-theme.ts", "\0virtual:acme-theme.ts"]) {
+      const message = await errorOf(() =>
+        transformStyles(`${header}export const probe = css(${inner});\n`, filename, {
+          dxStyles: { cascade: { layer: "acme", preprocessor: "stylis" } },
+        }),
+      );
+
+      expect(message.startsWith(`dx-styles: virtual:acme-theme.ts: css() "probe" uses "@layer inner".`)).toBe(true);
+    }
+  });
+
   it("keeps free nested names under the 1.x layer option", async () => {
     const { cssText } = await build(`export const probe = css({ "@layer inner": { color: "red" } });\n`, "nested-1x", {
       layer: "dx",
