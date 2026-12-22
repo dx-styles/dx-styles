@@ -117,3 +117,41 @@ describe("SvelteKit production builds with one route each", () => {
     });
   }
 });
+
+describe("SvelteKit production build of the dependent-first route with contoso built without cascade.after", () => {
+  // The control: contoso's statement then lacks its bases, and its CSS loads first.
+  const plainKits = chainKits.map((spec) =>
+    spec.name === "contoso" ? { bases: spec.bases, layer: spec.layer, name: spec.name, publish: null, universe: spec.universe } : spec,
+  );
+  let browser: Browser;
+  let server: RunningServer;
+
+  beforeAll(async () => {
+    browser = await engines[inject("hostEngine")].launch();
+    const { dir } = await prepareHost("sveltekit-control", {}, plainKits, "sveltekit");
+    await rm(join(dir, "src/routes/base-first"), { force: true, recursive: true });
+    runIn(dir, "vite", ["build"]);
+    const port = await freePort();
+    server = await startServer(dir, "vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], port);
+  });
+
+  afterAll(async () => {
+    await server?.stop();
+    await browser?.close();
+  });
+
+  test("ranks contoso below its bases: pinned", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(new URL("dependent-first", server.url).href);
+      await page.waitForSelector("#probe");
+      expect(await page.evaluate(firstLayerStatementScript)).toMatch(/^@layercontoso\.tokens[,;]/u);
+      const winners: Record<string, string> = await page.evaluate(pairWinnersScript("#probe", CHAIN_UNIVERSE.length));
+      const pair = (lower: string, upper: string) =>
+        [CHAIN_UNIVERSE.indexOf(lower), CHAIN_UNIVERSE.indexOf(upper)].sort((a, b) => a - b).join("-");
+      expect(winners[pair("acme.components", "contoso.components")]).toBe(String(CHAIN_UNIVERSE.indexOf("acme.components")));
+    } finally {
+      await page.close();
+    }
+  });
+});
