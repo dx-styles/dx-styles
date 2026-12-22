@@ -91,7 +91,7 @@
     "shiki": "^4.3.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.57.2",
-    "vite": "8.1.6"
+    "vite": "8.1.7"
   },
   "scripts": {
     "build": "bun run build:wyw && bun run build:js && bun run build:types && bun run site:build:app",
