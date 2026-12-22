@@ -95,10 +95,10 @@ describe("Nuxt production builds with one route each", () => {
 
       beforeAll(async () => {
         ({ dir: routeDir } = await prepareHost(`nuxt-${route}`, {}, chainKits, "nuxt"));
-      await rm(join(routeDir, "app/pages", `${other}.vue`), { force: true });
-      runIn(routeDir, "nuxi", ["build"], quiet);
-      const port = await freePort();
-      server = await startServer(routeDir, process.execPath, [join(routeDir, ".output/server/index.mjs")], port, quiet);
+        await rm(join(routeDir, "app/pages", `${other}.vue`), { force: true });
+        runIn(routeDir, "nuxi", ["build"], quiet);
+        const port = await freePort();
+        server = await startServer(routeDir, process.execPath, [join(routeDir, ".output/server/index.mjs")], port, quiet);
       });
 
       afterAll(async () => {
@@ -119,4 +119,42 @@ describe("Nuxt production builds with one route each", () => {
       });
     });
   }
+});
+
+describe("Nuxt production build of the dependent-first route with contoso built without cascade.after", () => {
+  // The control: contoso's statement then lacks its bases, and its CSS loads first.
+  const plainKits = chainKits.map((spec) =>
+    spec.name === "contoso" ? { bases: spec.bases, layer: spec.layer, name: spec.name, publish: null, universe: spec.universe } : spec,
+  );
+  let browser: Browser;
+  let server: RunningServer;
+
+  beforeAll(async () => {
+    browser = await engines[inject("hostEngine")].launch();
+    const { dir } = await prepareHost("nuxt-control", {}, plainKits, "nuxt");
+    await rm(join(dir, "app/pages/base-first.vue"), { force: true });
+    runIn(dir, "nuxi", ["build"], quiet);
+    const port = await freePort();
+    server = await startServer(dir, process.execPath, [join(dir, ".output/server/index.mjs")], port, quiet);
+  });
+
+  afterAll(async () => {
+    await server?.stop();
+    await browser?.close();
+  });
+
+  test("ranks contoso below its bases: pinned", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(new URL("dependent-first", server.url).href);
+      await page.waitForSelector("#probe");
+      expect(await page.evaluate(firstLayerStatementScript)).toMatch(/^@layercontoso\.tokens[,;]/u);
+      const winners: Record<string, string> = await page.evaluate(pairWinnersScript("#probe", CHAIN_UNIVERSE.length));
+      const pair = (lower: string, upper: string) =>
+        [CHAIN_UNIVERSE.indexOf(lower), CHAIN_UNIVERSE.indexOf(upper)].sort((a, b) => a - b).join("-");
+      expect(winners[pair("acme.components", "contoso.components")]).toBe(String(CHAIN_UNIVERSE.indexOf("acme.components")));
+    } finally {
+      await page.close();
+    }
+  });
 });

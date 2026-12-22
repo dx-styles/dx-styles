@@ -23,10 +23,10 @@ const work = join(hostsRoot, ".tmp");
 /** The layers whose order the host pages read, in the order the cascade should give them. */
 export const HOST_UNIVERSE = ["acme.themes", "acme.components", "northwind.themes", "northwind.components", "app.themes", "app.components"];
 
-/** acme, and northwind built on it with `cascade.after: ["acme"]`. */
+/** acme, and northwind built on it with `cascade.after: ["acme"]` and with a `"use client"` component. */
 export const hostKits: readonly KitSpec[] = [
   { layer: "acme", name: "acme", universe: HOST_UNIVERSE },
-  { after: ["acme"], bases: ["acme"], layer: "northwind", name: "northwind", universe: HOST_UNIVERSE },
+  { after: ["acme"], bases: ["acme"], clientComponent: true, layer: "northwind", name: "northwind", universe: HOST_UNIVERSE },
 ];
 
 /** The value each pair property takes in the application's own layer, as the kits' sources set them. */

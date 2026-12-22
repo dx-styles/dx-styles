@@ -67,9 +67,10 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       for (const title of ["appVar", "appFade"] as const) expect(css.includes(name(title)), `${name(title)} in the CSS`).toBe(true);
     });
 
-    for (const route of ["server-only", "client-only"]) {
+    const through = { "client-only": "a client component", "kit-client": "the kit's \"use client\" component module", "server-only": "server components only" };
+    for (const route of ["server-only", "kit-client", "client-only"] as const) {
       for (const javaScriptEnabled of [false, true]) {
-        test(`the kits' CSS through ${route === "server-only" ? "server components only" : "a client component"}, JavaScript ${javaScriptEnabled ? "on, after hydration" : "off"}: the statement is declared first and the winners follow it, the app with cascade.after: ["northwind"]`, async () => {
+        test(`the kits' CSS through ${through[route]}, JavaScript ${javaScriptEnabled ? "on, after hydration" : "off"}: the statement is declared first and the winners follow it, the app with cascade.after: ["northwind"]`, async () => {
           const context = await browser.newContext({ javaScriptEnabled });
           try {
             const page = await context.newPage();
@@ -130,6 +131,49 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       expect(first).not.toEqual(["acme", "northwind", "app"]);
       // A name that only the kit's own statement has: its sublayers.
       expect(first.some((name) => name.startsWith("northwind."))).toBe(true);
+    } finally {
+      await browser.close();
+      await server.stop();
+    }
+  });
+}
+
+// The layout imports the kit's "use client" component module above the application's global CSS.
+const LAYOUT_CLIENT_ABOVE = `import { Probe as NorthwindProbe } from "northwind/probe.js";
+import "./globals.css";
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        <NorthwindProbe id="kit-above">kit</NorthwindProbe>
+        {children}
+      </body>
+    </html>
+  );
+}
+`;
+
+for (const bundler of ["turbopack", "webpack"] as const) {
+  const outcome = bundler === "turbopack" ? "puts the kit's CSS first" : "keeps the application's statement first";
+  test(`docs: with ${bundler}, the kit's "use client" module imported above the statement ${outcome}`, async () => {
+    const { dir } = await prepareHost(`next-${bundler}-client-above`, { "app/layout.jsx": LAYOUT_CLIENT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
+    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const port = await freePort();
+    const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
+    const browser = await engines[inject("hostEngine")].launch();
+    try {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto(new URL("server-only", server.url).href);
+      const first: string[] = await page.evaluate(firstStatementScript);
+      console.log(`${bundler}, the kit's "use client" module above the statement: first statement ${first.join(", ")}`);
+      if (bundler === "webpack") {
+        expect(first).toEqual(["acme", "northwind", "app"]);
+      } else {
+        expect(first).not.toEqual(["acme", "northwind", "app"]);
+        expect(first.some((name) => name.startsWith("northwind."))).toBe(true);
+      }
     } finally {
       await browser.close();
       await server.stop();

@@ -92,10 +92,10 @@ describe("SvelteKit production builds with one route each", () => {
 
       beforeAll(async () => {
         ({ dir: routeDir } = await prepareHost(`sveltekit-${route}`, {}, chainKits, "sveltekit"));
-      await rm(join(routeDir, "src/routes", other), { force: true, recursive: true });
-      runIn(routeDir, "vite", ["build"]);
-      const port = await freePort();
-      server = await startServer(routeDir, "vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], port);
+        await rm(join(routeDir, "src/routes", other), { force: true, recursive: true });
+        runIn(routeDir, "vite", ["build"]);
+        const port = await freePort();
+        server = await startServer(routeDir, "vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], port);
       });
 
       afterAll(async () => {
