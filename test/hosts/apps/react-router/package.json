@@ -6,6 +6,7 @@
   "dependencies": {
     "acme": "1.0.0",
     "dx-styles": "*",
+    "isbot": "5.2.5",
     "northwind": "1.0.0"
   }
 }
