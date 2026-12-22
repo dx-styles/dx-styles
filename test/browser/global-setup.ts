@@ -309,10 +309,10 @@ export const uiButton = css({ color: "rgb(0, 0, 255)", "--acme-probe": "ui" });`
   await writeFile(join(dir, "src/components/ui/index.ts"), `export * from "./button.styles";\n`);
   await writeFile(
     join(dir, "src/app.styles.ts"),
-    `import { css } from "dx-styles";\nimport * as ui from "@ui";\nexport const appButton = css({ color: "rgb(255, 0, 0)", "--acme-probe": "app", borderTopStyle: "solid", borderTopColor: ui.tokens.brand, animation: \`\${ui.spin} 100s linear paused\` });\n`,
+    `import { css } from "dx-styles";\nimport * as ui from "@ui";\nexport const appButton = css({ color: "rgb(255, 0, 0)", "--acme-probe": "app", borderTopStyle: "solid", borderTopColor: ui.tokens.brand, animation: \`\${ui.spin} 100s linear paused\` });\nexport const appComposed = css(ui.uiButton, { "--acme-composed": "app" });\n`,
   );
   // The application reads the kit at build time only, and the entry exports the kit's handles itself.
-  await writeFile(join(dir, "src/main.ts"), `export { appButton } from "./app.styles";\nexport { uiButton, uiTheme } from "./components/ui";\n`);
+  await writeFile(join(dir, "src/main.ts"), `export { appButton, appComposed } from "./app.styles";\nexport { uiButton, uiTheme } from "./components/ui";\n`);
 
   const variants = {
     "app-unfiltered-before-kit": { app: { include: undefined }, order: "app-first" },
@@ -346,6 +346,7 @@ export const uiButton = css({ color: "rgb(0, 0, 255)", "--acme-probe": "ui" });`
     const js = await readFile(join(out, "index.js"), "utf8");
     fixtures.classes[`two-instances-${name}`] = {
       appButton: /"(appButton_[\w-]+|a[a-z0-9]+)"/u.exec(/appButton = "[^"]+"/u.exec(js)?.[0] ?? "")?.[1] ?? "",
+      appComposed: /appComposed = "([^"]+)"/u.exec(js)?.[1] ?? "",
       uiButton: /"(uiButton_[\w-]+)"/u.exec(js)?.[1] ?? "",
       uiTheme: /"(uiTheme_[\w-]+)"/u.exec(js)?.[1] ?? "",
     };

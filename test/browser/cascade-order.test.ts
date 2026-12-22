@@ -211,6 +211,16 @@ describe("two WyW plugin instances in one Vite build", () => {
     });
   }
 
+  test("the application composes the kit's style handle, read across the instances: its declarations join the application's rule", async () => {
+    for (const variant of ["disjoint-app-first", "disjoint-kit-first"]) {
+      await inFrameAsync([cssOf(name(variant))], `<div class="${classOf(name(variant), "appComposed")}"></div>`, (frame) => {
+        expect(property(frame, "div", "color")).toBe("rgb(0, 0, 255)");
+        expect(property(frame, "div", "--acme-probe")).toBe("ui");
+        expect(property(frame, "div", "--acme-composed")).toBe("app");
+      });
+    }
+  });
+
   test("an unfiltered application instance before the kit's moves the kit's rules into the application's layer, with no error", () => {
     expect(cssOf(name("app-unfiltered-before-kit"))).toMatch(/@layer app\.components\s*\{[^}]*\.uiButton_/u);
   });
