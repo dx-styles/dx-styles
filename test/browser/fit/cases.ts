@@ -69,16 +69,35 @@ export async function loadFixture<T>(name: string): Promise<T> {
   return JSON.parse(await commands.readFile(`test/fixtures/fit/${name}`)) as T;
 }
 
+/** The feature check of a language that a shadow tree takes from its host. */
+export const LANG_THROUGH_HOST = "lang inherited through a shadow host";
+
 /**
  * Whether the running engine has a feature, by the engine's own check:
  * - the name of a CSSOM interface (`CSSStartingStyleRule`) checks that the interface exists, since
  *   `CSS.supports` has no portable form for an at-rule;
  * - `showPopover({ source })` checks that `showPopover` reads the `source` of its options;
+ * - `LANG_THROUGH_HOST` checks that an element at the top of a shadow tree matches `:lang(ar)`
+ *   when only an ancestor of its host has `lang="ar"`;
  * - anything else goes to `CSS.supports`, as a declaration (`color: red`) or a `selector(…)`.
  */
 export function supports(check: string): boolean {
   if (/^CSS[A-Za-z]+$/.test(check)) {
     return check in globalThis;
+  }
+  if (check === LANG_THROUGH_HOST) {
+    const outer = document.createElement("div");
+    outer.lang = "ar";
+    const host = document.createElement("div");
+    outer.appendChild(host);
+    const inner = document.createElement("span");
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    document.body.appendChild(outer);
+    try {
+      return inner.matches(":lang(ar)");
+    } finally {
+      outer.remove();
+    }
   }
   if (check === "showPopover({ source })") {
     if (typeof HTMLElement.prototype.showPopover !== "function") {
@@ -134,6 +153,19 @@ export async function requireFeatures(
     record(context, skipped);
     context.skip(skipped.map((s) => `${s.feature}: ${s.reason}`).join("; "));
   }
+}
+
+/**
+ * Whether the engine has every feature in `checks`; records each missing one in `meta.skipped`
+ * and lets the test go on without the reads that stand behind it.
+ */
+export async function hasFeatures(
+  context: TestContext,
+  checks: readonly string[],
+): Promise<boolean> {
+  const skipped = skipsOf(await startCase(context), checks);
+  record(context, skipped);
+  return !skipped.length;
 }
 
 /**

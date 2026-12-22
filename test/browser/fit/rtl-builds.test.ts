@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 
 import { renderCase, type Frame } from "../render";
 import {
+  hasFeatures,
+  LANG_THROUGH_HOST,
   loadFixture,
   requireFeatures,
   supportedForms,
@@ -94,15 +96,32 @@ function readStyle(
       };
 }
 
+// In a shadow tree of a page with `lang="ar"`, the elements have that language only through their
+// host. Where the engine does not pass it on, the builds that rewrite `:dir()` to `:lang()` are not
+// run, and the others leave out the `elementLangRtl` read; each records the check in `meta.skipped`.
 function buildTest(group: Group, entry: BuildCase) {
   test(entry.name, async (context) => {
-    await requireFeatures(context, entry.checks);
+    const css = entry.sheets.map((index) => fixture.sheets[index]).join("");
+    const shadow = entry.hostAttrs !== undefined;
+    const langThroughHost = shadow && /\blang=/.test(entry.htmlAttrs);
+    const rewritesDir = css.includes(":lang(");
+    await requireFeatures(
+      context,
+      langThroughHost && rewritesDir ? [...entry.checks, LANG_THROUGH_HOST] : entry.checks,
+    );
+    // Only the groups with an extra read have the `elementLangRtl` read.
+    const readLang =
+      !langThroughHost || !group.read || (await hasFeatures(context, [LANG_THROUGH_HOST]));
     const all = group.styleSets?.[entry.styles] ?? [];
     const styles = await supportedForms(context, all);
-    const css = entry.sheets.map((index) => fixture.sheets[index]).join("");
     const marker = group.read ? "k-" : "t-";
     const classes = (style: Style) => `${style.className} ${marker}${style.key}`;
-    const shadow = entry.hostAttrs !== undefined;
+    const withoutLang = (values: Readonly<Record<string, unknown>> | undefined) => {
+      if (readLang || !values) return values;
+      return Object.fromEntries(
+        Object.entries(values).filter(([key]) => key !== "elementLangRtl"),
+      );
+    };
     let root: ShadowRoot | undefined;
     const read = await renderCase(
       shadow
@@ -130,7 +149,7 @@ function buildTest(group: Group, entry: BuildCase) {
         for (const style of styles) {
           const element = scope.querySelector(`.${marker}${style.key}`);
           if (!element) throw new Error(`No element of ${style.key}`);
-          out[style.key] = readStyle(frame, element, style, group.read);
+          out[style.key] = withoutLang(readStyle(frame, element, style, group.read)) ?? {};
         }
         return out;
       },
@@ -146,7 +165,9 @@ function buildTest(group: Group, entry: BuildCase) {
         : undefined,
     );
     expect(read).toEqual(
-      Object.fromEntries(styles.map((style) => [style.key, entry.expect[style.key]])),
+      Object.fromEntries(
+        styles.map((style) => [style.key, withoutLang(entry.expect[style.key])]),
+      ),
     );
   });
 }
