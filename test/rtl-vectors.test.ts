@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type AtRule, type Container, parse, type Root, type Rule } from "postcss";
 
+import { composeAtomicClassNames } from "../src/style-handle-contract.ts";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform.ts";
 
 interface ExpectedRule {
@@ -69,7 +70,8 @@ function readRtlDeclarations(cssText: string, classPattern: RegExp): RtlDeclarat
     const selector = splitSelectorList(rule.selector.replace(classPattern, ".x")).join(", ");
     rule.walkDecls((declaration) => {
       if (!/^-(?:webkit|moz|ms)-/u.test(declaration.prop)) {
-        found.push(`${[...atRules, selector].join(" ")} { ${declaration.prop}:${declaration.value} }`);
+        const value = `${declaration.value}${declaration.important ? " !important" : ""}`;
+        found.push(`${[...atRules, selector].join(" ")} { ${declaration.prop}:${value} }`);
       }
     });
   });
@@ -147,7 +149,7 @@ const OWN_CLASS = /\.(?:root|chip)_[\w-]+|\.dx-[a-z0-9]+_[a-z0-9]+/gu;
 
 /** The specificity of a compound whose simple selectors all hold in the context, or null. */
 function matchCompound(compound: string, context: EvaluationContext, subject: boolean): null | number {
-  const parts = compound.match(/\.[\w-]+|:dir\((?:ltr|rtl)\)|:hover|\[[^\]]*\]|html/gu) ?? [];
+  const parts = compound.match(/:where\(\.[\w-]+\)|\.[\w-]+|:dir\((?:ltr|rtl)\)|:hover|\[[^\]]*\]|html/gu) ?? [];
 
   if (parts.join("") !== compound) {
     throw new Error(`The evaluator does not read the compound "${compound}".`);
@@ -155,8 +157,14 @@ function matchCompound(compound: string, context: EvaluationContext, subject: bo
 
   let classes = 0;
   let types = 0;
+  const own = subject ? [context.subject ?? "x", ...(context.classes ?? [])] : (context.ancestors ?? []);
 
   for (const part of parts) {
+    if (part.startsWith(":where(")) {
+      if (!own.includes(part.slice(":where(.".length, -1))) return null;
+      continue;
+    }
+
     if (part === "html") {
       if (subject) return null;
       types += 1;
@@ -164,9 +172,7 @@ function matchCompound(compound: string, context: EvaluationContext, subject: bo
     }
 
     const holds = part.startsWith(".")
-      ? subject
-        ? [context.subject ?? "x", ...(context.classes ?? [])].includes(part.slice(1))
-        : (context.ancestors ?? []).includes(part.slice(1))
+      ? own.includes(part.slice(1))
       : part.startsWith(":dir(")
         ? part === `:dir(${context.dir})`
         : part === ":hover"
@@ -203,7 +209,7 @@ function matchSelectorItem(item: string, context: EvaluationContext): null | num
 /**
  * The values the cascade gives the element in the context: per property, the
  * declaration of the most specific matching selector, the later one of equal
- * specificity. Of the rules inside an at-rule only those of `@media` and
+ * specificity, `!important` before both. Of the rules inside an at-rule only those of `@media` and
  * `@supports` are read, when the context says that their conditions hold.
  * `ownClass` matches the style's own class names, read as `.x`.
  */
@@ -212,7 +218,7 @@ function computedValues(
   context: EvaluationContext,
   ownClass: RegExp = OWN_CLASS,
 ): Record<string, string> {
-  const winners = new Map<string, { specificity: number; value: string }>();
+  const winners = new Map<string, { value: string; weight: number }>();
 
   (typeof css === "string" ? parse(css) : css).walkRules((rule: Rule) => {
     for (
@@ -242,9 +248,10 @@ function computedValues(
     rule.each((node) => {
       if (node.type === "decl" && !/^-(?:webkit|moz|ms)-/u.test(node.prop)) {
         const winner = winners.get(node.prop);
+        const weight = specificity + (node.important === true ? 1e6 : 0);
 
-        if (winner === undefined || specificity >= winner.specificity) {
-          winners.set(node.prop, { specificity, value: node.value });
+        if (winner === undefined || weight >= winner.weight) {
+          winners.set(node.prop, { value: node.value, weight });
         }
       }
     });
@@ -379,8 +386,9 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
     expect(cssText).not.toContain("::before:dir(rtl)");
   });
 
+  const insideList = `write the value of ":dir(rtl) &" under "&:dir(rtl)" (inside the whole list, if "&" is an item of one), where it merges with the override of $rtl`;
   const inside = (keys: string) =>
-    `write the value of ":dir(rtl) &" under "&:dir(rtl)" inside the ${keys} key, in a style that sets $rtl: true itself (a recipe variant does not take it from its base), where it merges with the override of $rtl`;
+    `write the value of ":dir(rtl) &" under "&:dir(rtl)" inside the ${keys} key (the whole list, if it is an item of one), in a style that sets $rtl: true itself (a recipe variant does not take it from its base), where it merges with the override of $rtl`;
 
   for (const { advised, check, fix, name, style } of [
     {
@@ -389,7 +397,7 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
         context: { dir: "rtl" },
         expected: { "padding-left": "2px", "padding-right": "4px" },
       },
-      fix: `write the value of ":dir(rtl) &" under "&:dir(rtl)", where it merges with the override of $rtl`,
+      fix: insideList,
       name: "the element",
       style: `{ $rtl: true, paddingLeft: "4px", ":dir(rtl) &": { paddingLeft: "2px" } }`,
     },
@@ -448,6 +456,36 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
       fix: inside(`"${media}" > "&::before"`),
       name: "a pseudo-element in an @media key",
       style: `{ $rtl: true, "${media}": { "&::before": { left: "1px", ":dir(rtl) &": { left: "4px" } } } }`,
+    },
+    {
+      advised: `{ $rtl: true, "& .acme-icon, & .acme-label": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
+      check: {
+        context: { ancestors: ["x"], dir: "rtl", subject: "acme-label" },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: inside(`"& .acme-icon"`),
+      name: "a list of children",
+      style: `{ $rtl: true, "& .acme-icon, & .acme-label": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
+    },
+    {
+      advised: `{ $rtl: true, "&, & .acme-icon": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
+      check: {
+        context: { ancestors: ["x"], dir: "rtl", subject: "acme-icon" },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: insideList,
+      name: "a list of the element and a child",
+      style: `{ $rtl: true, "&, & .acme-icon": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
+    },
+    {
+      advised: `{ $rtl: true, left: "4px", ".acme-page &": { left: "5px" }, "&:dir(rtl)": { left: "5px" } }`,
+      check: {
+        context: { dir: "rtl" },
+        expected: { left: "5px", right: "4px" },
+      },
+      fix: insideList,
+      name: "the element beside another key of the same property",
+      style: `{ $rtl: true, left: "4px", ".acme-page &": { left: "5px" }, ":dir(rtl) &": { left: "5px" } }`,
     },
   ] satisfies readonly {
     advised: string;
@@ -530,6 +568,58 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
     });
   }
 
+  for (const [name, source] of [
+    [
+      "a slot recipe variant and a base",
+      `import { slotRecipe } from "dx-styles";\nexport const chip = slotRecipe({ slots: ["root"], base: { root: { "& .acme-icon": { ":dir(rtl) &": { left: "4px" } } } }, variants: { tone: { on: { root: { $rtl: true, "& .acme-icon": { left: "1px" } } } } } });\n`,
+    ],
+  ] as const) {
+    it(`fails when an authored :dir(rtl) & of a child key meets the override between ${name}, atomic`, async () => {
+      const error = await errorOf(() =>
+        transformStyles(
+          source,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `authored-ancestor-parts-${name.replaceAll(" ", "-")}.ts`,
+          ),
+          { dxStyles: { output: "atomic" } },
+        ),
+      );
+
+      expect(error).toContain(inside(`"& .acme-icon"`));
+    });
+  }
+
+  it("lets the later of an override and an authored :dir(rtl) & win in cx, atomic", async () => {
+    const { code, cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const card = css({ $rtl: true, left: "1px", "&::before": { left: "2px" } });\nexport const dense = css({ ":dir(rtl) &": { left: "4px" }, "&::before": { ":dir(rtl) &": { left: "5px" } } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/authored-ancestor-cx.ts"),
+      { dxStyles: { output: "atomic" } },
+    );
+    const read = (name: string) =>
+      new RegExp(`${name} = "([^"]+)"`, "u").exec(code)?.[1];
+    const values = (className: string, target?: "::before") =>
+      computedValues(
+        cssText,
+        { dir: "rtl", ...(target === undefined ? {} : { target }) },
+        new RegExp(`\\.(?:${className.split(" ").join("|")})(?![\\w-])`, "gu"),
+      );
+    const cardLast = composeAtomicClassNames(read("dense"), read("card"));
+    const denseLast = composeAtomicClassNames(read("card"), read("dense"));
+
+    expect(values(denseLast)).toEqual({ left: "4px", right: "1px" });
+    expect(values(denseLast, "::before")).toEqual({
+      left: "5px",
+      right: "2px",
+    });
+    expect(values(cardLast)).toEqual({ left: "auto", right: "1px" });
+    expect(values(cardLast, "::before")).toEqual({
+      left: "auto",
+      right: "2px",
+    });
+  });
+
   it("builds an authored :dir(rtl) & of a child key that gives the value the override gives, atomic", async () => {
     const { cssText } = await transformStyles(
       `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "& .acme-icon": { left: "1px", ":dir(rtl) &": { left: "auto" } } });\n`,
@@ -549,6 +639,58 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
     ).toEqual({ left: "auto", right: "1px" });
   });
 
+  for (const [name, source] of [
+    [
+      "a recipe variant and its base",
+      `import { recipe } from "dx-styles";\nexport const chip = recipe({ base: { $rtl: true, "& .acme-icon": { left: "1px" } }, variants: { tone: { on: { "& .acme-icon": { ":dir(rtl) &": { left: "4px" } } } } } });\n`,
+    ],
+    [
+      "one slot of a slot recipe",
+      `import { slotRecipe } from "dx-styles";\nexport const chip = slotRecipe({ slots: ["root"], base: { root: { $rtl: true, "& .acme-icon": { left: "1px" } } }, variants: { tone: { on: { root: { "& .acme-icon": { ":dir(rtl) &": { left: "4px" } } } } } } });\n`,
+    ],
+  ] as const) {
+    it(`compares the override and an authored :dir(rtl) & of a child key across ${name}, atomic`, async () => {
+      const error = await errorOf(() =>
+        transformStyles(
+          source,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `authored-ancestor-child-${name.replace(/\W+/gu, "-")}.ts`,
+          ),
+          { dxStyles: { output: "atomic" } },
+        ),
+      );
+
+      expect(error).toContain(`To fix it, ${inside(`"& .acme-icon"`)}.`);
+    });
+  }
+
+  for (const [name, source] of [
+    [
+      "values of one axis",
+      `import { recipe } from "dx-styles";\nexport const chip = recipe({ variants: { tone: { off: { $rtl: true, "& .acme-icon": { left: "1px" } }, on: { "& .acme-icon": { ":dir(rtl) &": { left: "4px" } } } } } });\n`,
+    ],
+    [
+      "authored keys without $rtl",
+      `import { css } from "dx-styles";\nexport const root = css({ "& .acme-icon:dir(rtl)": { left: "1px" }, ":dir(rtl) & .acme-icon": { left: "4px" } });\n`,
+    ],
+  ] as const) {
+    it(`builds rules of a child key that hold no override of $rtl beside the authored one: ${name}, atomic`, async () => {
+      const { cssText } = await transformStyles(
+        source,
+        join(
+          projectRoot,
+          "test/fixtures/rtl-vectors",
+          `authored-ancestor-child-${name.replace(/\W+/gu, "-")}.ts`,
+        ),
+        { dxStyles: { output: "atomic" } },
+      );
+
+      expect(cssText).toContain("left:4px");
+    });
+  }
+
   it("leaves an authored &:dir(rtl) inside a pseudo-element key alone in a style without $rtl", async () => {
     const { cssText } = await transformStyles(
       `import { css } from "dx-styles";\nexport const root = css({ "&::before": { left: "1px", "&:dir(rtl)": { left: "4px" } } });\n`,
@@ -563,7 +705,7 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
   for (const key of ["&::before", "& :global(.acme-dark)"]) {
     it(`keeps the override in the same anonymous @layer below a ${key} key`, async () => {
       const { cssText } = await transformStyles(
-        `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "${key}": { "@layer": { left: "8px" } } });\n`,
+        `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "${key}": { "@layer": { left: "8px", "${media}": { left: "9px" } } } });\n`,
         join(
           projectRoot,
           "test/fixtures/rtl-vectors",
@@ -572,15 +714,52 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
       );
 
       expect(cssText.match(/@layer\s*\{/gu)).toHaveLength(1);
-      expect(cssText).toMatch(
-        /@layer\s*\{[^@]*left:8px;[^@]*left:auto;right:8px;\}\}/u,
-      );
+      expect(cssText).toMatch(/:dir\(rtl\) [^{}]*\{left:auto;right:8px;\}/u);
+      expect(cssText).toMatch(/:dir\(rtl\) [^{}]*\{right:9px;\}/u);
+      expect(cssText).not.toMatch(/::before:dir\(/u);
     });
+  }
+
+  for (const key of ["&::before", "& :global(.acme-dark)"]) {
+    for (const [name, layers, order] of [
+      [
+        "two layers",
+        `"@layer base": { color: "red" }, "@layer over": { left: "9px" }`,
+        ["base", "over"],
+      ],
+      [
+        "an anonymous layer and a named one",
+        `"@layer": { color: "red" }, "@layer over": { left: "9px" }`,
+        ["", "over"],
+      ],
+      [
+        "two layers inside a layer",
+        `"@layer base": { "@layer inner": { color: "red" }, "@layer last": { left: "9px" } }`,
+        ["base", "inner", "last"],
+      ],
+    ] as const) {
+      it(`keeps the order of ${name} below a ${key} key`, async () => {
+        const { cssText } = await transformStyles(
+          `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "${key}": { ${layers} } });\n`,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `layer-order-${`${name}${key}`.replace(/\W+/gu, "-")}.ts`,
+          ),
+        );
+        const names: string[] = [];
+        parse(cssText).walkAtRules("layer", ({ params }) => {
+          if (!names.includes(params)) names.push(params);
+        });
+
+        expect(names).toEqual([...order]);
+      });
+    }
   }
 
   it('writes no page-wide rule for a key of a ":global()" block that starts with &', async () => {
     const { cssText } = await transformStyles(
-      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, ":global()": { "&.acme-chip": { left: "1px" } } });\n`,
+      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, ":global()": { "&.acme-chip": { left: "1px" }, "${media}": { "&.acme-chip": { left: "1px" } } } });\n`,
       join(projectRoot, "test/fixtures/rtl-vectors/global-block-ampersand.ts"),
     );
 
@@ -594,6 +773,65 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
     );
 
     expect(computedValues(cssText, { dir: "rtl", target: "::before" })).toEqual({ left: "3px", right: "8px" });
+  });
+
+  for (const [name, statements] of [
+    [
+      "a style whose nested key alone sets $rtl",
+      `export const root = css({ "& .acme-icon": { $rtl: true, left: "8px", ":dir(rtl) &": { right: "4px" } } });`,
+    ],
+  ] as const) {
+    it(`refuses an authored :dir(rtl) & against the override of ${name}`, async () => {
+      const error = await errorOf(() =>
+        transformStyles(
+          `import { createStyleHandle, css } from "dx-styles";\n${statements}\n`,
+          join(projectRoot, "test/fixtures/rtl-vectors/authored-mirrors.ts"),
+          { dxStyles: { output: "atomic" } },
+        ),
+      );
+
+      expect(error).toContain('"right: 8px" under "& .acme-icon:dir(rtl)"');
+      expect(error).toContain('"right: 4px" under ":dir(rtl) & .acme-icon"');
+    });
+  }
+
+  it("refuses an authored :dir(rtl) & against the override in a style handle of another module", async () => {
+    mkdirSync(join(projectRoot, ".tmp"), { recursive: true });
+    const directory = mkdtempSync(join(projectRoot, ".tmp/rtl-handle-"));
+    const options = { dxStyles: { output: "atomic" } } as const;
+
+    try {
+      const library = await transformStyles(
+        `import { css } from "dx-styles";\nexport const icon = css({ $rtl: true, "& .acme-icon": { left: "8px" } });\n`,
+        join(directory, "icon.ts"),
+        options,
+      );
+      writeFileSync(join(directory, "icon.js"), library.code);
+      const error = await errorOf(() =>
+        transformStyles(
+          `import { createStyleHandle, css } from "dx-styles";\nimport { icon } from "./icon.js";\nconst handle = createStyleHandle(icon);\nexport const root = css(handle, { "& .acme-icon": { ":dir(rtl) &": { right: "4px" } } });\n`,
+          join(directory, "root.ts"),
+          options,
+        ),
+      );
+
+      expect(error).toContain('a style handle of css() "root" sets "right: 8px" under "& .acme-icon:dir(rtl)"');
+      expect(error).toContain('"right: 4px" under ":dir(rtl) & .acme-icon"');
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("gives one atomic key to both right-to-left forms of an ancestor key", async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const first = css({ ".acme-page &:dir(rtl)": { left: "4px" } });\nexport const second = css({ ".acme-page :dir(rtl) &": { left: "5px" } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/one-key.ts"),
+      { dxStyles: { output: "atomic" } },
+    );
+    const keys = [...cssText.matchAll(/\.(dx-[a-z0-9]+)_[a-z0-9]+/gu)].map(([, key]) => key);
+
+    expect(new Set(keys).size).toBe(1);
+    expect(new Set(cssText.match(/dx-[a-z0-9]+_[a-z0-9]+/gu)).size).toBe(2);
   });
 
   it("builds the atomic output once the key is written as &:dir(rtl)", async () => {
@@ -925,6 +1163,41 @@ const valueCases: readonly ValueCase[] = [
     name: "an authored :dir(rtl) & inside a key of a :global() block",
     outputs: both,
   },
+  ...[
+    "",
+    `, ":dir(rtl) &": { left: "4px" }`,
+  ].map(
+    (nested, index): ValueCase => ({
+      checks: [
+        {
+          context: { dir: "rtl", media: true, subject: "acme-chip" },
+          expected: { left: index === 0 ? "auto" : "4px", right: "16px" },
+        },
+        {
+          context: { dir: "rtl", subject: "acme-chip" },
+          expected: { left: "3px", right: "8px" },
+        },
+        {
+          context: { dir: "ltr", media: true, subject: "acme-chip" },
+          expected: { left: "16px" },
+        },
+      ],
+      css: `{ $rtl: true, ":global()": { ".acme-chip": { left: "8px", ":dir(rtl) &": { left: "3px" }, "${media}": { left: "16px"${nested} } } } }`,
+      name: `an @media key ${index === 0 ? "" : "with its own :dir(rtl) & "}after an authored :dir(rtl) & inside a key of a :global() block`,
+      outputs: both,
+    }),
+  ),
+  {
+    checks: [
+      {
+        context: { dir: "rtl" },
+        expected: { color: "red", left: "3px", right: "8px" },
+      },
+    ],
+    css: `{ $rtl: true, left: "8px", "&:dir(rtl), &:dir(rtl)::before": { left: "3px" }, "&:dir(rtl)": { color: "red" } }`,
+    name: "an authored list with &:dir(rtl) before an authored &:dir(rtl)",
+    outputs: semanticOnly,
+  },
   {
     checks: [
       { context: { dir: "rtl" }, expected: { left: "3px", right: "8px" } },
@@ -1129,6 +1402,136 @@ const valueCases: readonly ValueCase[] = [
   {
     checks: [
       {
+        context: { dir: "rtl", target: "::before" },
+        expected: { left: "auto", right: "1px" },
+      },
+      {
+        context: { dir: "ltr", target: "::before" },
+        expected: { left: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:before": { left: "1px" } }`,
+    name: "a pseudo-element with one colon",
+    outputs: both,
+  },
+  {
+    checks: [{ context: { dir: "rtl", hover: true }, expected: { left: "20px", right: "4px" } }],
+    css: `{ $rtl: true, right: "8px !important", "&:hover": { left: "4px !important" }, ":dir(rtl) &": { left: "20px !important" } }`,
+    name: "an !important side in a state key beside an authored :dir(rtl) & that replaces the outer value",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", target: "::before" }, expected: { left: "4px", right: "4px" } },
+    ],
+    css: `{ $rtl: true, left: "8px !important", "&::before": { right: "4px !important" } }`,
+    name: "an !important side of a pseudo-element, which takes nothing from the element's",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [{ context: { dir: "rtl" }, expected: { "margin-left": "0", "margin-right": "4px" } }],
+    css: `{ $rtl: true, marginRight: "3px", "&, &.acme-on": { marginLeft: "4px" } }`,
+    name: "a list whose items differ in specificity resets the side it does not set",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true },
+        expected: { margin: "6px", "margin-left": "0", "margin-right": "8px" },
+      },
+    ],
+    css: `{ $rtl: true, marginLeft: "8px", "&:dir(rtl)": { margin: "6px" }, "${media}": { margin: "4px" } }`,
+    name: "a shorthand after an authored &:dir(rtl) that sets the same shorthand is not repeated",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, subject: "acme-chip" },
+        expected: { left: "auto", right: "5px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:global(.acme-chip)": { left: "1px", ":dir(rtl) &": { left: "3px" }, "${media}": { left: "5px" } } }`,
+    name: "an @media key after an authored :dir(rtl) & inside a &:global() key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { color: "red", left: "auto", right: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { left: "8px", ":dir(rtl) &": { left: "3px" }, "${media}": { color: "red" }, "@media (min-width: 2px)": { left: "16px" } } }`,
+    name: "an @media key without a side between an authored :dir(rtl) & and the @media key that sets it",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "3px", "padding-left": "4px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { "${media}": { left: "3px" }, ":dir(rtl) &": { left: "5px" }, "@media (min-width: 2px)": { paddingLeft: "4px" }, left: "2px" } }`,
+    name: "a declaration written after a cut keeps losing to an @media key before the cut",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", hover: true },
+        expected: {
+          color: "blue",
+          left: "auto",
+          "margin-left": "3px",
+          "margin-right": "2px",
+          right: "8px",
+          "text-align": "center",
+        },
+      },
+    ],
+    css: `{ $rtl: true, left: "8px", marginLeft: "2px", textAlign: "left", "&:dir(rtl)": { color: "red", marginLeft: "3px", textAlign: "center" }, "&:hover": { color: "blue" } }`,
+    name: "a state key after an authored &:dir(rtl) that sets a color, a margin and textAlign",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", hover: true },
+        expected: { left: "auto", right: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:dir(rtl), &:hover": { left: "1px" } }`,
+    name: "a list of &:dir(rtl) and a state, which is mirrored",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", hover: true },
+        expected: { left: "auto", right: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:dir(rtl):hover": { left: "1px" } }`,
+    name: "&:dir(rtl) before a state, which is mirrored",
+    outputs: both,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", subject: "acme-chip" },
+        expected: { left: "auto", right: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, ":global()": { "& .acme-chip": { left: "1px" } } }`,
+    name: "a key of a :global() block that starts with & and a space",
+    outputs: both,
+  },
+  {
+    checks: [
+      {
         context: { dir: "rtl", media: true, target: "::after" },
         expected: { "margin-left": "0", "margin-right": "8px" },
       },
@@ -1145,7 +1548,7 @@ const valueCases: readonly ValueCase[] = [
     checks: [
       {
         context: { ancestors: ["acme-dark"], dir: "rtl", media: true },
-        expected: { left: "auto", right: "8px" },
+        expected: { left: "0", right: "8px" },
       },
       {
         context: { ancestors: ["acme-dark"], dir: "ltr", media: true },
@@ -1155,6 +1558,195 @@ const valueCases: readonly ValueCase[] = [
     css: `{ $rtl: true, "& :global(.acme-dark)": { left: "8px", "${media}": { right: "0" } } }`,
     name: "the other side inside an @media key, below a & :global() key",
     outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, subject: "acme-chip" },
+        expected: { color: "red", left: "auto", right: "16px" },
+      },
+      {
+        context: { dir: "ltr", media: true, subject: "acme-chip" },
+        expected: { left: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, ":global()": { ".acme-chip": { left: "8px", ":dir(rtl) &": { color: "red" }, "${media}": { left: "16px" } } } }`,
+    name: "an authored :dir(rtl) & before an @media key in a :global() block",
+    outputs: both,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl" }, expected: { left: "4px", right: "8px" } },
+      { context: { dir: "ltr" }, expected: { right: "8px" } },
+    ],
+    css: `{ $rtl: true, right: "8px !important", ":dir(rtl) &": { left: "4px" } }`,
+    name: "an authored :dir(rtl) & that sets the other side of an !important value",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "auto", right: "16px" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "8px" } },
+      { context: { dir: "ltr", media: true }, expected: { left: "16px" } },
+    ],
+    css: `{ $rtl: true, left: "8px", "${media}": { left: "16px" } }`,
+    name: "the same side inside an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "4px", right: "8px" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "8px" } },
+      { context: { dir: "ltr", media: true }, expected: { left: "8px", right: "4px" } },
+    ],
+    css: `{ $rtl: true, left: "8px", "${media}": { right: "4px" } }`,
+    name: "the other side with a value inside an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "6px", right: "12px" } },
+      { context: { dir: "rtl" }, expected: { left: "4px", right: "1px" } },
+      { context: { dir: "ltr", media: true }, expected: { left: "12px" } },
+    ],
+    css: `{ $rtl: true, left: "1px", "&:dir(rtl)": { left: "4px" }, "${media}": { left: "12px", "&:dir(rtl)": { left: "6px" } } }`,
+    name: "an authored &:dir(rtl) for each breakpoint",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", hover: true }, expected: { left: "auto", right: "9px" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "8px" } },
+      { context: { dir: "ltr", hover: true }, expected: { left: "9px" } },
+    ],
+    css: `{ $rtl: true, left: "8px", "&:hover": { left: "9px" } }`,
+    name: "the same side inside a &:hover key",
+    outputs: both,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { "text-align": "center" } },
+      { context: { dir: "ltr", media: true }, expected: { "text-align": "center" } },
+    ],
+    css: `{ $rtl: true, textAlign: "left", "${media}": { textAlign: "center" } }`,
+    name: "a value that $rtl does not mirror inside an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true, target: "::before" }, expected: { left: "4px", right: "8px" } },
+      { context: { dir: "ltr", media: true, target: "::before" }, expected: { left: "8px", right: "4px" } },
+    ],
+    css: `{ $rtl: true, "&::before": { left: "8px", "${media}": { right: "4px" } } }`,
+    name: "the other side with a value inside an @media key, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true, subject: "acme-chip" }, expected: { left: "4px", right: "8px" } },
+      { context: { dir: "ltr", media: true, subject: "acme-chip" }, expected: { left: "8px", right: "4px" } },
+    ],
+    css: `{ $rtl: true, ":global()": { ".acme-chip": { left: "8px", "${media}": { right: "4px" } } } }`,
+    name: "the other side inside an @media key in a :global() block",
+    outputs: both,
+  },
+  {
+    checks: [
+      { context: { classes: ["acme-wide"], dir: "rtl" }, expected: { left: "1px", right: "4px" } },
+      { context: { classes: ["acme-wide"], dir: "ltr" }, expected: { left: "4px", right: "1px" } },
+    ],
+    css: `{ $rtl: true, left: "4px", "&:where(.acme-wide)": { right: "1px" } }`,
+    name: "the other side inside a key with :where() on the element",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { ancestors: ["acme-page"], dir: "rtl" }, expected: { left: "9px", right: "6px" } },
+      { context: { ancestors: ["acme-page"], dir: "ltr" }, expected: { left: "6px", right: "9px" } },
+    ],
+    css: `{ $rtl: true, right: "9px", ":where(.acme-page) &": { left: "6px" } }`,
+    name: "the other side inside a key with :where() on an ancestor",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { ancestors: ["acme-dark"], dir: "rtl" }, expected: { left: "4px", right: "8px" } },
+      { context: { ancestors: ["acme-dark"], dir: "ltr" }, expected: { left: "8px", right: "4px" } },
+    ],
+    css: `{ $rtl: true, "& :global(.acme-dark)": { left: "8px", "&:hover": { "&:focus": { right: "4px" } } } }`,
+    name: "the other side inside keys that WyW writes without their selector, below a & :global(<selector>) key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [{ context: { ancestors: ["acme-page"], dir: "rtl", media: true }, expected: { left: "2px", right: "auto" } }],
+    css: `{ $rtl: true, right: "7px", ":dir(rtl) &": { right: "1px" }, ":where(.acme-page) &": { "${media}": { right: "2px" } } }`,
+    name: "an authored :dir(rtl) & before a key two levels deep",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { ancestors: ["acme-page"], dir: "rtl" },
+        expected: { left: "auto", "padding-left": "0", "padding-right": "7px", right: "2px" },
+      },
+    ],
+    css: `{ $rtl: true, left: "2px", ":where(.acme-page) &": { paddingLeft: "3px" }, "&:dir(rtl)": { paddingRight: "7px" } }`,
+    name: "an authored &:dir(rtl) with a property that the level does not mirror, after a :where() key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "1px", right: "6px" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "6px" } },
+    ],
+    css: `{ $rtl: true, left: "6px", "${media}": { left: "1px", $noflip: true } }`,
+    name: "an @media key with $noflip",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "auto", right: "calc(5px + 1px)" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "4px" } },
+    ],
+    css: `{ $rtl: true, left: "4px", "${media}": { right: ["5px", "calc(5px + 1px)"] } }`,
+    name: "fallback values of a side, which $rtl does not mirror, inside an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [{ context: { dir: "rtl", media: true }, expected: { "text-align": "center" } }],
+    css: `{ $rtl: true, textAlign: "left", "${media}": { textAlign: ["left", "center"] } }`,
+    name: "fallback values of textAlign inside an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { ancestors: ["x"], dir: "rtl", media: true, subject: "acme-icon" },
+        expected: { left: "4px", right: "8px" },
+      },
+      {
+        context: { ancestors: ["x"], dir: "ltr", media: true, subject: "acme-icon" },
+        expected: { left: "8px", right: "4px" },
+      },
+    ],
+    css: `{ $rtl: true, "& .acme-icon": { left: "8px", "${media}": { right: "4px" } } }`,
+    name: "the other side inside an @media key in a key for a child",
+    outputs: both,
+  },
+  {
+    checks: [
+      {
+        context: { ancestors: ["x"], dir: "rtl", media: true, subject: "acme-icon" },
+        expected: { "padding-left": "5px", "padding-right": "8px" },
+      },
+      {
+        context: { ancestors: ["x"], dir: "rtl", subject: "acme-icon" },
+        expected: { "padding-left": "0", "padding-right": "8px" },
+      },
+    ],
+    css: `{ $rtl: true, "& .acme-icon": { paddingLeft: "3px", "${media}": { paddingRight: "5px" }, "&:dir(rtl)": { paddingRight: "8px" } } }`,
+    name: "an authored &:dir(rtl) after an @media key in a key for a child",
+    outputs: both,
   },
 ];
 
@@ -1176,6 +1768,79 @@ describe("the values $rtl gives in each direction", () => {
   });
 });
 
+describe("the atoms of an @media key inside a key for a child, under $rtl", () => {
+  // An atom inside an at-rule wins over the override outside it. A copy of the
+  // key's own value with `:dir(rtl)` would tie with a more specific key inside.
+  for (const [name, css, expected] of [
+    ["textAlign that $rtl does not mirror", `textAlign: "left", "${media}": { textAlign: "center" }`, []],
+    ["a logical property", `paddingLeft: "4px", "${media}": { paddingInlineStart: "3px" }`, []],
+    ["both sides of a shorthand", `left: "4px", "${media}": { inset: "3px" }`, []],
+    [
+      "a value two at-rules deep, when the outer at-rule sets nothing",
+      `textAlign: "left", "${media}": { "@supports (display: grid)": { textAlign: "center" } }`,
+      [],
+    ],
+    ["a value below a :where() key", `textAlign: "left", "${media}": { "&:where(.acme-wide)": { textAlign: "center" } }`, []],
+    [
+      "a mirrored side, with the side that the key sets in left-to-right",
+      `left: "8px", "${media}": { right: "4px" }`,
+      ["left:4px", "right:8px"],
+    ],
+    [
+      "a mirrored side below an !important one, which wins from outside",
+      `left: "8px !important", "${media}": { right: "4px" }`,
+      ["left:4px"],
+    ],
+    // The atoms of a shorthand would win over the next key's in every side.
+    [
+      "a mirrored side beside a shorthand, with the reset of 1.x",
+      `right: "8px", "${media}": { inset: 0, left: "4px" }`,
+      ["left:auto", "right:4px"],
+    ],
+    [
+      "a mirrored side beside a logical property",
+      `right: "8px", "${media}": { insetInlineEnd: "3px", left: "4px" }`,
+      ["inset-inline-end:3px", "right:4px"],
+    ],
+    [
+      "a mirrored side after an authored key, with the reset of 1.x",
+      `left: "8px", "&:dir(rtl)": { right: "6px" }, "${media}": { right: "4px" }`,
+      ["left:4px", "right:auto"],
+    ],
+  ] as const) {
+    it(name, async () => {
+      const { cssText } = await transformStyles(
+        `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "& .acme-icon": { ${css} } });\n`,
+        join(projectRoot, "test/fixtures/rtl-vectors/child-at-rule.ts"),
+        { dxStyles: { output: "atomic" } },
+      );
+
+      expect(
+        readRtlDeclarations(cssText, /(\.dx-[a-z0-9]+_[a-z0-9]+)\1*/gu).filter((text) => text.startsWith("@media")),
+      ).toEqual(expected.map((declaration) => `${media} .x .acme-icon:dir(rtl) { ${declaration} }`));
+    });
+  }
+
+  it("repeats the later of a logical property and a mirrored side last in an at-rule key inside", async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "& .acme-icon": { marginRight: "15px", "${media}": { marginLeft: ["22px", "23px"], marginInlineEnd: "24px", marginRight: "25px", "@supports (display: grid)": { marginLeft: "9px" } } } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/child-at-rule-order.ts"),
+      { dxStyles: { output: "atomic" } },
+    );
+    const repeated: string[] = [];
+
+    parse(cssText).walkAtRules("supports", (atRule) => {
+      atRule.walkDecls(/^margin/u, (declaration) => {
+        if ((declaration.parent as Rule).selector.includes(":dir(rtl)")) {
+          repeated.push(`${declaration.prop}:${declaration.value}`);
+        }
+      });
+    });
+
+    expect(repeated).toEqual(["margin-inline-end:24px", "margin-left:25px", "margin-right:9px"]);
+  });
+});
+
 /** The declarations inside each at-rule of the given name, in their order, and how often the at-rule is defined. */
 function readAtRuleBlocks(cssText: string, name: string): { declarations: string[]; definitions: number } {
   const declarations: string[] = [];
@@ -1191,8 +1856,225 @@ function readAtRuleBlocks(cssText: string, name: string): { declarations: string
   return { declarations, definitions };
 }
 
+/** The text of the rules with `:dir(rtl)`, for properties that the evaluator above does not expand. */
+describe("what an @media or :where() key repeats of the sides around it", () => {
+  const cases: readonly (readonly [string, string, string, readonly string[]])[] = [
+    ["an inline shorthand sets both sides", `paddingLeft: "6px"`, `paddingInline: "9px"`, ["padding-inline:9px"]],
+    // The top and bottom would win over later rules with the weight of `:dir(rtl)`.
+    ["a shorthand gives its left and right sides", `right: "8px"`, `inset: "5px"`, ["left:5px", "right:5px"]],
+    [
+      "a shorthand of four values",
+      `marginLeft: "8px"`,
+      `margin: "1px 2px 3px 4px"`,
+      ["margin-left:4px", "margin-right:2px"],
+    ],
+    ["a shorthand of three values, with spaces around", `marginLeft: "8px"`, `margin: " 0  auto 1.5em "`, ["margin-left:auto", "margin-right:auto"]],
+    ["a negative value and a percentage", `right: "8px"`, `inset: "0 -4px 0 -.5%"`, ["left:-.5%", "right:-4px"]],
+    ["a shorthand of a number", `paddingLeft: "8px"`, `padding: 16`, ["padding-left:16px", "padding-right:16px"]],
+    // The build does not read the sides of these: the key gets what the level around it sets.
+    ["a shorthand with a list of values", `marginLeft: "8px"`, `margin: ["4px", "1rlh 2rlh"]`, []],
+    ["a shorthand with var()", `marginLeft: "8px"`, `margin: "var(--acme-space)"`, []],
+    ["a shorthand with calc()", `marginLeft: "8px"`, `margin: "0 calc(4px + 1px)"`, []],
+    ["a shorthand with a keyword", `right: "8px"`, `inset: "inherit"`, []],
+    ["a shorthand of five values, which browsers drop", `marginLeft: "8px"`, `margin: "1px 2px 3px 4px 5px"`, []],
+    // An `!important` value wins over the override as it is; its copy would win over a later one.
+    ["an !important value", `marginLeft: "8px"`, `margin: "0 !important"`, []],
+    ["an !important value under an !important override", `marginLeft: "8px !important"`, `margin: "0 !important"`, []],
+    ["a list with an !important value", `marginLeft: "8px"`, `marginInline: ["4px !important", "5px"]`, []],
+    ["an !important value before a comment", `marginLeft: "8px"`, `marginInline: "4px !important /* c */"`, []],
+    ["an !important textAlign", `textAlign: "left"`, `textAlign: "center !important"`, []],
+    ["a list of textAlign with an !important value", `textAlign: "left"`, `textAlign: ["center", "end !important"]`, []],
+    ["fallback values of a logical property", `marginLeft: "8px"`, `marginInlineEnd: ["4px", "1rlh"]`, ["margin-inline-end:1rlh", "margin-inline-end:4px"]],
+    ["both sides under $noflip", `marginLeft: "8px"`, `$noflip: true, marginLeft: "4px"`, ["margin-left:4px"]],
+    [
+      "a mirrored side beside a shorthand, of which the other side is repeated",
+      `marginLeft: "8px"`,
+      `margin: "3px", marginLeft: "4px"`,
+      ["margin-left:3px", "margin-right:3px", "margin-right:4px"],
+    ],
+    [
+      "a mirrored side beside a shorthand with var(), where the other side is reset",
+      `marginRight: "8px"`,
+      `margin: "var(--acme-space)", marginLeft: "4px"`,
+      ["margin-left:0", "margin-right:4px"],
+    ],
+    ["the inline start is the right side", `right: "8px"`, `insetInlineStart: "4px"`, ["inset-inline-start:4px"]],
+    ["the inline end is the left side", `marginLeft: "7px"`, `marginInlineEnd: "2px"`, ["margin-inline-end:2px"]],
+    ["another family is left alone", `left: "8px"`, `padding: "5px"`, []],
+    ["textAlign is left alone when nothing around mirrors it", `left: "8px"`, `textAlign: "center"`, []],
+    [
+      "after an authored key, a logical property leaves the author's other side",
+      `marginLeft: "7px", "&:dir(rtl)": { marginLeft: "6px" }`,
+      `marginInlineStart: "2px"`,
+      ["margin-inline-start:2px"],
+    ],
+    [
+      "after an authored key, a shorthand leaves the author's side",
+      `marginLeft: "7px", "&:dir(rtl)": { marginLeft: "6px" }`,
+      `margin: "2px"`,
+      ["margin-right:2px"],
+    ],
+    [
+      "after an authored key and a key that mirrors both sides, a shorthand sets both",
+      `marginLeft: "7px", "&:dir(rtl)": { marginLeft: "6px" }`,
+      `marginRight: "4px", "&:where(.acme-on)": { margin: "2px" }`,
+      ["margin-left:4px", "&:where(.acme-on) margin-left:2px", "&:where(.acme-on) margin-right:2px"],
+    ],
+    [
+      "after an authored key and a key that mirrors textAlign",
+      `textAlign: "left", "&:dir(rtl)": { textAlign: "end" }`,
+      `textAlign: "right", "&:where(.acme-on)": { textAlign: "center" }`,
+      ["text-align:left", "&:where(.acme-on) text-align:center"],
+    ],
+    [
+      "after an authored key, textAlign leaves the author's value",
+      `textAlign: "left", "&:dir(rtl)": { textAlign: "end" }`,
+      `textAlign: "center"`,
+      [],
+    ],
+    [
+      "after an authored key, a mirrored side resets the other one",
+      `marginLeft: "7px", "&:dir(rtl)": { marginRight: "0" }`,
+      `marginRight: "4px"`,
+      ["margin-left:4px", "margin-right:0"],
+    ],
+  ];
+
+  for (const key of ["&:where(.acme-wide)", media]) {
+    for (const [name, around, inside, expected] of cases) {
+      it(`${name}, ${key}`, async () => {
+        const { cssText } = await transformStyles(
+          `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, ${around}, "${key}": { ${inside} } });\n`,
+          join(projectRoot, "test/fixtures/rtl-vectors/repeats.ts"),
+        );
+        const selector = key === media ? `${media} .x:dir(rtl)` : ".x:where(.acme-wide):dir(rtl)";
+
+        expect(
+          readRtlDeclarations(cssText, OWN_CLASS).filter((text) => !text.startsWith(".x:dir(rtl)")),
+        ).toEqual(
+          expected
+            .map((text) =>
+              text.startsWith("&:where(.acme-on) ")
+                ? `${selector.replace(":dir(rtl)", ":where(.acme-on):dir(rtl)")} { ${text.slice(18)} }`
+                : `${selector} { ${text} }`,
+            )
+            .sort(),
+        );
+      });
+    }
+  }
+});
+
+describe("!important sides in a more specific key under $rtl", () => {
+  const outer = [".x:dir(rtl) { left:auto }", ".x:dir(rtl) { right:8px !important }"];
+
+  for (const [name, key, inside, selector, declarations] of [
+    [
+      "keeps the outer !important value where the key's own reset would lose",
+      "&.acme-on",
+      `right: "4px !important"`,
+      ".x.acme-on:dir(rtl)",
+      ["left:4px !important", "right:8px !important"],
+    ],
+    [
+      "also below an at-rule key",
+      media,
+      `"&.acme-on": { right: "4px !important" }`,
+      `${media} .x.acme-on:dir(rtl)`,
+      ["left:4px !important", "right:8px !important"],
+    ],
+    [
+      "also in a key with brackets after &",
+      '&:has(> .kid)[data-m="a b"]',
+      `right: "4px !important"`,
+      '.x:has(> .kid)[data-m="a b"]:dir(rtl)',
+      ["left:4px !important", "right:8px !important"],
+    ],
+    [
+      "not where another !important value of the key sets that side",
+      "&.acme-on",
+      `insetInline: "5px !important", right: "4px !important"`,
+      ".x.acme-on:dir(rtl)",
+      ["left:4px !important", "right:auto"],
+    ],
+    [
+      "also beside a shorthand of the key without !important",
+      "&.acme-on",
+      `inset: 0, right: "4px !important"`,
+      ".x.acme-on:dir(rtl)",
+      ["left:4px !important", "right:8px !important"],
+    ],
+    [
+      "not where the key's own override covers the value",
+      "&.acme-on",
+      `left: "3px !important", right: "4px !important"`,
+      ".x.acme-on:dir(rtl)",
+      ["left:4px !important", "right:3px !important"],
+    ],
+    [
+      "not for another element whose key holds & in brackets",
+      ".kid:not(&)",
+      `right: "4px !important"`,
+      ".kid:not(.x):dir(rtl)",
+      ["left:4px !important", "right:auto"],
+    ],
+  ] as const) {
+    it(name, async () => {
+      const { cssText } = await transformStyles(
+        `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, left: "8px !important", ${JSON.stringify(key)}: { ${inside} } });\n`,
+        join(projectRoot, "test/fixtures/rtl-vectors/important.ts"),
+      );
+
+      expect(readRtlDeclarations(cssText, OWN_CLASS)).toEqual(
+        [...declarations.map((declaration) => `${selector} { ${declaration} }`), ...outer].sort(),
+      );
+    });
+  }
+});
+
+describe("$rtl under cascade.preprocessor none", () => {
+  for (const [name, css, text] of [
+    [
+      "puts a mirrored value after the declaration it comes from, and the reset before the nested keys",
+      `{ $rtl: true, "@media (min-width: 1px)": { right: "2px" }, left: "8px" }`,
+      "&:dir(rtl){left:auto;}@media (min-width: 1px){right:2px;&:dir(rtl){left:2px;}}left:8px;&:dir(rtl){right:8px;}",
+    ],
+    [
+      "splits the override when its declarations stand on both sides of a nested key",
+      `{ $rtl: true, paddingLeft: "1px", "&:hover": { left: "2px" }, left: "8px" }`,
+      "padding-left:1px;&:dir(rtl){left:auto;padding-left:0;padding-right:1px;}&:hover{left:2px;&:dir(rtl){left:auto;right:2px;}}left:8px;&:dir(rtl){right:8px;}",
+    ],
+    [
+      "never puts the override after an authored :dir(rtl) &",
+      `{ $rtl: true, ":dir(rtl) &": { right: "3px" }, left: "9px" }`,
+      "&:dir(rtl){left:auto;right:9px;}:dir(rtl) &{right:3px;}left:9px;",
+    ],
+    [
+      "never puts the override after an authored &:dir(rtl)",
+      `{ $rtl: true, "&:dir(rtl)": { insetInlineStart: "3px" }, left: "9px" }`,
+      "&:dir(rtl){left:auto;right:9px;inset-inline-start:3px;}left:9px;",
+    ],
+  ] as const) {
+    it(name, async () => {
+      const { cssText } = await transformStyles(
+        `import { css } from "dx-styles";\nexport const root = css(${css});\n`,
+        join(projectRoot, "test/fixtures/rtl-vectors/native-nesting.ts"),
+        { dxStyles: { cascade: { layer: "acme", preprocessor: "none" } }, preprocessor: "none" },
+      );
+
+      expect(cssText).toContain(text);
+    });
+  }
+});
+
 describe("at-rules that hold no rules of the element under $rtl", () => {
   for (const [name, css, atRule, declarations] of [
+    [
+      "@page at the top level next to a mirrored value",
+      `{ $rtl: true, marginLeft: "2px", "@page": { marginLeft: "10px" } }`,
+      "page",
+      ["margin-left:10px"],
+    ],
     [
       "@keyframes in a pseudo-element key with an authored &:dir(rtl) form after it",
       `{ $rtl: true, "&::after": { animation: "acme-shimmer 1s", "@keyframes acme-shimmer": { from: { left: "1px" }, to: { left: "10px" } } }, "&:dir(rtl)::after": { color: "red" } }`,
@@ -1530,32 +2412,59 @@ async function generatedValues(
   return values;
 }
 
+/** The values of `values` on a page mirrored from left-to-right. */
+function mirrorValues(values: Record<string, string>): Record<string, string> {
+  const flipped: Record<string, string> = { left: "right", right: "left" };
+
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key.replace(/(?<=^|-)(?:left|right)$/u, (side) => flipped[side]),
+      key === "text-align" ? (flipped[value] ?? value) : value,
+    ]),
+  );
+}
+
 describe("$rtl against 1.7.1 on random styles", () => {
-  it("gives every element of a page with one direction the values of 1.7.1", async () => {
+  it("gives the values of 1.7.1, or the mirror of left-to-right where an at-rule key was wrong", async () => {
     const styles = generateStyles(20261222, 400);
     const [branch, published] = [
       await generatedValues(styles, "dx-styles", 0),
       await generatedValues(styles, "dx-styles-1x", 1),
     ];
-    const differing = styles
-      .map((style, n) => ({ n, style }))
-      .filter(({ n }) =>
-        branch[n].some((values, i) => values !== published[n][i]),
-      )
-      .map(({ n, style }) => {
-        const contexts = generatedContexts(n);
-        const index = contexts.findIndex(
-          (_, i) => branch[n][i] !== published[n][i],
-        );
-        return {
-          branch: branch[n][index],
-          context: contexts[index],
-          published: published[n][index],
-          style,
-        };
-      });
+    const lost: object[] = [];
+    let repaired = 0;
 
-    expect(differing.slice(0, 3)).toEqual([]);
+    styles.forEach((style, n) => {
+      const contexts = generatedContexts(n);
+      const text = JSON.stringify(style);
+      const read = (values: string[][], i: number) =>
+        Object.fromEntries(JSON.parse(values[n][i]) as [string, string][]);
+
+      // An authored right-to-left key inside an at-rule key now wins there: the vectors above hold those.
+      if (text.includes(":dir(rtl)") && text.includes('"@')) return;
+
+      contexts.forEach((context, i) => {
+        if (branch[n][i] === published[n][i]) return;
+
+        const [now, before] = [read(branch, i), read(published, i)];
+        const mirrored =
+          context.dir === "rtl" ? mirrorValues(read(branch, i - contexts.length / 2)) : {};
+        const isUnset = (value: string | undefined) =>
+          value === undefined || value === "0" || value === "auto";
+        const wrong = [...new Set([...Object.keys(now), ...Object.keys(before)])].filter(
+          (key) =>
+            now[key] !== before[key] &&
+            now[key] !== mirrored[key] &&
+            !(isUnset(now[key]) && isUnset(mirrored[key])),
+        );
+
+        if (wrong.length === 0) repaired += 1;
+        else lost.push({ before, context, mirrored, now, style, wrong });
+      });
+    });
+
+    expect(lost.slice(0, 3)).toEqual([]);
+    expect(repaired).toBeGreaterThan(50);
     for (const values of [branch, published]) {
       expect(
         values.flat().filter((computed) => computed.includes('"right"')).length,

@@ -444,6 +444,13 @@ export function hasStyleEntries(style: StyleObject): boolean {
   return hasEntries(style);
 }
 
+/** Whether a style or a nested key of it sets `$rtl: true`. */
+function hasRtlMarker(style: StyleObject): boolean {
+  return Object.entries(style).some(([key, value]) =>
+    key === RTL_MARKER ? value === true : isStyleObject(value) && hasRtlMarker(value),
+  );
+}
+
 function createRtlOverride(style: StyleObject): StyleObject {
   const override: Record<string, StyleEntry> = {};
 
@@ -493,8 +500,8 @@ function normalizeSelectorKey(key: string): string {
 
 /**
  * An authored `&:dir(rtl)`, or `&:dir(rtl)` right before a pseudo-element
- * (`&:dir(rtl)::before`): it merges with the generated override and is not
- * mirrored.
+ * (`&:dir(rtl)::before`): it is not mirrored. The first one merges with the
+ * generated override of its level.
  */
 function isAuthoredElementRtlKey(key: string): boolean {
   return splitSelectorItems(key).every((item) => {
@@ -509,7 +516,11 @@ function isAuthoredElementRtlKey(key: string): boolean {
   });
 }
 
-/** An authored `:dir(rtl) &` keeps its selector and comes after the generated override. */
+/**
+ * An authored `:dir(rtl) &`: it is not mirrored, and the generated override
+ * never comes after it. It keeps its selector, except inside a `":global()"`
+ * block or below another `:global(<selector>)` key.
+ */
 function isAuthoredAncestorRtlKey(key: string): boolean {
   return normalizeSelectorKey(key) === RTL_SELECTOR;
 }
@@ -644,7 +655,27 @@ interface StyleRule {
   readonly rtl?: boolean;
 }
 
+/** What the text of a style is for. */
+interface StyleOutput {
+  /** Each declaration becomes an atom, and atoms are ordered by their conditions, not by their place. */
+  readonly atomic?: boolean;
+  /** Nested rules reach the browser nested, so a declaration after a nested rule wins over it. */
+  readonly nativeNesting?: boolean;
+}
+
+/** The overrides of the levels around a key that keeps their element and specificity. */
+interface EnclosingOverride {
+  readonly declarations: readonly StyleDeclaration[];
+  /** The properties that an authored right-to-left key before this one sets instead. */
+  readonly replaced: ReadonlySet<string>;
+}
+
 interface StyleLevel {
+  readonly enclosing?: EnclosingOverride;
+  /** The `!important` sides that the overrides of outer levels set on the same element. */
+  readonly important?: ReadonlyMap<string, StyleDeclaration["value"]>;
+  /** Whether a `& :global(<selector>)` key is above, where WyW drops what stands after `&`. */
+  readonly inAncestorGlobal?: boolean;
   /** Whether the level is the `":global()"` block itself, whose keys are whole selectors. */
   readonly isGlobalBlock?: boolean;
   /** Whether a `":global()"` block is above, where WyW drops what stands before `&`. */
@@ -654,7 +685,12 @@ interface StyleLevel {
 }
 
 const NO_RTL: RtlTransformState = { disabled: true, enabled: false };
-const MIRRORED_FAMILY = /^(?:inset|left$|margin|padding|right$|textAlign$)/u;
+const IMPORTANT_SUFFIX = /\s*!\s*important\s*$/iu;
+
+/** Whether a value, or one of a list of fallback values, is `!important`. */
+function hasImportant(value: unknown): boolean {
+  return String(value).includes("!");
+}
 
 function isRule(node: StyleNode): node is StyleRule {
   return "nodes" in node;
@@ -670,71 +706,336 @@ function mergeRtlNodes(generated: StyleNodes, authored: StyleNodes): StyleNodes 
   return [...generated.filter(({ key }) => !authoredKeys.has(key)), ...authored];
 }
 
-/**
- * Writes the override of a level's own declarations where 1.x wrote it: at the
- * first authored `:dir(rtl) &`, else last. It joins an authored `&:dir(rtl)`
- * right before that place; one further up keeps its place, and the override
- * repeats what it sets of the mirrored properties, in its at-rules too, so
- * that the author wins.
- */
-function insertOverride(nodes: StyleNodes, override: StyleNodes): void {
-  const ancestor = nodes.findIndex(
-    (node) => isRule(node) && isAuthoredAncestorRtlKey(node.key),
-  );
-  const index = ancestor === -1 ? nodes.length : ancestor;
-  const authored = nodes
-    .slice(0, index)
-    .filter(
-      (node): node is StyleRule =>
-        isRule(node) &&
-        splitSelectorItems(node.key)
-          .map(normalizeSelectorKey)
-          .includes(RTL_ELEMENT_KEY),
-    );
-  const previous = nodes[index - 1];
+/** The sides of a pair that a property sets in right-to-left, where the inline start is the right side. */
+function readSetSides({ left, right }: RtlPropertyPair, key: string): string[] {
+  const family = left === "left" ? "inset" : left.slice(0, -"Left".length);
 
-  if (previous !== undefined && isRule(previous) && previous.rtl === true) {
-    nodes[index - 1] = {
-      ...previous,
-      nodes: mergeRtlNodes(override, previous.nodes),
-    };
-    return;
+  switch (key) {
+    case left:
+    case right:
+      return [key];
+    case family:
+    case `${family}Inline`:
+      return [left, right];
+    case `${family}InlineStart`:
+      return [right];
+    case `${family}InlineEnd`:
+      return [left];
+    default:
+      return [];
   }
-
-  const repeated = authored.flatMap((rule) => readMirroredNodes(rule.nodes));
-  nodes.splice(index, 0, {
-    key: RTL_ELEMENT_KEY,
-    nodes: mergeRtlNodes(override, repeated),
-    rtl: true,
-  });
 }
 
-/** The declarations of the mirrored properties among `nodes`, with the at-rules that hold such declarations. */
-function readMirroredNodes(nodes: StyleNodes): StyleNodes {
-  return nodes.flatMap((node): StyleNodes => {
-    if (!isRule(node)) {
-      return MIRRORED_FAMILY.test(node.key) ? [node] : [];
+/** A component that needs no reading of CSS: `auto`, `0`, or a number with a unit that every browser knows. */
+const PLAIN_COMPONENT = /^(?:auto|[+-]?0|[+-]?(?:\d+\.?\d*|\.\d+)(?:%|ch|em|px|rem|vh|vw))$/iu;
+
+/**
+ * What an override repeats of a declaration that `$rtl` does not mirror. An
+ * `!important` value wins over the enclosing override as it is, and a copy would
+ * also win over a later one. Of `margin`, `padding` and `inset` it is the left
+ * and right sides alone: with the weight of `:dir(rtl)` the top and bottom would
+ * win over later rules. A shorthand whose sides the build cannot read, such as
+ * one with `var()`, is not repeated.
+ */
+function readRepeated(
+  pair: RtlPropertyPair,
+  key: string,
+  value: StyleDeclaration["value"],
+  output: StyleOutput,
+): StyleDeclaration[] {
+  const { left, right } = pair;
+
+  if (hasImportant(value)) {
+    return [];
+  }
+
+  if (key !== (left === "left" ? "inset" : left.slice(0, -"Left".length))) {
+    return [{ key, value }];
+  }
+
+  // Whether an atom of the shorthand wins over one of a side depends on the at-rules around both.
+  if (output.atomic === true) {
+    return [];
+  }
+
+  if (typeof value === "number") {
+    return [
+      { key: left, value },
+      { key: right, value },
+    ];
+  }
+
+  const components = String(value).trim().split(/\s+/u);
+  const [first, second = first, , fourth = second] = components;
+
+  return components.length <= 4 && components.every((component) => PLAIN_COMPONENT.test(component))
+    ? [
+        { key: left, value: fourth },
+        { key: right, value: second },
+      ]
+    : [];
+}
+
+/** A declaration of an override, with the property of the level it comes from; a reset comes from none. */
+interface OverrideDeclaration extends StyleDeclaration {
+  readonly source?: string;
+}
+
+/**
+ * The override of a level. Inside a key that keeps the element and specificity
+ * of an enclosing level with an override, that override would win over what the
+ * level sets of the same sides. There the level writes the sides it mirrors,
+ * leaves a side it does not set to the enclosing override, and repeats what
+ * `$rtl` does not mirror, unless an authored right-to-left key set the property.
+ * An atom inside an at-rule beats an override outside every at-rule, so in the
+ * atomic output a level that mirrors nothing repeats nothing, and one that
+ * mirrors a side repeats the enclosing value of the other.
+ */
+function createOverride(
+  style: StyleObject,
+  mirrors: boolean,
+  { enclosing, important }: StyleLevel,
+  output: StyleOutput,
+): OverrideDeclaration[] {
+  const own = Object.entries(style).filter(
+    (entry): entry is [string, StyleDeclaration["value"]] =>
+      isStylePrimitive(entry[1]) || isStyleLeafArray(entry[1]),
+  );
+  const plain = mirrors ? createRtlOverride(style) : {};
+  const override = rtlPropertyPairs.flatMap((pair): OverrideDeclaration[] => {
+    const { left, resetValue, right } = pair;
+    const isMirrored = plain[left] !== undefined;
+    const around = (enclosing?.declarations ?? []).filter(
+      ({ key }) => readSetSides(pair, key).length > 0,
+    );
+
+    if (around.length === 0) {
+      return (isMirrored ? [left, right] : []).map((key) => {
+        const source = key === left ? right : left;
+        // An `!important` value of this level that its override does not cover gives way to an
+        // outer override that covers it, as in 1.x.
+        const covers = own.some(
+          ([name, value]) =>
+            name !== key && hasImportant(value) && readSetSides(pair, name).includes(key),
+        );
+        const outer =
+          hasImportant(style[key]) && !hasImportant(plain[key]) && !covers
+            ? important?.get(key)
+            : undefined;
+        return {
+          key,
+          value: outer ?? (plain[key] as StylePrimitive),
+          ...(isStylePrimitive(style[source]) ? { source } : {}),
+        };
+      });
     }
 
-    if (!node.key.trim().startsWith("@") || isNonElementAtRule(node.key)) {
+    if (output.atomic === true && !isMirrored) {
       return [];
     }
 
-    const mirrored = readMirroredNodes(node.nodes);
-    return mirrored.length === 0 ? [] : [{ key: node.key, nodes: mirrored }];
+    // The enclosing override lacks the value of a side that an authored right-to-left key set, or
+    // that the level sets in a way that is not repeated. Beside a mirrored side it is reset, as in 1.x.
+    const unknown = new Set(enclosing?.replaced);
+    const written = own.flatMap(([source, value]): OverrideDeclaration[] => {
+      if (mirrors && isStylePrimitive(value) && (source === left || source === right)) {
+        return [{ key: source === left ? right : left, source, value }];
+      }
+
+      const sides = readSetSides(pair, source);
+      sides.forEach((side) => unknown.add(side));
+      return sides.length === 0
+        ? []
+        : readRepeated(pair, source, value, output)
+            .filter(
+              ({ key }) =>
+                !readSetSides(pair, key).some((side) => enclosing?.replaced.has(side) === true),
+            )
+            .map((node) => ({ ...node, source }));
+    });
+
+    if (!isMirrored) {
+      return written;
+    }
+
+    const set = new Set(written.flatMap(({ key }) => readSetSides(pair, key)));
+    const resets = [left, right]
+      .filter((side) => !set.has(side) && unknown.has(side))
+      .map((key) => ({ key, value: resetValue }));
+
+    return [
+      ...resets,
+      ...(output.atomic === true && resets.length === 0
+        ? around.filter(
+            ({ key, value }) =>
+              !hasImportant(value) && !readSetSides(pair, key).every((side) => set.has(side)),
+          )
+        : []),
+      ...written,
+    ];
   });
+  const { textAlign } = style;
+
+  if (plain.textAlign !== undefined) {
+    override.push({ key: "textAlign", source: "textAlign", value: plain.textAlign as string });
+  } else if (
+    output.atomic !== true &&
+    (isStylePrimitive(textAlign) || isStyleLeafArray(textAlign)) &&
+    !hasImportant(textAlign) &&
+    enclosing?.replaced.has("textAlign") === false &&
+    enclosing.declarations.some(({ key }) => key === "textAlign")
+  ) {
+    override.push({
+      key: "textAlign",
+      source: "textAlign",
+      value: textAlign as StyleDeclaration["value"],
+    });
+  }
+
+  return override;
 }
 
-/** Mirrors a style: each level gets its override as a nested `&:dir(rtl)` rule, in the place of 1.x. */
+/** The overrides that a nested key at `index` finds around it. */
+function readEnclosing(
+  outer: EnclosingOverride | undefined,
+  override: readonly OverrideDeclaration[],
+  authored: readonly { readonly index: number; readonly nodes: StyleNodes }[],
+  index: number,
+): EnclosingOverride {
+  const declarations: StyleDeclaration[] = [
+    ...override,
+    // The author's value wins over the nested key too when it comes after it.
+    ...authored
+      .filter((rule) => rule.index > index)
+      .flatMap(({ nodes }) => nodes.filter((node): node is StyleDeclaration => !isRule(node)))
+      .filter(({ key }) => override.some((node) => node.key === key)),
+  ];
+  const last = new Map<string, StyleDeclaration>();
+  const rewritten = new Set(
+    rtlPropertyPairs.flatMap((pair) => declarations.flatMap(({ key }) => readSetSides(pair, key))),
+  );
+  const isRewritten = (key: string) =>
+    rtlPropertyPairs.some((pair) => {
+      const sides = readSetSides(pair, key);
+      return sides.length > 0 && sides.every((side) => rewritten.has(side));
+    });
+  declarations.forEach((node) => {
+    last.delete(node.key);
+    last.set(node.key, node);
+  });
+  const replaced = new Set([...(outer?.replaced ?? [])].filter((property) => !last.has(property)));
+  authored
+    .filter((rule) => rule.index < index)
+    .flatMap(({ nodes }) => nodes)
+    .forEach((node) => {
+      if (!isRule(node)) {
+        [node.key, ...rtlPropertyPairs.flatMap((pair) => readSetSides(pair, node.key))].forEach(
+          (property) => replaced.add(property),
+        );
+      }
+    });
+
+  return {
+    declarations: [
+      ...(outer?.declarations ?? []).filter(({ key }) => !isRewritten(key)),
+      ...last.values(),
+    ],
+    replaced,
+  };
+}
+
+/** Whether a nested selector keeps the element and the specificity of its level: `&` with `:where()` of its own or on an ancestor. */
+function keepsSpecificity(items: readonly string[]): boolean {
+  return items.every((item) =>
+    /^(?::where\((?:[^()]|\([^()]*\))*\)\s*[\s>+~]\s*)*&(?::where\((?:[^()]|\([^()]*\))*\))*$/u.test(
+      item.trim(),
+    ),
+  );
+}
+
+/**
+ * Writes the override of a level before its first rule, so that a rule of equal
+ * specificity (an at-rule key, `&:hover`) wins over it as it wins over the
+ * level's declarations. What an authored `&:dir(rtl)` of the level sets is left
+ * out; when that key is the first rule, both are one.
+ */
+function insertOverride(
+  nodes: StyleNodes,
+  override: readonly OverrideDeclaration[],
+  output: StyleOutput,
+): void {
+  const authored = new Set(
+    nodes.flatMap((node) => (isRule(node) && node.rtl === true ? node.nodes.map(({ key }) => key) : [])),
+  );
+  const firstRule = nodes.findIndex(isRule);
+  const front = firstRule === -1 ? nodes.length : firstRule;
+  const firstRtlRule = nodes.findIndex(
+    (node) => isRule(node) && (node.rtl === true || isAuthoredAncestorRtlKey(node.key)),
+  );
+  const places = new Map<number, StyleNodes>();
+
+  override
+    .filter(({ key }) => !authored.has(key))
+    .forEach(({ key, source, value }) => {
+      // Native nesting keeps a declaration after a nested rule there, so its mirror goes there too.
+      const own =
+        output.nativeNesting === true
+          ? nodes.findIndex((node) => !isRule(node) && node.key === source)
+          : -1;
+      const place = Math.min(
+        Math.max(front, own + 1),
+        firstRtlRule === -1 ? nodes.length : firstRtlRule,
+      );
+      places.set(place, [...(places.get(place) ?? []), { key, value }]);
+    });
+
+  [...places]
+    .sort(([left], [right]) => right - left)
+    .forEach(([place, generated]) => {
+      const next = nodes[place];
+
+      if (next !== undefined && isRule(next) && next.rtl === true) {
+        nodes[place] = { ...next, nodes: [...generated, ...next.nodes] };
+      } else {
+        nodes.splice(place, 0, { key: RTL_ELEMENT_KEY, nodes: generated, rtl: true });
+      }
+    });
+}
+
+/** Mirrors a style: each level gets its override as a nested `&:dir(rtl)` rule after its own declarations. */
 function mirrorStyle(
   style: StyleObject,
   inheritedState: RtlTransformState,
   level: StyleLevel,
+  output: StyleOutput,
 ): StyleNodes {
   const state = createRtlTransformState(style, inheritedState);
   const nodes: StyleNodes = [];
+  const generated =
+    level.isGlobalBlock === true
+      ? []
+      : createOverride(style, state.enabled, level, output);
+  const readsAsElementKey = (key: string) =>
+    state.enabled &&
+    level.inGlobalSelector !== true &&
+    (isAuthoredAncestorRtlKey(key)
+      ? level.inGlobalBlock === true
+      : normalizeSelectorList(key) === RTL_ELEMENT_KEY);
+  const authoredRules = Object.entries(style).flatMap(([key, value], index) =>
+    isStyleObject(value) &&
+    (isAuthoredAncestorRtlKey(key) || normalizeSelectorList(key) === RTL_ELEMENT_KEY)
+      ? [{ index, nodes: mirrorStyle(value, NO_RTL, {}, output) }]
+      : [],
+  );
 
-  for (const [key, value] of Object.entries(style)) {
+  const important = new Map([
+    ...(level.important ?? []),
+    ...[...generated, ...authoredRules.flatMap(({ nodes }) => nodes)].flatMap((node) =>
+      !isRule(node) && hasImportant(node.value) ? [[node.key, node.value] as const] : [],
+    ),
+  ]);
+
+  for (const [index, [key, value]] of Object.entries(style).entries()) {
     if (isRtlMarkerKey(key)) {
       continue;
     }
@@ -762,17 +1063,11 @@ function mirrorStyle(
     }
 
     if (isStyleObject(value)) {
-      const isAncestorKey = isAuthoredAncestorRtlKey(key);
-
-      if (isAncestorKey || isAuthoredElementRtlKey(key)) {
-        const isElementKey = isAncestorKey
-          ? level.inGlobalBlock === true
-          : normalizeSelectorList(key) === RTL_ELEMENT_KEY;
-        const rtl =
-          state.enabled && level.inGlobalSelector !== true && isElementKey;
+      if (isAuthoredAncestorRtlKey(key) || isAuthoredElementRtlKey(key)) {
+        const rtl = readsAsElementKey(key);
         nodes.push({
           key: rtl ? RTL_ELEMENT_KEY : key,
-          nodes: mirrorStyle(value, NO_RTL, {}),
+          nodes: mirrorStyle(value, NO_RTL, {}, output),
           ...(rtl ? { rtl } : {}),
         });
         continue;
@@ -791,12 +1086,29 @@ function mirrorStyle(
           value,
           isDropped || isNonElementAtRule(key) ? NO_RTL : state,
           {
+            inAncestorGlobal:
+              level.inAncestorGlobal === true ||
+              (items.length > 0 && items.every(isAncestorGlobalItem)),
             inGlobalBlock: level.inGlobalBlock === true || isGlobalBlock,
             inGlobalSelector:
               level.inGlobalSelector === true || items.some(isOtherGlobalItem),
+            ...(items.every(
+              (item) =>
+                /&(?:[^\s>+~()[]|\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])*$/u.test(item.trim()) &&
+                findPseudoElement(item) === -1,
+            )
+              ? { important }
+              : {}),
             isGlobalBlock:
               isGlobalBlock || (isAtRule && level.isGlobalBlock === true),
+            ...(!isNonElementAtRule(key) &&
+            (keepsSpecificity(items) ||
+              (level.inAncestorGlobal === true &&
+                items.every((item) => item.trim().startsWith("&"))))
+              ? { enclosing: readEnclosing(level.enclosing, generated, authoredRules, index) }
+              : {}),
           },
+          output,
         ),
       });
       continue;
@@ -816,42 +1128,59 @@ function mirrorStyle(
     nodes.push({ key, value });
   }
 
-  if (!state.enabled || state.disabled || level.isGlobalBlock === true) {
-    return nodes;
+  if (level.inGlobalSelector === true) {
+    return state.enabled ? mergeGlobalOverride(nodes, createRtlOverride(style)) : nodes;
   }
 
-  const override = Object.entries(createRtlOverride(style)).map(
-    ([key, value]) => ({ key, value: value as StylePrimitive }),
+  // An authored `:dir(rtl) &` has the specificity of the override, so a
+  // generated value that a plain one replaces may not be `!important`: 1.x dropped it.
+  const replaced = new Set(
+    nodes.flatMap((node) =>
+      isRule(node) && isAuthoredAncestorRtlKey(node.key)
+        ? node.nodes
+            .filter((child) => !isRule(child) && !IMPORTANT_SUFFIX.test(String(child.value)))
+            .map(({ key }) => key)
+        : [],
+    ),
   );
+  const override = generated.map((node) =>
+    replaced.has(node.key) && typeof node.value === "string"
+      ? { ...node, value: node.value.replace(IMPORTANT_SUFFIX, "") }
+      : node,
+  );
+
+  insertOverride(nodes, override, output);
+  return nodes;
+}
+
+/** WyW writes a `:global(<selector>)` rule with that selector alone, so these keys keep the rules of 1.x. */
+function mergeGlobalOverride(nodes: StyleNodes, style: StyleObject): StyleNodes {
+  const override = Object.entries(style).map(([key, value]) => ({
+    key,
+    value: value as StylePrimitive,
+  }));
 
   if (override.length === 0) {
     return nodes;
   }
 
-  if (level.inGlobalSelector === true) {
-    // WyW writes a `:global(<selector>)` rule with that selector alone, so these keys keep the rules of 1.x.
-    const index = nodes.findIndex(
-      (node) => isRule(node) && isAuthoredAncestorRtlKey(node.key),
-    );
-    const authored = nodes[index];
-    const merged = {
-      key: RTL_SELECTOR,
-      nodes: mergeRtlNodes(
-        override,
-        authored !== undefined && isRule(authored) ? authored.nodes : [],
-      ),
-    };
-    nodes.splice(index === -1 ? nodes.length : index, 1, merged);
-    return nodes;
-  }
-
-  insertOverride(nodes, override);
+  const index = nodes.findIndex((node) => isRule(node) && isAuthoredAncestorRtlKey(node.key));
+  const authored = nodes[index];
+  const merged = {
+    key: RTL_SELECTOR,
+    nodes: mergeRtlNodes(
+      override,
+      authored !== undefined && isRule(authored) ? authored.nodes : [],
+    ),
+  };
+  nodes.splice(index === -1 ? nodes.length : index, 1, merged);
   return nodes;
 }
 
 /** A run of a key's nodes: rules that stay in the key, or one right-to-left rule that leaves it. */
 interface StylePart {
-  readonly hasAncestorRule: boolean;
+  /** Whether a right-to-left rule that follows has to stay behind this run. */
+  readonly cutsAfter: boolean;
   readonly nodes: StyleNodes;
   readonly rtl: boolean;
 }
@@ -870,22 +1199,23 @@ function toAncestorForm(nodes: StyleNodes): StyleNodes {
 /**
  * Takes the right-to-left rules out of a key that cannot hold them. Each goes
  * before the key, which it beats from there; after an authored
- * `:dir(rtl) &`, of the same specificity, the key is cut in its place. The
- * key's own declarations stay in its first part.
+ * `:dir(rtl) &`, of the same specificity, and after an `@layer`, the key
+ * is cut in its place. A declaration of the key goes to the first part that
+ * holds a nested key of its own, or else to the last part.
  */
 function cutRtlRules(nodes: StyleNodes): StylePart[] {
   const cuts: {
-    hasAncestorRule: boolean;
+    cutsAfter: boolean;
     own: StyleNodes;
     rtl: StyleNodes[];
-  }[] = [{ hasAncestorRule: false, own: [], rtl: [] }];
+  }[] = [{ cutsAfter: false, own: [], rtl: [] }];
 
   const add = (part: StylePart) => {
     let last = cuts[cuts.length - 1];
 
     if (part.rtl) {
-      if (last.hasAncestorRule) {
-        last = { hasAncestorRule: false, own: [], rtl: [] };
+      if (last.cutsAfter) {
+        last = { cutsAfter: false, own: [], rtl: [] };
         cuts.push(last);
       }
 
@@ -894,36 +1224,46 @@ function cutRtlRules(nodes: StyleNodes): StylePart[] {
     }
 
     last.own.push(...part.nodes);
-    last.hasAncestorRule ||= part.hasAncestorRule;
+    last.cutsAfter ||= part.cutsAfter;
   };
 
   for (const node of nodes) {
     if (!isRule(node)) {
-      cuts[0].own.push(node);
+      // Before the first nested key of its own, where native nesting keeps the order of 1.x.
+      const at = cuts.findIndex(({ own }) =>
+        own.some((entry) => isRule(entry) && !isAuthoredAncestorRtlKey(entry.key)),
+      );
+      cuts[at === -1 ? cuts.length - 1 : at].own.push(node);
     } else if (node.rtl === true) {
-      add({ hasAncestorRule: false, nodes: node.nodes, rtl: true });
+      add({ cutsAfter: false, nodes: node.nodes, rtl: true });
     } else if (node.key.trim() === GLOBAL_BLOCK_KEY) {
-      add({ hasAncestorRule: false, nodes: placeRtlRules([node]), rtl: false });
+      add({ cutsAfter: true, nodes: placeRtlRules([node]), rtl: false });
     } else if (node.key.trim() === "@layer") {
       // Two anonymous layers are two layers, so this block stays whole.
       add({
-        hasAncestorRule: false,
+        cutsAfter: true,
         nodes: [{ key: node.key, nodes: toAncestorForm(node.nodes) }],
         rtl: false,
       });
     } else if (isAuthoredAncestorRtlKey(node.key)) {
-      add({ hasAncestorRule: true, nodes: [node], rtl: false });
+      add({ cutsAfter: true, nodes: [node], rtl: false });
     } else {
+      // A layer ranks by its first block, so an override may not open a layer before an earlier one.
+      const opensLayer = /^@layer\b/iu.test(node.key.trim());
       cutRtlRules(node.nodes).forEach((part) =>
-        add({ ...part, nodes: [{ key: node.key, nodes: part.nodes }] }),
+        add({
+          cutsAfter: part.cutsAfter || opensLayer,
+          nodes: [{ key: node.key, nodes: part.nodes }],
+          rtl: part.rtl,
+        }),
       );
     }
   }
 
-  return cuts.flatMap(({ hasAncestorRule, own, rtl }, index) => [
-    ...rtl.map((rule) => ({ hasAncestorRule: false, nodes: rule, rtl: true })),
+  return cuts.flatMap(({ cutsAfter, own, rtl }, index) => [
+    ...rtl.map((rule) => ({ cutsAfter: false, nodes: rule, rtl: true })),
     ...(own.length > 0 || index === 0
-      ? [{ hasAncestorRule, nodes: own, rtl: false }]
+      ? [{ cutsAfter, nodes: own, rtl: false }]
       : []),
   ]);
 }
@@ -943,10 +1283,6 @@ function placeRtlRules(nodes: StyleNodes): StyleNodes {
     const items = node.key.trim().startsWith("@")
       ? []
       : splitSelectorItems(node.key);
-
-    if (items.some(isOtherGlobalItem)) {
-      return [node];
-    }
 
     const ancestorItems = items.filter(isAncestorGlobalItem);
     const ownItems = items.filter((item) => !isAncestorGlobalItem(item));
@@ -998,8 +1334,10 @@ function nodesToCSS(nodes: StyleNodes): string {
     .join("");
 }
 
-export function toCSSStyle(style: StyleObject): string {
-  return nodesToCSS(placeRtlRules(mirrorStyle(style, { disabled: false, enabled: false }, {})));
+export function toCSSStyle(style: StyleObject, output: StyleOutput = {}): string {
+  return nodesToCSS(
+    placeRtlRules(mirrorStyle(style, { disabled: false, enabled: false }, {}, output)),
+  );
 }
 
 export function collectComposeRefs(parts: readonly unknown[]): string[] {
@@ -1781,7 +2119,7 @@ export function toCascadeCSSStyle(
     });
   }
 
-  return toCSSStyle(style);
+  return toCSSStyle(style, { nativeNesting: cascade?.preprocessor === "none" });
 }
 
 /**
@@ -1843,7 +2181,7 @@ export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicSt
   const atomized = hasStyleEntries(style)
     ? atomizeStyle({
         className: request.className,
-        cssText: toCSSStyle(style),
+        cssText: toCSSStyle(style, { atomic: true }),
         displayName: request.displayName,
         location: request.location,
         // The absolute directory: the same relative path under two build roots
@@ -1864,6 +2202,7 @@ export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicSt
     .map((declarations, index, all) => ({
       checkWithin: false,
       declarations,
+      mirrors: true,
       place: `${all.length > 1 ? `style handle #${index + 1}` : "a style handle"} of ${request.place}`,
     }));
   const hasLocalStyle = shouldEmitLocalStyleRule(style, styleHandleClassNames);
@@ -1882,6 +2221,7 @@ export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicSt
       {
         checkWithin: true,
         declarations: atomized.declarations,
+        mirrors: hasRtlMarker(style),
         node: request.node,
         place: request.place,
       },

@@ -219,6 +219,21 @@ function readConditionKeyCode(atRules: readonly string[], selectors: readonly st
   return code;
 }
 
+/**
+ * The selector an atom key is made of. `:dir(rtl)` at the end of the selector,
+ * or right before a pseudo-element or a pseudo-class with no space or
+ * combinator in it, counts as `:dir(rtl)` on an ancestor, the form
+ * 1.x gave an override of `$rtl`: of an override and an authored
+ * `:dir(rtl) &`, `cx` keeps the later one, as in 1.x. The value code holds the
+ * selector as it is written.
+ */
+function toKeySelector(selector: string): string {
+  const match =
+    /^(.*[^\s>+~]):dir\(rtl\)(|:[^\s>+~]*)$/su.exec(selector) ??
+    /^(.* ):dir\(rtl\) (.*&.*)$/su.exec(selector);
+  return match === null ? selector : `:dir(rtl) ${match[1]}${match[2]}`;
+}
+
 function registerAtom(name: string, atom: RegisteredAtom, place: string): void {
   const existing = atomRegistry.get(name);
 
@@ -495,11 +510,13 @@ export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
     const relativeUrlScope = values.some(hasRelativeUrl)
       ? input.moduleDirectory
       : "";
+    const keySelectors = relativeSelectors.map(toKeySelector);
+    const isWrittenAsKey = keySelectors.every((selector, index) => selector === relativeSelectors[index]);
     const valueCode = hashToBase36(
-      `value\u0000${JSON.stringify([values, relativeUrlScope])}`,
+      `value\u0000${JSON.stringify([values, relativeUrlScope, ...(isWrittenAsKey ? [] : [relativeSelectors])])}`,
       VALUE_CODE_WIDTH,
     );
-    const key = `${readPropertyKeyCode(group.property)}${readConditionKeyCode(group.atRules, relativeSelectors)}`;
+    const key = `${readPropertyKeyCode(group.property)}${readConditionKeyCode(group.atRules, keySelectors)}`;
     const name = `dx-${key}_${valueCode}`;
     const declarationText = values.map((value) => `${group.property}:${value};`).join("");
     const properties = readEmittedProperties(declarationText);
@@ -522,7 +539,7 @@ export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
     const atomDeclarations = relativeSelectors.map((selector, index) => ({
       atRules: group.atRules,
       atomicSpecificity: readSelectorSpecificity(selector, [0, repeatCounts[index], 0]),
-      key,
+      key: JSON.stringify([group.property, group.atRules, relativeSelectors]),
       properties,
       property: group.property,
       selector,
