@@ -48,20 +48,19 @@ for (const [fixture, rewritten] of [
       });
     });
 
-    if (!rewritten) {
-      // Left out on the rewritten build: whether :lang() takes the shadow host's language differs
-      // between engines, and that case is open.
-      test("the top element of a shadow tree and an element below it mirror", async () => {
-        await inFrameAsync([], `<div id="host" dir="rtl"></div>`, (frame) => {
-          const shadow = element(frame, "#host").attachShadow({ mode: "open" });
-          shadow.innerHTML = `<style>${css()}</style><div id="top" class="${cls("start")}"><div id="below" class="${cls("start")}">a</div></div>`;
-          for (const id of ["#top", "#below"]) {
-            const style = frame.window.getComputedStyle(shadow.querySelector(id) as Element);
-            expect([style.paddingLeft, style.paddingRight]).toEqual(["0px", "4px"]);
-          }
-        });
+    test("the top element of a shadow tree and an element below it mirror", async () => {
+      // The host carries the direction. On the rewritten build the top element of the shadow tree
+      // carries the language, and the element below it inherits it inside the tree.
+      const language = rewritten ? ' lang="ar"' : "";
+      await inFrameAsync([], `<div id="host" dir="rtl"></div>`, (frame) => {
+        const shadow = element(frame, "#host").attachShadow({ mode: "open" });
+        shadow.innerHTML = `<style>${css()}</style><div id="top"${language} class="${cls("start")}"><div id="below" class="${cls("start")}">a</div></div>`;
+        for (const id of ["#top", "#below"]) {
+          const style = frame.window.getComputedStyle(shadow.querySelector(id) as Element);
+          expect([style.paddingLeft, style.paddingRight]).toEqual(["0px", "4px"]);
+        }
       });
-    }
+    });
 
     test("a ::before and a selector list with pseudo-elements mirror", async () => {
       await inFrameAsync([css()], `<div${rtl}><div id="b" class="${cls("before")}">a</div><div id="list" class="${cls("list")}">b</div></div>`, (frame) => {

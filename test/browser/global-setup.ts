@@ -87,7 +87,21 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
     }
   }
 
-  // The nestable at-rule keys under none, with Vite's defaults and at a nesting-capable target.
+  // The nestable at-rule keys under none, through every minifier at both targets.
+  for (const [targetName, target] of Object.entries(targets)) {
+    const name = `row-none-nestable-at-rules-${targetName}`;
+    await library(name, { "index.ts": module(rows["nestable-at-rules"]) }, {
+      cascade: { layer: "acme", preprocessor: "none" },
+      cssTarget: target,
+      wywPreprocessor: "none",
+    });
+    for (const minifier of minifiers) {
+      fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
+      fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
+    }
+  }
+
+  // The same module under none, built with Vite's defaults and at a nesting-capable target.
   for (const [targetName, target] of Object.entries(targets)) {
     await library(`none-nestable-${targetName}`, { "index.ts": module(rows["nestable-at-rules"]) }, {
       cascade: { layer: "acme", preprocessor: "none" },

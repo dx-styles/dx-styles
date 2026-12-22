@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import { classOf, cssOf, element, expectPlacedAbove, inFrameAsync, property } from "./cascade-frame";
 
-// The at-rule keys of a style under cascade with stylis, read on the built output: each row of
-// the at-rule fixture through every minifier at Vite's default CSS target and at a
-// nesting-capable one. Every case runs in every engine of the runner.
+// The at-rule keys of a style under cascade with stylis, and the nestable ones under none, read on
+// the built output: each row of the at-rule fixture through every minifier at Vite's default CSS
+// target and at a nesting-capable one. Every case runs in every engine of the runner.
 const minifiers = ["lightningcss-vite", "lightningcss-latest", "esbuild", "cssnano"];
 const variants = ["nesting", "vite-default"].flatMap((target) =>
   ["unminified", ...minifiers].map((minifier) => ({ minifier, target })),
@@ -129,20 +129,33 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
   },
 );
 
+/** Every rule of the nestable at-rule module applies, the @starting-style rule as well. */
+async function expectNestableRulesApply(name: string): Promise<void> {
+  const probe = classOf(name, "probe");
+  await inFrameAsync(
+    [cssOf(name)],
+    `<div style="container-type:inline-size"><div class="${probe}"><p>a</p></div></div>`,
+    (frame) => {
+      expect(property(frame, `.${probe}`, "color")).toBe("rgb(1, 1, 1)");
+      expect(property(frame, `.${probe}`, "background-color")).toBe("rgb(2, 2, 2)");
+      expect(property(frame, `.${probe}`, "border-top-color")).toBe("rgb(3, 3, 3)");
+      expect(property(frame, `.${probe} > p`, "margin-top")).toBe("5px");
+      expect(Number(property(frame, `.${probe}`, "opacity"))).toBeLessThan(0.1);
+    },
+  );
+}
+
+describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}`, variant] as const))(
+  "the nestable at-rule keys with preprocessor none, %s",
+  (_label, variant) => {
+    test("every rule applies, and the @starting-style rule as well", async () => {
+      await expectNestableRulesApply(fixtureName("none-nestable-at-rules", variant));
+    });
+  },
+);
+
 describe.each(["vite-default", "nesting"])("the nestable at-rule keys with preprocessor none, Vite 8 build, %s target", (target) => {
   test("every rule applies, and the @starting-style rule as well", async () => {
-    const name = `none-nestable-${target}`;
-    const probe = classOf(name, "probe");
-    await inFrameAsync(
-      [cssOf(name)],
-      `<div style="container-type:inline-size"><div class="${probe}"><p>a</p></div></div>`,
-      (frame) => {
-        expect(property(frame, `.${probe}`, "color")).toBe("rgb(1, 1, 1)");
-        expect(property(frame, `.${probe}`, "background-color")).toBe("rgb(2, 2, 2)");
-        expect(property(frame, `.${probe}`, "border-top-color")).toBe("rgb(3, 3, 3)");
-        expect(property(frame, `.${probe} > p`, "margin-top")).toBe("5px");
-        expect(Number(property(frame, `.${probe}`, "opacity"))).toBeLessThan(0.1);
-      },
-    );
+    await expectNestableRulesApply(`none-nestable-${target}`);
   });
 });
