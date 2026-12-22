@@ -1,6 +1,6 @@
 # Custom property contracts: leaves, names, references and empty values
 
-Status: Proposed (2026-12-22).
+Status: Proposed (2026-12-23).
 
 ## Context
 
@@ -16,9 +16,14 @@ names hashed by file and call index, and these gaps:
 - **Fallbacks break the helpers.** `varName()` throws on `var(--a, …)`; `assignVars()` and `createTheme()` read a leaf
   with `/^var\((--[^)]+)\)$/`, so `var(--a, 4px)` becomes the property name `--a, 4px`, and `assignVars()` drops a
   `var(--a, var(--b))` leaf without an error.
-- **Names without rules at the edges.** Keys, explicit names and prefixes are taken as written, so a key with a space
-  or a comma gives a name that is not one CSS identifier, and nothing defines how a reference is read.
-- **No stable private names.** `createVar()` names change when another package builds the file from source.
+- **Names without rules at the edges.** Keys, explicit names and prefixes (once trimmed) are taken as written, so a key
+  with a space or a comma gives a name that is not one CSS identifier, and nothing defines how a reference is read.
+- **No stable private names.** In 1.7, `createVar()` names change when another package builds the file from source,
+  because their hash takes the file's path from the root of that build. The default salt of hashed names, already in
+  the repository ([dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), hashes the
+  package's name and the file's path inside the package instead, so the name no longer depends on the root of the
+  build. It still changes when that build sets another `displayName` or `classNameSlug`, when the file moves, or when
+  another dx-styles call is added above it (see the record on parts and states).
 - **Three copies of the naming rule**: `style-primitives.ts`, `src/internal.ts`, and WyW's `token-contract-call`
   semantics.
 - **Types across versions.** `assignVars()` and `createTheme()` infer a contract's shape through a mapped type. When an
@@ -61,8 +66,10 @@ unknown `$` key. A leaf with `$default` makes every reference carry the default:
 that names another leaf inserts that leaf's full reference, its own default included:
 `var(--a, var(--b, var(--c, 4px)))`.
 
-`$description` is the leaf's text in the manifest, from which reference documentation can be generated. TSDoc on the
-keys of the shape stays what editors show, and a test checks that it survives declaration emit.
+`$description` is the leaf's text in the styling manifest, a file that a collector generates from the build's metadata
+(see the record on the styling manifest and diagnostics), and reference documentation can be generated from it. TSDoc
+on the keys of the shape stays what editors show, and a test of the implementing pull request checks that it survives
+declaration emit.
 
 `$category`, `$stability`, `$deprecated` and `$declaredOn` set the contract option of the same name for one leaf. With
 `$description` they describe the property: they change no CSS and no name, and they never reach the published
@@ -78,14 +85,18 @@ createTokenContract(shape, {
   internal: false, // by default true with hashed names, false with readable ones
   category: "Button", // the heading of the leaves in reference docs
   stability: "stable", // the leaves' default
+  // deprecated: "Use acme-action.", // true, or a message that names the replacement; marks every leaf
   declaredOn: [], // where the library's own rules may declare the leaves
 });
 ```
 
-- `internal` marks a contract as private to the library. Its default follows `naming`, and it can be set either way,
-  so a readable private contract is possible. Like an internal block, a private contract stays out of the manifest
-  unless the collector is asked to include internal entries. A property that is documented but unstable is
-  `stability: "experimental"` and not internal.
+In 2.0 these options are closed: an unknown key is a build error that lists the known keys, and a thrown error without
+the build plugin. 1.7 ignores such a key; the implementing pull request adds the check.
+
+- `internal` marks a contract as private to the library. Its default follows `naming`, and it can be set either way, so
+  a readable private contract is possible. Like an internal block (see the record on parts and states), a private
+  contract stays out of the manifest unless the collector is asked to include internal entries. A property that is
+  documented but unstable is `stability: "experimental"` and not internal.
 - `category` sets a label for every leaf, and `$category` on a leaf replaces it, as `$stability` does; a leaf can
   replace the label but not clear it. The value is a non-empty string, or the build fails, and the functions throw the
   same error without the build plugin. `category` is the heading under which reference docs list the property;
@@ -102,8 +113,8 @@ createTokenContract(shape, {
 
 ### Where the library declares a property
 
-`declaredOn` on the contract, and `$declaredOn` on a leaf, take a list of part handles and the word `"themes"`, on any
-contract:
+Part handles are defined in the record on parts and states; `strict` is an option of the collector. `declaredOn` on the
+contract, and `$declaredOn` on a leaf, take a list of part handles and the word `"themes"`, on any contract:
 
 > `declaredOn` lists where the library's dx-styles rules may declare the property: the rules that `css()`, recipes
 > and theme calls emit in the build whose metadata the collector reads. A part handle allows rules whose subject is
@@ -121,7 +132,7 @@ with a default and only applications set, and the parent part for a context prop
 const toolbar = defineParts("acme-toolbar", { root: {}, item: {} });
 
 export const toolbarVars = createTokenContract(
-  { gap: { $default: "4px" } },
+  { gap: { $default: "4px", $description: "Space between the items of a toolbar." } },
   { prefix: "acme-toolbar", case: "kebab", category: "Spacing & Sizing", declaredOn: [toolbar.root] },
 );
 ```
@@ -171,7 +182,8 @@ release.
   1.x. The manifest collector reports one name from two contracts across all its input files, private contracts
   included, whether or not it is asked to put private contracts into its output.
 
-Every name these rules give is one that `parseVarRef()` reads.
+Every name these rules give is one that `parseVarRef()` reads. None may be `--dx-styles-empty`, which is reserved (see
+"Empty values and numbers").
 
 ### One naming module
 
@@ -225,10 +237,10 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - `fallbackVar()` puts each further argument into the innermost reference: `fallbackVar(a, b, "4px")` gives
   `var(--a, var(--b, 4px))`, and `fallbackVar(buttonVars.bg, "#0b57d0")` gives
   `var(--acme-button-bg, var(--acme-color-primary, #0b57d0))`, which keeps the leaf's own default. An argument after a
-  fallback that is a plain value is an error: the chain already ends in a value.
+  fallback that is a plain value, or after `emptyValue`, is an error: the chain already ends there.
 - `setVar()` and `assignVars()` return ``Record<`--${string}`, string | number>``, with no brand: React's `style`
-  prop, object spreads and `css()` accept it, as they accept 1.7's `Record<string, string | number>`, and so does
-  theme `extra` next to an `@media` block, where 1.7's type fails.
+  prop, object spreads and `css()` accept it, as they accept 1.7's `Record<string, string | number>`, and so does the
+  `extra` option of a theme call (see the record on themes) next to an `@media` block, where 1.7's type fails.
 - `assignVars()` and `createTheme()` take the contract in two forms. The first is typed from the contract value
   (`assignVars<const C extends ContractObject>(contract: C, values: PartialValuesOf<C>)`), so a contract typed by
   another version of dx-styles still type-checks, and a nested one still rejects an unknown key. The second is the
@@ -240,10 +252,16 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 ### Empty values and numbers
 
 - `emptyValue` is an exported constant for the empty value of a custom property, such as a space toggle that is on:
-  `setVar(toggle, emptyValue)`. dx-styles writes it as ` /**/`, which every supported stylis version and Lightning CSS
-  keep and browsers read as the empty value (valid since Chrome 99, Firefox 91 and Safari 15.4); as a default it gives
-  `var(--x, /**/)`, an empty fallback. `""` keeps its 1.x meaning: no declaration. `emptyValue` on a regular property is
-  a build error.
+  `setVar(toggle, emptyValue)`. It is the string `var(--dx-styles-empty,)`, a reference to a property that nobody
+  declares, with an empty fallback. It is an ordinary value to build tools: stylis 4.3.0, 4.3.6 and 4.4.0 keep the
+  declaration, and a toggle set to it works in Chromium after Lightning CSS, esbuild and cssnano (see Evidence). The
+  comment form `--x: /**/;` is dropped by stylis before
+  [4.3.3](https://github.com/thysultan/stylis/commit/014c44613af47fa6035df1618829448ad9c8800a), and dx-styles accepts
+  `stylis: ^4.3.0`. An empty fallback gives the empty value, which is valid since Chrome 99, Firefox 91 and Safari 15.4.
+  The form is final once the pipeline tests named under Evidence have run it through each minifier. As a default it
+  gives `var(--x, var(--dx-styles-empty,))`. The name `--dx-styles-empty` is reserved: a contract, `createVar()`,
+  `setVar()` or a style that declares it is a build error. `""` keeps its 1.x meaning: no declaration. `emptyValue` on a
+  regular property is a build error.
 - A number other than `0` on a custom property in build-time CSS is a build error. Its message names the call, the
   leaf path or the key, and the value, says that 1.x wrote `<n>px`, and advises `"<n>px"` for a length or `"<n>"`
   where the property is read as a number (a font weight, a line height, a z-index, a factor in `calc()`). This covers
@@ -293,28 +311,38 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
   reference needs, and it leaves whitespace, strings and comments undefined.
 - **`""` as the empty value.** Silently changes code such as `"--x": cond ? "red" : ""`, which today declares
   nothing.
+- **A comment, ` /**/`, as the empty value.** Browsers read it as the empty value, but stylis before 4.3.3 drops the
+  declaration, and dx-styles accepts `stylis: ^4.3.0`, so a toggle would fail with no message in a project whose lock
+  file holds an older version. Requiring stylis 4.3.3 would move the problem to every project that pins an older one.
 - **Dropping `px` from numbers silently, or writing numbers in defaults as given.** `padding: var(--size)` would
   become invalid without a word; an error can be relaxed later, a silent change cannot be taken back. Only the library
   knows the unit: libraries whose JavaScript themes hold numbers pick it by their own key rules.
 
 ## Evidence
 
-The results come from runs made while this record was written. The Test column names the test that repeats a row, or
-says that the implementing pull request adds it. Rows marked "to come" are added by the pull request that implements
-the record, and the record is amended with their results.
+The results come from runs made while this record was written, or from the source that the Test column names. A row
+whose Result says "to come" has not run yet: the implementing pull request adds its result, and the record is amended
+with it. The Test column names the test that repeats a row, or says that the implementing pull request adds that test.
+The browser tests that the table names render hand-written CSS and passed in Chromium 160, Firefox 162 and WebKit 27.2;
+the browser tests of what this record adds come with the implementing pull request. A browser result that has run in
+one engine only says so: "checked in Chromium only".
 
 | Case | Result | Test |
 | --- | --- | --- |
-| `--x: ;` through stylis 4.2.0 and 4.3.6 | dropped | to come: the implementing pull request adds it |
-| `--x: ;` through stylis 4.4.0 | `--x:;` | to come: the implementing pull request adds it |
-| `--x: /**/;` through stylis 4.2.0, 4.3.6, 4.4.0 | `--x: ;` | to come: the implementing pull request adds it |
+| `--x: ;` through stylis 4.2.0 and 4.3.6 | dropped | `test/cascade-stylis-versions.test.ts` for 4.3.6; to come: the implementing pull request adds 4.2.0 |
+| `--x: ;` through stylis 4.4.0 | `--x:;` | `test/cascade-stylis-versions.test.ts` shows that the declaration is kept; to come: the implementing pull request adds its exact text |
+| `--x: /**/;` through stylis 4.2.0 and 4.3.0 | dropped | to come: the implementing pull request adds it |
+| `--x: /**/;` through stylis 4.3.6 and 4.4.0 | `--x: ;` | to come: the implementing pull request adds it |
+| `--x: var(--dx-styles-empty,);` through stylis 4.3.0, 4.3.6 and 4.4.0 | kept | to come: the implementing pull request adds it |
+| A toggle set to `var(--dx-styles-empty,)`, built with stylis and with `preprocessor: "none"`, as built and after Lightning CSS, esbuild 0.28.1 and cssnano | the toggle works in every output; checked in Chromium only | to come: the implementing pull request adds it |
 | `--x: ;` through Lightning CSS, minified | kept | to come: the implementing pull request adds it |
-| `emptyValue` as a declaration and as a default after Lightning CSS 1.32.0 through Vite 8.1.6's `build.cssMinify`, at Vite's default CSS target and at one that keeps nesting, in a library and an application build | to come: the pipeline tests run it | to come: the implementing pull request adds it |
+| `emptyValue` as a declaration and as a default after Lightning CSS 1.32.0 through Vite's `build.cssMinify`, at Vite's default CSS target and at one that keeps nesting, in a library and an application build | to come: the pipeline tests run it | to come: the implementing pull request adds it |
 | `emptyValue` as a declaration and as a default after Lightning CSS 1.33.0 as a separate step, at both targets, in a library and an application build | to come: the pipeline tests run it | to come: the implementing pull request adds it |
 | `emptyValue` as a declaration and as a default after esbuild 0.28 through Vite's `cssMinify: "esbuild"`, at both targets, in a library and an application build | to come: the pipeline tests run it | to come: the implementing pull request adds it |
 | `emptyValue` as a declaration and as a default after cssnano 10.1.0 as a separate step, at both targets, in a library and an application build | to come: the pipeline tests run it | to come: the implementing pull request adds it |
 | A space toggle with `--t: ;`, `--t:;`, `--t:` and `--t:/**/;` | the empty value in every form | `test/browser/empty-values.test.ts`, in Chromium, Firefox and WebKit |
 | ` /**/` set in an inline style or with `style.setProperty()` | the empty value | `test/browser/empty-values.test.ts`, in Chromium, Firefox and WebKit |
+| A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | to come: the implementing pull request adds it |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules; a plain object was not run | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71); to come: the implementing pull request adds the plain object |
 | Type-check time of large flat and nested contracts, and of a package of many contracts, through `createTokenContract`, `assignVars()` and the theme calls | to come: the type-performance check, with its growth budget and its instantiation ceilings | to come: the implementing pull request adds it |
 | `style={assignVars(…)}` when the result type carries a brand property, TypeScript 5.8 to 7.0, @types/react 18.3 to 19.3 | a type error for every brand that adds a property, optional or required; ``Record<`--${string}`, string \| number>`` compiles, also in spreads and in theme `extra` next to an `@media` block | to come: the implementing pull request adds it |
@@ -342,7 +370,9 @@ Prior art:
   `assignVars()` used to skip or misread it; an object of `$` keys is a leaf, and a group key that starts with `$`
   fails the build; a number other than `0` on a custom property in build-time CSS fails the build; a key, explicit
   name or prefix with a code point outside CSS Syntax 3's ident code points fails the build, where 1.x wrote a name
-  that browsers drop, read as another name, or accept only outside the specification. Each message names the fix.
+  that browsers drop, read as another name, or accept only outside the specification; a declaration of
+  `--dx-styles-empty`, the name that `emptyValue` reserves, fails the build; and so does an unknown key in the options
+  of `createTokenContract()`, which 1.7 ignored. Each message names the fix.
 - Narrower types: code that compiles and runs on 1.7 fails to type-check, and each case has a one-line fix. In the
   result of `assignVars()` or `setVar()`, reading or writing a key that does not start with `--`, and indexing with a
   plain `string`, are type errors (index with the `--` name, spread the result into a new object, or type the variable
@@ -373,16 +403,17 @@ defaults that fail, `fallbackVar()` into the innermost reference, two contracts 
 give one hashed name; the build error for two contracts in one file that give one name, and the collector's report of
 one name from two contracts, private ones included; every leaf form through every helper, at build time
 and at run time; numbers in `$default` and `fallbackVar()`; `category`, `stability`, `deprecated`, `internal` and
-`declaredOn`, with their errors, with and without the build plugin; `emptyValue` through stylis 4.2–4.4,
-`preprocessor: "none"`, Lightning CSS, esbuild and cssnano, in library and application builds, and in Chromium, Firefox
-and WebKit, also set at run time; type tests of the result of `assignVars()` and `setVar()` (in React's `style` prop,
-spreads and theme `extra`, and the keys it rejects), of contracts typed by another version of dx-styles, of helpers
-generic over `TokenContract<T>`, and of a hand-written future declaration file with a `$` key on a group and a function
-`$default`, which fails on the 2.0 types; a type-performance check of contracts at the scale of large libraries; a
-fixture library's declarations, with a leaf's TSDoc, used by an application; the descriptive fields and `declaredOn`
-in the manifest; a published contract read by an application under `eval.strategy: "static"`, and a frozen copy of it
-that fails there; an application on the 1.7 patch release setting the properties of a contract built by 2.0, in its
-build, at run time and in its types; the build time of a 1,000-leaf contract; the errors.
+`declaredOn`, and an unknown key in the options, with their errors, with and without the build plugin; `emptyValue`
+through stylis 4.3–4.4, `preprocessor: "none"`, Lightning CSS, esbuild and cssnano, in library and application builds,
+and in Chromium, Firefox and WebKit, also set at run time; the errors for a declaration of `--dx-styles-empty`; type
+tests of the result of `assignVars()` and `setVar()` (in React's `style` prop, spreads and theme `extra`, and the keys
+it rejects), of contracts typed by another version of dx-styles, of helpers generic over `TokenContract<T>`, and of a
+hand-written future declaration file with a `$` key on a group and a function `$default`, which fails on the 2.0 types;
+a type-performance check of contracts at the scale of large libraries; a fixture library's declarations, with a leaf's
+TSDoc, used by an application; the descriptive fields and `declaredOn` in the manifest; a published contract read by an
+application under `eval.strategy: "static"`, and a frozen copy of it that fails there; an application on the 1.7 patch
+release setting the properties of a contract built by 2.0, in its build, at run time and in its types; the build time
+of a 1,000-leaf contract; the errors.
 
 ## Follow-up
 

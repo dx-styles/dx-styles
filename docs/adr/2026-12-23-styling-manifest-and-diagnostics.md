@@ -1,6 +1,6 @@
 # Styling manifest and cascade diagnostics
 
-Status: Proposed (2026-12-22).
+Status: Proposed (2026-12-23).
 
 ## Context
 
@@ -23,13 +23,20 @@ Parts, readable classes, states and variant attributes select elements in the tr
 stylesheet: the document, or a shadow root into which the library's built CSS is adopted. They do not cross a shadow
 boundary. A custom element that renders its own shadow root publishes `part` names, states of its host (attributes,
 classes or custom states, matched from inside as `:host(...)`) and properties scoped to one element, which 2.0 does not
-model. A custom state of an element that carries a part class is an ordinary selector state (`:state(checked)`).
-`$rtl` mirrors elements inside a shadow tree by their own directionality; a host form comes with host-rooted blocks.
-Such a kit builds its global CSS (tokens, themes, layers) and any light-DOM components on 2.0; host forms, part names,
-unprefixed properties scoped to one element, and a per-module stylesheet for shadow roots are follow-ups.
+model. A custom state of an element that carries a part class is an ordinary selector state (`:state(checked)`). In a
+build that keeps `:dir()`, `$rtl` mirrors elements inside a shadow tree by their own directionality. Vite 8's default
+production build rewrites `:dir()` into `:lang()` selectors, which follow the language, not the direction (see the
+record on parts and states). A host form comes with host-rooted blocks. A library of such custom elements builds its
+global CSS (tokens, themes, layers) and any light-DOM components on 2.0; host forms, part names, unprefixed properties
+scoped to one element, and a per-module stylesheet for shadow roots are follow-ups.
 
 Separately, a layered library depends on the application's layer order, which no build can see: the application writes
 it, and a wrong order shows only in the browser.
+
+This record uses terms that the others define: the `cascade` option, sublayers, trailing layers and the published
+`"dx-styles".layers` field (the record on cascade layers); contracts, leaves and `declaredOn` (the record on custom
+property contracts); theme calls (the record on themes); parts, part handles, private slots, states, extensions,
+compositions, variant attributes and `$rtl` (the record on parts and states).
 
 ## Decision
 
@@ -41,35 +48,36 @@ it, and a wrong order shows only in the browser.
   processors compute them only then: a build without metadata does no extra work, and its CSS and JS are the same. A
   library that builds several times turns `outputMetadata` on only in the build whose metadata the collector reads.
 - `collectStylingManifest(inputs, options)` from `dx-styles/manifest` reads the metadata of one build, merges the
-  artifacts, attributes the rules' declarations to parts, sorts every list, checks the package across files and
-  returns the manifest with its warnings. The library writes the manifest, snapshots it, and may publish it with its
-  package. A package that publishes it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it
-  at `<package>/styling-manifest.json`.
+  artifacts, attributes the rules' declarations to parts, sorts the lists, checks the package across files and returns
+  the manifest with its warnings. The library writes the manifest, snapshots it, and may publish it with its package. A
+  package that publishes it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it at
+  `<package>/styling-manifest.json`.
 - The collector's options are closed. An unknown option key throws a `TypeError` that names it and the known keys,
   before any input is read. So a misspelled `strict` stops the run instead of giving a non-strict one.
 - The inputs come from one build. A library that builds into one folder more than once, such as an ESM and a CommonJS
-  build, has a metadata file per build for each module. The collector takes the files of the build that has every
-  module, and two inputs with the same source file are an error that names both. It does not compare their content:
-  after a watch rebuild, some copies are stale, and a comparison would report conflicts that are not there.
+  build, has a metadata file per build for each module. The library passes the files of the build that has every
+  module, and two inputs with the same source file are an error that names both. The collector does not compare their
+  content: after a watch rebuild, some copies are stale, and a comparison would report conflicts that are not there.
 - `dx-styles/manifest/schema.json` defines format version 1 (see "Format").
 
 Content:
 
-- `generator`, the dx-styles release that wrote the file, and the cascade option: the layer and its sublayers, or
-  `null` without the option;
-- blocks and parts: the class of each part, the files that declare each block, part and state, stability,
-  deprecation, description, the states placed on each part (form, attribute or selector, values with the selector of
-  each value, files, stability, deprecation, description), and the states used in the library's selectors;
-- recipes with parts: the block, the declaring file and the name the recipe is bound to; for a recipe that declares
-  variant attributes, the parts that carry them, and per axis the attribute, the values, the default and the selector
-  of each value; private slots are not listed;
+- `version` and `generator`, the version of the format and the dx-styles release that wrote the file, and the cascade
+  option: the layer and its sublayers, or `null` without the option;
+- blocks and parts: the class of each part, the files that declare each block, part and state and the files that style
+  each part, stability, deprecation, description, the states placed on each part (form, attribute or selector, values
+  with the selector of each value, files, stability, deprecation, description), and the states used in the library's
+  selectors;
+- recipes with parts: the block, the declaring file and the name the recipe is bound to, and per axis the values and
+  the default; for a recipe that declares variant attributes, also the parts that carry them, and per axis the
+  attribute and the selector of each value; private slots are not listed;
 - custom properties: name, contract, naming, `category`, default, stability, deprecation, description, where the
   library may declare it (`declaredOn`), the parts that read it (`readBy`) and declare it (`declaredBy`), and the uses
   that name no part (`unattributed`);
 - themes: class or selector, named or hashed, sublayer, description, stability, deprecation, declaring files, and every
   variable and property that the theme declares, also inside its at-rule blocks;
-- every `!important` declaration with its block and part (or none), its subject and its source file, theme rules
-  included;
+- every `!important` declaration with its property, its block and part (or none), its subject and its source file,
+  theme rules included;
 - `vendor`, left empty for the library's own data.
 
 The cascade option is recorded as the layer and its sublayers only. The chain of layers that a library built on another
@@ -105,14 +113,15 @@ contract's own package: a library built on another that sets one of its base's p
 `"themes"` or a part, written `{ "block": "…", "part": "…" }`.
 
 Internal blocks (readable classes outside the public surface), their extensions and internal contracts are left out;
-`includeInternal: true` adds them, flagged as internal. The option decides only what the manifest lists: the checks
-across files run over internal blocks and contracts either way, so two internal contracts that give one custom
-property name are an error with or without it. The manifest lists what the library's declarations declare:
-hooks that the library writes by hand (classes added with `cx`, `:global()` rules) appear only as selector strings, or
-not at all. `variables` holds custom properties that are not scoped to an element; if properties scoped to one block
-come later, they go into a list in that block's entry. The manifest holds paths relative to the package and no line
-numbers, so an edit that moves lines does not change the file. Moving a declaration to another file, or renaming the
-binding of a recipe, does change it: files and bindings identify entries (see "Format").
+`includeInternal: true` adds them, flagged as internal. Without it, a declaration attributed only to internal parts
+counts as unattributed. The option decides only what the manifest lists: the checks across files run over internal
+blocks and contracts either way, so two internal contracts that give one custom property name are an error with or
+without it. The manifest lists what the library's declarations declare: hooks that the library writes by hand and no
+part declares (a class added with `cx`, or named in a `:global()` rule) appear only as selector strings, or not at all.
+`variables` holds custom properties that are not scoped to an element; if properties scoped to one block come later,
+they go into a list in that block's entry. The manifest holds paths relative to the package and no line numbers, so an
+edit that moves lines does not change the file. Moving a declaration to another file, or renaming the binding of a
+recipe, does change it: files and bindings identify entries (see "Format").
 
 Part of the entries of a toolbar block `acme-toolbar`, whose root sets the spacing of its items, and of the popup of a
 select block `acme-select`, with a state that has values:
@@ -138,11 +147,13 @@ select block `acme-select`, with a state that has values:
   "name": "side",
   "kind": "valued",
   "attribute": "data-side",
-  "values": ["top", "bottom"],
-  "selector": ":is([data-side=\"top\"], [data-side=\"bottom\"])",
+  "values": ["top", "bottom", "left", "right"],
+  "selector": ":is([data-side=\"top\"], [data-side=\"bottom\"], [data-side=\"left\"], [data-side=\"right\"])",
   "valueSelectors": [
     { "value": "top", "selector": "[data-side=\"top\"]" },
-    { "value": "bottom", "selector": "[data-side=\"bottom\"]" }
+    { "value": "bottom", "selector": "[data-side=\"bottom\"]" },
+    { "value": "left", "selector": "[data-side=\"left\"]" },
+    { "value": "right", "selector": "[data-side=\"right\"]" }
   ],
   "declaredIn": ["src/select/parts.ts"]
 }
@@ -159,7 +170,7 @@ manifests resolves the manifest of each library it reads by that library's packa
 tool finds no manifest through it. It reads each library's chain from that library's `package.json` to order the
 libraries, and the last entry of a library's own field is its own layer. An application that documents both merges the
 two files and takes the order between the libraries from its own layer statement, or from the libraries' published
-`"dx-styles".layers`. Extensions are not entries of their own, and their names stay out of format version 1; a
+`"dx-styles".layers`. Extensions are not entries of their own, and the 2.0 manifest does not record their names; a
 composition adds no entry.
 
 ### Format
@@ -168,7 +179,7 @@ composition adds no entry.
   state name; a recipe with parts by its block, its declaring file and the name it is bound to, since recipes take no
   name; a custom property by its name, and its contract by prefix and declaring file; a theme by its class, and a
   global theme by its selector and sublayer; an `!important` entry by source file, subject and property; an item of
-  `readBy` or `declaredBy` by block, part and pseudo-element.
+  `readBy` or `declaredBy` by block, part and pseudo-element; an `unattributed` item by source file and subject.
 - **Provenance.** A block, a part and a state on a part carry `declaredIn`, a list of files: the file of the
   declaration (`[]` for a block or part of another package), and for a state the files of every declaration that
   places it on that part. A recipe and the contract of a custom property carry one file, which is part of their
@@ -184,9 +195,10 @@ composition adds no entry.
   rules or under any at-rule block: no order between calls is promised, an at-rule adds no specificity, and conditions
   overlap, so the later rule would win without a word. The error names three ways out: one call for the base values
   and the conditioned ones, a selector of its own that outranks the other, or a later sublayer.
-- **Order.** Every list is sorted by identity, in code-point order of the strings. The locale's collation would sort
-  differently on another machine, and a committed snapshot would change with it. Themes list class entries first, by
-  class, then global themes, by selector and sublayer. Lists of values keep their declared order.
+- **Order.** Every list is sorted by identity, in code-point order of the strings, except the lists whose order is
+  declared, which keep it: values and their selectors, `declaredOn`, the parts that carry variant attributes, and the
+  sublayers. The locale's collation would sort differently on another machine, and a committed snapshot would change
+  with it. Themes list class entries first, by class, then global themes, by selector and sublayer.
 - **Selectors are copied.** A state's `selector` is the condition that its handle appends after `&`: for a state with
   values, the condition that matches any declared value. Such a state also carries `valueSelectors`, one condition per
   value in declared order, and a variant entry with an attribute carries, per value, the condition that the attribute
@@ -202,9 +214,10 @@ composition adds no entry.
   `generator` names, or of a later 2.x release.
 - **Problems.** Each check below reports problems under one kebab-case code, their `kind`. A problem has a `kind`, a
   `message` and the sorted `files` of the declarations it names, and a kind may add fields of its own. The collector
-  returns the warnings and throws one error that lists every error it found. An unknown option key is not a problem,
-  since a problem names input files: it throws a `TypeError` before any input is read (see "Manifest"). Callers end a
-  switch on `kind` with a default branch that prints `message`, since a minor release may add kinds.
+  returns the warnings and throws one error that lists every error it found; two inputs with the same source file stop
+  it before any other check. An unknown option key is not a problem, since a problem names input files: it throws a
+  `TypeError` before any input is read (see "Manifest"). Callers end a switch on `kind` with a default branch that
+  prints `message`, since a minor release may add kinds.
 
 ### Attribution
 
@@ -239,9 +252,9 @@ them into the part's slot or names the part in the selector. A custom property r
 property is read where that one is declared, which is also where an application sets it. Theme rules are not
 attributed; their entries list what they declare.
 
-A part uses a state when a compound that stands for the part holds the state's condition, also inside `:not()`. A
-state written with classes is recognized by a class that its selector holds outside `:not()`: two states of one block
-never share such a class.
+A part uses a state when a compound that stands for the part holds the state's condition, also inside `:not()`. A state
+written with classes is recognized by a class that its selector holds outside `:not()`: among the states that one part
+sees, no two share such a class.
 
 These facts come from the rules that `css()`, recipes and theme calls emit in the build whose metadata the collector
 reads. None of the following is a fact: declarations in hand-written or generated stylesheets; declarations made at
@@ -251,16 +264,20 @@ style. An empty `readBy` does not mean unused.
 
 ### Checks across files
 
-Errors, each naming both declarations:
+Errors. Where two declarations meet, the error names both and their files:
 
-- two inputs with the same source file;
+- two inputs with the same source file, thrown before any other check;
+- inputs built with two different `cascade` options;
 - a block declared twice, or one part key declared by two declarations of one block;
 - one state name of a block, or one local state of a part, with two different definitions; repeats that give the same
   selectors merge, and descriptions and lifecycle fields count only when both declarations give them;
-- two state names on one attribute, unless both list their values and the two lists share none;
+- two state names on one attribute, unless both list their values and the two lists share none; a part's local states
+  are compared only with the states its declaration sees and with that part's other local states, never with another
+  part's;
 - two parts with one class, compared ASCII case-insensitively; a part class that needs escaping or has the shape of a
   generated atomic class; a class in a state's selector that equals a part class, or that another state of the block
-  also holds outside `:not()`; a theme name equal to a part class or to a state's class;
+  also holds outside `:not()`, with a part's local states compared as for attributes; a theme name equal to a part
+  class or to a state's class;
 - a class, description or lifecycle field set on a part by a declaration that does not declare the part;
 - two named themes with one name; a property that two global themes on one selector and sublayer declare; merged
   themes whose descriptions or lifecycle fields differ;
@@ -309,9 +326,11 @@ application's statement when a utility in use needs one of its registered proper
 of the statement's text, or of the first rule, would not. It reports:
 
 - the library layer outside its anchors, with the statement to put first in the application's CSS;
-- no rule in the library layer;
+- no rule in the library layer or its sublayers;
 - unlayered rules on `*`, `button`, `input`, `select`, `textarea` or `a` that set margin, padding, border, font,
-  background or color, with the advice to import them into a layer declared before the library's.
+  background or color, with the two fixes: an application imports them into a layer declared before the library's, and a
+  library moves its own global file into a declared sublayer before `themes`, in a file that opens with the statement
+  the library's build writes (see the record on cascade layers).
 
 A dotted layer is placed by its first segment: for `vendor.acme` it checks where the outer layer `vendor` sits, and an
 anchor equal to that segment is ignored. So two libraries that depend on each other keep their order inside one outer
@@ -341,11 +360,13 @@ CSSOM classes of cascade layers (`CSSLayerBlockRule` and `CSSLayerStatementRule`
 `CSS.supports` function, and `root` has `styleSheets`; a missing `adoptedStyleSheets` counts as no adopted sheets.
 `matchMedia` and `CSS.supports` come from the root's window, never from globals. Otherwise the report is
 `{ supported: false, order: [], problems: [], unreadable: [] }`: with valid options, nothing is printed and nothing is
-thrown. That is the case without a DOM, in happy-dom up to 21.0.4, in jsdom before 27.2, in any jsdom up to 31.0.1
-without a `matchMedia` stub, and in Angular's server-side Domino. Some of these DOMs drop every `@layer` block with the
-rules inside it, and a check that walked them would report a missing layer on a correct page and miss a real
-unlayered reset. The detection writes nothing: it does not parse a probe sheet, and it does not ask `CSS.supports()`
-whether layers are supported, since some of these DOMs answer `true` to any query.
+thrown. That is the case without a DOM, in happy-dom up to 21.0.4, in jsdom before 30 (which has no `CSS.supports`), in
+any later jsdom up to 31.0.1 without a `matchMedia` stub, and for a shadow root in jsdom before 31 (which has no
+`styleSheets` there). Domino, the DOM of Angular's server rendering, is expected to be such a case too; it has not been
+checked. Some of these DOMs drop every `@layer` block with the rules inside it, and a check that walked them would
+report a missing layer on a correct page and miss a real unlayered reset. The detection writes nothing: it does not
+parse a probe sheet, and it does not ask `CSS.supports()` whether layers are supported, since some of these DOMs answer
+`true` to any query.
 
 The report has room to grow. Callers build the options of `checkCascade()` and of the collector, which are closed and
 gain only optional members within 2.x: a key that a minor adds was a `TypeError` before, so it changes no call that an
@@ -355,9 +376,11 @@ problem object, `StylingManifest` and its entry types gain only optional members
 with a default branch that prints `message`, and a minor release may report problems that an earlier release did not
 find. A check of the library's own sublayer order is the first planned kind.
 
-The statement it reports is the one line that the library documents for applications. The documentation prefers the
-statement written by the application, which knows its own layers; a library that wants to ship the line as a file,
-such as `layers.css`, writes that file itself.
+The statement it reports keeps every top-level layer it found, in the order found, and moves only the library's layer:
+right after the `after` anchor that comes last in that order, or right before the first `before` anchor when no `after`
+anchor is declared. When the declared anchors are themselves out of order, it reports no statement, and the message says
+so. The documentation prefers the statement written by the application, which knows its own layers; a library that wants
+to ship its documented statement as a file, such as `layers.css`, writes that file itself.
 
 ## Alternatives
 
@@ -407,22 +430,27 @@ such as `layers.css`, writes that file itself.
 
 ## Evidence
 
-Each item ends with the test that shows it, or says that the implementing pull request adds it. A browser result that
-has run in one engine only says so: "checked in Chromium only".
+The results come from runs made and sources read while this record was written; the tests, merged or to come, repeat
+them. Each item names the test that shows it, or says that the implementing pull request adds it. A browser result
+names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
 
 - Two readers that build on the format, a reference-docs table and an export to the Custom Elements Manifest's
   `cssProperties`, ran on version-1 files written by hand for a library and a library built on it. Three rules of the
   format come from those runs: a block entry records where the block is declared, a state or a variant records one
-  selector per value, and descriptive fields appear only where they are declared. Both readers then read files with
-  pseudo-element items and with themes whose at-rule blocks declare names that their rules do not, unchanged; the
-  docs table listed a theme as setting a property that it sets only under reduced motion. To come: the implementing
-  pull request adds it.
-- Pseudo-element items: Chromium matches `part="Label"` only with `::part(Label)`, and treats one-colon forms and
-  whitespace at an argument's ends as the same pseudo-element; checked in Chromium only. The reading of
-  `select::picker-icon:hover` (whether `CSS.supports()` accepts it, how it serializes, and the error it raises) is
-  recorded, read in Chromium only, and compared with no expected result in any of the three engines. Sorting with
-  `localeCompare` or `Intl.Collator` puts `::picker-icon` before `::picker(select)` in every locale tried, against
-  code-point order. To come: the implementing pull request adds it.
+  selector per value, and descriptive fields appear only where they are declared. Both readers then read, unchanged,
+  files with pseudo-element items and with themes whose at-rule blocks declare names that their rules do not. The docs
+  table's list of properties per block did not print the pseudo-element, so it named a part twice, or named the part
+  for a property read only on its pseudo-element; and the table listed a theme as setting a property that it sets only
+  under reduced motion. To come: the implementing pull request adds it.
+- Pseudo-element items: a part named `Label` matches `::part(Label)` and not `::part(label)`, a `:before` rule styles
+  `::before` and reads back as `::before`, and `::BACKDROP` reads back as `::backdrop`; checked in Chromium, Firefox
+  and WebKit. Whitespace at an argument's ends is dropped (`select::picker( select )` reads back as
+  `select::picker(select)`); checked in Chromium and WebKit. The test records what a browser does with
+  `select::picker-icon:hover` and expects no result, since no rule of the format rests on it: in Chromium and WebKit
+  `CSS.supports()` answers false, and inserting a rule with it throws a `SyntaxError`. Sorting with `localeCompare` or
+  `Intl.Collator` puts `::picker-icon` before `::picker(select)` in every locale tried, `en` and `da` among them,
+  against code-point order. `test/browser/fit/pseudo-elements.test.ts` shows the browser results. To come: the
+  implementing pull request adds the tests of the items' written forms and of their order.
 - Tailwind CSS v4 writes `@layer properties;` above the application's statement when a utility in use needs one of
   its registered properties, and its own statement where its import is. To come: the implementing pull request adds
   it.
@@ -430,8 +458,8 @@ has run in one engine only says so: "checked in Chromium only".
   and has no package-level property list. To come: the implementing pull request adds the schema check.
 - Run-time declarations: dx-styles' own `assignVars()` writes inline declarations. No build sees them, so
   `declaredOn` says nothing about them. To come: the implementing pull request adds it.
-- Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 27.2 to 30 keeps them in its CSSOM and ignores
-  them there; happy-dom 21 drops them. To come: the implementing pull request adds it.
+- Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 27.2 to 30 keeps them in its CSSOM but ignores
+  them in computed styles; happy-dom 21 drops them. To come: the implementing pull request adds it.
 
 Prior art:
 
@@ -458,10 +486,14 @@ Prior art:
   of the `!important` list. A library built on another reads its base's published manifest (`importantDeclarations`:
   `property` and `subject`) for what it cannot override on the base's own elements, since a base's `!important` beats
   every declaration of the libraries built on it there.
-- Two packages that extend one block record their own parts and placements; a clash between them surfaces when the
-  later package builds.
-- The diagnostics depend only on the cascade option and ship with it; the manifest comes in a later release, after
-  parts. In a test DOM without layer support they report nothing.
+- Two packages that extend one block record their own parts and placements. A clash between a base and a package built
+  on it surfaces at that package's next build; a clash between two packages that do not build on each other surfaces
+  where an application composes their extensions.
+- The diagnostics depend only on the cascade option and ship with it, in the same release. The option is already in the
+  repository ([dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), and
+  `checkCascade()` is not yet. Two of the option's build errors already name it, so it is merged before the first 2.0
+  prerelease and ships in it, with the option. The manifest comes in a later 2.0 prerelease, after parts. In a test DOM
+  without layer support the diagnostics report nothing.
 
 ## Verification
 
@@ -484,11 +516,11 @@ Prior art:
   and an application statement that a minifier split; three Tailwind CSS v4 pages (Tailwind's `properties` layer
   first, then the application's statement, then the libraries: nothing reported; no `properties` layer: nothing
   reported; the statement below Tailwind's import: a wrong order, with `properties` kept first in the statement to
-  write); a test that it writes nothing. On Node, jsdom 26.1, 27.2, 30.1 and 31.0, each with and without a
+  write); a test that it writes nothing. On Node, jsdom 26.1, 27.2, 30.1, 31.0 and 31.3, each with and without a
   `matchMedia` stub, with a document and with a shadow root as `root`: a report only where the detection passes, never
   a throw with valid options. Without a DOM, and in happy-dom with a layered stylesheet: unsupported, no problems,
-  nothing printed. A `TypeError` for an unknown key, an unknown key of `anchors` and a spread `cascade`
-  configuration, each also without a DOM.
+  nothing printed. A `TypeError` for an unknown key, an unknown key of `anchors` and a spread `cascade` configuration,
+  each also without a DOM.
 
 ## Follow-up
 

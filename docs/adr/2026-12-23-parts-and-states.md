@@ -1,6 +1,6 @@
 # Parts, states and variant attributes
 
-Status: Proposed (2026-12-22).
+Status: Proposed (2026-12-23).
 
 ## Context
 
@@ -32,26 +32,29 @@ stylesheet: the document, or a shadow root into which the library's built CSS is
 boundary. A custom element that renders its own shadow root publishes `part` names, states of its host (attributes,
 classes or custom states, matched from inside as `:host(...)`) and properties scoped to one element, which 2.0 does
 not model. A custom state of an element that carries a part class is an ordinary selector state (`:state(checked)`).
-`$rtl` mirrors elements inside a shadow tree by their own directionality; a host form comes with host-rooted blocks.
-Such a kit builds its global CSS (tokens, themes, layers) and any light-DOM components on 2.0; host forms, part names,
-unprefixed properties scoped to one element, and a per-module stylesheet for shadow roots are follow-ups.
+In a build that keeps `:dir()` (see "Using" below), `$rtl` mirrors elements inside a shadow tree by their own
+directionality; a host form comes with host-rooted blocks. Such a kit builds its global CSS (tokens, themes, layers) and
+any light-DOM components on 2.0; host forms, part names, unprefixed properties scoped to one element, and a per-module
+stylesheet for shadow roots are follow-ups.
 
-dx-styles runs in the builds that WyW integrates with (Vite, Rollup, esbuild, webpack, Next.js, the CLI). dx-styles'
-CI runs Vite, Next.js (webpack and Turbopack) and the CLI; the other integrations run the same transform and are not
-tested; only the Vite integration and the CLI write the manifest's metadata. A library transforms every module that
-calls dx-styles in its own build; its component files may be published as source. A kit that ships packages for
-several frameworks, or whose packager runs no WyW, may keep its style modules in one framework-free package built by
-WyW's Vite integration, which its framework packages import; no style module is compiled by two different builds.
-Frameworks whose own compiler owns TypeScript, such as the Angular CLI and ng-packagr, offer no hook for WyW: a kit
-built for them keeps its styles in a package built by WyW, and its applications consume the CSS and the published
-values. That route ran in an Angular CLI 22.3 application, with one CSS file and with per-component CSS under
-`ViewEncapsulation.None`, on 1.7 output with 2.0's layer shape written by a build step; the repository's Angular
-fixture runs it on 2.0 output. An Angular CLI application that authors styles or themes builds with Analog and
-`@wyw-in-js/vite`, or keeps them in a package of its own workspace built by WyW's Vite integration; that package's
-`cascade.layer` comes after the kit's, or it has none, and the application lists its CSS in `angular.json` `styles`
-after the kit's CSS. An Angular application that copies a kit's styled source builds with Analog. Kits that publish
-components for the application's compiler (svelte-package, Solid's `solid` export condition) run WyW's CLI over the
-style modules that their build emits as JavaScript.
+dx-styles runs in the builds that WyW integrates with (Vite, Rollup, esbuild, webpack, Next.js, the CLI). dx-styles' CI
+runs Vite, Next.js with Turbopack and with webpack, and the CLI, and one Rollup build that checks hashed names. The
+esbuild integration, and webpack outside Next.js, run the same transform and are not tested; only the Vite integration
+and the CLI write the metadata of the styling manifest (the record on the styling manifest and diagnostics). A library
+transforms every module that calls dx-styles in its own build; its component files may be published as source. A kit
+that ships packages for several frameworks, or whose packager runs no WyW, may keep its style modules in one
+framework-free package built by WyW's Vite integration; its framework packages import it and never compile its style
+modules themselves. Frameworks whose own compiler owns TypeScript, such as the Angular CLI and ng-packagr, offer no hook
+for WyW: a kit built for them keeps its styles in a package built by WyW, and its applications consume the CSS and the
+published values. That route ran in an Angular CLI 22.3 application, with one CSS file and with per-component CSS under
+`ViewEncapsulation.None`, on 1.7 output with 2.0's layer shape written by a build step; an implementing pull request
+adds an Angular fixture that runs it on 2.0 output. An Angular application that authors styles or themes builds with
+Analog and `@wyw-in-js/vite`, or stays on the Angular CLI and keeps them in a package of its own workspace built by
+WyW's Vite integration; that package's `cascade.layer` (the record on cascade layers) comes after the kit's, or it has
+none, and the application lists its CSS in `angular.json` `styles` after the kit's CSS. An Angular application that
+copies a kit's styled source builds with Analog. Kits that publish components for the application's compiler
+(svelte-package, Solid's `solid` export condition) run WyW's CLI over the style modules that their build emits as
+JavaScript.
 
 A kit that publishes through svelte-package, or another tool that emits JavaScript without bundling it, runs WyW's CLI
 over the emitted `.js` style modules, with `--source-root`, `--insert-css-requires` and `--out-dir` on the output
@@ -61,8 +64,10 @@ module that emits no CSS, stays a run-time call: the page renders unstyled, or w
 from the CSS. A `defineParts`, `extendParts` or `composeParts` call left in a kit's JavaScript keeps its run-time
 values, but applications that read it must evaluate the module, and under `eval.strategy: "static"` they fail. An
 application that runs `@wyw-in-js/vite` with its defaults does not repair a published style module that emits no CSS:
-its own CSS takes the name that WyW's evaluation gives, while the page runs the call. dx-styles warns about such a call
-in development, in the browser console; in production nothing reports it.
+its own CSS takes the name that WyW's evaluation gives, while the page runs the call. Once dx-styles' development
+warning for run-time calls ships, it reports a styling call that runs untransformed, such as `css()` or `createVar()`,
+in development, in the browser console. It never reports a `defineParts`, `extendParts` or `composeParts` call, and in
+production nothing reports either kind.
 
 ## Decision
 
@@ -118,18 +123,18 @@ export const select = defineParts(
   `{ attribute: "aria-expanded" }` without a value is an error that asks for a value or a selector state. A component
   renders `data-x="false"` for a false value in common frameworks, which `[data-x]` matches too: the documentation says
   to leave the attribute out, or to give the state a value.
-- A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace,
-  combinator, type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. The rule reads CSS
-  tokens: quoted strings, escapes and comments are opaque, so `[data-label="a&b"]` holds no `&`; `::x`, and the
-  single-colon `:before`, `:after`, `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. The
-  arguments of `:is()`, `:where()`, `:not()` and `:has()`, and the `of S` list of `:nth-child()` and
-  `:nth-last-child()`, are free selector lists, so compound conditions go there:
-  `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. The repository's file of accepted and rejected
-  selector states, with the strings each accepted one gives, binds the build, the functions without the plugin, the
-  test helpers and every reader of published values; TypeScript may accept a string that the build rejects, never the
-  reverse. A selector state's class tokens need no escaping, and no two states of one block use one class outside
-  `:not()`; as with attributes, a part's local states are compared only with the states its declaration sees and with
-  that part's other local states. A valued attribute whose absence means one value is a selector state too:
+- A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
+  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. The rule reads CSS tokens:
+  quoted strings, escapes and comments are opaque, so `[data-label="a&b"]` holds no `&`; `::x`, and the single-colon
+  `:before`, `:after`, `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. The arguments of
+  `:is()`, `:where()`, `:not()` and `:has()`, and the `of S` list of `:nth-child()` and `:nth-last-child()`, are free
+  selector lists, so compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`.
+  A file of accepted and rejected selector states, which the implementing pull request adds with the strings each
+  accepted one gives, binds the build, the functions without the plugin, the test helpers and every reader of published
+  values; TypeScript may accept a string that the build rejects, never the reverse. A selector state's class tokens need
+  no escaping and equal no part class and no theme name, and no two states of one block use one class outside `:not()`;
+  as with attributes, a part's local states are compared only with the states its declaration sees and with that part's
+  other local states. A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
 - A state value is a non-empty string with no quote, backslash, control character or line terminator, no space at
   either end and no leading `$`, and is never `any` or `__proto__`, which an object literal cannot hold as a key of its
@@ -150,9 +155,9 @@ export const select = defineParts(
   lists, and its attribute and its classes are compared with the states that the part's declaration sees and with
   that part's other local states, never with another part's. So two parts may each declare a local state on
   `.is-current`.
-- `stability`, `deprecated` (`true`, or a message that names the replacement) and `description` reach the manifest.
-  An internal block (`internal: true`) gives typed state selectors to elements that the library does not publish, and
-  stays out of the manifest unless the collector is asked to include it.
+- `stability`, `deprecated` (`true`, or a message that names the replacement) and `description` reach the manifest. An
+  internal block (`internal: true`) gives typed state selectors to elements that the library does not publish, and stays
+  out of the manifest unless the manifest's collector is asked to include it.
 
 ### Blocks extended by other modules
 
@@ -290,25 +295,49 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   `toLowerCase` and `toUpperCase` among member calls, so a `.slice()` makes the default `hybrid` strategy evaluate the
   module in Node and makes `static` fail.
 - `when` gives a descendant prefix, so `${select.root.when.disabled} &` also matches the parts of a block nested in the
-  root. A library that nests a block in itself writes a child combinator where that matters. A popup portaled out of
-  the root is not inside it: no prefix of the root or the trigger reaches it, so the popup is a part with its own
+  root. A library that nests a block in itself writes a child combinator where that matters. Below a key of a
+  `":global()"` block, such a prefix is a build error under the `cascade` option with stylis, because its `&` does not
+  stand first; there the whole selector is a key of the block (see the record on cascade layers). A popup portaled out
+  of the root is not inside it: no prefix of the root or the trigger reaches it, so the popup is a part with its own
   states (`select.popup.is.closed`).
 - Parts are elements. A pseudo-element (`::before`, `::placeholder`, `::backdrop`, `::picker(select)`, a range thumb,
   `::scroll-marker`, …) is styled from its originating part: the part's handle, then the pseudo-element
-  (`${part.is.open}::backdrop`). A pseudo-element's own state is a pseudo-class written after it. Pseudo-elements have
-  no handle and no manifest entry; declarations on them are recorded on their part, with the pseudo-element. A native
-  customizable select styles its popup from its root part: with `open: { selector: ":open" }`, the key is
-  `${nativeSelect.root.is.open}::picker(select)`.
-- `$rtl` mirrors when the styled element's HTML directionality is right-to-left, through `:dir(rtl)`. Browsers have
-  `:dir()` from Chrome 120, Edge 120, Opera 106, Samsung Internet 25, Firefox 49 and Safari 16.4, and no Internet
-  Explorer has it. A build whose CSS targets include an older browser rewrites `:dir()` into `:lang()` through
-  Lightning CSS, which then follows the language, not the direction: Vite 8's default production build, and
+  (`${part.is.open}::backdrop`). A pseudo-element's own state is a pseudo-class written after it, where the browser
+  accepts one there. Pseudo-elements have no handle and no manifest entry; declarations on them are recorded on their
+  part, with the pseudo-element. A native customizable select styles its popup from its root part: with
+  `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
+- `$rtl` mirrors when the styled element's HTML directionality is right-to-left, through `:dir(rtl)`. 2.0 writes it into
+  the compound of the styled element itself, before any pseudo-element (`.x:dir(rtl)`, `.x:dir(rtl)::before`), in place
+  of 1.7's `:dir(rtl) .x`, which followed an ancestor. So the overrides of existing `$rtl` styles change, at the same
+  specificity; in a `":global()"` block, where 1.7 wrote the override with no right-to-left condition, it now weighs one
+  class more (`.acme-chip:dir(rtl)`). The override of a style or key stands right after its own declarations, before the
+  at-rule and nested keys inside it, where 1.7 wrote it after them; that of a key that ends in a pseudo-element or in
+  `& :global(<selector>)` stands before the key. So a mirrored value inside an `@media` key wins over the one around it
+  in both directions; in 1.7 the outer value won in right-to-left. (The atomic output still does not build a style with
+  `$rtl` in which normal declarations set a mirrored side on its own element or its pseudo-element, and a side of the
+  same pair, also through a shorthand or a logical property, directly in an at-rule key such as `@media`, unless the key
+  sets only the other side, to the same value.) An authored `&:dir(rtl)` key goes with the override: its own
+  declarations win, and they are not mirrored. `&:dir(rtl)` right before a pseudo-element (`&:dir(rtl)::before`) is not
+  mirrored either; of that key and the override of the `&::before` key beside it, the later one wins. An authored
+  `:dir(rtl) &` key keeps its selector, is not mirrored and comes after the override; in a `":global()"` block of a
+  style with `$rtl` it is read as `&:dir(rtl)`, except under `$noflip: true`. In the atomic output, an authored
+  `:dir(rtl) &` that gives another value to a property that the override of the same key sets is a build error, which
+  says to write the value under `&:dir(rtl)`. A key that holds `:global(<selector>)` but does not end in
+  `& :global(<selector>)` keeps what 1.7 writes: `&:global(.acme-dark)` carries the condition on that selector, and
+  `:global(.acme-chip)::before` writes an override with no right-to-left condition. Under the `cascade` option with
+  stylis, a declaration that `$rtl` mirrors is a build error in any key that holds `:global(<selector>)` (see the record
+  on cascade layers).
+
+  Browsers have `:dir()` from Chrome 120, Edge 120, Opera 106, Samsung Internet 25, Firefox 49 and Safari 16.4, and no
+  Internet Explorer has it. A build whose CSS targets include an older browser rewrites `:dir()` into `:lang()` through
+  Lightning CSS, which then follows the language, not the direction (in Firefox 162 an element at the top of a shadow
+  tree does not match the language that only an ancestor of its host declares): Vite 8's default production build, and
   `vite dev` with `css.transformer: "lightningcss"`; Next.js 16.5's default Turbopack build, for the stylesheets that
   the application imports, a kit's CSS among them; Rsbuild 2.3's defaults, in build and dev; Parcel 2.16 under a
-  browserslist such as `defaults`. Next.js's webpack build (unless `experimental.useLightningcss` is on), Parcel
-  without a browserslist and Tailwind CSS v4's own pass keep `:dir()`; so does WyW's own output in a Next.js Turbopack
-  build, only because WyW wraps each selector in `:global()`, inside which Lightning CSS does not look. Each host has a
-  switch that keeps `:dir()`: in Vite, a `build.cssTarget` without such browsers or
+  browserslist such as `defaults`. Next.js's webpack build (unless `experimental.useLightningcss` is on), Parcel without
+  a browserslist and Tailwind CSS v4's own pass keep `:dir()`; so does WyW's own output in a Next.js Turbopack build,
+  only because WyW wraps each selector in `:global()`, inside which Lightning CSS does not look. Each host has a switch
+  that keeps `:dir()`: in Vite, a `build.cssTarget` without such browsers or
   `css.lightningcss.exclude: Features.DirSelector`; in Next.js, Rsbuild and Parcel, a browserslist without them, or
   Next.js's `experimental.lightningCssFeatures: { exclude: ["dir-selector"] }` and Rsbuild's
   `tools.lightningcssLoader: { exclude: { dirSelector: true } }`. For a kit author the host matters twice: in the kit's
@@ -356,9 +385,12 @@ class may not take the atom class shape. The hashed classes stay, and a 1.7 runt
 since the readable classes are prepended to its class strings.
 
 A readable class is a known class with no style, as a style handle's class is: the declarations and the recipes with
-parts register it. So `css()` composes a recipe's part with more styles, and `resolveStyle` in tests returns the
-part's style, where 1.7 throws on a class it does not know. Without the build plugin (tests, server rendering) every
-function returns the same names, readable classes included, and the test helpers return what the runtime returns.
+parts register it. So without the build plugin, as in tests, `css()` composes a recipe's part with more styles and
+`resolveStyle` returns the part's style, where 1.7 throws on a class it does not know. In a build a recipe's result
+never reaches `css()`, because a recipe is not callable while the build evaluates. Without the build plugin (tests,
+server rendering) the functions return the same readable part classes, handle strings, contract property names and named
+theme classes as the build. Hashed names differ from the build's, because these functions hash their arguments, and
+`createVar()` numbers its properties. The test helpers return what the runtime returns.
 
 Rules of one recipe that apply to one element compete as CSS rules do: importance first, then layer (a nested `@layer`
 block ranks below the recipe's other rules), then specificity. Where those tie, the later node wins: the base, then
@@ -386,10 +418,10 @@ const selectRecipe = slotRecipe({
 variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" }, spread on the root and on the popup
 ```
 
-- `variantAttributes: true` targets the root of a slot recipe, or the part of `recipe({ part })`; a part key or a list
-  names the parts that carry the attributes, never a private slot. Left out, the option is off, and
-  `variantAttributes()` on such a recipe is a type error and a run-time error that says to add
-  `variantAttributes: true`.
+- `variantAttributes: true` targets the root of a slot recipe, or the part of `recipe({ part })`; over a block without a
+  `root`, `true` is an error, and the recipe names the parts; a part key or a list names the parts that carry the
+  attributes, never a private slot. Left out, the option is off, and `variantAttributes()` on such a recipe is a type
+  error and a run-time error that says to add `variantAttributes: true`.
 - Each axis writes `data-` and the axis in kebab case, with the selected value or the default. An axis whose values are
   `"true"` and `"false"` (or one of them) is boolean: present (`""`) or absent. Any other axis writes its value, so a
   tri-state `checked` axis gives `data-checked="false"` rather than no attribute. The recipe's definition carries the
@@ -486,35 +518,44 @@ part, and leaves out the `$` metadata keys.
 
 ## Evidence
 
-Every case below becomes a test in the repository: type tests, a type-performance check on generated kit-scale
-compositions, a declaration test, cross-package tests that build an application against a packed library, and browser
-tests of `$rtl` under `test/browser/`, run in Chromium, Firefox and WebKit. The results come from runs made while this
-record was written, with TypeScript 6.0, 7.0 and the native preview of 7 and WyW 2.7.2, and those tests repeat them.
-The browser results so far come from Chromium only, and their rows say "checked in Chromium only". The Test column
-names the test that shows a row, or says that the implementing pull request adds it. Static reading of published
-parts is the exception: this record cites it only from the repository's cross-package test under
-`eval.strategy: "static"`, which the implementing pull request adds, and until that test has run its row gives the
-expected result.
+Every case below is or becomes a test in the repository: type tests, a type-performance check on generated kit-scale
+compositions, a declaration test, cross-package tests that build an application against a packed library, build tests of
+hashed names and of `$rtl`, and browser tests of `$rtl` and of selector states. The results come from runs made while
+this record was written, with TypeScript 6.0, 7.0 and the native preview of 7 and WyW 2.7.2, and those tests repeat
+them. Of the browser tests that the table names, `test/browser/fit/rtl-probe.test.ts` and
+`test/browser/fit/selector-state.test.ts` run on hand-written CSS, some of it after a minifier,
+`test/browser/fit/rtl-builds.test.ts` on saved CSS of builds with dx-styles 1.7.1, and
+`test/browser/cascade-rtl.test.ts` on CSS that the tests build with this version of dx-styles. They ran in Chromium 160,
+Firefox 162 and WebKit 27.2, and each browser result names the engines that ran it. The Test column names the test that
+shows a row, or says that the implementing pull request adds it. What a row gives as "expected" or "not run" comes from
+no run. Static reading of published parts is one of these: this record cites it only from the repository's cross-package
+test under `eval.strategy: "static"`, which the implementing pull request adds, and until that test has run its row
+gives the expected result.
 
 | Case | Result | Test |
 | --- | --- | --- |
-| Types at the scale of large kits: many blocks over a shared vocabulary of every entry form, one large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error; the repository's type-performance check states the sizes and sets per-compiler ceilings, and its pull request adds the numbers | to come: the implementing pull request adds it |
-| Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the planned types | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes with neutral names | to come: the implementing pull request adds it |
+| Types at the scale of large kits: many blocks over a shared vocabulary of every entry form, one large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error; the type-performance check that the implementing pull request adds will state the sizes, set a ceiling per compiler and give the numbers | to come: the implementing pull request adds it |
+| Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
 | The type-level kebab case against the runtime rule, on random keys that the key rule accepts | equal | to come: the implementing pull request adds it |
-| Unknown option keys of `defineParts` and `extendParts`, inline and in options objects passed by name, `as const` and plain; a helper that forwards options | rejected inline and by name; a helper generic over the whole options object does not compile, one typed with `DefinePartsOptions` over a fixed vocabulary does; the check adds a small cost, which the type-performance check measures | to come: the implementing pull request adds it |
+| Unknown option keys of `defineParts` and `extendParts`, inline and in options objects passed by name, `as const` and plain; a helper that forwards options | rejected inline and by name; a helper generic over the whole options object does not compile, one typed with `DefinePartsOptions` over a fixed vocabulary does; the check adds a small cost, which that type-performance check will measure | to come: the implementing pull request adds it |
 | An application style reading parts from a published ESM file of plain object literals, with the metadata under string keys, through a named re-export, under `eval.strategy: "static"` | expected: compiled without running the library; the cross-package test that the implementing pull request adds will show it | to come: the implementing pull request adds the cross-package test under `eval.strategy: "static"` |
 | The same values wrapped in `Object.freeze`, under a `Symbol.for` key, or re-exported with `export *`, under `eval.strategy: "static"` | not statically analyzable | to come: the implementing pull request adds it |
 | A library that exports blocks, extensions, compositions and recipes with parts, built with declaration emit, and an application with another version of dx-styles that type-checks against the emitted declarations | the declarations name only the exported aliases; the application accepts the library's values, extends the library's block with classes of its own, and the negative cases still fail | to come: the implementing pull request adds it |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
 | A kit's extension of a base kit's block that adds a part with a class in the kit's own namespace, built against the base and then against a base minor that adds a part with the same key | against the first base it compiles; against the minor, the same source fails: its entry is read as a placement on the base's new part, where `className` and `description` are type errors. Only a renamed key compiles, which renames the kit's published handle; a prefixed key passes against both. A composition of the minor with the extension built on the first base passes the types; expected: the composition's conflict check rejects it, and the cross-version test that the implementing pull request adds will show it | to come: the implementing pull request adds it |
-| A `classNameSlug` salt on dx-styles 1.7.1 output: every hashed name of every call kind, recipes and slot recipes included, in the semantic and the atomic output, from the WyW CLI and from a Vite library build | the salt reaches every hashed name | to come: the implementing pull request adds the test on 2.0 output |
-| `$rtl`'s element form (`.x:dir(rtl)`) against 1.7's form (`:dir(rtl) .x`) in hand-written CSS: light-DOM cases with left-to-right islands, a `dir=auto` ancestor and `dir=auto` on the element, and the top element of a shadow tree and an element below it | 1.7's form disagrees with the element's own directionality in 6 of 13 light-DOM cases and misses the top element of a shadow tree; the element form fails none of them, at the same specificity, (0,2,0); checked in Chromium only | to come: the implementing pull request adds it |
-| An element and a root element with their own `dir`, and a direction set by the `direction` property, in hand-written CSS in both forms | with its own `dir`, the element form follows the element's direction and 1.7's form does not; under the `direction` property neither form follows it, the documented mismatch; checked in Chromium only, and not run on a Vite 8 build at its default target or on builds with Vite's fixes in any engine | to come: the implementing pull request adds it |
-| The element form on built CSS that keeps `:dir()`: Vite builds with a fix, Next.js's webpack build, Parcel without a browserslist, Tailwind CSS v4's own pass, and WyW's own CSS in a Next.js Turbopack build | the element form follows the element's direction in every case run on that output; that holds only where the build keeps `:dir()`; checked in Chromium only | to come: the implementing pull request adds it |
-| `$rtl` on a Vite 8 production build at its default CSS target, which rewrites `:dir(rtl)` into `:is(:lang(…))` | 1.7.1's output does not mirror a page with `<html dir="rtl">` and no right-to-left `lang`, nor below a `dir="auto"` ancestor with right-to-left text, nor elements below the top of a shadow tree, and it mirrors left-to-right content inside `lang="ar"`; a page with `<html lang="ar" dir="rtl">` still mirrors; the element form follows the element's language, not its direction; checked in Chromium only | `test/pipeline/rtl-vite.test.ts` for the rewrite; to come: the implementing pull request adds the browser reads |
-| A selector list with pseudo-elements, and an author's own `:dir(rtl) &` key next to the output that `$rtl` generates | not run on 1.7 output in any engine | to come: the implementing pull request adds the browser test |
-| A mirrored `::before`, written `.x:dir(rtl)::before` and `:dir(rtl) .x::before`, on a right-to-left page, on a left-to-right island and on an element with its own `dir=rtl` | both forms keep the override; on the island and on the element with its own `dir`, the element form follows the element's direction and 1.7's form does not; checked in Chromium only | to come: the implementing pull request adds it |
-| The order `.x::before:dir(rtl)`, a pseudo-class after the pseudo-element | the rule is dropped: one rule of two is parsed, and `::before` keeps its unmirrored margins (`5px / 0px`); checked in Chromium only | to come: the implementing pull request adds it |
+| The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
+| `$rtl`'s element form (`.x:dir(rtl)`) against 1.7's form (`:dir(rtl) .x`) in hand-written CSS: light-DOM cases with left-to-right islands, a `dir=auto` ancestor and `dir=auto` on the element, and the top element of a shadow tree and an element below it | 1.7's form disagrees with the element's own directionality in 6 of 13 light-DOM cases and misses the top element of a shadow tree whose host is right-to-left; the element form fails none of them, at the same specificity, (0,2,0); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
+| An element with its own `dir="rtl"` or `dir="ltr"`, a root element with its own `dir="rtl"`, and a direction set by the `direction` property, in hand-written CSS in both forms; and, on this version's output from a Vite 8 build that keeps `:dir()`, an element with its own `dir="rtl"` and an element below one with `direction: rtl` | in hand-written CSS, with its own `dir`, the element form follows the element's direction and 1.7's form does not; under the `direction` property neither form follows it, the mismatch that the Decision states; on the built CSS, the element with its own `dir="rtl"` mirrors and the `direction` property mirrors nothing; checked in Chromium, Firefox and WebKit; an own `dir="ltr"` and a styled root element were not run on the CSS of a build | `test/browser/fit/rtl-probe.test.ts` for the hand-written CSS; `test/browser/cascade-rtl.test.ts` for the built CSS |
+| The element form on built CSS that keeps `:dir()`: Vite, Next.js Turbopack, Rsbuild and Parcel builds with a setting that keeps it, Next.js's webpack build, Parcel without a browserslist, Tailwind CSS v4's own pass, and WyW's own CSS in a Next.js Turbopack build at its default targets | the element form, on `::before` too, follows the element's direction on every page read, in left-to-right islands, under and on `dir="auto"`, and at the top of a shadow tree; that holds only where the build keeps `:dir()`; checked in Chromium, Firefox and WebKit, except one page: for WyW's own CSS in a Next.js Turbopack build that rewrites the application's other stylesheets, a shadow tree in a page with `lang="ar"` was read in Chromium and WebKit only | `test/browser/fit/rtl-builds.test.ts`, on saved CSS of these builds; `test/pipeline/rtl-vite.test.ts` and `test/pipeline/next-example.test.ts` build with Vite and with Next.js Turbopack and show that `:dir()` is kept |
+| `$rtl` on a Vite 8 production build at its default CSS target, which rewrites `:dir(rtl)` into `:is(:lang(…))` | 1.7.1's output does not mirror a page with `<html dir="rtl">` and no right-to-left `lang`, nor content below a `dir="auto"` ancestor with right-to-left text, nor an element of a shadow tree whose host is right-to-left by `dir` alone, and it mirrors left-to-right content inside `lang="ar"`; a page with `<html lang="ar" dir="rtl">` still mirrors, except at the top of a shadow tree; the element form follows the element's language, not its direction; checked in Chromium, Firefox and WebKit, except a shadow tree in a page with `lang="ar"`, which was read in Chromium and WebKit only | `test/pipeline/rtl-vite.test.ts` for the rewrite; `test/browser/fit/rtl-builds.test.ts` for the browser reads, on saved CSS of Vite 8 builds |
+| The same style on CSS that other builds rewrite: a kit's CSS in Next.js's default Turbopack build, Rsbuild at its defaults, Parcel with the browserslist `defaults`, and Vite with Tailwind CSS's plugin | on each of the 11 pages read, both forms give what they give on the Vite 8 build above, so the element form follows the language there too; checked in Chromium, Firefox and WebKit, except the top of a shadow tree in a page with `lang="ar"`, which was read in Chromium and WebKit only | `test/browser/fit/rtl-builds.test.ts`, on saved CSS of these builds |
+| `$rtl` on this version's output, from a Vite 8 library build whose CSS target keeps `:dir()` | the override follows the element's direction, not its language: it applies to an element with its own `dir="rtl"`, below `<html dir="rtl">` also with `lang="en"`, on `dir="auto"` with right-to-left text, on `::before`, on a selector in a `":global()"` block, and at the top of a shadow tree and below it under a host with `dir="rtl"`; it does not apply in a left-to-right island of a right-to-left page, nor in `dir="ltr"` content with `lang="ar"`, nor on `dir="auto"` with left-to-right text; checked in Chromium, Firefox and WebKit | `test/browser/cascade-rtl.test.ts` |
+| The same styles from a Vite 8 library build at its default CSS target, which rewrites `:dir(rtl)` into `:is(:lang(…))` | the override follows the element's language, not its direction: it does not apply below `dir="rtl"` without a right-to-left `lang`, nor on a page with `<html lang="en" dir="rtl">`, and it applies inside `dir="ltr" lang="ar"`; where the direction and the language are both right-to-left, or neither is, every case of the row above gives the same result; in a shadow tree this was read with `lang` on the tree's top element only, not on the host or on `<html>`; checked in Chromium, Firefox and WebKit | `test/browser/cascade-rtl.test.ts` |
+| A `$rtl` key that is a list of pseudo-elements (`&::before, &::after`), and an author's own `:dir(rtl) &` key next to the generated override, on this version's output from a Vite 8 library build that keeps `:dir()` and from one at the default CSS target | both pseudo-elements mirror; the author's value wins on the property that both set, and the rest of the override stays; on the default build this was read below an element whose language is right-to-left too; checked in Chromium, Firefox and WebKit | `test/browser/cascade-rtl.test.ts` |
+| A mirrored `::before`, written `.x:dir(rtl)::before` and `:dir(rtl) .x::before` in hand-written CSS, on a right-to-left page, on a left-to-right island and on an element with its own `dir=rtl` | both forms are valid, and on the right-to-left page both mirror; on the island and on the element with its own `dir`, the element form follows the element's direction and 1.7's form does not; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
+| The order `.x::before:dir(rtl)`, a pseudo-class after the pseudo-element | the rule is dropped, and `::before` keeps its unmirrored margins (`5px / 0px`); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
+| The routes for kits that key right-to-left in another way, in hand-written CSS: the selector state `:is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)`, the `:where()` forms, a direction-sign custom property under `[dir=ltr]` and `[dir=rtl]`, and logical properties | the selector state matches under the class and under the attribute, also in a left-to-right island of a `dir="rtl"` page, and not under `dir="auto"` with right-to-left text, at (0,2,0); `.x:where(:dir(rtl))` and `:where(.northwind-rtl) .x` weigh (0,1,0); the sign follows the nearest `dir="ltr"` or `dir="rtl"` only when both selectors set it, and does not follow `dir="auto"`, where `:dir(rtl)` on the element does; `padding-inline-start` follows the element's direction however it is set; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
+| The selector state `:is(:not([data-density]), [data-density="comfortable"])`, for an attribute whose absence means one value, in CSS written for the test | on a part it matches the absent attribute and the value `comfortable`, not `compact`; on a root without the attribute it reaches every part inside; it weighs as much as one attribute selector, so against an attribute rule on the same part the later rule wins; checked in Chromium, Firefox and WebKit | `test/browser/fit/selector-state.test.ts` |
 
 Prior art. Extensions serve feature modules that ship their own styles (AG Grid 37's modules), an editor's optional
 extensions that bring their own nodes and styles (Tiptap's mention and table extensions, ProseMirror's
@@ -541,32 +582,46 @@ or attribute selector (CSS Pseudo-Elements 4, §5).
   which exports emit CSS.
 - Readable classes are global: two copies of a library on one page share them, and rules written with `when` apply to
   both. Two copies of a kit built from the same file paths share their hashed classes as well as their readable ones.
-- Hashed names are salted per package. Two kits get equal hashed names with different rules when a style module sits
-  at the same path below each kit's WyW root, with the same call index and binding name (with `displayName` off,
-  WyW's default, binding names with the same first letter). That holds for every hashed name: the classes of `css()`,
-  recipes, slot recipes and themes, the hashed classes of recipes with parts included, `createVar()` properties, and
-  `keyframes()` and inline `@keyframes` names, in the semantic and the atomic output, from the WyW CLI and from a Vite
-  library build. On a page with both kits the later layer then styles both kits' elements; with no layer, and within
-  one shared layer, the later stylesheet does; keyframes, which stay outside the layer, follow the later stylesheet.
-  So when WyW's `classNameSlug` is unset, dx-styles mixes the `name` in the nearest `package.json` above the style
-  module that has one, and the module's path relative to that package, into the hash of each of these names. The
-  names keep their form; a hash can be one character longer or shorter. They no longer depend on which folder a build
-  takes as its WyW root: the CLI with `-r src` and a Vite library build of one kit give the same names, given the same
-  input files. A module with no `package.json` that has a name, in its folder or above, keeps WyW's name; the walk is
-  the one that the build's read of the kits that `cascade.after` names follows (the record on cascade layers). The
-  walk takes the nearest `package.json` with a `name`, passes one without a name that declares no dependencies, and
-  stops with no package at one without a name that declares some, at a `node_modules` folder, at the file system root,
-  and for a file name that is not a path. So an application or an example whose `package.json` has no name, and a
-  workspace member without a name, keep WyW's names. When WyW's file name carries a query, as a framework's virtual
-  module of a file does, the query stays in the hash input after the path. A set `classNameSlug` decides alone.
-  Contract leaf names are never salted: WyW's slug does not make them, their hash input is fixed for 2.x (the record
-  on custom property contracts), and the run-time path computes them without a `package.json`. Atoms stay unsalted:
-  an atom's name stands for its declaration and is shared by design; an atom whose declaration names a hashed name, a
-  keyframes name in `animation` or a `createVar()` property, or whose selector holds a hashed class, as a `& + &`
-  rule's does, changes with that name. The default does not separate two versions of one package: a kit whose versions may share a page sets `classNameSlug` with its
-  package name and major version, for example `` (hash, title) => `northwind2-${title}_${hash}` ``. Readable names
-  stay the kit's to keep apart: its token prefixes, readable part classes, named themes and layer name, versioned the
-  same way.
+- Hashed names are salted per package by default. Without a salt, two kits get equal hashed names with different rules
+  when a style module sits at the same path below each kit's WyW root, with the same call index and binding name (with
+  `displayName` off, WyW's default, binding names with the same first letter). That holds for every hashed name: the
+  classes of `css()`, recipes, slot recipes and themes, the hashed classes of recipes with parts included, `createVar()`
+  properties, and `keyframes()` and inline `@keyframes` names, in the semantic and the atomic output, from the WyW CLI
+  and from a Vite library build. On a page with both kits the later layer then styles both kits' elements; with no
+  layer, and within one shared layer, the later stylesheet does; keyframes, which stay outside the layer, follow the
+  later stylesheet. So when WyW's `classNameSlug` is unset, dx-styles mixes the `name` in the nearest `package.json`
+  above the style module that has one, and the module's path relative to that package, into the hash of each of these
+  names. The names keep their form; a hash can be one character longer or shorter. They no longer depend on which folder
+  a build takes as its WyW root: the CLI with `-r src` and a Vite library build of one kit give the same names, given
+  the same input files. A module with no `package.json` that has a name, in its folder or above, keeps WyW's name; the
+  walk is the one that the build's read of the kits that `cascade.after` names follows (the record on cascade layers).
+  The walk takes the nearest `package.json` with a `name`, passes one without a name that declares no dependencies and
+  no workspaces, and stops with no package at one without a name that declares some, at a `node_modules` folder, at the
+  file system root, and for a file name that is not a path. So an application, an example or a workspace member without
+  a name whose `package.json` declares dependencies or workspaces keeps WyW's names. One whose `package.json` declares
+  neither takes the name of the package above it, such as the root of a monorepo, if there is one. When WyW's file name
+  carries a query, as a framework's virtual module of a file does, the query stays in the hash input after the path. A
+  set `classNameSlug` decides alone. Contract leaf names are never salted: WyW's slug does not make them, their hash
+  input is fixed for 2.x (the record on custom property contracts), and the run-time path computes them without a
+  `package.json`. Atoms stay unsalted: an atom's name stands for its declaration and is shared by design; an atom whose
+  declaration names a hashed name, a keyframes name in `animation` or a `createVar()` property, or whose selector holds
+  a hashed class, as a `& + &` rule's does, changes with that name. The default does not separate two versions of one
+  package: a kit whose versions may share a page sets `classNameSlug` with its package name and major version, for
+  example `` (hash, title) => `northwind2-${title}_${hash}` ``. Readable names stay the kit's to keep apart: its token
+  prefixes, readable part classes, named themes and layer name, versioned the same way.
+- Styles with `$rtl` are checked by hand when a library moves to 2.0: the selector and the place of the override change,
+  so some right-to-left values change with no error, and snapshot tests of `$rtl` output change. In the atomic output
+  the override's atoms get new names under the keys of 1.x, so `cx` still merges them with those of a package built with
+  1.x (not below a `& :global(<selector>)` key). With `$rtl` or without it, the atoms of an authored key with
+  `:dir(rtl)` on the element that it styles, or between an ancestor and `&`, get new names and keys, and `cx` does not
+  match them with those of a package built with 1.x. A key such as `[dir="rtl"] &` is now mirrored like any other key,
+  also when `dir` is on `<html>`, where 1.7 did not mirror it: write `&:dir(rtl)`, or add `$noflip: true`. In the
+  semantic output, a value under `$noflip: true` in an at-rule key, or in a key more specific by one class, now applies
+  in right-to-left too. Such a key resets nothing, so the other side keeps what the level around it mirrors: with
+  `paddingLeft: "8px"` outside and `$noflip: true, paddingLeft: "2px"` in `&:hover`, right-to-left has
+  `padding-left: 2px` and `padding-right: 8px` on hover. Set both sides in such a key. In a `":global()"` block the
+  override now applies in right-to-left only, where 1.7 wrote it with no direction condition, so that it applied in
+  left-to-right too; and it weighs one class more than its key. The changelog lists the other cases.
 - Readable classes, states and their attributes become part of a library's semver contract; the manifest shows a
   rename.
 - Adding a part key, or a state name with another definition, to a published block is an error in every extension that
@@ -594,6 +649,11 @@ or attribute selector (CSS Pseudo-Elements 4, §5).
   run-time export that a kit's published JavaScript calls, and a type parameter that kits' declarations print.
 - Recipe handles are typed by their slots or parts, private slots and variants, for every recipe in 2.0: a misspelled
   key is a type error.
+- In 2.0 the configs of recipes and slot recipes are closed, with parts and without them: an unknown key is a build
+  error that lists the known keys, and a throw without the build plugin. For `recipe({ part, … })` and
+  `slotRecipe({ parts, … })`, which are new in 2.0, this breaks nothing. For a config without parts it does: 1.7 ignores
+  the key, so that a misspelled `defaultVariant` does nothing. This rule is not built yet: the implementing pull request
+  adds it.
 
 ## Verification
 
@@ -603,14 +663,17 @@ messages that name both declarations; extension states seen only by the extensio
 every entry form through `is`, `not` and `when`, with golden selectors, `.any` and `not.any` over the declared values
 included; the presence, value, selector, class and key errors; a block keyed by an external union; a block without a
 root; a nested block; the combining forms and pseudo-element keys built by an application under `eval.strategy` `static`
-and `hybrid`; readable classes in `css()` and `resolveStyle`; the same output without the plugin; `@ts-expect-error`
-tests and a type-performance check of generated kit-scale compositions; declaration emit of blocks, extensions,
-compositions and recipes, which names only the exported aliases, with an application on another version of dx-styles
-type-checking against it, and a library type-checked against one newer copy; readers of a value from a later 2.x; a base
-built later that adds a part key an extension already uses, against the extension's unprefixed key (an error at the
-downstream's build and in a composition of the two) and its prefixed key (passes); a 1.7 runtime reading a 2.0
-definition; a published library read by an application build with `eval.strategy` `static` and `hybrid`;
-`variantAttributes` on declaring recipes, default values, boolean and valued axes, carrying parts and collisions.
+and `hybrid`; `$rtl`: the selector and the place of its override, authored right-to-left keys, `":global()"` blocks and
+the build error of the atomic output, and, on 2.0's own output in Chromium, Firefox and WebKit, elements that have their
+own `dir`, selector lists with pseudo-elements and an authored `:dir(rtl) &` key next to the override; readable classes
+in `css()` and `resolveStyle`; the same readable names and data without the plugin; `@ts-expect-error` tests and a
+type-performance check of generated kit-scale compositions; declaration emit of blocks, extensions, compositions and
+recipes, which names only the exported aliases, with an application on another version of dx-styles type-checking
+against it, and a library type-checked against one newer copy; readers of a value from a later 2.x; a base built later
+that adds a part key an extension already uses, against the extension's unprefixed key (an error at the downstream's
+build and in a composition of the two) and its prefixed key (passes); a 1.7 runtime reading a 2.0 definition; a
+published library read by an application build with `eval.strategy` `static` and `hybrid`; `variantAttributes` on
+declaring recipes, default values, boolean and valued axes, carrying parts and collisions.
 
 ## Follow-up
 
@@ -625,6 +688,7 @@ definition; a published library read by an application build with `eval.strategy
 - Custom elements: blocks styled from inside their own shadow root, part names and host states. They rest on a WyW
   option that gives a module's CSS as text or at a stable path instead of importing it
   ([wyw-in-js/wyw-in-js issue 543](https://github.com/wyw-in-js/wyw-in-js/issues/543)).
-- The sentence of the Context that every dx-styles call sits in a `.ts` style module that also emits CSS stays until
-  WyW's CLI rewrites modules that emit no CSS and writes usable JavaScript ([wyw-in-js/wyw-in-js issue 544](https://github.com/wyw-in-js/wyw-in-js/issues/544)).
+- A kit published through WyW's CLI keeps every dx-styles call in a `.ts` style module that also emits CSS (see Context)
+  until the CLI rewrites modules that emit no CSS and writes usable JavaScript
+  ([wyw-in-js/wyw-in-js issue 544](https://github.com/wyw-in-js/wyw-in-js/issues/544)).
 - A block-level template for part classes; a class shorthand for selector states.
