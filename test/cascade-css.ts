@@ -1,4 +1,4 @@
-import { type AtRule, type Container, type Declaration, parse } from "postcss";
+import { type AtRule, type Container, type Declaration, parse, type Rule } from "postcss";
 
 /**
  * The full name of the layer that holds a declaration: the names of its
@@ -108,4 +108,29 @@ export function hasStatementInsideStyleRule(cssText: string): boolean {
   });
 
   return inside;
+}
+
+/**
+ * The selector of the rule that holds a declaration, its items trimmed and
+ * joined by ", ", and each class that matches `ownClass` written `.x`.
+ */
+export function selectorOfDeclaration(cssText: string, property: string, value: string, ownClass: RegExp): string {
+  let selector: null | string = null;
+
+  parse(cssText).walkDecls(property, (declaration: Declaration) => {
+    if (selector !== null || declaration.value !== value || declaration.parent?.type !== "rule") {
+      return;
+    }
+
+    selector = (declaration.parent as Rule).selector
+      .split(",")
+      .map((item) => item.trim().replace(/\s+/gu, " ").replace(ownClass, ".x"))
+      .join(", ");
+  });
+
+  if (selector === null) {
+    throw new Error(`No rule with ${property}: ${value} in ${cssText}`);
+  }
+
+  return selector;
 }

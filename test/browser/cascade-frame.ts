@@ -1,10 +1,23 @@
 // Helpers of the cascade cases: an iframe that lives until an asynchronous read finishes, and
 // the fixtures that the global setup built.
-import { inject } from "vitest";
+import { expect, inject } from "vitest";
 
 import type { Frame } from "./render";
 
 export const fixtures = () => inject("cascadeFixtures");
+
+/** A length within one pixel of the expected one. */
+export const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+
+/**
+ * The fallback of a @position-try above its anchor applies: the 100px-high
+ * element ends at the top of the anchor, which stands at 120px.
+ */
+export function expectPlacedAbove(placed: DOMRect, anchor: DOMRect): void {
+  near(anchor.top, 120);
+  near(placed.height, 100);
+  near(placed.bottom, anchor.top);
+}
 
 /** The CSS of a fixture; fails for a name the global setup did not build. */
 export function cssOf(name: string): string {

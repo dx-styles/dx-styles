@@ -31,6 +31,17 @@ describe("the stylis copies", () => {
     expect(await stylisVersion("stylis")).toBe("4.4.0");
     expect(await stylisVersion("stylis-4.3")).toBe("4.3.6");
   });
+
+  // A known difference between the two versions, used here to show which copy each route runs:
+  // 4.4.0 keeps a custom property whose value is white space, 4.3.6 drops it.
+  it("are the ones each route runs", async () => {
+    const body = `export const blank = css({ "--acme-off": " ", color: "red" });\n`;
+    const [newer, older] = await Promise.all(copies.map((copy) => buildOn(copy, body, `which-copy-${copy.name.replace(/\W+/gu, "-")}`)));
+
+    expect(newer.cssText).toContain("--acme-off:");
+    expect(older.cssText).toContain("color:red;");
+    expect(older.cssText).not.toContain("--acme-off");
+  });
 });
 
 for (const copy of copies) {

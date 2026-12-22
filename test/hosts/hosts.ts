@@ -137,6 +137,17 @@ export async function startServer(dir: string, bin: string, args: readonly strin
   child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
   child.stderr?.on("data", (chunk: Buffer) => (output += chunk.toString()));
   const url = `http://127.0.0.1:${port}/`;
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
+      // A dev server that ignores SIGTERM gets SIGKILL after five seconds.
+      const kill = setTimeout(() => child.kill("SIGKILL"), 5_000);
+      child.once("exit", () => {
+        clearTimeout(kill);
+        resolve();
+      });
+      child.kill("SIGTERM");
+    });
   const started = Date.now();
   for (;;) {
     if (child.exitCode !== null) throw new Error(`${bin} exited with ${child.exitCode}:\n${output}`);
@@ -146,18 +157,13 @@ export async function startServer(dir: string, bin: string, args: readonly strin
     } catch {
       // Not listening yet.
     }
-    if (Date.now() - started > 60_000) throw new Error(`${bin} did not answer on ${url}:\n${output}`);
+    if (Date.now() - started > 60_000) {
+      await stop();
+      throw new Error(`${bin} did not answer on ${url}:\n${output}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return {
-    stop: () =>
-      new Promise((resolve) => {
-        if (child.exitCode !== null) return resolve();
-        child.once("exit", () => resolve());
-        child.kill("SIGTERM");
-      }),
-    url,
-  };
+  return { stop, url };
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   hasStatementInsideStyleRule,
   layerOfDeclaration,
   layerStatements,
+  selectorOfDeclaration,
 } from "./cascade-css.ts";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform.ts";
 
@@ -501,6 +502,33 @@ describe("nested layers other than reset", () => {
     });
   }
 
+  const inner = `{ "@layer inner": { color: "red" } }`;
+  const callSites: Record<string, readonly [string, string]> = {
+    "a recipe base": [`export const b = recipe({ base: ${inner} });`, `recipe() "b" base`],
+    "a recipe variant": [`export const b = recipe({ variants: { tone: { brand: ${inner} } } });`, `recipe() "b" variant "tone.brand"`],
+    "a recipe compound variant": [
+      `export const b = recipe({ variants: { tone: { brand: {} } }, compoundVariants: [{ tone: "brand", css: ${inner} }] });`,
+      `recipe() "b" compound variant #0`,
+    ],
+    "a slotRecipe base slot": [`export const f = slotRecipe({ slots: ["root"], base: { root: ${inner} } });`, `slotRecipe() "f" base slot "root"`],
+    "a slotRecipe variant slot": [
+      `export const f = slotRecipe({ slots: ["root"], variants: { size: { sm: { root: ${inner} } } } });`,
+      `slotRecipe() "f" variant "size.sm" slot "root"`,
+    ],
+    "a slotRecipe compound slot": [
+      `export const f = slotRecipe({ slots: ["root"], variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: { root: ${inner} } }] });`,
+      `slotRecipe() "f" compound variant #0 slot "root"`,
+    ],
+  };
+
+  for (const [site, [body, place]] of Object.entries(callSites)) {
+    it(`checks the keys of ${site}, naming its place`, async () => {
+      expect(await styleKeyError(`${body}\n`, "nested-layer-call-sites")).toBe(
+        `dx-styles: ${place} uses "@layer inner". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; another name is not allowed. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
+      );
+    });
+  }
+
   it("keeps free nested names under the 1.x layer option", async () => {
     const { cssText } = await build(`export const probe = css({ "@layer inner": { color: "red" } });\n`, "nested-1x", {
       layer: "dx",
@@ -650,7 +678,7 @@ export const other = css({ animation: "acme-pulse 2s" });
     for (const style of styles) {
       for (const dxStyles of [{}, { layer: "dx" }]) {
         for (const preprocessor of ["stylis", "none"] as const) {
-          expect(typeof (await build(probe(style), "rows-1x", dxStyles, preprocessor)).cssText).toBe("string");
+          expect((await build(probe(style), "rows-1x", dxStyles, preprocessor)).cssText).not.toBe("");
         }
       }
     }
@@ -703,31 +731,38 @@ describe(":global() keys under cascade with stylis", () => {
     });
   }
 
-  const allowed: Record<string, string> = {
-    "one :global() key with declarations and at-rule keys": `{ ":global(.acme-chip)": { color: "red", "@media (min-width: 1px)": { color: "blue" } } }`,
-    "a selector list of globals": `{ ":global(.acme-a), :global(.acme-b)": { color: "red" } }`,
-    "& :global() with no nested selector key": `{ "& :global(.acme-chip)": { color: "red" } }`,
-    "the :global() block at the top level": `{ ":global()": { ".acme-chip": { color: "red", "&:hover": { color: "blue" } } } }`,
-    "the :global() block inside @media": `{ "@media (min-width: 1px)": { ":global()": { ".acme-chip": { color: "red" } } } }`,
-    "a :global() keyframes name": `{ "@keyframes :global(acme-wave)": { from: { opacity: 0 } }, animation: ":global(acme-wave) 1s" }`,
-    "$rtl inside a :global() block": `{ $rtl: true, ":global()": { ".acme-chip": { paddingLeft: 4 } } }`,
-    "$noflip on an at-rule inside a :global() key below $rtl": `{ $rtl: true, ":global(.acme-x)": { "@media print": { $noflip: true, marginLeft: 1 } } }`,
-    "$rtl on a :global() key below $noflip": `{ $noflip: true, ":global(.acme-x)": { $rtl: true, marginLeft: 0 } }`,
-    "$rtl on an at-rule below $noflip, above a :global() key": `{ $noflip: true, "@media print": { $rtl: true, ":global(.acme-x)": { marginLeft: 1 } } }`,
-    "a :global() keyframes name inside a :global() key": `{ ":global(.acme-chip)": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 }, to: { opacity: 1 } } } }`,
-    "a :global() keyframes name inside @media inside a :global() key": `{ ":global(.acme-chip)": { "@media print": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } } }`,
+  /** Each allowed form, with a declaration it holds and the selector and layer that declaration gets. */
+  const allowed: Record<string, readonly [string, string, string, string]> = {
+    "one :global() key with declarations and at-rule keys": [`{ ":global(.acme-chip)": { color: "red", "@media (min-width: 1px)": { color: "blue" } } }`, "color", "red", ".acme-chip"],
+    "a selector list of globals": [`{ ":global(.acme-a), :global(.acme-b)": { color: "red" } }`, "color", "red", ".acme-a, .acme-b"],
+    "& :global() with no nested selector key": [`{ "& :global(.acme-chip)": { color: "red" } }`, "color", "red", ".acme-chip .x"],
+    "the :global() block at the top level": [`{ ":global()": { ".acme-chip": { color: "red", "&:hover": { color: "blue" } } } }`, "color", "blue", ".acme-chip:hover"],
+    "the :global() block inside @media": [`{ "@media (min-width: 1px)": { ":global()": { ".acme-chip": { color: "red" } } } }`, "color", "red", ".acme-chip"],
+    "a :global() keyframes name": [`{ "@keyframes :global(acme-wave)": { from: { opacity: 0 } }, animation: ":global(acme-wave) 1s" }`, "animation", "acme-wave 1s", ".x"],
+    "$rtl inside a :global() block": [`{ $rtl: true, ":global()": { ".acme-chip": { paddingLeft: 4 } } }`, "padding-right", "4px", ".acme-chip:dir(rtl)"],
+    "$noflip on an at-rule inside a :global() key below $rtl": [`{ $rtl: true, ":global(.acme-x)": { "@media print": { $noflip: true, marginLeft: 1 } } }`, "margin-left", "1px", ".acme-x"],
+    "$rtl on a :global() key below $noflip": [`{ $noflip: true, ":global(.acme-x)": { $rtl: true, marginLeft: 0 } }`, "margin-left", "0", ".acme-x"],
+    "$rtl on an at-rule below $noflip, above a :global() key": [`{ $noflip: true, "@media print": { $rtl: true, ":global(.acme-x)": { marginLeft: 1 } } }`, "margin-left", "1px", ".acme-x"],
+    "a :global() keyframes name inside a :global() key": [`{ ":global(.acme-chip)": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 }, to: { opacity: 1 } } } }`, "animation", "acme-wave 1s", ".acme-chip"],
+    "a :global() keyframes name inside @media inside a :global() key": [`{ ":global(.acme-chip)": { "@media print": { animation: "acme-wave 1s", "@keyframes :global(acme-wave)": { from: { opacity: 0 } } } } }`, "animation", "acme-wave 1s", ".acme-chip"],
   };
 
-  for (const [name, style] of Object.entries(allowed)) {
+  for (const [name, [style, property, value, selector]] of Object.entries(allowed)) {
     it(`allows ${name}`, async () => {
-      expect(typeof (await buildCascade(probe(style), "global-allowed")).cssText).toBe("string");
+      const { cssText } = await buildCascade(probe(style), "global-allowed");
+
+      expect(selectorOfDeclaration(cssText, property, value, /\.probe_[\w-]+/gu)).toBe(selector);
+      expect(layerOfDeclaration(cssText, property, value)).toBe("acme.components");
+      if (style.includes("@keyframes")) {
+        expect(cssText).toMatch(/@keyframes acme-wave\{/u);
+      }
     });
   }
 
   it("keeps the failing forms building, with no error, under the 1.x layer option and without cascade", async () => {
     for (const [style] of Object.values(failing)) {
       for (const dxStyles of [{}, { layer: "dx" }]) {
-        expect(typeof (await build(probe(style), "global-1x", dxStyles)).cssText).toBe("string");
+        expect((await build(probe(style), "global-1x", dxStyles)).cssText).not.toBe("");
       }
     }
   });
@@ -735,7 +770,7 @@ describe(":global() keys under cascade with stylis", () => {
   it("does not check :global() keys under none", async () => {
     for (const [style] of Object.values(failing).slice(0, 5)) {
       const { cssText } = await buildCascade(probe(style), "global-none", { layer: "acme" }, "none");
-      expect(typeof cssText).toBe("string");
+      expect(cssText).not.toBe("");
     }
   });
 });

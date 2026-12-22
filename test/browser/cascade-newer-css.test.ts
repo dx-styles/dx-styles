@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { classOf, cssOf, element, fixtures, inFrameAsync, property, styleRules } from "./cascade-frame";
+import { classOf, cssOf, element, expectPlacedAbove, fixtures, inFrameAsync, near, property, styleRules } from "./cascade-frame";
 
 // Newer CSS in a style under cascade, built through WyW with stylis 4.4.0, with WyW's stylis
 // preprocessor on stylis 4.3.6, and with preprocessor: "none", read in every engine of the runner.
@@ -10,7 +10,6 @@ const variants = [
   ['preprocessor: "none"', "newer-none"],
 ] as const;
 
-const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
 
 describe.each(variants)("newer CSS under cascade, %s", (label, name) => {
   const cls = (binding: string) => classOf(name, binding);
@@ -101,8 +100,9 @@ describe.each(variants)("newer CSS under cascade, %s", (label, name) => {
         [cssOf(handwritten), cssOf(name)],
         `<div class="${cls("tryAnchor")}"></div><div class="${cls("tryPlaced")}"></div>`,
         (frame) => {
-          expect(element(frame, `.${cls("tryPlaced")}`).getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            element(frame, `.${cls("tryAnchor")}`).getBoundingClientRect().top + 1,
+          expectPlacedAbove(
+            element(frame, `.${cls("tryPlaced")}`).getBoundingClientRect(),
+            element(frame, `.${cls("tryAnchor")}`).getBoundingClientRect(),
           );
         },
         { height: 200 },
@@ -129,8 +129,9 @@ describe.each(variants)("newer CSS under cascade, %s", (label, name) => {
         [cssOf(name), cssOf(tryKey)],
         `<div class="${cls("tryAnchor")}"></div><div class="${classOf(tryKey, "tryKeyPlaced")}"></div>`,
         (frame) => {
-          expect(element(frame, `.${classOf(tryKey, "tryKeyPlaced")}`).getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            element(frame, `.${cls("tryAnchor")}`).getBoundingClientRect().top + 1,
+          expectPlacedAbove(
+            element(frame, `.${classOf(tryKey, "tryKeyPlaced")}`).getBoundingClientRect(),
+            element(frame, `.${cls("tryAnchor")}`).getBoundingClientRect(),
           );
         },
         { height: 200 },

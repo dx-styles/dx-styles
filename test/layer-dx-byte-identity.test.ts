@@ -67,34 +67,56 @@ describe("the 1.x layer option", () => {
   }
 });
 
-describe("the 1.x behaviour of at-rule keys", () => {
+describe("the 1.x behaviour of at-rule and :global() keys", () => {
+  const probe = (style: string) => `export const probe = css(${style});`;
+  // The :global() forms that cascade refuses or allows, $rtl left out: its override moves in 2.0.
+  const globalForms = [
+    `{ ":global(.acme-chip)": { color: "red", "&:hover": { color: "blue" } } }`,
+    `{ ":global(.acme-a) :global(.acme-b)": { color: "red" } }`,
+    `{ ":global(.acme-x)::before": { color: "red" } }`,
+    `{ ":global(.acme-dark) &": { color: "red" } }`,
+    `{ ".acme-page :global(.acme-chip)": { color: "red" } }`,
+    `{ "&:hover, :global(.acme-x)::after": { color: "red" } }`,
+    `{ "&:hover": { ":global(.acme-chip)": { color: "red" } } }`,
+    `{ "&:hover": { ":global()": { ".acme-chip": { color: "red" } } } }`,
+    `{ ":global()": { ":global(.acme-y)": { color: "red" }, ".acme-z": { color: "blue" } } }`,
+    `{ ":global(.acme-chip)": { color: "red", "@media (min-width: 1px)": { color: "blue" } } }`,
+    `{ ":global(.acme-a), :global(.acme-b)": { color: "red" } }`,
+    `{ "& :global(.acme-chip)": { color: "red" } }`,
+    `{ ":global()": { ".acme-chip": { color: "red", "&:hover": { color: "blue" } } } }`,
+    `{ "@media (min-width: 1px)": { ":global()": { ".acme-chip": { color: "red" } } } }`,
+    `{ "@keyframes :global(acme-wave)": { from: { opacity: 0 } }, animation: ":global(acme-wave) 1s" }`,
+  ];
   const rows: Readonly<Record<string, string>> = {
-    "a @keyframes key inside a selector key": `{ "&.acme-on": { animation: "acme-grow 1s", "@keyframes acme-grow": { from: { opacity: 0 } } } }`,
-    "a @keyframes key inside @media and inside @layer inner": `{ "@media (min-width: 1px)": { "@keyframes acme-blink": { from: { opacity: 0 } } }, "@layer inner": { "@keyframes acme-blink": { from: { opacity: 0 } } } }`,
-    "@font-feature-values": `{ "@font-feature-values AcmeProbe": { "@styleset": { nice: 1 } } }`,
+    "a @keyframes key inside a selector key": probe(`{ "&.acme-on": { animation: "acme-grow 1s", "@keyframes acme-grow": { from: { opacity: 0 } } } }`),
+    "a @keyframes key inside @media and inside @layer inner": probe(`{ "@media (min-width: 1px)": { "@keyframes acme-blink": { from: { opacity: 0 } } }, "@layer inner": { "@keyframes acme-blink": { from: { opacity: 0 } } } }`),
+    "@font-feature-values": probe(`{ "@font-feature-values AcmeProbe": { "@styleset": { nice: 1 } } }`),
+    "the :global() keys": globalForms.map((style, index) => `export const probe${index} = css(${style});`).join("\n"),
   };
 
-  for (const [row, style] of Object.entries(rows)) {
+  for (const [row, body] of Object.entries(rows)) {
+    const slug = row.replaceAll(/\W+/gu, "-");
     for (const [option, dxStyles] of [
       ["the layer dx option", { layer: "dx" }],
       ["no layer option", {}],
     ] as const) {
       it(`builds ${row} with ${option} as 1.7.1 does`, async () => {
-        const source = join(workRoot, "rows-source", row.slice(0, 2));
+        const source = join(workRoot, "rows-source", slug);
         await rm(source, { force: true, recursive: true });
         await mkdir(join(source, "src"), { recursive: true });
         await writeFile(join(source, "package.json"), `${JSON.stringify({ name: "acme", type: "module" })}\n`);
         await writeFile(
           join(source, "src/index.ts"),
-          `import { css } from "dx-styles";\nexport const probe = css(${style});\n`,
+          `import { css } from "dx-styles";\n${body}\n`,
         );
         const builds = await buildBoth(
-          `row-${row.slice(0, 2)}-${Object.keys(dxStyles).length}`,
+          `row-${slug}-${Object.keys(dxStyles).length}`,
           "cli",
           { classNameSlug: explicitSlug(true), displayName: true, dxStyles },
           source,
         );
 
+        expect(Object.keys(builds["1.7.1"]).length).toBeGreaterThan(0);
         expect(Object.keys(builds.branch)).toEqual(Object.keys(builds["1.7.1"]));
         for (const file of Object.keys(builds["1.7.1"])) {
           expect(builds.branch[file]).toBe(builds["1.7.1"][file]);

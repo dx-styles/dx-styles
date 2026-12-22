@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { classOf, cssOf, element, inFrameAsync, property } from "./cascade-frame";
+import { classOf, cssOf, element, expectPlacedAbove, inFrameAsync, property } from "./cascade-frame";
 
 // The at-rule keys of a style under cascade with stylis, read on the built output: each row of
 // the at-rule fixture through every minifier at Vite's default CSS target and at a
@@ -72,8 +72,9 @@ describe.each(variants.map((variant) => [`${variant.minifier}, ${variant.target}
         `<div class="${anchor}"></div><div class="${probe}"></div>`,
         (frame) => {
           // Below the anchor the element would overflow the 200px viewport, so the fallback puts it above.
-          expect(element(frame, `.${probe}`).getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            element(frame, `.${anchor}`).getBoundingClientRect().top + 1,
+          expectPlacedAbove(
+            element(frame, `.${probe}`).getBoundingClientRect(),
+            element(frame, `.${anchor}`).getBoundingClientRect(),
           );
         },
         { height: 200 },
