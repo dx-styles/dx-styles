@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { slugify } from "@wyw-in-js/shared";
 import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import {
+  APP_CLASS_CALLS,
   HOST_UNIVERSE,
   appStylesModule,
   declaredLayersScript,
@@ -15,16 +15,14 @@ import {
   pairWinnersScript,
   prepareHost,
   runIn,
+  saltedAppName,
   startServer,
+  type AppCall,
   type RunningServer,
 } from "./hosts.ts";
 
 const engines = { chromium, firefox, webkit } as const;
 const quiet = { NEXT_TELEMETRY_DISABLED: "1" };
-
-/** The name the default salt gives a call of the app's style module: `<name>:<path in the package>:<call index>`. */
-const salted = (title: string, index: number) =>
-  `${title}_${title.charAt(0).toLowerCase()}${slugify(`host-next:app/styles.ts:${index}`)}`;
 
 function filesUnder(dir: string, extension: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -51,18 +49,22 @@ for (const bundler of ["turbopack", "webpack"] as const) {
       await server?.stop();
     });
 
-    test("the app module without classNameSlug gets the default salt's names in the server's HTML, the server bundle, the client JS and the CSS", async () => {
-      const names = [salted("appTheme", 1), salted("appBox", 2)];
-      const html = await (await fetch(new URL("server-only", server.url))).text();
+    test("each kind of hashed name of the app module without classNameSlug gets the default salt's name in the server's HTML, the server bundle, the client JS and the CSS", async () => {
+      const name = (title: AppCall) => saltedAppName("host-next", "app/styles.ts", title);
+      const html = (await Promise.all(["server-only", "client-only"].map(async (route) => (await fetch(new URL(route, server.url))).text()))).join("\n");
+      const css = filesUnder(join(dir, ".next/static"), ".css").join("\n");
       const sources = {
-        css: filesUnder(join(dir, ".next/static"), ".css").join("\n"),
+        css,
         "client JS": filesUnder(join(dir, ".next/static"), ".js").join("\n"),
         html,
         "server bundle": filesUnder(join(dir, ".next/server"), ".js").join("\n"),
       };
+      // The classes, rendered by a server component and by a "use client" component.
       for (const [where, text] of Object.entries(sources)) {
-        for (const name of names) expect(text.includes(name), `${name} in the ${where}`).toBe(true);
+        for (const title of APP_CLASS_CALLS) expect(text.includes(name(title)), `${name(title)} in the ${where}`).toBe(true);
       }
+      // The custom property of createVar() and the name of keyframes() are used in the CSS.
+      for (const title of ["appVar", "appFade"] as const) expect(css.includes(name(title)), `${name(title)} in the CSS`).toBe(true);
     });
 
     for (const route of ["server-only", "client-only"]) {

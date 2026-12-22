@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { box as acmeBox, theme as acmeTheme } from "acme";
 import { box as northwindBox, theme as northwindTheme } from "northwind";
 
-import { appBox, appTheme } from "../styles";
+import { appBox, appButton, appCard, appField, appPulse, appTheme } from "../styles";
 
 export default function Home() {
   const [hydrated, setHydrated] = useState(false);
@@ -12,6 +12,7 @@ export default function Home() {
       <div id="probe" data-hydrated={hydrated ? "yes" : "no"} className={[acmeTheme, acmeBox, northwindTheme, northwindBox, appTheme, appBox].join(" ")}>
         probe
       </div>
+      <div id="kinds-server" className={[appCard, appPulse, appButton({ tone: "primary" }), appField({ size: "lg" }).root, appField().label].join(" ")}>kinds-server</div>
     </main>
   );
 }

@@ -35,7 +35,23 @@ export interface KitSpec {
    * which its entry imports after its own CSS. Its rule is on the class of the same name.
    */
   readonly final?: string;
+  /**
+   * A React component of the kit in a `"use client"` module, `dist/probe.js`, which imports the
+   * kit's entry and puts its theme and component classes next to the classes it is given.
+   */
+  readonly clientComponent?: boolean;
 }
+
+const CLIENT_COMPONENT = `"use client";
+
+import { createElement } from "react";
+
+import { box, theme } from "./index.js";
+
+export function Probe({ className, ...props }) {
+  return createElement("div", { ...props, className: [theme, box, className].filter(Boolean).join(" ") });
+}
+`;
 
 export interface BuiltKit {
   readonly dir: string;
@@ -181,6 +197,8 @@ export async function buildKitFromSpec(
     const at = ownCss.index + ownCss[0].length;
     await writeFile(join(dir, "dist/index.js"), `${entry.slice(0, at)}import "./final.css";\n${entry.slice(at)}`);
   }
+
+  if (spec.clientComponent === true) await writeFile(join(dir, "dist/probe.js"), CLIENT_COMPONENT);
 
   const files = await cssFilesOf(join(dir, "dist"));
   const js = await readFile(join(dir, "dist/index.js"), "utf8");

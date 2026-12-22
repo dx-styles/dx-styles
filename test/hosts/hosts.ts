@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { slugify } from "@wyw-in-js/shared";
+
 import { buildKits, chainKits, type BuiltKit, type KitSpec } from "../kits.ts";
 import { packDxStyles, run } from "../kit-layouts.ts";
 import { installTarball, packPackage } from "../packed-package.ts";
@@ -43,15 +45,45 @@ function appPairValues(layer: string): Record<string, string> {
 export function appStylesModule(): string {
   const themes = appPairValues("app.themes");
   const components = Object.fromEntries(Object.entries(appPairValues("app.components")).map(([key, value]) => [`--pr-${key}`, value]));
-  return `import { createTheme, createTokenContract, css } from "dx-styles";
+  return `import { createTheme, createTokenContract, createVar, css, keyframes, recipe, setVar, slotRecipe } from "dx-styles";
 
 export const appTokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themes).map((key) => [key, null])))}, { prefix: "pr" });
 
 export const appTheme = createTheme(appTokens, ${JSON.stringify(themes)});
 
 export const appBox = css(${JSON.stringify({ ...components, padding: "1px" })});
+
+// One call of each other kind of hashed name.
+export const appVar = createVar();
+export const appFade = keyframes({ from: { opacity: 0.5 }, to: { opacity: 1 } });
+export const appCard = css(setVar(appVar, "3px"), { rowGap: appVar, animation: \`\${appFade} 1s linear both\` });
+export const appPulse = css({ animation: "pulse 2s linear both", "@keyframes pulse": { from: { outlineOffset: "0px" }, to: { outlineOffset: "2px" } } });
+export const appButton = recipe({
+  base: { display: "inline-flex" },
+  variants: { tone: { primary: { color: "rgb(0, 0, 255)" }, neutral: { color: "rgb(128, 128, 128)" } } },
+  defaultVariants: { tone: "neutral" },
+});
+export const appField = slotRecipe({
+  slots: ["root", "label"],
+  base: { root: { display: "grid" }, label: { fontWeight: 600 } },
+  variants: { size: { sm: { root: { paddingTop: "2px" } }, lg: { root: { paddingTop: "8px" } } } },
+  defaultVariants: { size: "sm" },
+});
 `;
 }
+
+/** The calls of `appStylesModule()` in module order: the call index of each is its position. */
+export const APP_CALLS = ["appTokens", "appTheme", "appBox", "appVar", "appFade", "appCard", "appPulse", "appButton", "appField"] as const;
+
+/** A call of `appStylesModule()`. */
+export type AppCall = (typeof APP_CALLS)[number];
+
+/** The calls whose names are classes that an element of the page carries. */
+export const APP_CLASS_CALLS = ["appTheme", "appBox", "appCard", "appPulse", "appButton", "appField"] as const;
+
+/** The name the default salt gives a call of the app's style module: `<name>:<path in the package>:<call index>`. */
+export const saltedAppName = (pkg: string, path: string, title: AppCall) =>
+  `${title}_${title.charAt(0).toLowerCase()}${slugify(`${pkg}:${path}:${APP_CALLS.indexOf(title)}`)}`;
 
 export interface PreparedHost {
   readonly dir: string;
