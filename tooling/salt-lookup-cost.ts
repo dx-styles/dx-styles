@@ -1,7 +1,8 @@
 /**
  * The cost of the default salt's lookup, measured on this checkout. No
- * threshold, not run in CI: `bun run build:wyw && bun tooling/salt-lookup-cost.ts`,
- * on a machine with no other heavy run.
+ * threshold, not run in CI: `bun run build:wyw && node tooling/salt-lookup-cost.ts`,
+ * on a machine with no other heavy run. The runtime is part of every number:
+ * the lookup takes about three times longer on Node than on Bun.
  *
  * It writes two scenes under `.tmp/salt-lookup-cost/`, of the size and depth of
  * the earlier measurement: 43 style modules three folders below their package
