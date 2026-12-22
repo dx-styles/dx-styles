@@ -44,6 +44,8 @@ declare module "vitest" {
     widths?: Record<string, number>;
     /** A read that the test records without comparing it. */
     recorded?: RecordedRead;
+    /** The background of a button rendered without any stylesheet in this engine. */
+    unstyledButton?: string;
   }
 }
 
