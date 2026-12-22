@@ -122,8 +122,12 @@ function dump(rules: CSSRuleList): string[] {
     else if (t === "CSSCounterStyleRule")
       head = `@counter-style ${x.name}{system:${x.system};symbols:${x.symbols}}`;
     else if (t === "CSSPageRule") head = `@page ${x.selectorText}{${css}}`;
+    // White space is collapsed to one space, as in Chrome's form of this rule: Firefox's
+    // serialization of a feature block (Stylo's `font_feature_values_rule.rs`) puts line breaks
+    // around its declarations.
     else if (t === "CSSFontFeatureValuesRule")
       head = `@font-feature-values ${x.fontFamily}{${String(x.cssText)
+        .replace(/\s+/g, " ")
         .replace(/^[^{]*\{/, "")
         .slice(0, 100)}`;
     else if (t === "CSSFontPaletteValuesRule")
