@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { chromium, firefox, webkit, type Browser } from "playwright";
@@ -9,6 +8,7 @@ import {
   HOST_UNIVERSE,
   appStylesModule,
   expectedWinners,
+  filesUnder,
   firstStatement,
   freePort,
   hostKits,
@@ -31,12 +31,6 @@ declare module "vitest" {
 }
 
 const engines = { chromium, firefox, webkit } as const;
-
-function filesUnder(dir: string, extension: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
-    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
-}
 
 describe("React Router 8 in framework mode, built and served by react-router-serve", () => {
   let browser: Browser;

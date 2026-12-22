@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { chromium, firefox, webkit, type Browser } from "playwright";
@@ -9,6 +8,7 @@ import {
   HOST_UNIVERSE,
   appStylesModule,
   expectedWinners,
+  filesUnder,
   firstStatement,
   freePort,
   hostKits,
@@ -26,12 +26,6 @@ import {
 
 const engines = { chromium, firefox, webkit } as const;
 const quiet = { NEXT_TELEMETRY_DISABLED: "1" };
-
-function filesUnder(dir: string, extension: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
-    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
-}
 
 for (const bundler of ["turbopack", "webpack"] as const) {
   describe(`Next.js App Router with ${bundler}, next build and next start`, () => {

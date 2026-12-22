@@ -3,7 +3,7 @@
 // packed tarballs. Every other dependency of a copy resolves up the tree from test/hosts/, whose
 // own lockfile pins the hosts' versions.
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
@@ -162,6 +162,13 @@ export function runIn(dir: string, bin: string, args: readonly string[], env: No
   return run(join(hostsBin, bin), args, dir, env);
 }
 
+/** The texts of the files under a folder, at any depth, whose names end with the extension. */
+export function filesUnder(dir: string, extension: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
+}
+
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -241,11 +248,9 @@ export interface PageRead {
 /** The page's stylesheet `link` and `style` elements in document order, with their sheets' first layer statements. */
 const sheetsScript = `(() => [...document.querySelectorAll('link[rel~="stylesheet"], style')].map((node) => {
   let statement = null;
-  try {
-    for (const rule of node.sheet ? node.sheet.cssRules : []) {
-      if (rule instanceof CSSLayerStatementRule) { statement = [...rule.nameList]; break; }
-    }
-  } catch {}
+  for (const rule of node.sheet ? node.sheet.cssRules : []) {
+    if (rule instanceof CSSLayerStatementRule) { statement = [...rule.nameList]; break; }
+  }
   return { element: node.localName, href: node.localName === "link" ? new URL(node.href, location.href).pathname : "", statement };
 }))()`;
 
