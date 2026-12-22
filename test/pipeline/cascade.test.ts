@@ -1,5 +1,6 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { transform as lightningcssLatestTransform } from "lightningcss-latest";
 import { parse } from "postcss";
@@ -244,15 +245,21 @@ describe("nested layer names under the 1.x layer option", () => {
     expect(orderOf([b, a], ["dx.one", "dx.two"])).toEqual(["dx.two", "dx.one"]);
   });
 
-  test("probe, not gated: the dotted form of two nested names under each minifier", async () => {
-    const dotted = "@layer dx.one,dx.two;@layer dx.two{.b{color:red}}@layer dx.one{.a{color:blue}}";
-    const result: Record<string, string[]> = {};
-    for (const minifier of ["lightningcss-latest", "esbuild", "cssnano"] as const) {
-      const css = await minify(minifier, dotted, viteTarget);
-      expect(css.length).toBeGreaterThan(0);
-      result[minifier] = orderOf([css], ["dx.one", "dx.two"]);
+  test("probe, not gated: a dotted and a nested statement in front of the nested blocks of a style, under each minifier", async () => {
+    // The outer layer is declared by an application statement first, as on a page.
+    const app = "@layer reset,dx,app;";
+    const blocks = "@layer dx{.x{color:green}@layer two{.b{color:red}}@layer one{.a{color:blue}}}";
+    const inputs = { dotted: `${app}@layer dx.one,dx.two;${blocks}`, nested: `${app}@layer dx{@layer one,two;}${blocks}` };
+    const result: Record<string, Record<string, string[]>> = {};
+    for (const [statement, input] of Object.entries(inputs)) {
+      result[statement] = {};
+      for (const minifier of ["lightningcss-latest", "esbuild", "cssnano"] as const) {
+        const css = await minify(minifier, input, viteTarget);
+        expect(css.length).toBeGreaterThan(0);
+        result[statement][minifier] = orderOf([css], ["dx.one", "dx.two"]);
+      }
     }
-    probes["dotted nested names under each minifier"] = result;
+    probes["a dotted and a nested statement before nested blocks, under each minifier"] = result;
   });
 });
 
@@ -276,19 +283,28 @@ describe("dotted names", () => {
     }
   });
 
-  test("Lightning CSS keeps dotted output in order under an application statement, and reorders nested syntax", () => {
-    const app = "@layer theme, base, acme, components, utilities;";
-    const statement = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
-    const run = (code: string) =>
-      Buffer.from(lightningcssLatestTransform({ code: Buffer.from(code), filename: "x.css", minify: true }).code).toString();
-    const dotted = run(`${app}${statement}@layer acme.components{.c{color:red}}@layer acme.themes{.c{color:blue}}`);
-    const nested = run(`${app}${statement.replace(/acme\.components,?/u, "").replace(",;", ";")}@layer acme{@layer components{.c{color:red}}}@layer acme.themes{.c{color:blue}}`);
+  const app = "@layer theme, base, acme, components, utilities;";
+  const statement = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
+  const runLatest = (code: string) =>
+    Buffer.from(lightningcssLatestTransform({ code: Buffer.from(code), filename: "x.css", minify: true }).code).toString();
+
+  test("Lightning CSS keeps dotted output in order under an application statement", () => {
+    const dotted = runLatest(`${app}${statement}@layer acme.components{.c{color:red}}@layer acme.themes{.c{color:blue}}`);
 
     expect(orderOf([dotted], roles("acme", ["tokens", "themes", "contrast", "components"]))).toEqual(
       roles("acme", ["tokens", "themes", "contrast", "components"]),
     );
-    // The reason for dotted names only: the nested-syntax block declares components first.
-    expect(orderOf([nested], ["acme.themes", "acme.components"])).toEqual(["acme.components", "acme.themes"]);
+  });
+
+  test("probe, not gated: Lightning CSS on nested syntax under an application statement", () => {
+    // The order recorded here (lightningcss#974) is the reason for dotted names only.
+    const nested = runLatest(`${app}${statement}@layer acme{@layer components{.c{color:red}}}@layer acme.themes{.c{color:blue}}`);
+
+    expect(nested.length).toBeGreaterThan(0);
+    probes["nested syntax under an application statement, lightningcss-latest"] = orderOf(
+      [nested],
+      roles("acme", ["tokens", "themes", "contrast", "components"]),
+    );
   });
 });
 
@@ -333,18 +349,28 @@ describe("the statement's size at a few hundred modules", () => {
       exports.push(`export { part${index} } from "./part${index}.styles";`);
     }
     files["index.ts"] = `${exports.join("\n")}\n`;
-    const options = { cascade: { layer: "acme", sublayers: ["tokens", "themes", "contrast", "components"] }, cssMinify: false as const };
+    const cascade = { layer: "acme", sublayers: ["tokens", "themes", "contrast", "components"] };
     const statementBytes = (sheets: readonly string[]) =>
       sheets.reduce((sum, css) => sum + [...css.matchAll(/@layer [^{};]+;/gu)].reduce((total, match) => total + Buffer.byteLength(match[0]), 0), 0);
+    /** The statement, total and gzip bytes of a build, summed over its files. */
+    const sizes = (sheets: readonly string[]) => ({
+      gzip: sheets.reduce((sum, css) => sum + gzipSync(css).length, 0),
+      statements: statementBytes(sheets),
+      total: sheets.reduce((sum, css) => sum + Buffer.byteLength(css), 0),
+    });
+    const result: Record<string, Record<string, ReturnType<typeof sizes>>> = {};
 
-    const perModule = await buildStyles("size-modules", files, { ...options, modules: true });
-    const oneFile = await buildStyles("size-one-file", files, options);
-    expect(perModule.length).toBeGreaterThan(100);
-    expect(oneFile.length).toBe(1);
-    probes["statement bytes at 300 modules"] = {
-      "one file": statementBytes(oneFile),
-      "per module (preserveModules)": statementBytes(perModule),
-    };
+    for (const cssMinify of ["lightningcss", "esbuild", false] as const) {
+      const perModule = await buildStyles(`size-modules-${String(cssMinify)}`, files, { cascade, cssMinify, modules: true });
+      const oneFile = await buildStyles(`size-one-file-${String(cssMinify)}`, files, { cascade, cssMinify });
+      expect(perModule.length).toBeGreaterThan(100);
+      expect(oneFile.length).toBe(1);
+      result[cssMinify === false ? "unminified" : cssMinify] = {
+        "one file": sizes(oneFile),
+        "per module (preserveModules)": sizes(perModule),
+      };
+    }
+    probes["statement bytes at 300 modules"] = result;
   });
 });
 
