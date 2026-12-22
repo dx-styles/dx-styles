@@ -149,7 +149,7 @@ const OWN_CLASS = /\.(?:root|chip)_[\w-]+|\.dx-[a-z0-9]+_[a-z0-9]+/gu;
 
 /** The specificity of a compound whose simple selectors all hold in the context, or null. */
 function matchCompound(compound: string, context: EvaluationContext, subject: boolean): null | number {
-  const parts = compound.match(/:where\(\.[\w-]+\)|\.[\w-]+|:dir\((?:ltr|rtl)\)|:hover|\[[^\]]*\]|html/gu) ?? [];
+  const parts = compound.match(/:where\(\.?[\w-]+\)|\.[\w-]+|:dir\((?:ltr|rtl)\)|:hover|\[[^\]]*\]|html/gu) ?? [];
 
   if (parts.join("") !== compound) {
     throw new Error(`The evaluator does not read the compound "${compound}".`);
@@ -160,8 +160,9 @@ function matchCompound(compound: string, context: EvaluationContext, subject: bo
   const own = subject ? [context.subject ?? "x", ...(context.classes ?? [])] : (context.ancestors ?? []);
 
   for (const part of parts) {
+    // A class or, as in `:where(svg)`, an element name that the context lists like a class.
     if (part.startsWith(":where(")) {
-      if (!own.includes(part.slice(":where(.".length, -1))) return null;
+      if (!own.includes(part.slice(":where(".length, -1).replace(/^\./u, ""))) return null;
       continue;
     }
 
@@ -183,7 +184,9 @@ function matchCompound(compound: string, context: EvaluationContext, subject: bo
     classes += 1;
   }
 
-  return subject && !parts.some((part) => part.startsWith(".")) ? null : classes * 1000 + types;
+  return subject && !parts.some((part) => part.startsWith(".") || part.startsWith(":where("))
+    ? null
+    : classes * 1000 + types;
 }
 
 function matchSelectorItem(item: string, context: EvaluationContext): null | number {
@@ -209,8 +212,9 @@ function matchSelectorItem(item: string, context: EvaluationContext): null | num
 /**
  * The values the cascade gives the element in the context: per property, the
  * declaration of the most specific matching selector, the later one of equal
- * specificity, `!important` before both. Of the rules inside an at-rule only those of `@media` and
- * `@supports` are read, when the context says that their conditions hold.
+ * specificity, `!important` before both, each within the order of named layers. Of the rules
+ * inside an at-rule only those of `@layer`, and of `@media` and `@supports` when the context says
+ * that their conditions hold, are read.
  * `ownClass` matches the style's own class names, read as `.x`.
  */
 function computedValues(
@@ -219,13 +223,39 @@ function computedValues(
   ownClass: RegExp = OWN_CLASS,
 ): Record<string, string> {
   const winners = new Map<string, { value: string; weight: number }>();
+  const root = typeof css === "string" ? parse(css) : css;
+  // Named layers in the order they first appear; the evaluator reads no layer inside another.
+  const layers: string[] = [];
+  root.walkAtRules("layer", (atRule) => {
+    for (
+      let parent = atRule.parent as Container | undefined;
+      parent !== undefined && parent.type !== "root";
+      parent = parent.parent as Container | undefined
+    ) {
+      if (parent.type === "atrule" && (parent as AtRule).name === "layer") {
+        throw new Error("The evaluator does not read a layer inside another.");
+      }
+    }
 
-  (typeof css === "string" ? parse(css) : css).walkRules((rule: Rule) => {
+    for (const name of atRule.params.split(",").map((part) => part.trim())) {
+      if (name === "") throw new Error("The evaluator does not read anonymous layers.");
+      if (!layers.includes(name)) layers.push(name);
+    }
+  });
+
+  root.walkRules((rule: Rule) => {
+    let layer: string | undefined;
+
     for (
       let parent = rule.parent as Container | undefined;
       parent !== undefined && parent.type !== "root";
       parent = parent.parent as Container | undefined
     ) {
+      if (parent.type === "atrule" && (parent as AtRule).name === "layer") {
+        layer = (parent as AtRule).params.trim();
+        continue;
+      }
+
       // Only an @media or @supports rule styles the element here; @keyframes frames and the like never do.
       if (
         parent.type !== "atrule" ||
@@ -245,10 +275,14 @@ function computedValues(
     }
 
     const specificity = Math.max(...specificities);
+    const count = layers.length;
+    const rank = layer === undefined ? count : layers.indexOf(layer);
     rule.each((node) => {
       if (node.type === "decl" && !/^-(?:webkit|moz|ms)-/u.test(node.prop)) {
         const winner = winners.get(node.prop);
-        const weight = specificity + (node.important === true ? 1e6 : 0);
+        // A later layer wins over an earlier one and the unlayered rules over both; with `!important`, the reverse.
+        const tier = node.important === true ? 2 * count + 1 - rank : rank;
+        const weight = tier * 1e5 + specificity;
 
         if (winner === undefined || weight >= winner.weight) {
           winners.set(node.prop, { value: node.value, weight });
@@ -618,6 +652,35 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
       left: "auto",
       right: "2px",
     });
+  });
+
+  it("lets the later of an override and an authored :dir(rtl) & of two modules win in cx, on the element and below & .c, atomic", async () => {
+    const build = async (name: string, style: string) => {
+      const { code, cssText } = await transformStyles(
+        `import { css } from "dx-styles";\nexport const ${name} = css(${style});\n`,
+        join(projectRoot, "test/fixtures/rtl-vectors", `cx-modules-${name}.ts`),
+        { dxStyles: { output: "atomic" } },
+      );
+      return { className: new RegExp(`${name} = "([^"]+)"`, "u").exec(code)?.[1], cssText };
+    };
+    const card = await build("card", `{ $rtl: true, left: "1px", "& .c": { left: "2px" } }`);
+    const dense = await build("dense", `{ ":dir(rtl) &": { left: "4px" }, "& .c": { ":dir(rtl) &": { left: "5px" } } }`);
+    const values = (cssText: string, className: string, subject?: "c") =>
+      computedValues(
+        cssText,
+        subject === undefined ? { dir: "rtl" } : { ancestors: ["x"], dir: "rtl", subject },
+        new RegExp(`\\.(?:${className.split(" ").join("|")})(?![\\w-])`, "gu"),
+      );
+
+    for (const cssText of [card.cssText + dense.cssText, dense.cssText + card.cssText]) {
+      const denseLast = composeAtomicClassNames(card.className, dense.className);
+      const cardLast = composeAtomicClassNames(dense.className, card.className);
+
+      expect(values(cssText, denseLast)).toEqual({ left: "4px", right: "1px" });
+      expect(values(cssText, denseLast, "c")).toEqual({ left: "5px", right: "2px" });
+      expect(values(cssText, cardLast)).toEqual({ left: "auto", right: "1px" });
+      expect(values(cssText, cardLast, "c")).toEqual({ left: "auto", right: "2px" });
+    }
   });
 
   it("builds an authored :dir(rtl) & of a child key that gives the value the override gives, atomic", async () => {
@@ -1748,6 +1811,61 @@ const valueCases: readonly ValueCase[] = [
     name: "an authored &:dir(rtl) after an @media key in a key for a child",
     outputs: both,
   },
+  ...(
+    [
+      ["the same side", "left", { left: "auto", right: "2px" }, { left: "2px" }],
+      ["the opposite side", "right", { left: "2px", right: "8px" }, { left: "8px", right: "2px" }],
+    ] as const
+  ).map(([side, property, rtl, ltr]): ValueCase => ({
+    checks: [
+      { context: { ancestors: ["x"], dir: "rtl", media: true, subject: "svg" }, expected: rtl },
+      { context: { ancestors: ["x"], dir: "ltr", media: true, subject: "svg" }, expected: ltr },
+      { context: { ancestors: ["x"], dir: "rtl", subject: "svg" }, expected: { left: "auto", right: "8px" } },
+    ],
+    css: `{ $rtl: true, "& :where(svg)": { left: "8px", "${media}": { ${property}: "2px" } } }`,
+    name: `${side} inside an @media key below a & :where(svg) key`,
+    outputs: both,
+  })),
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { left: "auto", right: "2px" } },
+      { context: { dir: "ltr", media: true }, expected: { left: "2px" } },
+      { context: { dir: "rtl" }, expected: { left: "auto", right: "8px" } },
+    ],
+    css: `{ $rtl: true, "${media}": { left: "2px" }, left: "8px" }`,
+    name: "a declaration written after an @media key that sets the same side",
+    outputs: semanticOnly,
+  },
+  // The override says nothing about what an authored &:dir(rtl) sets, so later keys still beat the author's own value.
+  {
+    checks: [
+      { context: { dir: "rtl", media: true }, expected: { "margin-left": "0", "margin-right": "8px", "text-align": "right" } },
+      { context: { dir: "rtl" }, expected: { "margin-left": "0", "margin-right": "8px", "text-align": "center" } },
+      { context: { dir: "ltr", media: true }, expected: { "margin-left": "8px", "text-align": "left" } },
+    ],
+    css: `{ $rtl: true, marginLeft: "8px", "&:dir(rtl)": { textAlign: "center" }, "${media}": { textAlign: "left" } }`,
+    name: "an authored &:dir(rtl) of a property the override does not set, before an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl", hover: true }, expected: { "margin-left": "0", "margin-right": "8px", "text-align": "center" } },
+    ],
+    css: `{ $rtl: true, marginLeft: "8px", "&:dir(rtl)": { textAlign: "left" }, "&:hover": { textAlign: "center" } }`,
+    name: "an authored &:dir(rtl) of a property the override does not set, before a state key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true },
+        expected: { "margin-left": "0", "margin-right": "8px", "margin-top": "6px" },
+      },
+    ],
+    css: `{ $rtl: true, marginLeft: "8px", "&:dir(rtl)": { marginTop: "4px" }, "${media}": { "&:dir(rtl)": { marginTop: "6px" } } }`,
+    name: "an authored &:dir(rtl) of a side that $rtl does not mirror, again inside an @media key",
+    outputs: semanticOnly,
+  },
 ];
 
 describe("the values $rtl gives in each direction", () => {
@@ -2040,6 +2158,11 @@ describe("$rtl under cascade.preprocessor none", () => {
       "&:dir(rtl){left:auto;}@media (min-width: 1px){right:2px;&:dir(rtl){left:2px;}}left:8px;&:dir(rtl){right:8px;}",
     ],
     [
+      "puts the mirrored value of a declaration after an @media key of the same side after that declaration",
+      `{ $rtl: true, "@media (min-width: 1px)": { left: "2px" }, left: "8px" }`,
+      "&:dir(rtl){left:auto;}@media (min-width: 1px){left:2px;&:dir(rtl){right:2px;}}left:8px;&:dir(rtl){right:8px;}",
+    ],
+    [
       "splits the override when its declarations stand on both sides of a nested key",
       `{ $rtl: true, paddingLeft: "1px", "&:hover": { left: "2px" }, left: "8px" }`,
       "padding-left:1px;&:dir(rtl){left:auto;padding-left:0;padding-right:1px;}&:hover{left:2px;&:dir(rtl){left:auto;right:2px;}}left:8px;&:dir(rtl){right:8px;}",
@@ -2131,6 +2254,22 @@ describe("at-rules that hold no rules of the element under $rtl", () => {
     ]);
   });
 
+  it("mirrors the declarations of @starting-style, after the override around it", async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, left: "8px", "@starting-style": { left: "0" } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/at-rule-starting-style.ts"),
+    );
+
+    // In right-to-left the starting style has left: auto from the override around it, and right: 0.
+    expect(readRtlDeclarations(cssText, /\.root_[\w-]+/gu)).toEqual([
+      ".x:dir(rtl) { left:auto }",
+      ".x:dir(rtl) { right:8px }",
+      // An at-rule with no prelude is read with an empty one.
+      "@starting-style  .x:dir(rtl) { right:0 }",
+    ]);
+    expect(cssText).toMatch(/\.root_[\w-]+:dir\(rtl\)\{left:auto;right:8px;\}@starting-style\{/u);
+  });
+
   it("lets a & :global() key hold @position-try under cascade", async () => {
     const { cssText } = await transformStyles(
       `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "& :global(.acme-dark)": { positionTryFallbacks: "--acme-fallback", "@position-try --acme-fallback": { left: "1px" } } });\n`,
@@ -2174,7 +2313,9 @@ function seededRandom(seed: number): () => number {
 /**
  * Random styles with `$rtl` whose keys are of the kinds that 1.7.1 already
  * mirrors right on a page with one direction. `N` in a key is the number of the
- * style, so that the classes of two styles never meet.
+ * style, so that the classes and layers of two styles never meet. Some values
+ * are `!important`, some nested levels set `$noflip`, and `G` is a `":global()"`
+ * block whose key `.gN` is the element.
  */
 function generateStyles(
   seed: number,
@@ -2184,6 +2325,7 @@ function generateStyles(
   const pick = <T>(items: readonly T[]): T =>
     items[Math.floor(random() * items.length)];
   const atRules: Record<string, string> = {
+    L: "@layer lN",
     M: "@media (min-width: 600px)",
     M2: "@media (min-width: 900px)",
     S: "@supports (display: grid)",
@@ -2191,7 +2333,7 @@ function generateStyles(
   const profiles = [
     {
       ancestor: [] as string[],
-      sub: ["&.h", "&.f", "M", "M2", "S", ".pN &"],
+      sub: ["&.h", "&.f", "M", "M2", "S", "L", ".pN &"],
       top: [
         "&::before",
         "&::after",
@@ -2205,7 +2347,14 @@ function generateStyles(
         "M",
         "M2",
         "S",
+        "L",
+        "G",
       ],
+    },
+    {
+      ancestor: [":dir(rtl) &"],
+      sub: ["&.h", "&::before", "M", "L"],
+      top: ["G", "G", "&.h", "M"],
     },
     {
       ancestor: [":dir(rtl) &"],
@@ -2263,14 +2412,13 @@ function generateStyles(
   const declaration = (): [string, number | string] => {
     const property = pick(properties);
     value = (value % 900) + 1;
-    return [
-      property,
+    const declared =
       property === "color"
         ? `rgb(${value % 250}, 1, 1)`
         : property === "textAlign"
           ? pick(["left", "right", "center"])
-          : value,
-    ];
+          : value;
+    return [property, random() < 0.05 ? `${declared}${typeof declared === "number" ? "px" : ""} !important` : declared];
   };
 
   const level = (
@@ -2278,8 +2426,9 @@ function generateStyles(
     depth: number,
     n: number,
     inPseudo: boolean,
-  ) => {
-    const entries: [string, unknown][] = [];
+    inLayer = false,
+  ): Record<string, unknown> => {
+    const entries: [string, unknown][] = depth > 0 && random() < 0.08 ? [["$noflip", true]] : [];
     const seen = new Set<string>();
     const total = 1 + Math.floor(random() * (depth === 0 ? 4 : 3));
 
@@ -2299,6 +2448,16 @@ function generateStyles(
           : pick(depth === 0 ? profile.top : profile.sub);
       if (inPseudo && (key.includes("::") || key.includes("&.")))
         key = pick(["M", "M2", "S"]);
+      if (inLayer && key === "L") key = "M";
+
+      if (key === "G") {
+        // The keys of a `":global()"` block are whole selectors; `gN` is the element there.
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push([":global()", { [`.g${n}`]: level(profile, depth + 1, n, inPseudo, inLayer) }]);
+        continue;
+      }
+
       key = (atRules[key] ?? key).replaceAll("N", String(n));
       if (seen.has(key)) continue;
       seen.add(key);
@@ -2316,7 +2475,7 @@ function generateStyles(
 
       entries.push([
         key,
-        level(profile, depth + 1, n, inPseudo || key.includes("::")),
+        level(profile, depth + 1, n, inPseudo || key.includes("::"), inLayer || key.startsWith("@layer")),
       ]);
     }
 
@@ -2355,6 +2514,14 @@ function generatedContexts(n: number): EvaluationContext[] {
               subject: "c",
               ...(target === undefined ? {} : { target }),
             });
+            contexts.push({
+              ancestors,
+              classes,
+              dir,
+              media,
+              subject: `g${n}`,
+              ...(target === undefined ? {} : { target }),
+            });
           }
         }
         contexts.push({ ancestors, dir, media, subject: `e${n}` });
@@ -2388,7 +2555,7 @@ async function generatedValues(
 
     part.forEach((_, index) => {
       const n = start + index;
-      const own = new RegExp(`\\.(?:s${n}_[\\w-]+|[pde]${n}(?![\\w-]))`, "u");
+      const own = new RegExp(`\\.(?:s${n}_[\\w-]+|[pdeg]${n}(?![\\w-]))`, "u");
       const rules = root.clone();
       rules.walkRules((rule) => {
         if (!own.test(rule.selector)) rule.remove();
@@ -2424,6 +2591,56 @@ function mirrorValues(values: Record<string, string>): Record<string, string> {
   );
 }
 
+/** Whether a style object holds a selector key, through at-rule keys. */
+function hasNestedSelector(style: unknown): boolean {
+  return (
+    typeof style === "object" &&
+    style !== null &&
+    Object.entries(style).some(
+      ([key, value]) => typeof value === "object" && (!key.startsWith("@") || hasNestedSelector(value)),
+    )
+  );
+}
+
+/** The CSS properties that levels with `$noflip: true` set, below them too. */
+function noflipProperties(style: unknown, inside = false): Set<string> {
+  const found = new Set<string>();
+
+  if (typeof style !== "object" || style === null) return found;
+
+  const isUnflipped = inside || (style as Record<string, unknown>).$noflip === true;
+  for (const [key, value] of Object.entries(style)) {
+    if (typeof value === "object") {
+      noflipProperties(value, isUnflipped).forEach((property) => found.add(property));
+    } else if (isUnflipped && !key.startsWith("$")) {
+      found.add(key.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`));
+    }
+  }
+
+  return found;
+}
+
+/** The CSS property of the other side, `padding-left` for `padding-right`; the property itself for any other. */
+function partnerOf(property: string): string {
+  return Object.keys(mirrorValues({ [property]: "" }))[0];
+}
+
+/** The mirrored property and value of each physical side that the style sets outside `$noflip` and authored keys. */
+function mirroredSides(style: unknown, values = new Set<string>()): Set<string> {
+  if (typeof style !== "object" || style === null || (style as Record<string, unknown>).$noflip === true) return values;
+
+  for (const [key, value] of Object.entries(style)) {
+    if (typeof value === "object") {
+      if (!key.includes(":dir(")) mirroredSides(value, values);
+    } else if (/(?:^|[a-z])(?:Left|Right)$|^(?:left|right)$/u.test(key)) {
+      const property = partnerOf(key.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`));
+      values.add(`${property}:${typeof value === "number" ? `${value}px` : String(value).replace(/ !important$/u, "")}`);
+    }
+  }
+
+  return values;
+}
+
 describe("$rtl against 1.7.1 on random styles", () => {
   it("gives the values of 1.7.1, or the mirror of left-to-right where an at-rule key was wrong", async () => {
     const styles = generateStyles(20261222, 400);
@@ -2442,20 +2659,36 @@ describe("$rtl against 1.7.1 on random styles", () => {
 
       // An authored right-to-left key inside an at-rule key now wins there: the vectors above hold those.
       if (text.includes(":dir(rtl)") && text.includes('"@')) return;
+      // A known limit, as in 1.7.1: a list with & :global() resets in right-to-left a side that a nested key of it does not set.
+      if (Object.entries(style).some(([key, value]) => key.includes(", & :global(") && hasNestedSelector(value))) return;
+
+      const unflipped = noflipProperties(style);
+      const sides = mirroredSides(style);
 
       contexts.forEach((context, i) => {
         if (branch[n][i] === published[n][i]) return;
+        // 1.7.1 writes the override of a key in a ":global()" block without :dir(rtl), so it applies in left-to-right too.
+        if (context.subject?.startsWith("g") === true && context.dir === "ltr") return;
 
         const [now, before] = [read(branch, i), read(published, i)];
-        const mirrored =
-          context.dir === "rtl" ? mirrorValues(read(branch, i - contexts.length / 2)) : {};
+        const ltr = context.dir === "rtl" ? read(branch, i - contexts.length / 2) : {};
+        const mirrored = mirrorValues(ltr);
         const isUnset = (value: string | undefined) =>
           value === undefined || value === "0" || value === "auto";
         const wrong = [...new Set([...Object.keys(now), ...Object.keys(before)])].filter(
           (key) =>
             now[key] !== before[key] &&
             now[key] !== mirrored[key] &&
-            !(isUnset(now[key]) && isUnset(mirrored[key])),
+            !(isUnset(now[key]) && isUnset(mirrored[key])) &&
+            // A property that a level with $noflip sets may keep its left-to-right value. The other
+            // side of its pair is then not hidden as in left-to-right, and may take a mirrored value.
+            !(unflipped.has(key) && now[key] === ltr[key]) &&
+            !(
+              context.dir === "rtl" &&
+              partnerOf(key) !== key &&
+              unflipped.has(partnerOf(key)) &&
+              sides.has(`${key}:${now[key]}`)
+            ),
         );
 
         if (wrong.length === 0) repaired += 1;
@@ -2464,6 +2697,12 @@ describe("$rtl against 1.7.1 on random styles", () => {
     });
 
     expect(lost.slice(0, 3)).toEqual([]);
+    for (const part of ['"@layer l', '":global()"', "!important", "$noflip"]) {
+      expect({ part, styles: styles.filter((style) => JSON.stringify(style).includes(part)).length > 30 }).toEqual({
+        part,
+        styles: true,
+      });
+    }
     expect(repaired).toBeGreaterThan(50);
     for (const values of [branch, published]) {
       expect(
