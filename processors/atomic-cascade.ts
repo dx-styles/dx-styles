@@ -700,23 +700,29 @@ function describeWritingModeHint(physical: string, flowRelative: string): null |
 }
 
 /**
- * The hint for the override of `$rtl` (`:dir(rtl)` on the element) and an
- * authored `:dir(rtl) &` on the same element, or null.
+ * The key of an override of `$rtl` and of an authored `:dir(rtl) &` of the
+ * same key, as `& .c` for `& .c:dir(rtl)` and `:dir(rtl) & .c`, or null for
+ * another pair. The override's `:dir(rtl)` is the last one of its selector.
  */
-function describeAuthoredRtlHint(earlier: WeighedDeclaration, later: WeighedDeclaration): null | string {
-  if (earlier.property !== later.property || earlier.atRules.join("\n") !== later.atRules.join("\n")) {
+function readAuthoredRtlPairKey(
+  earlier: Pick<CascadeDeclaration, "atRules" | "property" | "selector">,
+  later: Pick<CascadeDeclaration, "atRules" | "property" | "selector">,
+): null | string {
+  if (
+    earlier.property !== later.property ||
+    earlier.atRules.join("\n") !== later.atRules.join("\n")
+  ) {
     return null;
   }
 
   const withoutElementRtl = (selector: string) => {
-    const match = /^(.*&\S*?):dir\(rtl\)(.*)$/su.exec(selector);
+    const match = /^(.*&.*):dir\(rtl\)(.*)$/su.exec(selector);
     return match === null ? null : `${match[1]}${match[2]}`;
   };
   const withoutAncestorRtl = (selector: string) => {
     const match = /^(|.* ):dir\(rtl\) (.*&.*)$/su.exec(selector);
     return match === null ? null : `${match[1]}${match[2]}`;
   };
-  const merges = "which merges with the override of $rtl";
 
   for (const [element, ancestor] of [
     [earlier, later],
@@ -724,23 +730,38 @@ function describeAuthoredRtlHint(earlier: WeighedDeclaration, later: WeighedDecl
   ]) {
     const key = withoutElementRtl(element.selector);
 
-    if (key === null || key !== withoutAncestorRtl(ancestor.selector)) {
-      continue;
+    if (key !== null && key === withoutAncestorRtl(ancestor.selector)) {
+      return key;
     }
-
-    if (key === "&") {
-      return `write the key ":dir(rtl) &" as "&:dir(rtl)", ${merges}`;
-    }
-
-    const pseudoElement = /^&((?:::[\w-]+(?:\(.*\))?|:(?:after|before|first-letter|first-line)))$/su.exec(key);
-    if (pseudoElement !== null) {
-      return `write the key ":dir(rtl) &" as "&:dir(rtl)${pseudoElement[1]}" beside the "${key}" key, not inside it, ${merges}`;
-    }
-
-    return `write the key ":dir(rtl) &" as "&:dir(rtl)" inside the "${key}" key, ${merges}`;
   }
 
   return null;
+}
+
+/**
+ * The hint for the override of `$rtl` (`:dir(rtl)` on the element) and an
+ * authored `:dir(rtl) &` of the same key, or null.
+ */
+function describeAuthoredRtlHint(
+  earlier: WeighedDeclaration,
+  later: WeighedDeclaration,
+): null | string {
+  const key = readAuthoredRtlPairKey(earlier, later);
+
+  if (key === null) {
+    return null;
+  }
+
+  const merges = "where it merges with the override of $rtl";
+
+  if (key === "&" && earlier.atRules.length === 0) {
+    return `write the value of ":dir(rtl) &" under "&:dir(rtl)", ${merges}`;
+  }
+
+  const keys = [...earlier.atRules, ...(key === "&" ? [] : [key])]
+    .map((name) => `"${name}"`)
+    .join(" > ");
+  return `write the value of ":dir(rtl) &" under "&:dir(rtl)" inside the ${keys} key, in a style that sets $rtl: true itself (a recipe variant does not take it from its base), ${merges}`;
 }
 
 function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration): string {
@@ -849,7 +870,9 @@ function checkValuePair(
  * Checks every pair of declarations that can meet on the styled element. Parts
  * are in class-string order; `canMeet` says whether two parts can be on one
  * element. Declarations of rules for other elements are left out: the build
- * does not know the DOM, so it cannot tell which styles meet there.
+ * does not know the DOM, so it cannot tell which styles meet there. Only an
+ * authored `:dir(rtl) &` and the override of `$rtl` of one such key are
+ * compared.
  * Each value of a fallback array is weighed with its own `!important`: the
  * winners agree for every set of values a browser accepts only when they agree
  * for every pair of values. Throws with the place, the property, both
@@ -866,6 +889,42 @@ export function checkAtomicCascade(
       .map((declaration) => ({ declaration, part: index })),
   );
 
+  checkPairs(file, parts, placed, canMeet);
+
+  // Of the rules for other elements, only the override of `$rtl` and an
+  // authored `:dir(rtl) &` of one key are compared: 1.x wrote them as one rule.
+  parts.forEach((part, index) => {
+    if (!part.checkWithin) {
+      return;
+    }
+
+    const other = part.declarations
+      .filter((declaration) => !selectsStyledElement(declaration.selector))
+      .map((declaration) => ({ declaration, part: index }));
+
+    for (let laterIndex = 1; laterIndex < other.length; laterIndex += 1) {
+      for (let earlierIndex = 0; earlierIndex < laterIndex; earlierIndex += 1) {
+        const earlier = other[earlierIndex];
+        const later = other[laterIndex];
+
+        if (
+          readAuthoredRtlPairKey(earlier.declaration, later.declaration) !==
+            null &&
+          !haveSameValues(earlier.declaration, later.declaration)
+        ) {
+          checkPairs(file, parts, [earlier, later], () => true);
+        }
+      }
+    }
+  });
+}
+
+function checkPairs(
+  file: string,
+  parts: readonly CascadePart[],
+  placed: readonly Placed<CascadeDeclaration>[],
+  canMeet: (left: number, right: number) => boolean,
+): void {
   for (let laterIndex = 1; laterIndex < placed.length; laterIndex += 1) {
     for (let earlierIndex = 0; earlierIndex < laterIndex; earlierIndex += 1) {
       const earlier = placed[earlierIndex];

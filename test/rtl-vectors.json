@@ -151,5 +151,17 @@
         "declarations": ["padding-left:0", "padding-right:4px"]
       }
     ]
+  },
+  {
+    "name": "text before the & of a & :global(<selector>) key",
+    "style": { "$rtl": true, ".acme-page & :global(.acme-dark)": { "left": "2px" } },
+    "rules": [{ "selector": ".acme-dark .acme-page .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }]
+  },
+  {
+    "name": "two levels of brackets and a quoted bracket in :global(<selector>)",
+    "style": { "$rtl": true, "& :global(.acme-dark:not(:is(.acme-a, [data-a=')'])))": { "left": "2px" } },
+    "rules": [
+      { "selector": ".acme-dark:not(:is(.acme-a, [data-a=')'])) .x:dir(rtl)", "declarations": ["left:auto", "right:2px"] }
+    ]
   }
 ]

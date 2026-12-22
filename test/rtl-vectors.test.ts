@@ -2,9 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type AtRule, type Container, parse, type Rule } from "postcss";
+import { type AtRule, type Container, parse, type Root, type Rule } from "postcss";
 
-import { projectRoot, transformStyles } from "./wyw-transform.ts";
+import { errorOf, projectRoot, transformStyles } from "./wyw-transform.ts";
 
 interface ExpectedRule {
   readonly atRules?: readonly string[];
@@ -131,9 +131,11 @@ function readInvalidRtlRules(cssText: string, mirrored: ReadonlySet<string>): st
 interface EvaluationContext {
   /** The classes on ancestors of the element; `x` is the style's own class. */
   readonly ancestors?: readonly string[];
+  /** Further classes of the element looked at. */
+  readonly classes?: readonly string[];
   readonly dir: "ltr" | "rtl";
   readonly hover?: boolean;
-  /** Whether every `@media` query holds. */
+  /** Whether every `@media` and `@supports` condition holds. */
   readonly media?: boolean;
   /** The class of the element looked at; `x`, the style's own class, when absent. */
   readonly subject?: string;
@@ -163,7 +165,7 @@ function matchCompound(compound: string, context: EvaluationContext, subject: bo
 
     const holds = part.startsWith(".")
       ? subject
-        ? part.slice(1) === (context.subject ?? "x")
+        ? [context.subject ?? "x", ...(context.classes ?? [])].includes(part.slice(1))
         : (context.ancestors ?? []).includes(part.slice(1))
       : part.startsWith(":dir(")
         ? part === `:dir(${context.dir})`
@@ -201,25 +203,34 @@ function matchSelectorItem(item: string, context: EvaluationContext): null | num
 /**
  * The values the cascade gives the element in the context: per property, the
  * declaration of the most specific matching selector, the later one of equal
- * specificity. Of the rules inside an at-rule only those of `@media` are read,
- * when the context says that queries hold.
+ * specificity. Of the rules inside an at-rule only those of `@media` and
+ * `@supports` are read, when the context says that their conditions hold.
+ * `ownClass` matches the style's own class names, read as `.x`.
  */
-function computedValues(cssText: string, context: EvaluationContext): Record<string, string> {
+function computedValues(
+  css: Root | string,
+  context: EvaluationContext,
+  ownClass: RegExp = OWN_CLASS,
+): Record<string, string> {
   const winners = new Map<string, { specificity: number; value: string }>();
 
-  parse(cssText).walkRules((rule: Rule) => {
+  (typeof css === "string" ? parse(css) : css).walkRules((rule: Rule) => {
     for (
       let parent = rule.parent as Container | undefined;
       parent !== undefined && parent.type !== "root";
       parent = parent.parent as Container | undefined
     ) {
-      // Only an @media rule styles the element here; @keyframes frames and the like never do.
-      if (parent.type !== "atrule" || (parent as AtRule).name.toLowerCase() !== "media" || context.media !== true) {
+      // Only an @media or @supports rule styles the element here; @keyframes frames and the like never do.
+      if (
+        parent.type !== "atrule" ||
+        !["media", "supports"].includes((parent as AtRule).name.toLowerCase()) ||
+        context.media !== true
+      ) {
         return;
       }
     }
 
-    const specificities = splitSelectorList(rule.selector.replace(OWN_CLASS, ".x"))
+    const specificities = splitSelectorList(rule.selector.replace(ownClass, ".x"))
       .map((item) => matchSelectorItem(item, context))
       .filter((specificity) => specificity !== null);
 
@@ -368,70 +379,213 @@ describe("authored :dir(rtl) forms next to $rtl", () => {
     expect(cssText).not.toContain("::before:dir(rtl)");
   });
 
-  for (const { advised, context, expected, fix, name, style } of [
+  const inside = (keys: string) =>
+    `write the value of ":dir(rtl) &" under "&:dir(rtl)" inside the ${keys} key, in a style that sets $rtl: true itself (a recipe variant does not take it from its base), where it merges with the override of $rtl`;
+
+  for (const { advised, check, fix, name, style } of [
     {
       advised: `{ $rtl: true, paddingLeft: "4px", "&:dir(rtl)": { paddingLeft: "2px" } }`,
-      context: { dir: "rtl" },
-      expected: { "padding-left": "2px", "padding-right": "4px" },
-      fix: `"&:dir(rtl)"`,
+      check: {
+        context: { dir: "rtl" },
+        expected: { "padding-left": "2px", "padding-right": "4px" },
+      },
+      fix: `write the value of ":dir(rtl) &" under "&:dir(rtl)", where it merges with the override of $rtl`,
       name: "the element",
       style: `{ $rtl: true, paddingLeft: "4px", ":dir(rtl) &": { paddingLeft: "2px" } }`,
     },
     {
-      advised: `{ $rtl: true, "&::before": { paddingLeft: "4px" }, "&:dir(rtl)::before": { paddingLeft: "2px" } }`,
-      context: { dir: "rtl", target: "::before" },
-      expected: { "padding-left": "2px", "padding-right": "4px" },
-      fix: `"&:dir(rtl)::before" beside the "&::before" key, not inside it`,
+      advised: `{ $rtl: true, "&::before": { paddingLeft: "4px", "&:dir(rtl)": { paddingLeft: "2px" } } }`,
+      check: {
+        context: { dir: "rtl", target: "::before" },
+        expected: { "padding-left": "2px", "padding-right": "4px" },
+      },
+      fix: inside(`"&::before"`),
       name: "a pseudo-element",
       style: `{ $rtl: true, "&::before": { paddingLeft: "4px", ":dir(rtl) &": { paddingLeft: "2px" } } }`,
     },
     {
       advised: `{ $rtl: true, "&:hover": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
-      context: { dir: "rtl", hover: true },
-      expected: { left: "4px", right: "1px" },
-      fix: `"&:dir(rtl)" inside the "&:hover" key`,
+      check: {
+        context: { dir: "rtl", hover: true },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: inside(`"&:hover"`),
       name: "a state",
       style: `{ $rtl: true, "&:hover": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
     },
     {
+      advised: `{ $rtl: true, "&:is(:hover, :focus)": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
+      fix: inside(`"&:is(:hover, :focus)"`),
+      name: "a state list in :is()",
+      style: `{ $rtl: true, "&:is(:hover, :focus)": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
+    },
+    {
       advised: `{ $rtl: true, ".acme-page &": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
-      context: { ancestors: ["acme-page"], dir: "rtl" },
-      expected: { left: "4px", right: "1px" },
-      fix: `"&:dir(rtl)" inside the ".acme-page &" key`,
+      check: {
+        context: { ancestors: ["acme-page"], dir: "rtl" },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: inside(`".acme-page &"`),
       name: "an ancestor key",
       style: `{ $rtl: true, ".acme-page &": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
     },
+    {
+      advised: `{ $rtl: true, "& .acme-icon": { left: "1px", "&:dir(rtl)": { left: "4px" } } }`,
+      check: {
+        context: { ancestors: ["x"], dir: "rtl", subject: "acme-icon" },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: inside(`"& .acme-icon"`),
+      name: "a child key",
+      style: `{ $rtl: true, "& .acme-icon": { left: "1px", ":dir(rtl) &": { left: "4px" } } }`,
+    },
+    {
+      advised: `{ $rtl: true, "${media}": { "&::before": { left: "1px", "&:dir(rtl)": { left: "4px" } } } }`,
+      check: {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { left: "4px", right: "1px" },
+      },
+      fix: inside(`"${media}" > "&::before"`),
+      name: "a pseudo-element in an @media key",
+      style: `{ $rtl: true, "${media}": { "&::before": { left: "1px", ":dir(rtl) &": { left: "4px" } } } }`,
+    },
   ] satisfies readonly {
     advised: string;
-    context: EvaluationContext;
-    expected: Record<string, string>;
+    check?: { context: EvaluationContext; expected: Record<string, string> };
     fix: string;
     name: string;
     style: string;
   }[]) {
-    it(`names the key that merges when an authored :dir(rtl) & meets the override of ${name} in the atomic output, and the advised style builds`, async () => {
+    it(`names the key that merges when an authored :dir(rtl) & meets the override of ${name} in the atomic output, and the advised style builds in css() and in a recipe variant`, async () => {
       const fixture = name.replace(/\W+/gu, "-");
-      const error = await transformStyles(
-        `import { css } from "dx-styles";\nexport const root = css(${style});\n`,
-        join(projectRoot, "test/fixtures/rtl-vectors", `authored-ancestor-atomic-${fixture}.ts`),
-        { dxStyles: { output: "atomic" } },
-      ).then(
-        () => null,
-        (caught: unknown) => (caught instanceof Error ? caught.message : String(caught)),
+      const error = await errorOf(() =>
+        transformStyles(
+          `import { css } from "dx-styles";\nexport const root = css(${style});\n`,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `authored-ancestor-atomic-${fixture}.ts`,
+          ),
+          { dxStyles: { output: "atomic" } },
+        ),
       );
 
-      expect(error).toContain(`write the key ":dir(rtl) &" as ${fix}, which merges with the override of $rtl`);
+      expect(error).toContain(`To fix it, ${fix}.`);
 
-      const { cssText } = await transformStyles(
-        `import { css } from "dx-styles";\nexport const root = css(${advised});\n`,
-        join(projectRoot, "test/fixtures/rtl-vectors", `authored-ancestor-atomic-${fixture}-advised.ts`),
-        { dxStyles: { output: "atomic" } },
-      );
+      for (const [kind, source] of [
+        [
+          "css",
+          `import { css } from "dx-styles";\nexport const root = css(${advised});\n`,
+        ],
+        [
+          "recipe",
+          `import { recipe } from "dx-styles";\nexport const chip = recipe({ base: {}, variants: { tone: { on: ${advised} } }, defaultVariants: { tone: "on" } });\n`,
+        ],
+      ] as const) {
+        const { cssText } = await transformStyles(
+          source,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `authored-ancestor-atomic-${fixture}-advised-${kind}.ts`,
+          ),
+          { dxStyles: { output: "atomic" } },
+        );
 
-      expect(computedValues(cssText, context)).toEqual(expected);
+        if (check !== undefined) {
+          expect({
+            kind,
+            values: computedValues(cssText, check.context),
+          }).toEqual({ kind, values: check.expected });
+        }
+      }
     });
   }
 
+  for (const [name, style] of [
+    [
+      "another property",
+      `{ $rtl: true, left: "1px", ":dir(rtl) &": { insetInlineStart: "4px" } }`,
+    ],
+    [
+      "another at-rule",
+      `{ $rtl: true, "@media (min-width: 0px)": { left: "1px" }, "@media (min-width: 1px)": { ":dir(rtl) &": { left: "4px" } } }`,
+    ],
+  ] as const) {
+    it(`does not name the key that merges for ${name}`, async () => {
+      const error = await errorOf(() =>
+        transformStyles(
+          `import { css } from "dx-styles";\nexport const root = css(${style});\n`,
+          join(
+            projectRoot,
+            "test/fixtures/rtl-vectors",
+            `authored-ancestor-atomic-${name.replace(" ", "-")}.ts`,
+          ),
+          { dxStyles: { output: "atomic" } },
+        ),
+      );
+
+      expect(error).toContain("dx-styles atomic output:");
+      expect(error).not.toContain("where it merges with the override of $rtl");
+    });
+  }
+
+  it("builds an authored :dir(rtl) & of a child key that gives the value the override gives, atomic", async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "& .acme-icon": { left: "1px", ":dir(rtl) &": { left: "auto" } } });\n`,
+      join(
+        projectRoot,
+        "test/fixtures/rtl-vectors/authored-ancestor-child-same-value.ts",
+      ),
+      { dxStyles: { output: "atomic" } },
+    );
+
+    expect(
+      computedValues(cssText, {
+        ancestors: ["x"],
+        dir: "rtl",
+        subject: "acme-icon",
+      }),
+    ).toEqual({ left: "auto", right: "1px" });
+  });
+
+  it("leaves an authored &:dir(rtl) inside a pseudo-element key alone in a style without $rtl", async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const root = css({ "&::before": { left: "1px", "&:dir(rtl)": { left: "4px" } } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/authored-element-no-rtl.ts"),
+    );
+
+    expect(cssText).toMatch(
+      /^\.root_[\w-]+::before\{left:1px;\}\.root_[\w-]+::before:dir\(rtl\)\{left:4px;\}\s*$/u,
+    );
+  });
+
+  for (const key of ["&::before", "& :global(.acme-dark)"]) {
+    it(`keeps the override in the same anonymous @layer below a ${key} key`, async () => {
+      const { cssText } = await transformStyles(
+        `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, "${key}": { "@layer": { left: "8px" } } });\n`,
+        join(
+          projectRoot,
+          "test/fixtures/rtl-vectors",
+          `anonymous-layer-${key.replace(/\W+/gu, "-")}.ts`,
+        ),
+      );
+
+      expect(cssText.match(/@layer\s*\{/gu)).toHaveLength(1);
+      expect(cssText).toMatch(
+        /@layer\s*\{[^@]*left:8px;[^@]*left:auto;right:8px;\}\}/u,
+      );
+    });
+  }
+
+  it('writes no page-wide rule for a key of a ":global()" block that starts with &', async () => {
+    const { cssText } = await transformStyles(
+      `import { css } from "dx-styles";\nexport const root = css({ $rtl: true, ":global()": { "&.acme-chip": { left: "1px" } } });\n`,
+      join(projectRoot, "test/fixtures/rtl-vectors/global-block-ampersand.ts"),
+    );
+
+    expect(cssText).not.toContain(":dir(rtl)");
+  });
   it("builds a recipe variant that writes the advised key beside a pseudo-element of a $rtl base, atomic", async () => {
     const { cssText } = await transformStyles(
       `import { recipe } from "dx-styles";\nexport const chip = recipe({ base: { $rtl: true, "&::before": { left: "8px" } }, variants: { tone: { flipped: { "&:dir(rtl)::before": { left: "3px" } } } } });\n`,
@@ -654,6 +808,324 @@ const valueCases: readonly ValueCase[] = [
     name: "a comment with a comma in a pseudo-element key",
     outputs: both,
   },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { color: "red", left: "auto", right: "8px" },
+      },
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "8px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:dir(rtl)::before": { color: "red" }, "${media}": { "&::before": { left: "16px" } }, "&::before": { left: "8px" } }`,
+    name: "an @media key between an authored &:dir(rtl)::before and its key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: {
+          classes: ["f"],
+          dir: "rtl",
+          hover: true,
+          target: "::before",
+        },
+        expected: { color: "red", left: "auto", right: "5px" },
+      },
+      {
+        context: {
+          classes: ["f"],
+          dir: "ltr",
+          hover: true,
+          target: "::before",
+        },
+        expected: { left: "5px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:hover:dir(rtl)::before": { color: "red" }, "&.f::before": { left: "6px" }, "&:hover::before": { left: "5px" } }`,
+    name: "a second state between an authored &:hover:dir(rtl)::before and its key",
+    outputs: semanticOnly,
+  },
+  ...[`"&::before, &::after"`, `"&:before"`].map(
+    (between): ValueCase => ({
+      checks: [
+        {
+          context: { dir: "rtl", target: "::before" },
+          expected: { color: "red", left: "auto", right: "3px" },
+        },
+        {
+          context: { dir: "ltr", target: "::before" },
+          expected: { left: "3px" },
+        },
+      ],
+      css: `{ $rtl: true, "&:dir(rtl)::before": { color: "red" }, ${between}: { left: "6px" }, "&::before": { left: "3px" } }`,
+      name: `${between} between an authored &:dir(rtl)::before and its key`,
+      outputs: semanticOnly,
+    }),
+  ),
+  {
+    checks: [
+      {
+        context: { classes: ["f"], dir: "rtl", hover: true },
+        expected: { "padding-left": "0", "padding-right": "3px" },
+      },
+      {
+        context: { classes: ["f"], dir: "ltr", hover: true },
+        expected: { "padding-left": "3px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:hover:dir(rtl)": { paddingLeft: "1px" }, "& :global(.acme-dark), &:hover": { "&.f": { paddingLeft: "3px" } } }`,
+    name: "a list with a & :global() item after an authored &:hover:dir(rtl)",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", subject: "acme-chip" },
+        expected: { left: "3px", right: "1px" },
+      },
+      {
+        context: { dir: "ltr", subject: "acme-chip" },
+        expected: { left: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:global(.acme-chip)": { left: "1px", ":dir(rtl) &": { left: "3px" } } }`,
+    name: "an authored :dir(rtl) & inside a &:global() key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", subject: "acme-chip" },
+        expected: { left: "auto", right: "1px" },
+      },
+      {
+        context: { dir: "ltr", subject: "acme-chip" },
+        expected: { left: "1px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { ":global()": { ".acme-chip": { left: "1px" } } } }`,
+    name: "a :global() block below a pseudo-element key",
+    outputs: both,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", subject: "acme-chip" },
+        expected: { left: "3px", right: "8px" },
+      },
+      {
+        context: { dir: "ltr", subject: "acme-chip" },
+        expected: { left: "8px" },
+      },
+    ],
+    css: `{ $rtl: true, ":global()": { ".acme-chip": { left: "8px", ":dir(rtl) &": { left: "3px" } } } }`,
+    name: "an authored :dir(rtl) & inside a key of a :global() block",
+    outputs: both,
+  },
+  {
+    checks: [
+      { context: { dir: "rtl" }, expected: { left: "3px", right: "8px" } },
+      { context: { dir: "ltr" }, expected: { left: "8px" } },
+    ],
+    css: `{ $rtl: true, left: "8px", "&:dir(rtl), &:dir(rtl)::before": { left: "3px" } }`,
+    name: "an authored list of &:dir(rtl) and &:dir(rtl)::before",
+    outputs: semanticOnly,
+  },
+  ...inBothOrders(
+    "the author's left in &:dir(rtl)",
+    [`left: "8px"`, `"&:dir(rtl)": { left: "3px" }`],
+    {
+      checks: [
+        { context: { dir: "rtl" }, expected: { left: "3px", right: "8px" } },
+        { context: { dir: "ltr" }, expected: { left: "8px" } },
+      ],
+      outputs: semanticOnly,
+    },
+  ),
+  ...inBothOrders(
+    "the author's left in &:dir(rtl) beside an @media key",
+    [
+      `left: "8px", "${media}": { left: "16px" }`,
+      `"&:dir(rtl)": { left: "3px" }`,
+    ],
+    {
+      checks: [
+        { context: { dir: "rtl" }, expected: { left: "3px", right: "8px" } },
+        { context: { dir: "ltr", media: true }, expected: { left: "16px" } },
+      ],
+      outputs: semanticOnly,
+    },
+  ),
+  ...inBothOrders(
+    "the author's left in an @media key of &:dir(rtl)",
+    [`left: "8px"`, `"&:dir(rtl)": { "${media}": { left: "3px" } }`],
+    {
+      checks: [
+        {
+          context: { dir: "rtl", media: true },
+          expected: { left: "3px", right: "8px" },
+        },
+        { context: { dir: "rtl" }, expected: { left: "auto", right: "8px" } },
+        { context: { dir: "ltr", media: true }, expected: { left: "8px" } },
+      ],
+      outputs: semanticOnly,
+    },
+  ),
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true },
+        expected: { color: "red", "margin-left": "16px", "margin-right": "0" },
+      },
+      {
+        context: { dir: "ltr", media: true },
+        expected: { "margin-left": "0", "margin-right": "16px" },
+      },
+    ],
+    css: `{ $rtl: true, marginRight: "16px", "&:dir(rtl)": { color: "red" }, "${media}": { marginLeft: "0" } }`,
+    name: "an @media key after an authored &:dir(rtl) that sets no mirrored property",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { color: "red", left: "auto", right: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "&:dir(rtl)::before": { color: "red" }, "&::before": { left: "8px", ":dir(rtl) &": { left: "3px" }, "${media}": { left: "16px" } } }`,
+    name: "an authored &:dir(rtl)::before before a pseudo-element key with an authored :dir(rtl) & and an @media key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { left: "auto", right: "16px" },
+      },
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { "@media (min-width: 0px)": { left: "2px", ":dir(rtl) &": { left: "3px" } }, "${media}": { left: "16px" } } }`,
+    name: "an @media key after an @media key with an authored :dir(rtl) &, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { left: "5px", right: "16px" },
+      },
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { "@media (min-width: 0px)": { left: "2px", ":dir(rtl) &": { left: "3px" } }, "${media}": { left: "16px", ":dir(rtl) &": { left: "5px" } } } }`,
+    name: "two @media keys with an authored :dir(rtl) & each, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { left: "5px", right: "16px" },
+      },
+      {
+        context: { dir: "rtl", target: "::before" },
+        expected: { left: "3px", right: "8px" },
+      },
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { left: "8px", ":dir(rtl) &": { left: "3px" }, "${media}": { left: "16px", ":dir(rtl) &": { left: "5px" } } } }`,
+    name: "an authored :dir(rtl) & inside an @media key after another one, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { ancestors: ["acme-dark"], dir: "rtl", media: true },
+        expected: { left: "5px", right: "16px" },
+      },
+      {
+        context: { ancestors: ["acme-dark"], dir: "ltr", media: true },
+        expected: { left: "16px" },
+      },
+    ],
+    css: `{ $rtl: true, "& :global(.acme-dark)": { left: "8px", ":dir(rtl) &": { left: "3px" }, "${media}": { left: "16px", ":dir(rtl) &": { left: "5px" } } } }`,
+    name: "an authored :dir(rtl) & inside an @media key after another one, below a & :global() key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { dir: "ltr", media: true, target: "::before" },
+        expected: { left: "3px" },
+      },
+      {
+        context: { dir: "rtl", media: true, target: "::before" },
+        expected: { left: "auto", right: "3px" },
+      },
+      {
+        context: { dir: "rtl", target: "::before" },
+        expected: { left: "5px", right: "2px" },
+      },
+    ],
+    css: `{ $rtl: true, "&::before": { ":dir(rtl) &": { left: "5px" }, "${media}": { left: "3px" }, "&:hover": { left: "4px" }, left: "2px" } }`,
+    name: "declarations written after an authored :dir(rtl) & and an @media key, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  ...inBothOrders(
+    "two authored rules of one selector, beside a pseudo-element key and inside it, the later one wins",
+    [
+      `"&:dir(rtl)::before": { left: "2px" }`,
+      `"&::before": { "&:dir(rtl)": { left: "3px" } }`,
+    ],
+    {
+      checks: [],
+      outputs: both,
+    },
+  ).map(
+    (valueCase, index): ValueCase => ({
+      ...valueCase,
+      checks: [
+        {
+          context: { dir: "rtl", target: "::before" },
+          expected: { left: index === 0 ? "3px" : "2px" },
+        },
+      ],
+    }),
+  ),
+  ...inBothOrders(
+    "an authored &:dir(rtl)::before beside its key, the later one wins",
+    [`"&::before": { left: "8px" }`, `"&:dir(rtl)::before": { left: "3px" }`],
+    {
+      checks: [],
+      outputs: semanticOnly,
+    },
+  ).map(
+    (valueCase, index): ValueCase => ({
+      ...valueCase,
+      checks: [
+        {
+          context: { dir: "rtl", target: "::before" },
+          expected:
+            index === 0
+              ? { left: "3px", right: "8px" }
+              : { left: "auto", right: "8px" },
+        },
+      ],
+    }),
+  ),
+
 ];
 
 describe("the values $rtl gives in each direction", () => {
@@ -772,4 +1244,292 @@ describe("keys with :global(<selector>) in another form keep the 1.x output", ()
       expect(cssText).toContain(text);
     });
   }
+});
+
+/** A seeded generator of random numbers in [0, 1). */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Random styles with `$rtl` whose keys are of the kinds that 1.7.1 already
+ * mirrors right on a page with one direction. `N` in a key is the number of the
+ * style, so that the classes of two styles never meet.
+ */
+function generateStyles(
+  seed: number,
+  count: number,
+): Record<string, unknown>[] {
+  const random = seededRandom(seed);
+  const pick = <T>(items: readonly T[]): T =>
+    items[Math.floor(random() * items.length)];
+  const atRules: Record<string, string> = {
+    M: "@media (min-width: 600px)",
+    M2: "@media (min-width: 900px)",
+    S: "@supports (display: grid)",
+  };
+  const profiles = [
+    {
+      ancestor: [] as string[],
+      sub: ["&.h", "&.f", "M", "M2", "S", ".pN &"],
+      top: [
+        "&::before",
+        "&::after",
+        "&::before, &::after",
+        "&.h",
+        "&.f",
+        ".pN &",
+        "& .c",
+        "& .c::before",
+        "&.h::before",
+        "M",
+        "M2",
+        "S",
+      ],
+    },
+    {
+      ancestor: [":dir(rtl) &"],
+      sub: ["&.h", "M", "M2", "S"],
+      top: [
+        "&::before",
+        "&::after",
+        "&.h",
+        ".pN &",
+        "& .c",
+        "& .c::before",
+        "&.h::before",
+        "M",
+        "M2",
+        "S",
+      ],
+    },
+    {
+      ancestor: [":dir(rtl) &"],
+      sub: ["&.h", "&::before", "M", "M2"],
+      top: [
+        "& :global(.dN)",
+        "&.h, & :global(.dN)",
+        ".pN & :global(.dN)",
+        "&::before",
+        "&.h",
+        "M",
+      ],
+    },
+    {
+      ancestor: [":dir(rtl) &"],
+      sub: ["M", "M2"],
+      top: [
+        "&:global(.eN)",
+        ":global(.eN)::before",
+        "&.h, &:global(.eN)",
+        "M",
+        "&.h",
+      ],
+    },
+  ];
+  const properties = [
+    "left",
+    "left",
+    "right",
+    "paddingLeft",
+    "paddingRight",
+    "marginLeft",
+    "marginRight",
+    "textAlign",
+    "color",
+  ];
+  let value = 1;
+
+  const declaration = (): [string, number | string] => {
+    const property = pick(properties);
+    value = (value % 900) + 1;
+    return [
+      property,
+      property === "color"
+        ? `rgb(${value % 250}, 1, 1)`
+        : property === "textAlign"
+          ? pick(["left", "right", "center"])
+          : value,
+    ];
+  };
+
+  const level = (
+    profile: (typeof profiles)[number],
+    depth: number,
+    n: number,
+    inPseudo: boolean,
+  ) => {
+    const entries: [string, unknown][] = [];
+    const seen = new Set<string>();
+    const total = 1 + Math.floor(random() * (depth === 0 ? 4 : 3));
+
+    for (let index = 0; index < total; index += 1) {
+      if (depth >= 3 || random() >= (depth === 0 ? 0.65 : 0.4)) {
+        const [property, declared] = declaration();
+        if (!seen.has(property)) {
+          seen.add(property);
+          entries.push([property, declared]);
+        }
+        continue;
+      }
+
+      let key =
+        profile.ancestor.length > 0 && random() < (depth === 0 ? 0.15 : 0.4)
+          ? pick(profile.ancestor)
+          : pick(depth === 0 ? profile.top : profile.sub);
+      if (inPseudo && (key.includes("::") || key.includes("&.")))
+        key = pick(["M", "M2", "S"]);
+      key = (atRules[key] ?? key).replaceAll("N", String(n));
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      if (key.includes(":dir(")) {
+        entries.push([
+          key,
+          Object.fromEntries([
+            declaration(),
+            ...(random() < 0.5 ? [declaration()] : []),
+          ]),
+        ]);
+        continue;
+      }
+
+      entries.push([
+        key,
+        level(profile, depth + 1, n, inPseudo || key.includes("::")),
+      ]);
+    }
+
+    return Object.fromEntries(entries);
+  };
+
+  return Array.from({ length: count }, (_, n) => ({
+    $rtl: true,
+    ...level(profiles[n % profiles.length], 0, n, false),
+  }));
+}
+
+/** The contexts of the elements a generated style `n` can reach. */
+function generatedContexts(n: number): EvaluationContext[] {
+  const contexts: EvaluationContext[] = [];
+  const ancestorSets = [[], [`p${n}`], [`d${n}`], [`p${n}`, `d${n}`]];
+
+  for (const dir of ["ltr", "rtl"] as const) {
+    for (const media of [false, true]) {
+      for (const ancestors of ancestorSets) {
+        for (const classes of [[], ["h"], ["h", "f"]]) {
+          for (const target of [undefined, "::before", "::after"] as const) {
+            contexts.push({
+              ancestors,
+              classes,
+              dir,
+              media,
+              ...(target === undefined ? {} : { target }),
+            });
+          }
+          for (const target of [undefined, "::before"] as const) {
+            contexts.push({
+              ancestors: [...ancestors, "x", ...classes],
+              dir,
+              media,
+              subject: "c",
+              ...(target === undefined ? {} : { target }),
+            });
+          }
+        }
+        contexts.push({ ancestors, dir, media, subject: `e${n}` });
+      }
+    }
+  }
+
+  return contexts;
+}
+
+/** The computed values of each generated style in each of its contexts, built with `source` as the import. */
+async function generatedValues(
+  styles: readonly Record<string, unknown>[],
+  source: string,
+  chunk: number,
+) {
+  const values: string[][] = [];
+  const size = 25;
+
+  for (let start = 0; start < styles.length; start += size) {
+    const part = styles.slice(start, start + size);
+    const { cssText } = await transformStyles(
+      `import { css } from "${source}";\n${part.map((style, index) => `export const s${start + index} = css(${JSON.stringify(style)});`).join("\n")}\n`,
+      join(
+        projectRoot,
+        "test/fixtures/rtl-vectors",
+        `generated-${chunk}-${start}.ts`,
+      ),
+    );
+    const root = parse(cssText);
+
+    part.forEach((_, index) => {
+      const n = start + index;
+      const own = new RegExp(`\\.(?:s${n}_[\\w-]+|[pde]${n}(?![\\w-]))`, "u");
+      const rules = root.clone();
+      rules.walkRules((rule) => {
+        if (!own.test(rule.selector)) rule.remove();
+      });
+      values.push(
+        generatedContexts(n).map((context) =>
+          JSON.stringify(
+            Object.entries(
+              computedValues(
+                rules,
+                context,
+                new RegExp(`\\.s${n}_[\\w-]+`, "gu"),
+              ),
+            ).sort(),
+          ),
+        ),
+      );
+    });
+  }
+
+  return values;
+}
+
+describe("$rtl against 1.7.1 on random styles", () => {
+  it("gives every element of a page with one direction the values of 1.7.1", async () => {
+    const styles = generateStyles(20261222, 400);
+    const [branch, published] = [
+      await generatedValues(styles, "dx-styles", 0),
+      await generatedValues(styles, "dx-styles-1x", 1),
+    ];
+    const differing = styles
+      .map((style, n) => ({ n, style }))
+      .filter(({ n }) =>
+        branch[n].some((values, i) => values !== published[n][i]),
+      )
+      .map(({ n, style }) => {
+        const contexts = generatedContexts(n);
+        const index = contexts.findIndex(
+          (_, i) => branch[n][i] !== published[n][i],
+        );
+        return {
+          branch: branch[n][index],
+          context: contexts[index],
+          published: published[n][index],
+          style,
+        };
+      });
+
+    expect(differing.slice(0, 3)).toEqual([]);
+    for (const values of [branch, published]) {
+      expect(
+        values.flat().filter((computed) => computed.includes('"right"')).length,
+      ).toBeGreaterThan(1000);
+    }
+  }, 120_000);
 });

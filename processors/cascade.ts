@@ -399,7 +399,7 @@ interface GlobalItem {
   readonly inner: string;
 }
 
-function readGlobalItem(item: string): GlobalItem | null {
+export function readGlobalItem(item: string): GlobalItem | null {
   const trimmed = item.trim();
   const at = trimmed.indexOf(":global(");
 
