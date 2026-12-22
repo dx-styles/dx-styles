@@ -1126,6 +1126,36 @@ const valueCases: readonly ValueCase[] = [
     }),
   ),
 
+  {
+    checks: [
+      {
+        context: { dir: "rtl", media: true, target: "::after" },
+        expected: { "margin-left": "0", "margin-right": "8px" },
+      },
+      {
+        context: { dir: "ltr", media: true, target: "::after" },
+        expected: { "margin-left": "8px", "margin-right": "0" },
+      },
+    ],
+    css: `{ $rtl: true, "&::after": { marginLeft: "8px", "${media}": { marginRight: "0" } } }`,
+    name: "the other side inside an @media key, below a pseudo-element key",
+    outputs: semanticOnly,
+  },
+  {
+    checks: [
+      {
+        context: { ancestors: ["acme-dark"], dir: "rtl", media: true },
+        expected: { left: "auto", right: "8px" },
+      },
+      {
+        context: { ancestors: ["acme-dark"], dir: "ltr", media: true },
+        expected: { left: "8px", right: "0" },
+      },
+    ],
+    css: `{ $rtl: true, "& :global(.acme-dark)": { left: "8px", "${media}": { right: "0" } } }`,
+    name: "the other side inside an @media key, below a & :global() key",
+    outputs: semanticOnly,
+  },
 ];
 
 describe("the values $rtl gives in each direction", () => {
