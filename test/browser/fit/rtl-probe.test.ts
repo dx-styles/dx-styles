@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { renderCase, type Frame } from "../render";
 import {
+  element,
   loadFixture,
   requireFeatures,
   supportedForms,
@@ -123,9 +124,7 @@ describe("an element in the document", () => {
           body: row.body ?? "",
         },
         (frame) => {
-          const element = frame.document.querySelector(row.target);
-          if (!element) throw new Error(`No element matches ${row.target}`);
-          return readElement(frame, element, "--m", light.forms, kept);
+          return readElement(frame, element(frame.document, row.target), "--m", light.forms, kept);
         },
       );
       expect(read).toEqual(expected(row, kept));
@@ -153,9 +152,7 @@ describe("an element of a shadow tree, its forms in the shadow root's stylesheet
           body: `<div><div id="host" ${row.hostAttrs ?? ""}></div></div>`,
         },
         (frame) => {
-          const element = root?.querySelector(row.target);
-          if (!element) throw new Error(`No element matches ${row.target}`);
-          return readElement(frame, element, "--s", shadow.forms, kept);
+          return readElement(frame, element(root, row.target), "--s", shadow.forms, kept);
         },
         (frame) => {
           const host = frame.document.getElementById("host");
@@ -176,9 +173,7 @@ describe("a mirrored ::before", () => {
       const read = await renderCase(
         { order: "whole-document", htmlAttrs: row.htmlAttrs, sheets: [row.css], body: row.body },
         (frame) => {
-          const element = frame.document.querySelector(".x");
-          if (!element) throw new Error("No element matches .x");
-          const style = frame.window.getComputedStyle(element, "::before");
+          const style = frame.window.getComputedStyle(element(frame.document, ".x"), "::before");
           return {
             rules: frame.document.styleSheets[0].cssRules.length,
             margins: `${style.marginLeft} / ${style.marginRight}`,
@@ -197,9 +192,7 @@ describe("a direction-sign custom property read in a transform", () => {
       const read = await renderCase(
         { order: "whole-document", htmlAttrs: row.htmlAttrs, sheets: [row.css], body: row.body },
         (frame) => {
-          const element = frame.document.querySelector(".x");
-          if (!element) throw new Error("No element matches .x");
-          const style = frame.window.getComputedStyle(element);
+          const style = frame.window.getComputedStyle(element(frame.document, ".x"));
           return {
             sign: style.getPropertyValue("--sign").trim() || "(unset)",
             translate: style.translate,
@@ -223,9 +216,7 @@ describe("a mirrored override against a logical property, under another rule's p
           body: '<div><span class="other x">x</span></div>',
         },
         (frame) => {
-          const element = frame.document.querySelector(".x");
-          if (!element) throw new Error("No element matches .x");
-          const style = frame.window.getComputedStyle(element);
+          const style = frame.window.getComputedStyle(element(frame.document, ".x"));
           return `padding-left ${style.paddingLeft}, padding-right ${style.paddingRight}`;
         },
       );

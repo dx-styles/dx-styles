@@ -188,12 +188,12 @@ export async function supportedForms<T extends { readonly checks?: readonly stri
   return kept;
 }
 
-/** The first element of the document that matches `selector`; throws when none does. */
+/** The first element of a document or shadow root that matches `selector`; throws when none does. */
 export function element<T extends Element = HTMLElement>(
-  document: Document,
+  scope: ParentNode | undefined,
   selector: string | undefined,
 ): T {
-  const found = document.querySelector(selector ?? "");
+  const found = scope?.querySelector(selector ?? "");
   if (!found) {
     throw new Error(`No element matches ${selector}`);
   }

@@ -63,11 +63,7 @@ interface Box {
 }
 
 function rect(document: Document, selector: string | undefined): Box {
-  const element = document.querySelector(selector ?? "");
-  if (!element) {
-    throw new Error(`No element matches ${selector}`);
-  }
-  const box = element.getBoundingClientRect();
+  const box = element(document, selector).getBoundingClientRect();
   return {
     t: Math.round(box.top),
     b: Math.round(box.bottom),

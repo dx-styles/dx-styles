@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { renderCase, type Frame } from "../render";
 import {
+  element,
   hasFeatures,
   LANG_THROUGH_HOST,
   loadFixture,
@@ -147,9 +148,8 @@ function buildTest(group: Group, entry: BuildCase) {
         const scope = root ?? frame.document;
         const out: Record<string, Record<string, unknown>> = {};
         for (const style of styles) {
-          const element = scope.querySelector(`.${marker}${style.key}`);
-          if (!element) throw new Error(`No element of ${style.key}`);
-          out[style.key] = withoutLang(readStyle(frame, element, style, group.read)) ?? {};
+          const target = element(scope, `.${marker}${style.key}`);
+          out[style.key] = withoutLang(readStyle(frame, target, style, group.read)) ?? {};
         }
         return out;
       },
@@ -191,9 +191,7 @@ function specificityTest(entry: SpecificityCase) {
             body: `<div><span class="${entry.className} k-a k-b">x</span></div>`,
           },
           (frame) => {
-            const element = frame.document.querySelector(".k-a");
-            if (!element) throw new Error("No element matches .k-a");
-            return frame.window.getComputedStyle(element).paddingRight;
+            return frame.window.getComputedStyle(element(frame.document, ".k-a")).paddingRight;
           },
         ),
       );
