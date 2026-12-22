@@ -30,6 +30,11 @@ export interface KitSpec {
   readonly chip?: boolean;
   /** The base whose `chip` contract this kit imports and re-themes. */
   readonly rethemes?: string;
+  /**
+   * A hand-written layer of this name that the kit ships after its built CSS, in `dist/final.css`,
+   * which its entry imports after its own CSS. Its rule is on the class of the same name.
+   */
+  readonly final?: string;
 }
 
 export interface BuiltKit {
@@ -165,6 +170,18 @@ export async function buildKitFromSpec(
     await writeFile(join(dir, "package.json"), `${JSON.stringify(published, null, 2)}\n`);
   }
 
+  if (spec.final !== undefined) {
+    const declarations = Object.entries(pairValues(spec.universe, spec.final))
+      .map(([key, value]) => `--pr-${key}: ${value};`)
+      .join(" ");
+    await writeFile(join(dir, "dist/final.css"), `@layer ${spec.final} {\n  .${spec.final} { ${declarations} }\n}\n`);
+    const entry = await readFile(join(dir, "dist/index.js"), "utf8");
+    const ownCss = /^import "\.\/[^"]+\.css";\n/mu.exec(entry);
+    if (ownCss === null) throw new Error(`the entry of ${spec.name} imports no CSS of its own`);
+    const at = ownCss.index + ownCss[0].length;
+    await writeFile(join(dir, "dist/index.js"), `${entry.slice(0, at)}import "./final.css";\n${entry.slice(at)}`);
+  }
+
   const files = await cssFilesOf(join(dir, "dist"));
   const js = await readFile(join(dir, "dist/index.js"), "utf8");
   const classOf = (binding: string) => new RegExp(`(?:const|var|let) ${binding} = "([^"]+)"`, "u").exec(js)?.[1] ?? "";
@@ -174,7 +191,7 @@ export async function buildKitFromSpec(
         .map((binding): [string, string] => [binding, classOf(binding)])
         .filter(([, name]) => name !== ""),
     ),
-    classes: [classOf("theme"), classOf("box")].filter((name) => name !== ""),
+    classes: [classOf("theme"), classOf("box"), spec.final ?? ""].filter((name) => name !== ""),
     dir,
     files,
     manifest: JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as Record<string, unknown>,
