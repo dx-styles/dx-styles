@@ -80,4 +80,20 @@ describe.each(
       ).toEqual(declaredSublayers);
     }
   });
+
+  test("puts every style rule outside keyframes and atoms in a layer of the library, in every emitted file", async () => {
+    const unlayered = readRules(await readCase(matrixCase))
+      .filter((rule) => !rule.atRules.some((atRule) => /^@(?:-\w+-)?keyframes/u.test(atRule)))
+      .filter((rule) => !rule.selectors.some((selector) => selector.includes(".dx-")))
+      .filter((rule) => {
+        const layer = rule.atRules
+          .filter((atRule) => atRule.startsWith("@layer"))
+          .map((atRule) => atRule.slice("@layer".length))
+          .join(".");
+        return !layer.startsWith(`${fixtureCascade.layer}.`);
+      })
+      .map((rule) => rule.selectors.join(", "));
+
+    expect(unlayered).toEqual([]);
+  });
 });

@@ -315,12 +315,13 @@ export const part = css({ color: "rgb(1, 2, 3)" });`),
 
   const kits = join(root, "reset-kits");
   await rm(kits, { force: true, recursive: true });
-  const base = await buildLibraryInPackage(kits, "acme", { layer: "acme" }, [], module(`const tokens = createTokenContract({ chip: { bg: null, flag: null } }, { prefix: "acme" });
-export const theme = createTheme(tokens, { chip: { bg: "rgb(9, 9, 9)", flag: "base !important" } });
+  const base = await buildLibraryInPackage(kits, "acme", { layer: "acme" }, [], module(`const tokens = createTokenContract({ chip: { bg: null, border: null, flag: null } }, { prefix: "acme" });
+export const theme = createTheme(tokens, { chip: { bg: "rgb(9, 9, 9)", border: "var(--acme-chip-bg) !important", flag: "base !important" } });
 export const part = css({ "@layer reset": { "& :where(button)": { paddingTop: "13px", color: "rgb(13, 13, 13)" } } });
 export const button = css({ paddingTop: "3px", borderTopWidth: "2px", borderTopStyle: "solid" });
 export const important = css({ color: "rgb(200, 0, 0) !important" });
 export const tokenRoute = css({ backgroundColor: "var(--acme-chip-bg, rgb(1, 1, 1)) !important" });
+export const tokenBorder = css({ borderTopStyle: "solid", borderTopWidth: "1px", borderTopColor: "var(--acme-chip-border)" });
 export const forwards = css({ animation: "acme-hold 1ms linear forwards", "@keyframes acme-hold": { to: { marginLeft: "17px" } } });`));
   const downstream = await buildLibraryInPackage(kits, "northwind", { after: ["acme"], layer: "northwind" }, ["acme"], module(`export const part = css({ "@layer reset": { "& :where(button)": { paddingTop: "21px" } } });
 export const ownPart = css({ "@layer reset": { "&": { paddingTop: "0px" } } });

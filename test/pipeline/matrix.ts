@@ -131,13 +131,17 @@ async function prepareNextExample(
   if (options.cascade === true) {
     // The application's own styles get the cascade through the options of
     // @wyw-in-js/nextjs; examples/next itself does not change.
-    const config = (await readFile(join(dir, "next.config.mjs"), "utf8")).replace(
+    const source = await readFile(join(dir, "next.config.mjs"), "utf8");
+    const config = source.replace(
       /\}\);\n$/u,
       `}, ${JSON.stringify({
         loaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
         turbopackLoaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
       })});\n`,
     );
+    if (config === source) {
+      throw new Error(`The cascade options were not added to ${join(dir, "next.config.mjs")}: its ending changed.`);
+    }
     await writeFile(join(dir, "next.config.mjs"), config);
   }
 }

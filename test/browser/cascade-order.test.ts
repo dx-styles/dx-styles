@@ -139,6 +139,16 @@ describe("a base's !important over the kits built on it", () => {
     }
   });
 
+  test("the token route for a theme value: a base's !important theme value that reads a token takes the downstream's token", async () => {
+    for (const sheets of bothOrders(kits)) {
+      await inFrameAsync(sheets, `<div class="${acme("theme")} ${northwind("tokenSetter")}"><div id="chip" class="${acme("tokenBorder")}"></div></div><div class="${acme("theme")}"><div id="outside" class="${acme("tokenBorder")}"></div></div>`, (frame) => {
+        // The custom property resolves where the theme declares it, on the element that also has the downstream's token.
+        expect(property(frame, "#chip", "border-top-color")).toBe("rgb(5, 5, 5)");
+        expect(property(frame, "#outside", "border-top-color")).toBe("rgb(9, 9, 9)");
+      });
+    }
+  });
+
   test("a base forwards animation holds its end value over a downstream's normal declaration, not over its override of animation or its !important", async () => {
     for (const sheets of bothOrders(kits)) {
       for (const [downstream, expected] of [
