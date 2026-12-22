@@ -179,9 +179,10 @@ Allowed, with no error: one `:global(<selector>)` key with nothing after it and 
 (`@media`, `@supports`, `@container`) inside, none of them mirrored by `$rtl`; with the same limit on what is inside,
 `:global(.acme-a), :global(.acme-b)` (stylis splits the list first) and an own key next to a global one
 (`&:hover, :global(.acme-chip)`); `& :global(<selector>)` with no nested selector key and no `$rtl`;
-`:global() .acme-chip`, which is that selector (a key below it with `&` anywhere but at its start is not checked, and
-comes out wrong); the `":global()"` block at the top level of a style or inside at-rule keys, whose nested keys are the
-selectors; `@keyframes :global(<name>)` keys; `:global(…)` names in `animation` values.
+`:global() .acme-chip`, which is that selector (a key below it with `&` anywhere but at the start of a selector, such as
+`.acme-dark &` or `& + &`, is not checked, and comes out wrong); the `":global()"` block at the top level of a style or
+inside at-rule keys, whose nested keys are the selectors; `@keyframes :global(<name>)` keys; `:global(…)` names in
+`animation` values.
 
 The messages, the first for a key of the first three forms, the second for a key below a selector key; each other form
 has a message of its own that names the key and what to write:
@@ -591,9 +592,8 @@ An error on a style first names the module's file and the call, the `<place>` of
   `@font-feature-values` key.
 - With stylis, a style key that WyW's `:global()` handling breaks, as "At-rule keys that stylis breaks" lists, with the
   message for its form.
-- An unknown key in `cascade`, or in the dx-styles options that hold it (`processors.dxStyles`). For `anchors` and
-  `placement`, which would place the library among the application's layers, the message points to the diagnostics and
-  to the statement that applications write.
+- An unknown key in `cascade`. For `anchors` and `placement`, which would place the library among the application's
+  layers, the message points to the diagnostics and to the statement that applications write.
 
 ## Alternatives
 
@@ -820,9 +820,6 @@ Prior art:
   constant from which every hand-written statement is generated, its chain included, and its hand-written
   `layers.css` holds the full statement. Rules of equal specificity in two of its packages follow load order.
 - A build with atomic output emits no layers, as in 1.7; a library that wants layers ships the semantic model.
-- An unknown key under `processors.dxStyles` is a build error in every build, with `cascade` or without it, where 1.7
-  ignored it; the message lists the known keys. The other keys of WyW's processor options are WyW's and are never
-  checked.
 - Browser support stays as documented for `layer` (Chrome 99, Firefox 97, Safari 15.4). With `preprocessor: "none"`,
   layered rules are nested in style rules and also need CSS nesting (Chrome 112, Firefox 117, Safari 16.5).
 

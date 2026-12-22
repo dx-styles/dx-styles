@@ -594,18 +594,18 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   walk is the one that the build's read of the kits that `cascade.after` names follows (the record on cascade layers).
   The walk takes the nearest `package.json` with a `name`, passes one without a name that declares no dependencies and
   no workspaces, and stops with no package at one without a name that declares some, at a `node_modules` folder, at the
-  file system root, and for a file name that is not a path. So an application, an example or a workspace member without
-  a name whose `package.json` declares dependencies or workspaces keeps WyW's names. One whose `package.json` declares
-  neither takes the name of the package above it, such as the root of a monorepo, if there is one. When WyW's file name
-  carries a query, as a framework's virtual module of a file does, the query stays in the hash input after the path. A
-  set `classNameSlug` decides alone. Contract leaf names are never salted: WyW's slug does not make them, their hash
-  input is fixed for 2.x (the record on custom property contracts), and the run-time path computes them without a
-  `package.json`. Atoms stay unsalted: an atom's name stands for its declaration and is shared by design; an atom whose
-  declaration names a hashed name, a keyframes name in `animation` or a `createVar()` property, or whose selector holds
-  a hashed class, as a `& + &` rule's does, changes with that name. The default does not separate two versions of one
-  package: a kit whose versions may share a page sets `classNameSlug` with its package name and major version, for
-  example `` (hash, title) => `northwind2-${title}_${hash}` ``. Readable names stay the kit's to keep apart: its token
-  prefixes, readable part classes, named themes and layer name, versioned the same way.
+  file system root, and for a file name that is not a path. So an application, an example or a workspace member whose
+  `package.json` has no `name` keeps WyW's names when that file declares dependencies or workspaces; a workspace member
+  without a name that declares neither takes the name of the package above it, such as the root of a monorepo, if there
+  is one. When WyW's file name carries a query, as a framework's virtual module of a file does, the query stays in the
+  hash input after the path. A set `classNameSlug` decides alone. Contract leaf names are never salted: WyW's slug does
+  not make them, their hash input is fixed for 2.x (the record on custom property contracts), and the run-time path
+  computes them without a `package.json`. Atoms stay unsalted: an atom's name stands for its declaration and is shared
+  by design; an atom whose declaration names a hashed name, a keyframes name in `animation` or a `createVar()` property,
+  or whose selector holds a hashed class, as a `& + &` rule's does, changes with that name. The default does not
+  separate two versions of one package: a kit whose versions may share a page sets `classNameSlug` with its package name
+  and major version, for example `` (hash, title) => `northwind2-${title}_${hash}` ``. Readable names stay the kit's to
+  keep apart: its token prefixes, readable part classes, named themes and layer name, versioned the same way.
 - Styles with `$rtl` are checked by hand when a library moves to 2.0: the selector and the place of the override change,
   so some right-to-left values change with no error, and snapshot tests of `$rtl` output change. In the atomic output
   the override's atoms get new names under the keys of 1.x, so `cx` still merges them with those of a package built with
@@ -646,11 +646,6 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   run-time export that a kit's published JavaScript calls, and a type parameter that kits' declarations print.
 - Recipe handles are typed by their slots or parts, private slots and variants, for every recipe in 2.0: a misspelled
   key is a type error.
-- In 2.0 the configs of recipes and slot recipes are closed, with parts and without them: an unknown key is a build
-  error that lists the known keys, and a throw without the build plugin. For `recipe({ part, … })` and
-  `slotRecipe({ parts, … })`, which are new in 2.0, this breaks nothing. For a config without parts it does: 1.7 ignores
-  the key, so that a misspelled `defaultVariant` does nothing. This rule is not built yet: the implementing pull request
-  adds it.
 
 ## Verification
 

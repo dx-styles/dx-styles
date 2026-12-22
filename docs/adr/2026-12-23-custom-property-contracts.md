@@ -90,9 +90,6 @@ createTokenContract(shape, {
 });
 ```
 
-In 2.0 these options are closed: an unknown key is a build error that lists the known keys, and a thrown error without
-the build plugin. 1.7 ignores such a key; the implementing pull request adds the check.
-
 - `internal` marks a contract as private to the library. Its default follows `naming`, and it can be set either way, so
   a readable private contract is possible. Like an internal block (see the record on parts and states), a private
   contract stays out of the manifest unless the collector is asked to include internal entries. A property that is
@@ -370,9 +367,8 @@ Prior art:
   `assignVars()` used to skip or misread it; an object of `$` keys is a leaf, and a group key that starts with `$`
   fails the build; a number other than `0` on a custom property in build-time CSS fails the build; a key, explicit
   name or prefix with a code point outside CSS Syntax 3's ident code points fails the build, where 1.x wrote a name
-  that browsers drop, read as another name, or accept only outside the specification; a declaration of
-  `--dx-styles-empty`, the name that `emptyValue` reserves, fails the build; and so does an unknown key in the options
-  of `createTokenContract()`, which 1.7 ignored. Each message names the fix.
+  that browsers drop, read as another name, or accept only outside the specification; and a declaration of
+  `--dx-styles-empty`, the name that `emptyValue` reserves, fails the build. Each message names the fix.
 - Narrower types: code that compiles and runs on 1.7 fails to type-check, and each case has a one-line fix. In the
   result of `assignVars()` or `setVar()`, reading or writing a key that does not start with `--`, and indexing with a
   plain `string`, are type errors (index with the `--` name, spread the result into a new object, or type the variable
@@ -400,19 +396,18 @@ The shared vectors of names, references and defaults through the processor, pree
 reference cases also through the 1.7 patch release: name characters by code point, a three-level `$default` chain, the
 defaults that fail, `fallbackVar()` into the innermost reference, two contracts with one prefix and one key path that
 give one hashed name; the build error for two contracts in one file that give one name, and the collector's report of
-one name from two contracts, private ones included; every leaf form through every helper, at build time
-and at run time; numbers in `$default` and `fallbackVar()`; `category`, `stability`, `deprecated`, `internal` and
-`declaredOn`, and an unknown key in the options, with their errors, with and without the build plugin; `emptyValue`
-through stylis 4.3–4.4, `preprocessor: "none"`, Lightning CSS, esbuild and cssnano, in library and application builds,
-and in Chromium, Firefox and WebKit, also set at run time; the errors for a declaration of `--dx-styles-empty`; type
-tests of the result of `assignVars()` and `setVar()` (in React's `style` prop, spreads and theme `extra`, and the keys
-it rejects), of contracts typed by another version of dx-styles, of helpers generic over `TokenContract<T>`, and of a
-hand-written future declaration file with a `$` key on a group and a function `$default`, which fails on the 2.0 types;
-a type-performance check of contracts at the scale of large libraries; a fixture library's declarations, with a leaf's
-TSDoc, used by an application; the descriptive fields and `declaredOn` in the manifest; a published contract read by an
-application under `eval.strategy: "static"`, and a frozen copy of it that fails there; an application on the 1.7 patch
-release setting the properties of a contract built by 2.0, in its build, at run time and in its types; the build time
-of a 1,000-leaf contract; the errors.
+one name from two contracts, private ones included; every leaf form through every helper, at build time and at run time;
+numbers in `$default` and `fallbackVar()`; `category`, `stability`, `deprecated`, `internal` and `declaredOn`, with
+their errors, with and without the build plugin; `emptyValue` through stylis 4.3–4.4, `preprocessor: "none"`, Lightning
+CSS, esbuild and cssnano, in library and application builds, and in Chromium, Firefox and WebKit, also set at run time;
+the errors for a declaration of `--dx-styles-empty`; type tests of the result of `assignVars()` and `setVar()` (in
+React's `style` prop, spreads and theme `extra`, and the keys it rejects), of contracts typed by another version of
+dx-styles, of helpers generic over `TokenContract<T>`, and of a hand-written future declaration file with a `$` key on a
+group and a function `$default`, which fails on the 2.0 types; a type-performance check of contracts at the scale of
+large libraries; a fixture library's declarations, with a leaf's TSDoc, used by an application; the descriptive fields
+and `declaredOn` in the manifest; a published contract read by an application under `eval.strategy: "static"`, and a
+frozen copy of it that fails there; an application on the 1.7 patch release setting the properties of a contract built
+by 2.0, in its build, at run time and in its types; the build time of a 1,000-leaf contract; the errors.
 
 ## Follow-up
 
