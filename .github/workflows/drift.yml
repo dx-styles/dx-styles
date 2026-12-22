@@ -79,7 +79,8 @@ jobs:
         run: bun install --frozen-lockfile --cwd test/hosts && bun update --cwd "$PWD/test/hosts" @wyw-in-js/processor-utils @wyw-in-js/shared @wyw-in-js/transform @wyw-in-js/vite @wyw-in-js/nextjs
 
       - name: Installed versions in the hosts
-        run: grep -E '^    "([^"]+/)?@wyw-in-js/[a-z-]+": \[' test/hosts/bun.lock
+        run: |
+          grep -E '^    "([^"]+/)?@wyw-in-js/[a-z-]+": \[' test/hosts/bun.lock
 
       - name: Host rows
         run: |
