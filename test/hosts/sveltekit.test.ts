@@ -1,3 +1,6 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+
 import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
@@ -5,6 +8,8 @@ import { chainKits } from "../kits.ts";
 import {
   CHAIN_UNIVERSE,
   chainExpectations,
+  chainStatementStartOf,
+  firstLayerStatementScript,
   chainWinners,
   freePort,
   pairWinnersScript,
@@ -45,7 +50,10 @@ describe("SvelteKit with kits built with cascade.after and no statement of the a
       });
 
       for (const route of ["base-first", "dependent-first"]) {
-        test(`each dependent kit ranks above its bases, the kits imported ${route.replace("-", " ")}`, async () => {
+        // The production build gives both routes one stylesheet of the kits; the builds with one
+        // route each, below, load the kits in each route's order.
+        const loaded = mode === "vite preview" ? "from the stylesheet both routes share" : `imported ${route.replace("-", " ")}`;
+        test(`each dependent kit ranks above its bases on the ${route} route, the kits ${loaded}`, async () => {
           const page = await browser.newPage();
           try {
             await page.goto(new URL(route, server.url).href);
@@ -57,6 +65,55 @@ describe("SvelteKit with kits built with cascade.after and no statement of the a
           }
         });
       }
+    });
+  }
+});
+
+// In a production build both routes share one stylesheet of the kits, so each route is built alone
+// here: the stylesheet then follows that route's import order.
+describe("SvelteKit production builds with one route each", () => {
+  let browser: Browser;
+
+  beforeAll(async () => {
+    browser = await engines[inject("hostEngine")].launch();
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  for (const [route, other, first] of [
+    ["base-first", "dependent-first", "acme"],
+    ["dependent-first", "base-first", "contoso"],
+  ] as const) {
+    describe(`vite preview, only the ${route.replace("-", " ")} route`, () => {
+      let routeDir: string;
+      let server: RunningServer;
+
+      beforeAll(async () => {
+        ({ dir: routeDir } = await prepareHost(`sveltekit-${route}`, {}, chainKits, "sveltekit"));
+      await rm(join(routeDir, "src/routes", other), { force: true, recursive: true });
+      runIn(routeDir, "vite", ["build"]);
+      const port = await freePort();
+      server = await startServer(routeDir, "vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], port);
+      });
+
+      afterAll(async () => {
+        await server?.stop();
+      });
+
+      test(`loads the ${first} kit's CSS first, and each dependent kit ranks above its bases`, async () => {
+        const page = await browser.newPage();
+        try {
+          await page.goto(new URL(route, server.url).href);
+          await page.waitForSelector("#probe");
+          expect(await page.evaluate(firstLayerStatementScript)).toMatch(new RegExp(`^${chainStatementStartOf(first).replaceAll(".", "\\.")}[,;]`, "u"));
+          const winners: Record<string, string> = await page.evaluate(pairWinnersScript("#probe", CHAIN_UNIVERSE.length));
+          expect(chainWinners(winners)).toEqual(chainExpectations());
+        } finally {
+          await page.close();
+        }
+      });
     });
   }
 });

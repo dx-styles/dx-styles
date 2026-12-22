@@ -166,6 +166,25 @@ export async function startServer(dir: string, bin: string, args: readonly strin
   return { stop, url };
 }
 
+/** The first `@layer` statement of the page's stylesheets, in their order, without white space. */
+export const firstLayerStatementScript = `(() => {
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch { continue; }
+    for (const rule of rules) {
+      if (rule.constructor.name === "CSSLayerStatementRule") return rule.cssText.replace(/\\s+/g, "");
+    }
+  }
+  return "(none)";
+})()`;
+
+/**
+ * The start of the statement each kit's CSS opens with: its chain, then its first sublayer. A
+ * production build's minifier may drop the names that a later statement declares again.
+ */
+export const chainStatementStartOf = (kit: "acme" | "contoso") =>
+  kit === "acme" ? "@layeracme.tokens" : "@layeracme,northwind,contoso.tokens";
+
 /**
  * The winner of every pair of layers of the universe on one element: for the pair (i, j), the
  * index of the layer whose rule sets the pair's property, read from the computed style.
