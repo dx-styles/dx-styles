@@ -274,7 +274,8 @@ style or inside an at-rule key. The keys of a block are already global selectors
 either spelling below a block is a build error.
 
 These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
-wrong element or with no selector:
+wrong element or with no selector, turns it into CSS that breaks the rules after it, or drops the
+whole style:
 
 - `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
 - `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;
@@ -286,7 +287,16 @@ wrong element or with no selector:
 - a declaration directly in a block, also inside an at-rule key there: write it under a selector;
 - `&` in a key that stands directly in a block, and below such a key any `&` but one at the start of
   a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
-  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed.
+  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
+- below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
+  selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
+  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
+  also in a style with `$rtl`: write `&:dir(rtl)`;
+- `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
+  ancestor or `&.acme-on` for a state of the element;
+- a `:global(` whose bracket never closes: close it;
+- a quote or a round bracket without its pair in a comment inside `:global(…)`, which WyW reads as
+  part of the selector: remove the comment, or that character from it.
 
 ```ts
 export const base = css({
@@ -299,9 +309,10 @@ export const base = css({
 ```
 
 One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
-`& :global(<selector>)` without nested selector keys, `@keyframes :global(<name>)` and `:global(…)`
-names in `animation` values stay allowed. The 1.x `layer` option and builds without `cascade` still
-compile the failing forms as before.
+`& :global(<selector>)` without nested selector keys, `":global() .acme-chip"` with `&` only at the
+start of the keys below it, `@keyframes :global(<name>)` and `:global(…)` names in `animation` values
+stay allowed. The 1.x `layer` option and builds without `cascade` still compile the failing forms as
+before.
 
 ### One top-level layer per build
 
