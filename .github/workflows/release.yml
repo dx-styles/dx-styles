@@ -50,21 +50,27 @@ jobs:
         with:
           bun-version: 1.4.3
 
+      # Jest, Vitest and the plain Node script of the consumer harness run on Node.
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.0
+
       - name: Install
         run: bun install --frozen-lockfile
 
       - name: Build and test
         run: bun run ci
 
-      # Trusted publishing (OIDC) needs npm >= 11.5.1; the runner's bundled npm may be older.
+      # Trusted publishing (OIDC) needs npm >= 11.5.1, whatever npm the pinned Node brings.
       # Stay on npm 11: npm 12 changed `npm info --json` to emit an array, which
       # @changesets/cli (<= 2.31.0) reads as "version never published", so every push to main
       # retries the publish and fails with "cannot publish over the previously published versions".
-      # sudo because npm 11 links its man pages into /usr/local/share/man, which is root-owned
-      # on the hosted runners (npm 12 dropped the man pages, so npm@latest installed without it).
+      # No sudo: Setup Node puts its npm first in PATH, in a folder that the runner's user can
+      # write, and `changeset publish` runs that npm. sudo would update the npm of the image.
       - name: Update npm for trusted publishing
         run: |
-          sudo npm install -g npm@11
+          npm install -g npm@11
           npm --version
 
       - name: Publish
