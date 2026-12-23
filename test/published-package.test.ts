@@ -171,12 +171,19 @@ console.log(JSON.stringify(urls));`,
   it("keeps the parser of references out of a page that only sets properties", async () => {
     const pageWith = (name: string) => bundlePage(`export { ${name} } from "dx-styles";`);
     // The brackets that the parser pairs in a fallback: the names in `dist/` are minified.
-    const parser = /\["\{",\s*"\}"\]/u;
+    const parser = /"\{":\s*"\}"/u;
 
     expect(await pageWith("parseVarRef")).toMatch(parser);
     for (const name of ["assignVars", "setVar", "varName"]) {
       expect(await pageWith(name), name).not.toMatch(parser);
     }
+  });
+
+  it("keeps the text of emptyValue out of a page with varName() alone", async () => {
+    const empty = "--dx-styles-empty";
+
+    expect(await bundlePage('export { emptyValue } from "dx-styles";')).toContain(empty);
+    expect(await bundlePage('export { varName } from "dx-styles";')).not.toContain(empty);
   });
 
   it("loads the runtime of css() only with the calls that the build plugin replaces", async () => {
