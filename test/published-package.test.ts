@@ -9,8 +9,8 @@ import { projectRoot } from "./wyw-transform";
 
 /**
  * Loads the packed package the way consumers load it: every subpath of the
- * exports map through Node's `require`, which Jest in CommonJS mode resolves
- * like, and through an ESM `import`.
+ * exports map through Node's `require` (Jest in CommonJS mode resolves the same
+ * way) and through an ESM `import`.
  *
  * Node's `require` of an ES module needs Node 20.19 or 22.12 and up, and a
  * module graph without top-level `await`. Run `bun run build:wyw`,
