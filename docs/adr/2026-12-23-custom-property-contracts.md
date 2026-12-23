@@ -222,9 +222,9 @@ escape    = "\", ? any character except a line break ?;
 comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 ```
 
-- The fallback is the text after the first comma, up to the closing parenthesis, trimmed, though never of a space that a
-  backslash escapes; it is `""` for `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback
-  `url("a)b.png")`; `var(--a b)`, `var(--a, b; c)` and ` var(--a)` read as `null`.
+- The fallback is the text after the first comma, up to the closing parenthesis, trimmed; it is `""` for
+  `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback `url("a)b.png")`; `var(--a b)`,
+  `var(--a, b; c)` and ` var(--a)` read as `null`.
 - The grammar follows CSS in the function name's case, whitespace around the name, an empty fallback, and strings,
   escapes, comments and nested blocks in the fallback. It rejects a comment or an escape in or around the name, a `;`
   or `!` outside blocks in the fallback, and any text around the reference.

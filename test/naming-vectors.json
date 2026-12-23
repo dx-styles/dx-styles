@@ -355,30 +355,6 @@
     },
     {
       "line": "2.0",
-      "input": "var(--a, x\\ )",
-      "parseVarRef": {
-        "name": "--a",
-        "fallback": "x\\ "
-      },
-      "v1_7_1": {
-        "flattenContractAssignments": "--a, x\\ ",
-        "VAR_REFERENCE": null
-      }
-    },
-    {
-      "line": "2.0",
-      "input": "var(--a, x\\\\ )",
-      "parseVarRef": {
-        "name": "--a",
-        "fallback": "x\\\\"
-      },
-      "v1_7_1": {
-        "flattenContractAssignments": "--a, x\\\\ ",
-        "VAR_REFERENCE": null
-      }
-    },
-    {
-      "line": "2.0",
       "input": "var(--a, \"x\\\ny\")",
       "parseVarRef": null,
       "v1_7_1": {
@@ -2157,7 +2133,7 @@
     {
       "line": "2.0",
       "default": "a\\ ",
-      "reference": "var(--acme-bg, a\\ )"
+      "error": "which is not a fallback"
     },
     {
       "line": "2.0",

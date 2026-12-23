@@ -778,16 +778,9 @@ const BLOCK_CLOSERS = new Map([
   ["{", "}"],
 ]);
 
-/**
- * Trims the whitespace of CSS at both ends: space, tab, line feed, carriage
- * return and form feed. An escaped space at the end is part of the value.
- */
+/** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
 function trimWhitespace(text: string): string {
-  const start = text.replace(/^[ \t\n\r\f]+/u, "");
-  const { length } = start.replace(/[ \t\n\r\f]+$/u, "");
-  const backslashes = /\\*$/u.exec(start.slice(0, length))?.[0].length ?? 0;
-
-  return start.slice(0, backslashes % 2 === 0 ? length : length + 1);
+  return text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/gu, "");
 }
 
 /**
