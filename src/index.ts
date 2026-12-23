@@ -1,10 +1,12 @@
 import type {
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -16,6 +18,7 @@ import type {
   StyleHandle,
   StylePart,
   TokenContract,
+  ValuesOf,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -182,19 +185,35 @@ export function createTokenContract<TShape extends ContractShape>(
 /**
  * Creates a theme class for a token contract.
  */
+export function createTheme<TContract extends object>(
+  contract: TContract & ContractObject,
+  values: ValuesOf<TContract>,
+): string;
+/**
+ * Creates a theme class for a token contract.
+ */
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-): string {
+): string;
+export function createTheme(contract: unknown, values: unknown): string {
   return getDescriptorClassName(createThemeDescriptor(contract, values));
 }
 
 /**
  * Assigns runtime values to a token contract without generating new CSS rules.
  */
+export function assignVars<TContract extends object>(
+  contract: TContract & ContractObject,
+  values: PartialValuesOf<TContract>,
+): Record<string, string | number>;
+/**
+ * Assigns runtime values to a token contract without generating new CSS rules.
+ */
 export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+): Record<string, string | number>;
+export function assignVars(contract: unknown, values: unknown): Record<string, string | number> {
   return assignVarsRuntime(contract, values);
 }

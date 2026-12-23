@@ -22,6 +22,8 @@ export default defineConfig([
     "preeval-runtime.js",
     "processors/*.d.ts",
     "processors/*.js",
+    "src/contract-core.d.ts",
+    "src/contract-core.js",
     "src/style-handle-contract.d.ts",
     "src/style-handle-contract.js",
     "style-primitives.d.ts",

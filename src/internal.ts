@@ -1,5 +1,6 @@
 import type { PropertiesFallback } from "csstype";
 
+import { readContractLeafName, readVarHandleName } from "./contract-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -107,6 +108,40 @@ export type PartialContractValues<TShape> = {
 
 export type TokenContract<TShape extends ContractShape> = {
   [TKey in keyof TShape]: TShape[TKey] extends ContractShape ? TokenContract<TShape[TKey]> : string;
+};
+
+/**
+ * A token contract read from its value: groups of `var()` strings.
+ *
+ * TypeScript cannot infer the shape of a contract that another copy of dx-styles
+ * typed, because the `TokenContract` of that copy is another declaration. The
+ * first overloads of `assignVars()` and `createTheme()` take their types from the
+ * contract itself instead, so they accept the contract of a library that was
+ * built with another version. The second overloads infer from the shape, for
+ * helpers that are generic over `TokenContract`.
+ *
+ * The first overloads ask for a `ContractObject` in the type of the parameter, not
+ * in a constraint: TypeScript checks the type argument of `assignVars<Shape>`
+ * without a call against the constraint of every overload, and a shape is no
+ * `ContractObject`. They have no `const` type parameters: a declaration file with
+ * one is a syntax error before TypeScript 5.0.
+ */
+export interface ContractObject {
+  readonly [key: string]: ContractObject | string;
+}
+
+/** The value of every leaf of a `ContractObject`. */
+export type ValuesOf<TContract> = {
+  [TKey in keyof TContract]: TContract[TKey] extends string
+    ? number | string
+    : ValuesOf<TContract[TKey]>;
+};
+
+/** The values of some leaves of a `ContractObject`. */
+export type PartialValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? number | string
+    : PartialValuesOf<TContract[TKey]>;
 };
 
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
@@ -933,15 +968,6 @@ function buildTokenContract(
   }, {});
 }
 
-function readRawVariableName(contractValue: unknown): null | string {
-  if (typeof contractValue !== "string") {
-    return null;
-  }
-
-  const match = /^var\((--[^)]+)\)$/u.exec(contractValue);
-  return match?.[1] ?? null;
-}
-
 function flattenContractAssignments(
   contract: unknown,
   values: unknown,
@@ -992,7 +1018,8 @@ function flattenContractAssignments(
         return acc;
       }
 
-      const rawVariableName = readRawVariableName(contractValue);
+      const rawVariableName =
+        typeof contractValue === "string" ? readContractLeafName(contractValue) : null;
       if (rawVariableName === null) {
         if (allowPartial) {
           return acc;
@@ -1012,10 +1039,7 @@ function flattenContractAssignments(
   );
 }
 
-export function createThemeDescriptor<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
-): PreevalThemeValue {
+export function createThemeDescriptor(contract: unknown, values: unknown): PreevalThemeValue {
   const assignments = flattenContractAssignments(contract, values, false);
   const className = createRuntimeClassName("dxt", assignments);
 
@@ -1066,10 +1090,7 @@ export function createTokenContract<TShape extends ContractShape>(
   return contract;
 }
 
-export function assignVars<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+export function assignVars(contract: unknown, values: unknown): Record<string, string | number> {
   return flattenContractAssignments(contract, values, true);
 }
 
@@ -1079,8 +1100,6 @@ export function assignVars<TShape extends ContractShape>(
  * (or `setVar`) when declaring its value.
  */
 export type CssVar = string & { readonly __dxCssVar?: never };
-
-const VAR_REFERENCE = /^var\((--[^),]+)\)$/u;
 
 let runtimeVarCounter = 0;
 
@@ -1094,14 +1113,17 @@ export function createVar(): CssVar {
   return `var(--dx-r${runtimeVarCounter.toString(36)})` as CssVar;
 }
 
-/** Extracts the bare `--name` from a `var(--name)` handle (for declarations). */
+/**
+ * Extracts the bare `--name` from a `var(--name)` handle, or from a contract leaf
+ * with a fallback such as `var(--name, 4px)` (for declarations).
+ */
 export function varName(handle: CssVar): string {
-  const match = VAR_REFERENCE.exec(handle);
-  if (match === null) {
+  const name = readVarHandleName(handle);
+  if (name === null) {
     throw new Error(`dx-styles varName() expects a createVar() handle, received "${handle}".`);
   }
 
-  return match[1];
+  return name;
 }
 
 /** Declares a value for a private var handle: `css(setVar(bg, "red"))`. */
