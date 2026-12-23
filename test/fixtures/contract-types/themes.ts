@@ -180,7 +180,8 @@ createGlobalTheme('[data-theme="dark"]', defaults, {}, {
   sublayer: "themes",
 });
 createGlobalTheme(":root", nested.color, { bg: "red" }, {} satisfies GlobalThemeOptions);
-createGlobalTheme(":root", { bg: "var(--acme-bg)" }, { bg: 0 }).bg satisfies string;
+const plain = { bg: "var(--acme-bg)" };
+createGlobalTheme(":root", plain, { bg: 0 }).bg satisfies string;
 createGlobalTheme(":root", flat, palette);
 createGlobalTheme(":root", flat, { weight: 600 }); // error: Type '600' is not assignable
 createGlobalTheme(":root", nested, { color: { fgg: "white" } }); // error: 'fgg' does not exist
@@ -189,6 +190,8 @@ createGlobalTheme(":root", flat, {}, { name: "acme-dark" }); // error: 'name' do
 createGlobalTheme(":root", flat, {}, { partial: true }); // error: 'partial' does not exist
 createGlobalTheme(":root", flat, {}, { extra: { "&:hover": { color: "red" } } }); // error
 createGlobalTheme(5, flat, { bg: "red" }); // error
+createGlobalTheme(":root", nested.color.bg, {}); // error
+createGlobalTheme(":root", { a: 1 }, {}); // error
 createGlobalTheme(":root", flat); // error
 
 // It asks for no leaf. `satisfies` does, one with a default as well.
