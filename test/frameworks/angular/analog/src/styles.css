@@ -1,0 +1,11 @@
+/* The application's statement. This file is the first stylesheet of index.html. */
+@layer reset, app;
+
+/* More specific than a class: the application's styles win by their layer. */
+@layer reset {
+  html section[class],
+  html button[class] {
+    padding: 0;
+    border-radius: 30px;
+  }
+}
