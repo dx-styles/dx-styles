@@ -353,6 +353,9 @@ A statement that names only the kit the application imports (`@layer reset, cont
 its bases above it and above `app`. Under any statement, applications override a library from their
 own layers or unlayered CSS.
 
+A missing or wrong statement breaks the page without an error. In development, the library's call of
+`checkCascade()` reports it and gives the statement to add (see [Diagnostics](./diagnostics.md)).
+
 ## Cascade layer
 
 Without a layer, an extracted rule and an application rule compete by specificity and then by
@@ -420,6 +423,8 @@ The public entrypoints are:
 - `dx-styles`
 - `dx-styles/runtime`
 - `dx-styles/preeval-runtime`
+- `dx-styles/diagnostics`, development checks that a library calls in the browser (see
+  [Diagnostics](./diagnostics.md))
 - `dx-styles/test-support`, a replacement of the whole root entry for tests (see
   [Testing without the plugin](#testing-without-the-plugin))
 
