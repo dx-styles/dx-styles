@@ -2,6 +2,9 @@
 
 Status: Proposed (2026-12-23).
 
+Amended: 2026-12-23, with the diagnostics, which are now in the repository: the DOM of Angular's server rendering is
+checked, the Evidence names the tests of the diagnostics, and an argument that no check can use is a `TypeError`.
+
 ## Context
 
 A library's public styling surface (parts, states, variant attributes, custom properties, themes, layers) should be
@@ -351,7 +354,8 @@ page that renders the library: some hosts load a library's CSS only with its com
 Its options and the `anchors` object inside them are closed. An unknown key, an unknown key of `anchors`, or an
 `output` other than `"console"` or `"return"` throws a `TypeError` that names the key and the known keys. The options
 are checked before the environment, so the call throws without a DOM too. A misspelled `anchors` then stops the call
-instead of turning the order check off without a word. A `cascade` configuration spread into the call throws when it
+instead of turning the order check off without a word. For the same reason a `layer` that is not a name, or an anchor
+list that is not a list of names, throws one too. A `cascade` configuration spread into the call throws when it
 holds a build key, such as `sublayers` or `after`; the call passes `layer: cascade.layer`. A throw is fine here, since
 a library calls the check only in development.
 
@@ -362,11 +366,11 @@ CSSOM classes of cascade layers (`CSSLayerBlockRule` and `CSSLayerStatementRule`
 `{ supported: false, order: [], problems: [], unreadable: [] }`: with valid options, nothing is printed and nothing is
 thrown. That is the case without a DOM, in happy-dom up to 21.0.4, in jsdom before 30 (which has no `CSS.supports`), in
 any later jsdom up to 31.0.1 without a `matchMedia` stub, and for a shadow root in jsdom before 31 (which has no
-`styleSheets` there). Domino, the DOM of Angular's server rendering, is expected to be such a case too; it has not been
-checked. Some of these DOMs drop every `@layer` block with the rules inside it, and a check that walked them would
-report a missing layer on a correct page and miss a real unlayered reset. The detection writes nothing: it does not
-parse a probe sheet, and it does not ask `CSS.supports()` whether layers are supported, since some of these DOMs answer
-`true` to any query.
+`styleSheets` there). Domino, the DOM of Angular's server rendering, is such a case too (checked with
+`@angular/platform-server` 22.3.4). Some of these DOMs drop every `@layer` block with the rules inside it, and a check
+that walked them would report a missing layer on a correct page and miss a real unlayered reset. The detection writes
+nothing: it does not parse a probe sheet, and it does not ask `CSS.supports()` whether layers are supported, since some
+of these DOMs answer `true` to any query.
 
 The report has room to grow. Callers build the options of `checkCascade()` and of the collector, which are closed and
 gain only optional members within 2.x: a key that a minor adds was a `TypeError` before, so it changes no call that an
@@ -452,14 +456,15 @@ names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
   against code-point order. `test/browser/fit/pseudo-elements.test.ts` shows the browser results. To come: the
   implementing pull request adds the tests of the items' written forms and of their order.
 - Tailwind CSS v4 writes `@layer properties;` above the application's statement when a utility in use needs one of
-  its registered properties, and its own statement where its import is. To come: the implementing pull request adds
-  it.
+  its registered properties, and its own statement where its import is. `test/browser/check-cascade.test.ts` compiles
+  three such pages with Tailwind CSS 4.3.5 and reads their order in the browser; checked in Chromium.
 - The Custom Elements Manifest (schema 2.1.0) puts `cssProperties`, `cssParts` and `cssStates` on each custom element
   and has no package-level property list. To come: the implementing pull request adds the schema check.
 - Run-time declarations: dx-styles' own `assignVars()` writes inline declarations. No build sees them, so
   `declaredOn` says nothing about them. To come: the implementing pull request adds it.
 - Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 27.2 to 30 keeps them in its CSSOM but ignores
-  them in computed styles; happy-dom 21 drops them. To come: the implementing pull request adds it.
+  them in computed styles; happy-dom 21 drops them. `test/jsdom/check-cascade.test.ts` shows it for jsdom 26.1.0,
+  27.2.0, 30.1.3, 31.0.1 and 31.3.0, and `test/check-cascade-happy-dom.test.ts` for happy-dom 21.0.4.
 
 Prior art:
 
@@ -489,11 +494,10 @@ Prior art:
 - Two packages that extend one block record their own parts and placements. A clash between a base and a package built
   on it surfaces at that package's next build; a clash between two packages that do not build on each other surfaces
   where an application composes their extensions.
-- The diagnostics depend only on the cascade option and ship with it, in the same release. The option is already in the
-  repository ([dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), and
-  `checkCascade()` is not yet. Two of the option's build errors already name it, so it is merged before the first 2.0
-  prerelease and ships in it, with the option. The manifest comes in a later 2.0 prerelease, after parts. In a test DOM
-  without layer support the diagnostics report nothing.
+- The diagnostics depend only on the cascade option and ship with it, in the same release. Both are in the repository
+  (the option since [dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), and two of
+  the option's build errors name `checkCascade()`, so the first 2.0 prerelease has both. The manifest comes in a later
+  2.0 prerelease, after parts. In a test DOM without layer support the diagnostics report nothing.
 
 ## Verification
 
@@ -519,8 +523,8 @@ Prior art:
   write); a test that it writes nothing. On Node, jsdom 26.1, 27.2, 30.1, 31.0 and 31.3, each with and without a
   `matchMedia` stub, with a document and with a shadow root as `root`: a report only where the detection passes, never
   a throw with valid options. Without a DOM, and in happy-dom with a layered stylesheet: unsupported, no problems,
-  nothing printed. A `TypeError` for an unknown key, an unknown key of `anchors` and a spread `cascade` configuration,
-  each also without a DOM.
+  nothing printed. A `TypeError` for an unknown key, an unknown key of `anchors`, another `output` and a spread
+  `cascade` configuration, each also without a DOM.
 
 ## Follow-up
 
