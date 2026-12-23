@@ -1960,6 +1960,22 @@
           "$declaredOn": [
             {
               "kind": "dx-styles/part",
+              "block": "acme-toolbar",
+              "key": "root"
+            }
+          ]
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" holds an object, which is not a part handle"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "kind": "dx-styles/part",
               "version": 1,
               "block": "acme-toolbar",
               "key": "root",

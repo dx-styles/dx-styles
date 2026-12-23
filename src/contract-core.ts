@@ -264,7 +264,7 @@ function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace 
     return item;
   }
 
-  if (!isPlainObject(item) || item.kind !== PART_KIND) {
+  if (!isPlainObject(item) || item.kind !== PART_KIND || typeof item.version !== "number") {
     throw new Error(
       `${subject} holds ${describeValue(item)}, which is not a part handle. List part handles, such as toolbar.root, and "themes".`,
     );
@@ -277,7 +277,7 @@ function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace 
     const reason =
       version === PART_VERSION
         ? `the field ${JSON.stringify(unknownField)}`
-        : `version ${describeValue(version)}`;
+        : `version ${version}`;
 
     throw new Error(
       `${subject} holds a part handle with ${reason}, which this version of dx-styles does not know. A later 2.x built the handle: update dx-styles.`,
