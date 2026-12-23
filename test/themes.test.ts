@@ -508,9 +508,11 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "dx-styles createTheme() extra declares --dx-styles-empty, a name that dx-styles reserves for emptyValue.",
   );
 
+  const complete =
+    'Close every bracket and string, and write no comment, "//", "/ *", "* /", "{" or "}" outside strings and url()';
   // A build loses the block of such a condition with no message, or every rule after it.
   const open = (key: string, place = "") =>
-    `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or does not close. Write one such as "@media (min-width: 40em)", with every bracket and string closed, and with no comment and no "{", "}" or ";" outside strings.`;
+    `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or not complete in every build. Write one such as "@media (min-width: 40em)". ${complete}, and no ";".`;
 
   for (const key of [
     "@media ",
@@ -531,6 +533,8 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     // stylis drops the space, so that a comment opens.
     "@media screen / * print",
     "@media screen * / print",
+    // stylis reads a comment to the end of the line.
+    "@media screen // print",
   ]) {
     itFails(withExtra(`{ ${JSON.stringify(key)}: { color: "red" } }`), open(key));
   }
@@ -545,6 +549,7 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       "@supports (content: '\\'')",
       "@supports selector(.a\\{b:not([data-x]))",
       "@supports (background: url(http://acme.test/a.png)) and (not (color: red !important))",
+      "@supports (background: url(//acme.test/a.png;b))",
       "@container card style(--acme-own: 1px)",
       "@media screen and (min-width: 1px),print",
     ]) {
@@ -579,6 +584,9 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     );
   }
 
+  const incomplete = (value: string, place = "") =>
+    `${sets(place, "--x", JSON.stringify(value))}, which is not one complete value in every build. ${complete}, no ";" outside brackets, and no "!" but that of a last "!important".`;
+
   // A build writes each of these with no message, and browsers drop it, the next declaration or every later rule.
   for (const value of [
     "calc(1px",
@@ -589,10 +597,31 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "/* a",
     "1px \\",
     "1px !x",
+    // CSS that browsers read right, and stylis does not: a comment to the end of the line,
+    "a // b",
+    "https://acme.example/docs",
+    "calc(1px // 2)",
+    "URL(//acme.example/a.png)",
+    // a comment that opens where the space goes,
+    "1 / * 2",
+    "1 /\n* 2",
+    "1 * / 2",
+    // a rule,
+    "{ a: b; c: d }",
+    '{"a":1}',
+    // and a string that opens in a comment.
+    "[a /* ' */ b]",
+    "/* ' */ a // b /* ' */",
+    "/* a */ 1px",
   ]) {
+    itFails(withExtra(`{ "--x": ${JSON.stringify(value)} }`), incomplete(value));
+  }
+  for (const value of ["calc(1px", "a // b"]) {
     itFails(
-      withExtra(`{ "--x": ${JSON.stringify(value)} }`),
-      `${sets("", "--x", JSON.stringify(value))}, which is not one complete value. Close every bracket, string and comment, and write no ";" outside them and no "!" but that of a last "!important".`,
+      withExtra(
+        `{ "@supports (color: red)": { "@media print": { "--x": ${JSON.stringify(value)} } } }`,
+      ),
+      incomplete(value, ' at "@supports (color: red) @media print"'),
     );
   }
 
@@ -600,9 +629,12 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     for (const value of [
       "1px !IMPORTANT",
       "1px!important",
-      "a, (b; c) [d] /* ; */",
-      "url(data:image/png;base64,AA/BB==)",
+      "a, (b; c) [d]",
+      "1 / 2 * 3",
+      "url(data:image/png;base64,AA//BB==)",
       '"a;b)\\""',
+      '"a // b" / "{" / "/*"',
+      "\\{\\/\\/",
     ]) {
       const expression = withExtra(`{ "--x": ${JSON.stringify(value)} }`);
 
@@ -610,6 +642,24 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
         `--x:${value};`,
       );
       expect(runInEntries(expression)).toEqual(["acme-dark", "acme-dark"]);
+    }
+  });
+
+  it("keep a URL without quotes, and the declaration after it", async () => {
+    for (const url of [
+      "url(https://acme.example/a.png)",
+      "url(//acme.example/a.png)",
+      "url( //acme.example/a{b}.png )",
+      "image-set(url(//acme.example/a.png) 1x,url(https://acme.example/b.png) 2x)",
+    ]) {
+      for (const property of ["--x", "backgroundImage"]) {
+        const expression = withExtra(
+          `{ ${JSON.stringify(property)}: ${JSON.stringify(url)}, opacity: 0.5 }`,
+        );
+
+        expect((await buildExpression(expression)).cssText).toEndWith(`:${url};opacity:0.5;}\n`);
+        expect(runInEntries(expression)).toEqual(["acme-dark", "acme-dark"]);
+      }
     }
   });
 });

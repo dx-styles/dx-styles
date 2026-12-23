@@ -927,8 +927,8 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
 
 /**
  * Whether a text closes every bracket, string and comment that it opens and no
- * other, does not end in a backslash, and has no `;` and no `!` outside them. Such
- * a text takes nothing that stands after it in a stylesheet along.
+ * other, does not end in a backslash, and has no `;` and no `!` outside them. In a
+ * browser such a text takes nothing that stands after it in a stylesheet along.
  */
 export function isClosed(text: string): boolean {
   const characters = [...Array.from(text), ")"];

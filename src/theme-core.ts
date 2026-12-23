@@ -144,20 +144,26 @@ function assertFinite(subject: string, value: number | string): void {
   }
 }
 
-// Strings and escapes, in which no character has a meaning of its own.
-const LITERALS = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\\[^]/gu;
+// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own.
+const LITERALS =
+  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\((?:\\[^]|[^"'()\\])*\)|\\[^]/gu;
+const COMPLETE_ADVICE =
+  'Close every bracket and string, and write no comment, "//", "/ *", "* /", "{" or "}" outside strings and url()';
+
+/** The text with an underscore for each literal, so that what stands around one does not meet. */
+function withoutLiterals(text: string): string {
+  return text.replace(LITERALS, "_");
+}
 
 /**
- * Whether the condition of a block leaves the block and the CSS after it in
- * place. Whether browsers know the condition is not checked. No comment is taken:
- * stylis loses the block where one in brackets holds a quote.
+ * Whether a condition or a value of `extra` leaves the CSS after it in place, in
+ * browsers and in stylis. Whether browsers know it is not checked. stylis reads
+ * `//` as a comment to the end of the line, drops the space of `/ *`, so that a
+ * comment opens, and takes `{` for the start of a rule. No comment is taken
+ * either: in brackets, stylis reads a quote in it as the start of a string.
  */
-function isCondition(text: string): boolean {
-  return (
-    text.trim() !== "" &&
-    isClosed(text) &&
-    !/[;{}]|\/\s*\*|\*\s*\//u.test(text.replace(LITERALS, ""))
-  );
+function isComplete(text: string): boolean {
+  return isClosed(text) && !/[{}]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
 }
 
 /** `-webkit-line-clamp` as style objects name it: `WebkitLineClamp`. */
@@ -174,9 +180,13 @@ function isBlockKey(key: string, place: string): boolean {
   const condition = /^@(?:media|supports|container) (?<text>[^]*)$/u.exec(key)?.groups?.text;
 
   if (condition !== undefined) {
-    if (!isCondition(condition)) {
+    if (
+      condition.trim() === "" ||
+      !isComplete(condition) ||
+      withoutLiterals(condition).includes(";")
+    ) {
       throw new Error(
-        `${subject}, whose condition is empty or does not close. Write one such as "@media (min-width: 40em)", with every bracket and string closed, and with no comment and no "{", "}" or ";" outside strings.`,
+        `${subject}, whose condition is empty or not complete in every build. Write one such as "@media (min-width: 40em)". ${COMPLETE_ADVICE}, and no ";".`,
       );
     }
 
@@ -255,9 +265,9 @@ function readDeclarations(
     assertFinite(sets, value);
     assertDeclaration(subject, key, value);
 
-    if (typeof value === "string" && !isClosed(value.replace(/!\s*important\s*$/iu, ""))) {
+    if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
       throw new Error(
-        `${sets} to ${describeValue(value)}, which is not one complete value. Close every bracket, string and comment, and write no ";" outside them and no "!" but that of a last "!important".`,
+        `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
       );
     }
 
