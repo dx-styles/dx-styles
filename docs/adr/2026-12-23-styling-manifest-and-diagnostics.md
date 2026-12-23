@@ -330,10 +330,12 @@ of the statement's text, or of the first rule, would not. It reports:
 
 - the library layer outside its anchors, with the statement to put first in the application's CSS;
 - no rule in the library layer or its sublayers;
-- unlayered rules on `*`, `button`, `input`, `select`, `textarea` or `a` that set margin, padding, border, font,
-  background or color, with the two fixes: an application imports them into a layer declared before the library's, and a
-  library moves its own global file into a declared sublayer before `themes`, in a file that opens with the statement
-  the library's build writes (see the record on cascade layers).
+- unlayered rules that apply to every `button`, `input`, `select`, `textarea` or `a` and set margin, padding, border,
+  font, background or color, with the two fixes: an application imports them into a layer declared before the library's,
+  and a library moves its own global file into a declared sublayer before `themes`, in a file that opens with the
+  statement the library's build writes (see the record on cascade layers). The browser tells which rules these are: the
+  check makes the five elements in a document apart from the page, each with a class, and asks `matches()`. A list of
+  selectors to compare with would miss `:where(button, input)` and `*:where(:not(img))`, which published resets use.
 
 A dotted layer is placed by its first segment: for `vendor.acme` it checks where the outer layer `vendor` sits, and an
 anchor equal to that segment is ignored. So two libraries that depend on each other keep their order inside one outer

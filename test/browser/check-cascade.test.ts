@@ -765,13 +765,21 @@ h1, a, p { border-top-color: red; font-size: 1px }`),
     ]);
   });
 
-  test("reports an element name inside :where() and :is() that are an item of their own", () => {
+  test("reports every selector that matches an element with nothing but a class", () => {
     expect(
       resets(`:where(button, input) { padding: 0 }
-h1, :is(p, :where(a)) { color: inherit }`),
+h1, :is(p, :where(a)) { color: inherit }
+*:where(:not(html, iframe, img, svg):not(svg *, symbol *)) { all: unset }
+button:not(.x, .y) { margin: 0 }
+body a[href] { color: red }
+h1, BUTTON { color: red }`).map(([selector]) => selector),
     ).toEqual([
-      [":where(button, input)", ["padding"]],
-      ["h1, :is(p, :where(a))", ["color"]],
+      ":where(button, input)",
+      "h1, :is(p, :where(a))",
+      ":where(:not(html, iframe, img, svg):not(svg *, symbol *))",
+      "button:not(.x, .y)",
+      "body a[href]",
+      expect.stringMatching(/^h1, button$/iu),
     ]);
   });
 
@@ -783,7 +791,8 @@ a:hover { color: red }
 .app a, .app :is(h1, a, p) { color: red }
 .app :is(h1, a, p:not(.x)), .app:not(:has(p), a, b) { color: red }
 .card:has(> :is(img, a, video:not([muted]))) { padding: 0 }
-.app :where(button, a), :where(button, a):not(.x, .y) { margin: 0 }
+.app :where(button, a), :where(button, a):hover { margin: 0 }
+a:not([href]):not([class]), button[type="submit"], *::before { color: inherit }
 [data-tags="x, a, y"], .x\\,a { margin: 0 }
 .app { a { color: red } }
 @scope (.app) { a { color: red } }
@@ -839,6 +848,7 @@ describe("read only", () => {
   /** The members of the CSSOM and the DOM that change a stylesheet; each one throws after this. */
   function forbidWrites(window: Frame["window"]): string[] {
     const forbidden: string[] = [];
+    const page = window.document;
     const refuse = (name: string) => (): never => {
       throw new Error(`checkCascade() used ${name}`);
     };
@@ -871,9 +881,15 @@ describe("read only", () => {
             member,
           )
         ) {
+          const own = descriptor.value as (...args: unknown[]) => unknown;
           Object.defineProperty(prototype, member, {
             configurable: true,
-            value: refuse(label),
+            // A document that the check creates for itself is no part of the page.
+            value(this: unknown, ...args: unknown[]) {
+              return this instanceof window.Document && this !== page
+                ? own.apply(this, args)
+                : refuse(label)();
+            },
           });
           forbidden.push(label);
         }

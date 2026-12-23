@@ -1,8 +1,12 @@
+import { JSDOM } from "jsdom";
+
 /**
  * A window with the CSSOM that `checkCascade()` reads and nothing else: the rule classes, a
  * `matchMedia` and a `CSS.supports` that answer from two lists, and stylesheets as plain objects.
- * Each call makes its own classes, as each browser window does.
+ * Each call makes its own classes, as each browser window does. The documents that a document of it
+ * creates are jsdom's, whose elements match selectors.
  */
+const { implementation } = new JSDOM().window.document;
 
 export interface CssomLikeOptions {
   /** The media queries that match. */
@@ -73,6 +77,7 @@ export function cssomLike({
     ): Document =>
       ({
         defaultView: window,
+        implementation,
         ownerDocument: null,
         styleSheets,
         ...properties,
@@ -83,7 +88,7 @@ export function cssomLike({
       properties: object = {},
     ): ShadowRoot =>
       ({
-        ownerDocument: { defaultView: window },
+        ownerDocument: { defaultView: window, implementation },
         styleSheets,
         ...properties,
       }) as unknown as ShadowRoot,

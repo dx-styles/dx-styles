@@ -99,15 +99,17 @@ read, the message names them.
 
 ### `unlayered-reset`
 
-A rule outside every layer, on `*`, `button`, `input`, `select`, `textarea` or `a`, sets margin,
-padding, border, font, background or color, or all of them with `all`. Unlayered rules beat every
-layer, so it restyles the library's components. The problem carries the rule's `selector`, the
-`properties` it sets and the `href` of its stylesheet (`null` for an inline one).
+A rule outside every layer that applies to every `button`, `input`, `select`, `textarea` or `a`, as
+a reset does, sets margin, padding, border, font, background or color, or all of them with `all`.
+Unlayered rules beat every layer, so it restyles the library's components. The problem carries the
+rule's `selector`, the `properties` it sets and the `href` of its stylesheet (`null` for an inline
+one).
 
-The element name is a whole item of the selector list, also inside `:where()` or `:is()`:
-`h1, button` and `:where(button, input)` are reported. A narrower rule is not, although it beats the
-library where it applies: `.app button`, `button:hover`, `*:where(:not(img))`, or a rule inside
-`@scope` or a style rule.
+The check asks the browser whether the selector matches such an element that has only a class of its
+own, and an `href` on the `a`: `*`, `h1, button`, `:where(button, input)`, `*:where(:not(img))` and
+`button:not(.plain)` are reported. A narrower rule is not, although it beats the library where it
+applies: `.app button`, `button:hover`, `a:last-child`, `[type="submit"]`, or a rule inside `@scope`
+or a style rule.
 
 There are two fixes:
 

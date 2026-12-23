@@ -77,10 +77,9 @@ export interface CascadeReport {
  *   is the `@layer` statement to put first, or `null` when the anchors are out
  *   of order themselves.
  * - `layer-missing`: no rule in the library's layer or its sublayers.
- * - `unlayered-reset`: an unlayered rule on `*`, `button`, `input`, `select`,
- *   `textarea` or `a` that sets margin, padding, border, font, background or
- *   color, or `all`. The element name is a whole item of the selector list,
- *   also inside `:where()` or `:is()`; a narrower rule, such as `.app button`,
+ * - `unlayered-reset`: an unlayered rule that applies to every `button`, `input`,
+ *   `select`, `textarea` or `a`, as a reset does, and sets margin, padding, border,
+ *   font, background or color, or `all`. A narrower rule, such as `.app button`,
  *   `button:hover` or one inside `@scope` or a style rule, is not reported.
  *   `selector` is the rule's whole selector, `properties` holds those of the
  *   six that it sets, and `href` is the address of its stylesheet, or `null`
@@ -137,7 +136,6 @@ interface Walk {
 const OPTION_KEYS: readonly string[] = ["layer", "anchors", "root", "output"];
 const ANCHOR_KEYS: readonly string[] = ["after", "before"];
 const RESET_ELEMENTS: readonly string[] = [
-  "*",
   "button",
   "input",
   "select",
@@ -237,23 +235,39 @@ function supportedWindow(root: Document | ShadowRoot): DomWindow | null {
     : null;
 }
 
-/** Whether an item of a selector list is one of {@link RESET_ELEMENTS}. */
-function isResetSelector(selector: string): boolean {
-  // A comma separates no items when it is escaped, in a string or in brackets, as in
-  // `.app :is(h1, a)`, so these go, the innermost brackets first. A `:where()` or `:is()` that is
-  // an item by itself gives way to its own items: `:where(button, a)` reaches every button.
-  let list = selector.replace(/\\.|(["'])(?:\\.|(?!\1)[^\\])*\1/gsu, "_");
-  for (let outer = ""; outer !== list; ) {
-    outer = list;
-    list = list.replace(
-      /(^|[,(])\s*:(?:is|where)\(([^()]*)\)(?=\s*(?:[,)]|$))|\([^()]*\)/giu,
-      (_brackets, before = "", items = "") => `${before}${items}`,
-    );
-  }
+/**
+ * Each of {@link RESET_ELEMENTS} as a library may render it, with a class of its own, in a document
+ * apart from the page. A rule that matches one of them restyles such elements all over the page,
+ * however its selector says so: `button`, `:where(button, input)`, `*:not(img)`.
+ */
+function createResetTargets(document: Document): readonly Element[] {
+  const { body } = document.implementation.createHTMLDocument("");
+  const append = (name: string) =>
+    body.appendChild(body.ownerDocument.createElement(name));
 
-  return list
-    .split(",")
-    .some((item) => RESET_ELEMENTS.includes(item.trim().toLowerCase()));
+  // The elements between them keep out `a:last-child` and `button + input`.
+  append("i");
+  return RESET_ELEMENTS.map((name) => {
+    const target = append(name);
+    target.className = "dx-styles-reset-target";
+    if (name === "a") {
+      target.setAttribute("href", "#");
+    }
+    append("i");
+    return target;
+  });
+}
+
+function isResetSelector(
+  selector: string,
+  targets: readonly Element[],
+): boolean {
+  try {
+    return targets.some((target) => target.matches(selector));
+  } catch {
+    // The selector engine of a test DOM does not know every selector that its CSSOM keeps.
+    return false;
+  }
 }
 
 /**
@@ -288,6 +302,7 @@ function walk(
   const order: string[] = [];
   const resets: Reset[] = [];
   const unreadable: string[] = [];
+  const resetTargets = createResetTargets(root.ownerDocument ?? root);
   let found = false;
 
   // The classes are those of the root's window: the rules of another window, such as a frame's, are
@@ -391,7 +406,7 @@ function walk(
       isRule(rule, "CSSStyleRule") &&
       place.layer === null &&
       place.wholePage &&
-      isResetSelector(rule.selectorText)
+      isResetSelector(rule.selectorText, resetTargets)
     ) {
       const properties = resetProperties(rule.style);
       if (properties.length > 0) {

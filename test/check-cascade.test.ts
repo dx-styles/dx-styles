@@ -506,7 +506,7 @@ describe("unlayered-reset", () => {
     );
   });
 
-  it("reports each element name and *, alone or in a list", () => {
+  it("reports a selector that matches an element with nothing but a class", () => {
     for (const selector of [
       "*",
       "button",
@@ -514,13 +514,18 @@ describe("unlayered-reset", () => {
       "select",
       "textarea",
       "a",
-      "BUTTON",
       ".app, a",
       "h1, *, ::before",
       ":where(button, input)",
-      ":is(h1, A), p",
+      ":is(h1, a), p",
       "h1, :where( .app, :is(select, p) )",
       ".app:not(:has(p), b), a",
+      "*:where(:not(html, iframe, img):not(svg *, symbol *))",
+      ":where(button, a):not(.x, .y)",
+      ":not(:is(button, a))",
+      "button:not(.app)",
+      "body button",
+      "a[href]",
     ]) {
       expect(resetsOf(style(selector, ["padding-top"]))).toEqual([
         [selector, ["padding"]],
@@ -571,27 +576,29 @@ describe("unlayered-reset", () => {
     expect(resetsOf(...rules)).toEqual([]);
   });
 
-  it("does not split a selector at the commas of nested brackets", () => {
+  it("passes selectors that ask for more than an element with a class", () => {
     for (const selector of [
       ".app :is(h1, a, p:not(.x))",
       ".app:not(:has(p), a, b)",
       ".card:has(> :is(img, a, video:not([muted])))",
+      ".app :where(button, a)",
+      ":where(.app, a) p",
+      ":is(button, a):hover",
+      "a:not([href]):not([class])",
+      "button:not([class])",
+      '[type="button"]',
+      "button:first-child",
+      "a:last-child",
+      "button + input",
+      "*::before",
+      "::file-selector-button",
     ]) {
       expect(resetsOf(style(selector, ["margin-top"]))).toEqual([]);
     }
   });
 
-  it("passes `:where()` and `:is()` that are only a part of a selector", () => {
-    for (const selector of [
-      ".app :where(button, a)",
-      ":where(.app, a) p",
-      ":is(button, a):hover",
-      ":where(button, a):not(.x, .y)",
-      "a:is(button, a)",
-      ":not(:is(button, a))",
-    ]) {
-      expect(resetsOf(style(selector, ["margin-top"]))).toEqual([]);
-    }
+  it("passes a selector that the selector engine does not know", () => {
+    expect(resetsOf(style("a:unknown(", ["margin-top"]))).toEqual([]);
   });
 
   it("passes rules that do not reach every element of the page", () => {
