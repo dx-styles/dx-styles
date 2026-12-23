@@ -21,6 +21,7 @@ import {
   type VarAssignments,
   varName,
 } from "dx-styles";
+import type * as testSupport from "dx-styles/test-support";
 
 const flat = createTokenContract({ bg: null, gap: { $default: "4px" } }, { prefix: "acme" });
 const nested = createTokenContract(
@@ -112,6 +113,12 @@ export function setSome<T extends ContractShape>(
 setSome(nested, { color: { bg: "red" } });
 const partial: PartialValuesOf<typeof nested> = { color: { bg: "red" } };
 assignVars(nested, partial);
+
+// The replacement for tests exports the types that a contract names.
+export const testShape: testSupport.ContractShape = { bg: null };
+export const testContract: testSupport.TokenContract<{ bg: null }> = { bg: "var(--acme-bg)" };
+export const testValues: testSupport.ContractValues<{ bg: null }> = { bg: "red" };
+export const testPartial: testSupport.PartialContractValues<{ bg: null }> = {};
 
 // References.
 const handle: CssVar = createVar();
