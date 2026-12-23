@@ -41,6 +41,7 @@ A library may be built with a newer dx-styles than your application uses. From 1
 
 - A leaf may carry a fallback, such as `var(--acme-button-radius, 4px)` or
   `var(--acme-button-bg, var(--acme-color-primary))`. The calls take the property name from the
-  leaf, here `--acme-button-radius` and `--acme-button-bg`.
+  leaf, here `--acme-button-radius` and `--acme-button-bg`, and do not check the fallback, which
+  the build of the library has checked.
 - TypeScript checks the values against a contract that has groups. For a contract without groups
   that another version typed, it does not report an unknown key or a leaf that a theme leaves out.
