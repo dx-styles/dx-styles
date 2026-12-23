@@ -19,12 +19,14 @@ import {
   toCssClassName,
 } from "./internal.js";
 import type {
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -37,6 +39,7 @@ import type {
   StyleHandle,
   StylePart,
   TokenContract,
+  ValuesOf,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -160,17 +163,27 @@ export function createTokenContract<TShape extends ContractShape>(
   return createTokenContractRuntime(shape, options);
 }
 
+export function createTheme<TContract extends ContractObject>(
+  contract: TContract,
+  values: ValuesOf<TContract>,
+): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-): string {
+): string;
+export function createTheme(contract: unknown, values: unknown): string {
   return getDescriptorClassName(createThemeDescriptor(contract, values));
 }
 
+export function assignVars<TContract extends ContractObject>(
+  contract: TContract,
+  values: PartialValuesOf<TContract>,
+): Record<string, string | number>;
 export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+): Record<string, string | number>;
+export function assignVars(contract: unknown, values: unknown): Record<string, string | number> {
   return assignVarsRuntime(contract, values);
 }
 

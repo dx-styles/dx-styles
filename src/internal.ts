@@ -109,6 +109,37 @@ export type TokenContract<TShape extends ContractShape> = {
   [TKey in keyof TShape]: TShape[TKey] extends ContractShape ? TokenContract<TShape[TKey]> : string;
 };
 
+/**
+ * A token contract read from its value: groups of `var()` strings.
+ *
+ * TypeScript cannot infer the shape of a contract that another copy of dx-styles
+ * typed, because the `TokenContract` of that copy is another declaration. The
+ * first overloads of `assignVars()` and `createTheme()` take their types from the
+ * contract itself instead, so they accept the contract of a library that was
+ * built with another version. The second overloads infer from the shape, for
+ * helpers that are generic over `TokenContract`.
+ *
+ * The overloads have no `const` type parameters: a declaration file with one is a
+ * syntax error before TypeScript 5.0.
+ */
+export interface ContractObject {
+  readonly [key: string]: ContractObject | string;
+}
+
+/** The value of every leaf of a `ContractObject`. */
+export type ValuesOf<TContract> = {
+  [TKey in keyof TContract]: TContract[TKey] extends string
+    ? number | string
+    : ValuesOf<TContract[TKey]>;
+};
+
+/** The values of some leaves of a `ContractObject`. */
+export type PartialValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? number | string
+    : PartialValuesOf<TContract[TKey]>;
+};
+
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
@@ -1012,10 +1043,7 @@ function flattenContractAssignments(
   );
 }
 
-export function createThemeDescriptor<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
-): PreevalThemeValue {
+export function createThemeDescriptor(contract: unknown, values: unknown): PreevalThemeValue {
   const assignments = flattenContractAssignments(contract, values, false);
   const className = createRuntimeClassName("dxt", assignments);
 
@@ -1066,10 +1094,7 @@ export function createTokenContract<TShape extends ContractShape>(
   return contract;
 }
 
-export function assignVars<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+export function assignVars(contract: unknown, values: unknown): Record<string, string | number> {
   return flattenContractAssignments(contract, values, true);
 }
 
