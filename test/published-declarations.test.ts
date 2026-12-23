@@ -44,13 +44,18 @@ export { css } from "dx-styles/test-support";
 const CASCADE_CHECK = `import type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "dx-styles";
 import { checkCascade } from "dx-styles/diagnostics";
 import type * as diagnostics from "dx-styles/diagnostics";
+import type * as testSupport from "dx-styles/test-support";
 
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 export const same: [
   Same<CascadeProblem, diagnostics.CascadeProblem>,
   Same<CascadeReport, diagnostics.CascadeReport>,
   Same<CheckCascadeOptions, diagnostics.CheckCascadeOptions>,
-] = [true, true, true];
+  Same<CascadeProblem, testSupport.CascadeProblem>,
+  Same<CascadeReport, testSupport.CascadeReport>,
+  Same<CheckCascadeOptions, testSupport.CheckCascadeOptions>,
+  Same<CheckCascadeOptions["root"], Document | ShadowRoot | undefined>,
+] = [true, true, true, true, true, true, true];
 
 const options: CheckCascadeOptions = {
   anchors: { after: ["theme", "base"], before: ["components", "utilities"] } as const,
@@ -83,6 +88,8 @@ checkCascade({ layer: "acme", sublayers: ["components"] });
 checkCascade({ anchors: { afer: ["base"] }, layer: "acme" });
 // @ts-expect-error
 checkCascade({ layer: "acme", output: "warn" });
+// @ts-expect-error
+checkCascade({ layer: "acme", root: document.body });
 `;
 
 let consumerRoot = "";
@@ -166,6 +173,17 @@ describe("published declarations", () => {
   it("resolve every relative import of the public entries under nodenext", async () => {
     expect(
       await typeCheckConsumer(PUBLIC_ENTRIES, {
+        module: "nodenext",
+        skipLibCheck: false,
+      }),
+    ).toBe("");
+  });
+
+  // A build config or a Node script imports dx-styles and has no DOM types.
+  it("resolve in a program without the DOM library", async () => {
+    expect(
+      await typeCheckConsumer(PUBLIC_ENTRIES, {
+        lib: ["ES2022"],
         module: "nodenext",
         skipLibCheck: false,
       }),

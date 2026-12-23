@@ -5,6 +5,16 @@
  */
 
 /**
+ * The type of a DOM class by its name, or `never` in a program without the DOM
+ * library. `dx-styles` exports the types of this module, so a build config or
+ * a Node script that imports `dx-styles` has to type-check without one.
+ */
+type DomClass<TName extends string> =
+  typeof globalThis extends Record<TName, { prototype: infer TInstance }>
+    ? TInstance
+    : never;
+
+/**
  * Options of {@link checkCascade}. They are closed: an unknown key here or in
  * `anchors`, or another `output`, throws a `TypeError`.
  *
@@ -27,7 +37,7 @@ export interface CheckCascadeOptions {
     readonly before?: readonly string[];
   };
   /** The document, the default, or a shadow root: layers are ordered per tree. */
-  readonly root?: Document | ShadowRoot;
+  readonly root?: DomClass<"Document"> | DomClass<"ShadowRoot">;
   /**
    * `"console"`, the default, prints each problem once with `console.warn`;
    * `"return"` only returns the report.
