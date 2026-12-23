@@ -15,6 +15,7 @@ import {
 } from "../typescript-versions.ts";
 import { projectRoot } from "../wyw-transform.ts";
 import {
+  createBlocksCase,
   createFlatCase,
   createNestedCase,
   createPackageCase,
@@ -22,7 +23,8 @@ import {
 } from "./contract-cases.ts";
 
 /**
- * What the types of token contracts cost to check at the size of a large kit.
+ * What the types of token contracts and of parts cost to check at the size of a
+ * large kit.
  *
  * Each case is checked at a size and at its double with every supported
  * TypeScript: the library itself, and an application against the library's
@@ -87,6 +89,12 @@ const cases: readonly PerformanceCase[] = [
     generate: (size) => createPackageCase(size, true),
     name: "a package whose defaults refer to a global contract",
     sizes: [85, 170],
+  },
+  {
+    ceilings: { "5.8": 40_000, "6.0": 40_000, "7.0": 50_000, "7.1": 50_000 },
+    generate: createBlocksCase,
+    name: "a package of blocks",
+    sizes: [90, 180],
   },
   { generate: createFlatCase, name: "10,000 leaves without groups", sizes: [10_000] },
   { generate: createNestedCase, name: "10,000 nested leaves", sizes: [313] },
@@ -257,7 +265,7 @@ it("records the size of the contract that a build publishes", async () => {
 });
 
 describe.each([...cases])("$name", (entry) => {
-  it("emits declarations that name no more than the contract types", () => {
+  it("emits its declarations without an error", () => {
     for (const size of entry.sizes) {
       const kit = join(folderOf(entry, size), "node_modules/acme-kit");
       const { errors } = runTypeScript("6.0", ["--pretty", "false", "-p", "tsconfig.emit.json"], kit);

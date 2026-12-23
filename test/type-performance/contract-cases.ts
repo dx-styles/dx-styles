@@ -1,7 +1,7 @@
 /**
  * Writes the sources of the type-performance cases: a library with token
- * contracts of a stated size and the calls that kits make over them, and an
- * application that reads the library through its emitted declarations.
+ * contracts or blocks of a stated size and the calls that kits make over them, and
+ * an application that reads the library through its emitted declarations.
  *
  * The sizes are round numbers for a large kit, not the counts of one kit. The
  * ceilings in `contract-cases.test.ts` hold for these sources only: a change
@@ -11,6 +11,7 @@
 export interface GeneratedCase {
   /** The application's one module. */
   readonly app: string;
+  /** The leaves of the contracts, or the parts of the blocks. */
   readonly leafCount: number;
   /** The library's modules by file name; `index.ts` is its entry. */
   readonly library: ReadonlyMap<string, string>;
@@ -267,4 +268,79 @@ export function createPackageCase(contractCount: number, refersToGlobal: boolean
   app.push('export const palette: PartialValuesOf<typeof kit.c1Tokens> = { c1Token0: "1px" };');
 
   return { app: `${app.join("\n")}\n`, leafCount, library };
+}
+
+const STATES = 50;
+const PARTS = 10;
+
+/**
+ * A package with one block of ten parts per module, over one vocabulary of 50
+ * states. A part lists four of them, and its module uses the selector of one in a
+ * style. The application does so for every fifth block.
+ */
+export function createBlocksCase(blockCount: number): GeneratedCase {
+  const stateEntry = (state: number) =>
+    [
+      '["a", "b", "c"]',
+      `{ attribute: "aria-s${state}", value: "true" }`,
+      `{ attribute: "data-s${state}" }`,
+      `{ attribute: "aria-s${state}", values: ["a", "b"] }`,
+      "true",
+    ][state % 5];
+  const library = new Map([
+    [
+      "states.ts",
+      [
+        'import type { StateVocabulary } from "dx-styles";',
+        "",
+        "export const states = {",
+        ...Array.from({ length: STATES }, (_, state) => `  state${state}: ${stateEntry(state)},`),
+        "} as const satisfies StateVocabulary;",
+        "",
+      ].join("\n"),
+    ],
+  ]);
+  const index = ['export { states } from "./states";'];
+  const app = ['import { css } from "dx-styles";', 'import * as kit from "acme-kit";', ""];
+
+  for (let block = 0; block < blockCount; block += 1) {
+    const parts = Array.from({ length: PARTS }, (_, part) => ({
+      key: part === 0 ? "root" : `part${part}`,
+      states: [0, 6, 12, 18].map((step) => (block * 7 + part * 11 + step) % STATES),
+    }));
+    const usesOf = (blockSource: string) =>
+      parts
+        .map(({ key, states: [, state] }) => {
+          const choice = state % 5 === 0 || state % 5 === 3 ? ".any" : "";
+          return `  [${blockSource}.${key}.is.state${state}${choice}]: { order: "${state}" },`;
+        })
+        .join("\n");
+
+    library.set(
+      `b${block}.ts`,
+      [
+        'import { css, defineParts } from "dx-styles";',
+        'import { states } from "./states";',
+        "",
+        `export const block${block} = defineParts("acme-b${block}", {`,
+        ...parts.map(
+          ({ key, states }) =>
+            `  ${key}: { states: [${states.map((state) => `"state${state}"`).join(", ")}] },`,
+        ),
+        "}, { states });",
+        `export const style${block} = css({\n${usesOf(`block${block}`)}\n});`,
+        "",
+      ].join("\n"),
+    );
+    index.push(`export { block${block} } from "./b${block}";`);
+
+    if (block % 5 === 0) {
+      app.push(`export const style${block} = css({\n${usesOf(`kit.block${block}`)}\n});`);
+    }
+  }
+
+  library.set("index.ts", `${index.join("\n")}\n`);
+  app.push("// @ts-expect-error a state that the part does not list", "kit.block0.root.is.state1;");
+
+  return { app: `${app.join("\n")}\n`, leafCount: blockCount * PARTS, library };
 }
