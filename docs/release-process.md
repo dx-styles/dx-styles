@@ -51,12 +51,29 @@ Pull requests and pushes to `main` run:
 bun run ci
 ```
 
-The CI workflow installs dependencies with `bun install --frozen-lockfile` and then runs lint,
-typecheck, tests, and build.
+The workflows and the versions they pin:
 
-Every workflow pins Bun 1.4.3 (`bun-version` of `oven-sh/setup-bun`), on both release lines. A
-move to another Bun changes all of them together, and the `BUN_VERSION` of the site's preview
-builds (see [The site](#the-site)).
+- `ci.yml`, on pull requests and pushes to `main`:
+  - `ci` (Bun 1.4.3, Node 24.22.0) installs with `bun install --frozen-lockfile` and runs
+    `bun run ci`: lint, typecheck, tests and build.
+  - `browser` (Bun 1.4.3, Node 24.22.0) runs the browser tests in Chromium, Firefox and WebKit,
+    and the pipeline matrix.
+  - `mixed-mock-minimum-bun` (Bun 1.4.0) runs the mixed-mock test on the oldest Bun that
+    `dx-styles/test-support` supports under `mock.module`.
+- `drift.yml`, daily, on dispatch and on the version pull request, runs on versions that change
+  without a commit. Other pull requests skip it.
+  - `mixed-mock-latest-bun` runs the mixed-mock test on the latest Bun.
+  - `newest-wyw` (Bun 1.4.3, Node 24.22.0) installs without the frozen lockfile, moves to the
+    newest WyW packages in dx-styles' ranges and the newest Lightning CSS, and runs the published
+    package tests, the pipeline matrix, and the CLI and Rollup builds.
+- `release.yml`, on pushes to the branch of its line: `version` (Bun 1.4.3) and `publish`
+  (Bun 1.4.3, Node 24.22.0), see [Publishing](#publishing).
+- `site.yml` (Bun 1.4.3), see [The site](#the-site).
+
+A move of the pinned Bun changes every 1.4.3 together, on both release lines, and the
+`BUN_VERSION` of the site's preview builds (see [The site](#the-site)). The 1.4.0 of
+`mixed-mock-minimum-bun` follows the minimum that dx-styles states. A move of Node changes every
+24.22.0 together.
 
 ## Publishing
 
@@ -78,7 +95,8 @@ configured on npmjs.com for the `dx-styles` package and has to name this reposit
 `release.yml` workflow and the `npm` environment. The publish job needs:
 
 - `permissions: id-token: write` (grants the OIDC token)
-- npm >= 11.5.1 at publish time (the workflow updates npm before publishing)
+- npm >= 11.5.1 at publish time (the job updates the npm of its pinned Node to the newest npm 11,
+  and `changeset publish` runs that npm)
 
 The package has public `publishConfig` with npm provenance enabled. Only the release workflow
 publishes.
