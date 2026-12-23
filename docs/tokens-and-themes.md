@@ -204,7 +204,9 @@ nothing.
 ## Publish a contract
 
 The build replaces `createTokenContract()` with a plain object of references, so an application
-reads a library's contract in its own build without running the library.
+reads a library's contract in its own build without running the library. WyW's CLI does so only in a
+module that also emits CSS. In any other module the call stays and runs in the application, where it
+gives the same names and defaults.
 
 - List dx-styles in the `dependencies` of the library. An application may have another version: its
   styles, `assignVars()`, `setVar()` and `varName()` take a contract of any version. `createTheme()`
@@ -220,3 +222,6 @@ reads a library's contract in its own build without running the library.
   wrap the contract in `Object.freeze()`, and keep the `const` in the published file: Vite 8 writes
   a top-level `const` as `var` unless `build.rollupOptions.output.topLevelVar` is `false`. The
   default strategy, `"hybrid"`, reads both.
+- `"static"` cannot read a call that WyW's CLI left in place when the library is installed outside
+  the folder of the build, as in a workspace that hoists its packages. For such applications keep
+  the contract in a module that also emits CSS.
