@@ -62,6 +62,29 @@ export const child = css({ "--acme-probe": "components" });`),
   }
 }
 
+/** Defaults, an attribute theme, a theme under a media condition and a theme class, a module each. */
+async function globalThemeCases(): Promise<void> {
+  const contract = 'const tokens = createTokenContract({ probe: null }, { prefix: "acme" });';
+  const theme = `${contract}\nexport const dark = createTheme(tokens, { probe: "class" }, { name: "acme-dark" });`;
+  const cascade = { layer: "acme", sublayers: ["tokens", "themes", "contrast", "components"] };
+  const modules = {
+    attribute: `${contract}\ncreateGlobalTheme('[data-acme-theme="dark"]', tokens, { probe: "attribute" }, { sublayer: "themes" });`,
+    class: theme,
+    defaults: `${contract}\ncreateGlobalTheme(":root", tokens, { probe: "defaults" });`,
+    media: `${contract}\ncreateGlobalTheme(":root", tokens, {}, { sublayer: "contrast", extra: { "@media (min-width: 300px)": { "--acme-probe": "media" } } });`,
+  };
+  for (const [name, body] of Object.entries(modules)) {
+    await library(`global-${name}`, { "index.ts": module(body) }, { cascade });
+  }
+
+  for (const [option, options] of Object.entries({ layer: { layer: "acme" }, none: {} })) {
+    await library(`global-class-${option}`, { "index.ts": module(theme) }, options);
+    await library(`global-where-${option}`, {
+      "index.ts": module(`${contract}\ncreateGlobalTheme(":where(:root)", tokens, { probe: "defaults" });`),
+    }, options);
+  }
+}
+
 /** The at-rule fixture's rows, each through every minifier at both targets. */
 async function atRuleCases(): Promise<void> {
   const rows: Record<string, string> = {
@@ -485,6 +508,7 @@ async function tailwindPages(): Promise<void> {
 export default async function setup(project: TestProject): Promise<void> {
   await rm(root, { force: true, recursive: true });
   await orderCases();
+  await globalThemeCases();
   await atRuleCases();
   await newerCssCases();
   await rtlCases();
