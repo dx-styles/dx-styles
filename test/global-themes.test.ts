@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "postcss";
 
@@ -139,6 +140,29 @@ describe("the contract of a global theme", () => {
       ).toContain(
         `dx-styles createGlobalTheme() got the contract \`${expression}\`. The build replaces the call by its contract, so bind it to a constant first, and write the name of the constant.`,
       );
+    }
+  });
+});
+
+describe("a module that reads a global theme of another module", () => {
+  it("gets the contract, also where WyW evaluates nothing", async () => {
+    const dir = join(projectRoot, ".tmp", "global-themes");
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, "defaults.ts"),
+      [
+        'import { createGlobalTheme, createTokenContract } from "dx-styles";',
+        'const contract = createTokenContract({ bg: null }, { prefix: "acme" });',
+        'export const tokens = createGlobalTheme(":root", contract, { bg: "white" });',
+      ].join("\n"),
+    );
+
+    for (const strategy of ["hybrid", "static"]) {
+      const { cssText } = await buildModule(
+        'import { tokens as defaults } from "./defaults.ts";\nexport const card = css({ color: defaults.bg });',
+        { classNameSlug: "[title]", pluginOptions: { eval: { strategy } } },
+      );
+      expect(cssText, strategy).toBe(".card{color:var(--acme-bg);}\n");
     }
   });
 });
