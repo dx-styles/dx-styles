@@ -48,3 +48,158 @@ export const darkTheme = createTheme(tokens, {
 ```
 
 Apply the class at any stable boundary, such as the document root or an application shell.
+
+A theme sets every leaf that has no default. A leaf with a [default](#defaults) may be left out: the
+theme then declares nothing for it.
+
+A key that the contract does not have is a type error in an object literal. At run time and in the
+build it is ignored.
+
+## Leaves
+
+A leaf of the shape is `null`, a name, or an object whose keys all start with `$`:
+
+```ts
+export const buttonVars = createTokenContract(
+  {
+    bg: { $default: tokens.color.accent },
+    radius: { $default: "4px", $description: "Corner radius of the button." },
+    padding: { inline: { $name: "padding-x", $default: "12px" } },
+    shadow: null,
+  },
+  { prefix: "acme-button" },
+);
+```
+
+| Leaf | Reference |
+| --- | --- |
+| `buttonVars.bg` | `var(--acme-button-bg, var(--app-color-accent))` |
+| `buttonVars.radius` | `var(--acme-button-radius, 4px)` |
+| `buttonVars.padding.inline` | `var(--acme-button-padding-x, 12px)` |
+| `buttonVars.shadow` | `var(--acme-button-shadow)` |
+
+An object without `$` keys is a group. An object that mixes both, and a `$` key that dx-styles does
+not know, are build errors.
+
+### Defaults
+
+`$default` goes into every reference to the leaf, so a component renders without a theme, and an
+application changes one value by setting one custom property. A default is a string or `0`. It may
+be another leaf: its reference goes in whole, with its own default.
+
+A default must be a complete fallback of `var()`: `"1px !important"`, `"a)b"`, `"x; y"` and `""` are
+errors. For a default that is empty on purpose, use [`emptyValue`](#empty-values).
+
+### Names
+
+The name of a leaf is its path: `--<prefix>-<key>-<key>`. A string leaf or `$name` replaces the
+path: `"gap"` gives `--<prefix>-gap`, `"--gap"` gives `--gap`, and `""` keeps the path.
+
+Prefixes, keys and names hold only the characters that a CSS identifier allows without escapes:
+letters, digits, `-`, `_` and most non-ASCII letters. Any other character is an error.
+
+Two options change how names are made:
+
+- `case: "kebab"` writes the keys in kebab case: `bgHover` gives `--acme-button-bg-hover`,
+  `URLColor` gives `url-color`, and `step10` stays `step10`. The prefix and explicit names stay as
+  written.
+- `naming: "hash"` makes the name from a hash of the prefix and the keys, such as
+  `--acme-button-3drcdm`, for properties that only the library's own rules use. The keys may then
+  hold any character. The hash takes nothing else in, so give each hashed contract a prefix that
+  names it: `acme-button`, not the library's `acme`. Two contracts that share a prefix and a path
+  share the property.
+
+Two leaves of one contract that get one kebab or hashed name are a build error, and so is a hashed
+name that another contract of the same file has. Set a `$name` on one of them.
+
+The names are part of what a library publishes. The rules above do not change within 2.x.
+
+## Describe the properties
+
+These options describe the properties of a contract to tools and people. They change neither the CSS
+nor a name, and a wrong value is a build error.
+
+```ts
+export const toolbarVars = createTokenContract(
+  { gap: { $default: "4px", $description: "Space between the items." } },
+  { prefix: "acme-toolbar", category: "Spacing", declaredOn: ["themes"] },
+);
+```
+
+| Option | Leaf key | Value |
+| --- | --- | --- |
+| `category` | `$category` | A heading for reference docs, in the library's own words. |
+| `stability` | `$stability` | `"stable"` (the default) or `"experimental"`. |
+| `deprecated` | `$deprecated` | `true`, or a message that names the replacement. |
+| `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: part handles, and `"themes"` for theme calls. `[]` means nowhere, no list means no check. |
+| `internal` | | `true` for a contract that is private to the library. The default is `true` with `naming: "hash"` and `false` otherwise. |
+| | `$description` | What the property does. |
+
+A leaf key replaces the option of the contract for that leaf. An option that dx-styles does not know
+is a build error.
+
+## References
+
+A leaf is a string that is exactly one `var()` reference. These functions read and build references,
+in styles and at run time:
+
+- `varName(ref)` gives the name of the property.
+- `parseVarRef(ref)` gives `{ name, fallback }`, or `null` for a string that is not one reference.
+- `fallbackVar(ref, ...fallbacks)` puts each fallback into the innermost reference:
+
+```ts
+fallbackVar(buttonVars.shadow, tokens.color.fg, "black");
+// var(--acme-button-shadow, var(--app-color-fg, black))
+
+fallbackVar(buttonVars.bg, "blue");
+// var(--acme-button-bg, var(--app-color-accent, blue))
+```
+
+A fallback that is a plain value ends the chain: another one after it is an error.
+
+## Numbers
+
+A custom property has no type, so dx-styles cannot know the unit of a number. A number other than
+`0` on a custom property is an error in themes, styles and `keyframes()` frames, and in `$default`
+and `fallbackVar()`. Write `"8px"` for a length, or `"8"` where the property is read as a number,
+such as a font weight, a line height, a `z-index` or a factor in `calc()`.
+
+Write `"0px"`, not `0`, for a length that `calc()` reads: CSS does not take a plain `0` as a length
+there.
+
+## Empty values
+
+`emptyValue` is the empty value of a custom property. With it a custom property switches a
+declaration on and off, which is known as a space toggle:
+
+```ts
+import { createTokenContract, css, emptyValue, setVar } from "dx-styles";
+
+const cardVars = createTokenContract({ raised: null }, { prefix: "acme-card" });
+
+export const card = css({ boxShadow: `${cardVars.raised} 0 1px 2px rgb(0 0 0 / 0.3)` });
+export const raised = css(setVar(cardVars.raised, emptyValue));
+export const flat = css(setVar(cardVars.raised, "initial"));
+```
+
+While `--acme-card-raised` is empty, the shadow is what stands after it. While it is `initial` or
+not set, the whole declaration is invalid and the card has no shadow.
+
+`emptyValue` is a reference to `--dx-styles-empty`, a property that nothing may declare. dx-styles
+reports a declaration of it as an error. An empty string is no empty value: `"--x": ""` declares
+nothing.
+
+## Publish a contract
+
+The build replaces `createTokenContract()` with a plain object of references, so an application
+reads a library's contract in its own build without running the library.
+
+- List dx-styles in the `dependencies` of the library. An application may have another version:
+  contracts work across the copies.
+- An application on dx-styles 1.x needs 1.7.2 or later to read a contract that has defaults.
+- Between two versions of dx-styles, TypeScript checks the keys of a contract that has groups. A
+  contract without groups accepts an unknown key there.
+- WyW's `eval.strategy: "static"` reads only an exported `const` that holds a plain object. Do not
+  wrap the contract in `Object.freeze()`, and keep the `const` in the published file: Vite 8 writes
+  a top-level `const` as `var` unless `build.rollupOptions.output.topLevelVar` is `false`. The
+  default strategy, `"hybrid"`, reads both.

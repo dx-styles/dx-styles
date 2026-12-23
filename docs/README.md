@@ -10,6 +10,8 @@ The authoring API is small:
 - `slotRecipe(...)` for multipart variant selectors.
 - `splitRecipeProps(...)` and `splitSlotRecipeProps(...)` for variant-driven component props.
 - `createTokenContract(...)`, `createTheme(...)`, and `assignVars(...)` for CSS variable contracts.
+- `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
+  `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
 - `cx(...)` for runtime class name joining without creating CSS.
 
 ## Guides
