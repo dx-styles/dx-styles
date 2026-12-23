@@ -83,6 +83,11 @@ export function pairValues(universe: readonly string[], layer: string): Record<s
   return values;
 }
 
+/**
+ * `box` comes last, so that the last two rules of the file are in two layers. A file that ends
+ * with two rules of one layer fails in a Nuxt build: cssnano merges the two and leaves the layer
+ * statement between them at the end, without its `;`, and Vite joins the next file to it.
+ */
 function kitSource(spec: KitSpec): string {
   const tag = spec.name.replaceAll(/[^a-z]/gu, "");
   const themes = pairValues(spec.universe, `${spec.layer}.themes`);
@@ -109,9 +114,9 @@ ${spec.rethemes === undefined ? "" : `import { chip as baseChip } from ${JSON.st
 export const tokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themeValues).map((key) => [key, null])))}, { prefix: "pr" });
 
 export const theme = createTheme(tokens, ${JSON.stringify(themeValues)});
-
+${chip}${retheme}
 export const box = css(${JSON.stringify({ ...components, color: "rgb(1, 2, 3)" })});
-${chip}${retheme}`;
+`;
 }
 
 /** Writes and builds one kit; its bases must be built already. */
