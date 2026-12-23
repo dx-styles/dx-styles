@@ -1,12 +1,16 @@
-import { varName } from "dx-styles";
-import { resolveStyle } from "dx-styles/test-support";
+import { css, varName } from "dx-styles";
+import { resolveStyle, css as testCss } from "dx-styles/test-support";
 import { flushSync, mount, unmount } from "svelte";
 import { expect, test } from "vitest";
 
 import Card from "../src/lib/Card.svelte";
 import { cardGap } from "../src/lib/card.styles.js";
 
-// `vitest.config.ts` maps `dx-styles` to its test support, so the style modules need no build.
+test("dx-styles is its test support", () => {
+  // The alias of `vitest.config.ts`. resolveStyle() does not show it: it knows the root entry's styles too.
+  expect(css).toBe(testCss);
+});
+
 test("the card has its style and sets its gap", () => {
   const component = mount(Card, {
     props: { gap: "20px", title: "Card" },

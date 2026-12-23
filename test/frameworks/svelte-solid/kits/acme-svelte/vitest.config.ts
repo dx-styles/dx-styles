@@ -5,7 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [svelte()],
   resolve: {
-    // The style modules run without WyW. A string `dx-styles` would also match `dx-styles/test-support`.
+    // The specs run without WyW, over the test support of dx-styles. A string `dx-styles` would also match
+    // `dx-styles/test-support`.
     alias: [{ find: /^dx-styles$/, replacement: "dx-styles/test-support" }],
     // Svelte's own condition for its client: the default one renders on the server.
     conditions: ["browser"],
