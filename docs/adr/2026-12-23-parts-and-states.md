@@ -2,6 +2,12 @@
 
 Status: Proposed (2026-12-23).
 
+Amended: 2026-12-24, with `defineParts()` and states on attributes, which are now in the repository. The Evidence names
+their tests. `internal`, `stability`, `deprecated` and `description` wait for the styling manifest that reads them, and
+the types check states and values and leave the other rules to the build. Two states on one attribute conflict only on
+one part, and a state value holds no `&` and no `:global(`. Selector states, `localStates`, `extendParts()`,
+`composeParts()`, recipes with parts and `PartClassNames` are not built yet.
+
 ## Context
 
 Users of a library built with dx-styles who style it with another tool need stable names for the parts of a
@@ -74,7 +80,7 @@ production nothing reports either kind.
 ### Declaring a component
 
 ```ts
-// Plain data: states that many components of the library use.
+// Plain data: states that many components of the library use. Selector states and local states are not built yet.
 export const acmeStates = {
   hovered: { attribute: "data-hover" }, // presence of a data-* attribute named apart from the state
   disabled: { attribute: "disabled" }, // presence of an HTML boolean attribute
@@ -92,55 +98,58 @@ export const select = defineParts(
     root: { states: ["disabled"] },
     trigger: { states: ["open", "closed", "disabled", "focus-ring"] },
     value: {},
-    popup: { states: ["open", "closed", "side"], description: "The list of options, portaled out of the root." },
+    popup: { states: ["open", "closed", "side"] }, // portaled out of the root
     item: { states: ["selected", "disabled", "hovered"], localStates: { highlighted: true } },
-    itemIndicator: { stability: "experimental" },
+    itemIndicator: {},
   },
   { states: acmeStates },
 );
 ```
 
-- `defineParts(block, parts, options)` declares a block. Its options are `states` (the vocabulary that its parts may
-  use), `internal`, `stability` and `deprecated`; they are closed, so an unknown option is an error. A block without
-  shared states passes no `states`.
-- TypeScript rejects an unknown option key both in an inline literal and in an options object passed by name. Each
-  function infers the whole options argument and maps every key it does not know to a rule; the vocabulary is still
-  inferred from `states`, and the declarations that a library emits do not change. This costs two things. An inline
-  misspelled key is reported as a mismatch against the rule (TS2322), without TypeScript's "Did you mean" suggestion.
-  A helper generic over the whole options object does not compile, so a helper that forwards options types its
-  parameter `DefinePartsOptions` over a fixed vocabulary type. A union of option types whose members differ in their
-  keys passes the types, and the build reports it.
+- `defineParts(block, parts, options)` declares a block. Its option is `states`, the vocabulary that its parts may use;
+  an unknown option is an error. A block without shared states passes no `states`.
+- `internal` for a block, and `stability`, `deprecated` (`true`, or a message that names the replacement) and
+  `description` for a block, a part or a state, come with the styling manifest, which is the first to read them. Until
+  then they are unknown keys, so nobody writes one that does nothing. An internal block then says `internal: true` in
+  its published `$block`, since another package's extension sees nothing else of it; the other three go into the
+  metadata of the build, and the literal stays as it is.
+- TypeScript checks the states that a part lists and the values that a handle has. An unknown option in a literal is a
+  type error, and so is an unknown key that stands alone in a part or an entry; beside a known key, or in an options
+  object passed by name, the build reports it. The build also has the rules for names, classes, attributes and values.
+  Types that repeat all of them took almost five times the instantiations in a run over 90 blocks of ten parts, for
+  errors that the build gives too.
 - A vocabulary entry is one of: `true`, the presence of `data-<kebab name>`; a list of values, a valued state on
   `data-<kebab name>`; `{ selector }`, a selector state; `{ attribute }`, the presence of a named attribute;
-  `{ attribute?, value }`, the attribute with that value; `{ attribute?, values }`, a valued state on a named
-  attribute. An entry with none of `attribute`, `value`, `values` or `selector` means the presence of
-  `data-<kebab name>`. The object forms may carry `description`, `stability` and `deprecated`, and no other key: an
-  unknown key is an error that names the known forms. A vocabulary is plain data, so a package can hold it without
-  depending on dx-styles (then without `satisfies StateVocabulary`); `defineParts` checks it.
+  `{ attribute?, value }`, the attribute with that value; `{ attribute?, values }`, a valued state on a named attribute.
+  An empty object is an error, and so is an unknown key; both messages name the known forms or keys. A vocabulary is
+  plain data, so a package can hold it without depending on dx-styles (then without `satisfies StateVocabulary`);
+  `defineParts` checks it, also the states that no part of the block lists.
 - Presence is for `data-*` attributes, for the attributes that the HTML Standard marks as boolean (`disabled`, `open`,
-  `inert`, `checked`, `selected` and the rest of its list), and for `hidden`; for all of these, absence means false.
-  An ARIA attribute is present when it is false (`aria-selected="false"` is what tabs and options render), so
-  `{ attribute: "aria-expanded" }` without a value is an error that asks for a value or a selector state. A component
-  renders `data-x="false"` for a false value in common frameworks, which `[data-x]` matches too: the documentation says
-  to leave the attribute out, or to give the state a value.
+  `inert`, `checked`, `selected` and the rest of its list), and for `hidden`; for all of these, absence means false. The
+  list is written out in the code, and a minor may add to it. An ARIA attribute is present when it is false
+  (`aria-selected="false"` is what tabs and options render), so `{ attribute: "aria-expanded" }` without a value is an
+  error that asks for a value. A component renders `data-x="false"` for a false value in common frameworks, which
+  `[data-x]` matches too: the documentation says to leave the attribute out, or to give the state a value.
 - A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
-  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. The rule reads CSS tokens:
-  quoted strings, escapes and comments are opaque, so `[data-label="a&b"]` holds no `&`; `::x`, and the single-colon
-  `:before`, `:after`, `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. The arguments of
-  `:is()`, `:where()`, `:not()` and `:has()`, and the `of S` list of `:nth-child()` and `:nth-last-child()`, are free
-  selector lists, so compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`.
-  A file of accepted and rejected selector states, which the implementing pull request adds with the strings each
-  accepted one gives, binds the build, the functions without the plugin, the test helpers and every reader of published
-  values; TypeScript may accept a string that the build rejects, never the reverse. A selector state's class tokens need
-  no escaping and equal no part class and no theme name, and no two states of one block use one class outside `:not()`;
-  as with attributes, a part's local states are compared only with the states its declaration sees and with that part's
-  other local states. A valued attribute whose absence means one value is a selector state too:
+  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. A `&`, a backslash, a comment
+  and `:global(` are errors in a quoted string too: stylis 4.3 also drops the space after a comment, and the rule for
+  values below gives the other reasons. `::x`, and the single-colon `:before`, `:after`, `:first-line` and
+  `:first-letter` of CSS 2, are pseudo-elements at any depth. The arguments of `:is()`, `:where()`, `:not()` and
+  `:has()`, and the `of S` list of `:nth-child()` and `:nth-last-child()`, are free selector lists, so compound
+  conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. A file of accepted and
+  rejected selector states, which the implementing pull request adds with the strings each accepted one gives, binds the
+  build, the functions without the plugin, the test helpers and every reader of published values; TypeScript may accept
+  a string that the build rejects, never the reverse. A selector state's class tokens need no escaping and equal no part
+  class and no theme name, and no two states of one block use one class outside `:not()`; as with attributes, a part's
+  local states are compared only with the states its declaration sees and with that part's other local states. A valued
+  attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
-- A state value is a non-empty string with no quote, backslash, control character or line terminator, no space at
-  either end and no leading `$`, and is never `any` or `__proto__`, which an object literal cannot hold as a key of its
-  own. It keeps its case and is always written double-quoted, so it never needs escaping in a selector
-  (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values, part keys
-  and state names.
+- A state value is a non-empty string with no double quote, backslash, `&`, `:global(`, control character or line
+  terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an object literal
+  cannot hold as a key of its own. stylis 4.3 replaces an `&` in a string inside `:not()`, and WyW drops a rule with
+  `:global(` in a string. It keeps its case and is always written double-quoted, so it never needs escaping in a
+  selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values,
+  part keys and state names.
 - The class of a part is derived by default, and declarable per part. Without `className`, the root's class is the
   block name and another part's is `<block>__<kebab key>` (`itemIndicator` → `acme-select__item-indicator`, by the
   kebab rule of the record on custom property contracts). With `className`, the part takes that class:
@@ -150,14 +159,13 @@ export const select = defineParts(
 - Part keys, and the variant axes of recipes with parts, match `^[a-z][a-zA-Z0-9]*$`; state names match that or
   `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not `linkURLColor`).
 - A block need not have a `root` part; nothing is made up for a missing one.
-- `localStates` declares attributes of one part (`data-highlighted` on an item). Local state names belong to their
-  part: two parts may each declare a local state of one name, a local state may not shadow a state that its part
-  lists, and its attribute and its classes are compared with the states that the part's declaration sees and with
-  that part's other local states, never with another part's. So two parts may each declare a local state on
-  `.is-current`.
-- `stability`, `deprecated` (`true`, or a message that names the replacement) and `description` reach the manifest. An
-  internal block (`internal: true`) gives typed state selectors to elements that the library does not publish, and stays
-  out of the manifest unless the manifest's collector is asked to include it.
+- `localStates` declares attributes of one part (`data-highlighted` on an item). Local state names belong to their part:
+  two parts may each declare a local state of one name, a local state may not shadow a state that its part lists, its
+  attribute is compared with the states that its part lists and with that part's other local states, and its classes
+  with the states that the part's declaration sees and with those local states, never with another part's. So two parts
+  may each declare a local state on `.is-current`.
+- An internal block gives typed state selectors to elements that the library does not publish, and stays out of the
+  manifest unless the manifest's collector is asked to include it.
 
 ### Blocks extended by other modules
 
@@ -190,12 +198,13 @@ export const editorTables = extendParts(
   {
     table: { localStates: { layout: ["fixed", "auto"] } },
     tableCell: { localStates: { header: true } },
-    columnResizer: { states: ["hovered", "focus-ring"], stability: "experimental" },
+    columnResizer: { states: ["hovered", "focus-ring"] },
   },
   { name: "tables" },
 );
 
 // An internal block: typed state handles for elements that the library does not publish.
+// `internal` comes with the styling manifest.
 export const editorInternals = defineParts(
   "acme-editor-internals",
   { dropCursor: { states: ["side"] } },
@@ -222,7 +231,7 @@ export const northwindSelect = extendParts(
   select,
   {
     trigger: { states: ["northwindLoading"] },
-    northwindBadge: { className: "northwind-select__badge", description: "The number of selected options." },
+    northwindBadge: { className: "northwind-select__badge" }, // the number of selected options
   },
   { name: "northwind", states: { northwindLoading: { selector: '[aria-busy="true"]' } } },
 );
@@ -233,14 +242,16 @@ export const northwindSelect = extendParts(
   never an extension or a composition: extensions do not extend each other.
 - The rules hold for any library. One declaration per part key, and `root` only in `defineParts`. One definition per
   state name in a block: a repeat that gives the same selectors merges, and descriptive fields conflict only when both
-  are given and differ. Two state names on one attribute are an error unless both give explicit values and their values
-  are disjoint. Produced classes are unique, and no theme name equals one. The states placed on a part form a union,
-  so two modules may place one state on one part. An extension that lists a part of its block places states and local
-  states there, and sets no `className`, `description`, `stability` or `deprecated` on it.
+  are given and differ. Two states of one part on one attribute are an error unless both give explicit values and their
+  values are disjoint. The rule reads one part, not the whole vocabulary: otherwise a state that `acme` adds to its
+  vocabulary would break a kit that uses the same attribute on another part. This is looser than the rule that this
+  record first had, and it may still change before 2.0.0. Produced classes are unique, and no theme name equals one. The
+  states placed on a part form a union, so two modules may place one state on one part. An extension that lists a part
+  of its block places states and local states there, and sets no `className`, `description`, `stability` or `deprecated`
+  on it.
 - The rules run within each call, with and without the build plugin; between extensions in `composeParts`; and across
-  files in the manifest collector. TypeScript checks what a literal shows (keys, entry forms, class literals, the states
-  a part may use, local states, repeats within one call, fields on another declaration's part); the attribute rule,
-  class uniqueness and conflicts between extensions are build errors.
+  files in the manifest collector. TypeScript checks the forms of entries and the states that a part may use, local ones
+  included; the other rules are build errors.
 - The manifest records which files declare each block and part and which place each state on a part, as lists. A
   library that wants one writer per state turns on the collector's `exclusiveStates` option.
 - An extension sees the block's vocabulary and its own states, and its `parts` holds the parts it lists, seen with
@@ -358,10 +369,10 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   type MentionsEditorParts = ComposeParts<typeof editor, [typeof editorMentions]>;
   ```
 
-TypeScript rejects a state that a part does not have, a value that a state does not have, a state that only an
-extension adds when that extension is not composed, a part that an extension's view does not hold, and keys, entries,
-classes or values outside the rules above. A raw key that selects the attribute of a known state that the part does
-not declare is a build warning.
+TypeScript rejects a state that a part does not have, a value that a state does not have, a state that only an extension
+adds when that extension is not composed, and a part that an extension's view does not hold. Keys, classes, attributes
+and values outside the rules above are build errors. A raw key that selects the attribute of a known state that the part
+does not declare is a build warning.
 
 ### Recipes
 
@@ -383,13 +394,14 @@ slotRecipe({ parts: select, slots: ["scrollFade"], base: {…}, variants: {…} 
 class may not take the atom class shape. The hashed classes stay, and a 1.7 runtime reads a 2.0 recipe definition,
 since the readable classes are prepended to its class strings.
 
-A readable class is a known class with no style, as a style handle's class is: the declarations and the recipes with
-parts register it. So without the build plugin, as in tests, `css()` composes a recipe's part with more styles and
-`resolveStyle` returns the part's style, where 1.7 throws on a class it does not know. In a build a recipe's result
-never reaches `css()`, because a recipe is not callable while the build evaluates. Without the build plugin (tests,
-server rendering) the functions return the same readable part classes, handle strings, contract property names and named
-theme classes as the build. Hashed names differ from the build's, because these functions hash their arguments, and
-`createVar()` numbers its properties. The test helpers return what the runtime returns.
+A readable class is a known class with no style, as a style handle's class is: the recipes with parts register it.
+(Until they are built, a component joins it with `cx()`: `css()` throws on it, as 1.7 does.) So without the build
+plugin, as in tests, `css()` composes a recipe's part with more styles and `resolveStyle` returns the part's style,
+where 1.7 throws on a class it does not know. In a build a recipe's result never reaches `css()`, because a recipe is
+not callable while the build evaluates. Without the build plugin (tests, server rendering) the functions return the same
+readable part classes, handle strings, contract property names and named theme classes as the build. Hashed names differ
+from the build's, because these functions hash their arguments, and `createVar()` numbers its properties. The test
+helpers return what the runtime returns.
 
 Rules of one recipe that apply to one element compete as CSS rules do: importance first, then layer (a nested `@layer`
 block ranks below the recipe's other rules), then specificity. Where those tie, the later node wins: the base, then
@@ -449,29 +461,30 @@ because WyW recognizes tags by their import.
 
 - The literals have string keys only, and no call: no `Object.freeze` and no symbol key, either of which makes a
   static build fail and a default build run the library in Node. `readonly` types carry the immutability.
-- A block carries its metadata under `$block` (`version`, `name`, `internal`, the vocabulary, the part specs), an
+- A block carries its metadata under `$block` (`version`, `name`, the vocabulary and the part specs as declared, without
+  the fields that are `undefined`, which a static build cannot read; later `internal: true` when it is given), an
   extension under `$extension` (`version`, `block`, `name`, its states and the parts it lists), and a part handle
   `kind: "dx-styles/part"` and `version` next to `block`, `key`, `className`, `selector`, `is`, `not` and `when`. Part
   keys start with a lowercase letter, so no part takes a `$` key. A composition is an object of part handles without
   metadata.
-- Readers (`extendParts`, `composeParts`, recipes with parts) copy the strings that a published handle carries and
-  never rebuild them; they build only the strings that their own declaration adds. They look up published records by
-  own properties only, as the runtime and the test helpers do, so a part key, state name or value such as
-  `constructor` or `toString` reads right. They skip `description`, `stability`, `deprecated` and a part's declared
-  `className`, and stop with an error at any other field, entry form or `version` they do not know: the message names
-  the value and the reader's own version, and says that the value was built by a later 2.x. `version` stays `1`
-  through 2.x, and a minor writes a new field or form into a literal only when a declaration uses it. An application
-  on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless they use a field or form added after 2.y.
-  An application that only puts handle strings into its own styles runs no reader.
+- Readers (`extendParts`, `composeParts`, recipes with parts) copy the strings that a published handle carries and never
+  rebuild them; they build only the strings that their own declaration adds. They look up published records by own
+  properties only, as the runtime and the test helpers do, so a part key, state name or value such as `constructor` or
+  `toString` reads right. They skip a part's declared `className`, and stop with an error at any other field, entry form
+  or `version` they do not know: the message names the value and the reader's own version, and says that the value was
+  built by a later 2.x. `version` stays `1` through 2.x, and a minor writes a new field or form into a literal only when
+  a declaration uses it. An application on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless they
+  use a field or form added after 2.y. An application that only puts handle strings into its own styles runs no reader.
 - A library's styling entry, and a package that re-exports it, use named exports (`export { select } from …`): the
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
-- The types are structural, with string brand keys, and exported from the package's root entry. Public functions
-  return a few stable aliases (`Block`, `Extension`, `Composition`, `Part`, `PartRecipe`, `PartsSlotRecipe` and the
-  types they name), so a library's declaration emit names only them (`import("dx-styles").Block<…>`); `ComposeParts`,
-  `PartClassNames`, `ListedBaseSpecs`, `PartSpec` and `StateVocabulary` serve annotations and inputs. Their names,
-  type parameters and meaning are frozen for 2.x; a minor may add only a trailing parameter with a default. An
-  application whose copy of dx-styles has another version accepts the library's blocks and extensions. A package whose
-  declarations name these types depends on dx-styles; one that only re-exports with `export { … } from` does not.
+- The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
+  a few stable aliases (`Block`, `Extension`, `Composition`, `Part`, `PartRecipe`, `PartsSlotRecipe` and the types they
+  name), so a library's declaration emit names only them (`import("dx-styles").Block<…>`); `ComposeParts`,
+  `PartClassNames`, `ListedBaseSpecs`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve annotations and
+  inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing parameter with a
+  default. An application whose copy of dx-styles has another version accepts the library's blocks and extensions. A
+  package whose declarations name these types depends on dx-styles; one that only re-exports with `export { … } from`
+  does not.
 
 `type PartClassNames<P>` types a `classNames` prop from a block's parts, for components that take one class per
 part, and leaves out the `$` metadata keys.
@@ -526,19 +539,20 @@ them. Of the browser tests that the table names, `test/browser/fit/rtl-probe.tes
 `test/browser/cascade-rtl.test.ts` on CSS that the tests build with this version of dx-styles. They ran in Chromium 160,
 Firefox 162 and WebKit 27.2, and each browser result names the engines that ran it. The Test column names the test that
 shows a row, or says that the implementing pull request adds it. What a row gives as "expected" or "not run" comes from
-no run. Static reading of published parts is one of these: this record cites it only from the repository's cross-package
-test under `eval.strategy: "static"`, which the implementing pull request adds, and until that test has run its row
-gives the expected result.
+no run.
 
 | Case | Result | Test |
 | --- | --- | --- |
-| Types at the scale of large kits: many blocks over a shared vocabulary of every entry form, one large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error; the type-performance check that the implementing pull request adds will state the sizes, set a ceiling per compiler and give the numbers | to come: the implementing pull request adds it |
+| Types at the scale of large kits: 90 and 180 blocks of ten parts over one vocabulary of 50 states on attributes, four states on a part, checked in the library and in an application against its declarations | the smaller library takes 22,000 to 32,000 instantiations with TypeScript 5.8, 6.0, 7.0 and 7.1, and the double size at most 1.7 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
+| One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come: the implementing pull request adds it |
 | Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
-| The type-level kebab case against the runtime rule, on random keys that the key rule accepts | equal | to come: the implementing pull request adds it |
-| Unknown option keys of `defineParts` and `extendParts`, inline and in options objects passed by name, `as const` and plain; a helper that forwards options | rejected inline and by name; a helper generic over the whole options object does not compile, one typed with `DefinePartsOptions` over a fixed vocabulary does; the check adds a small cost, which that type-performance check will measure | to come: the implementing pull request adds it |
-| An application style reading parts from a published ESM file of plain object literals, with the metadata under string keys, through a named re-export, under `eval.strategy: "static"` | expected: compiled without running the library; the cross-package test that the implementing pull request adds will show it | to come: the implementing pull request adds the cross-package test under `eval.strategy: "static"` |
-| The same values wrapped in `Object.freeze`, under a `Symbol.for` key, or re-exported with `export *`, under `eval.strategy: "static"` | not statically analyzable | to come: the implementing pull request adds it |
-| A library that exports blocks, extensions, compositions and recipes with parts, built with declaration emit, and an application with another version of dx-styles that type-checks against the emitted declarations | the declarations name only the exported aliases; the application accepts the library's values, extends the library's block with classes of its own, and the negative cases still fail | to come: the implementing pull request adds it |
+| Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, listed states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
+| What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list, a value that a state does not have, a wrong form of an entry, an unknown option in a literal, and an unknown key that stands alone; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
+| An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
+| The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |
+| A library that exports an inferred, an annotated and a spread block, and a contract with a part in `declaredOn`, built with declaration emit; an application that type-checks against the declarations | the declarations name `Block`, `BlockMeta` and `Part`; the application reads states, values, names and declared classes with their types, and the negative cases fail | `test/published-declarations.test.ts` |
+| The same for extensions, compositions and recipes with parts, and an application with another version of dx-styles | the declarations name only the exported aliases; the application accepts the library's values, extends the library's block with classes of its own, and the negative cases still fail | to come: the implementing pull request adds it |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
 | A kit's extension of a base kit's block that adds a part with a class in the kit's own namespace, built against the base and then against a base minor that adds a part with the same key | against the first base it compiles; against the minor, the same source fails: its entry is read as a placement on the base's new part, where `className` and `description` are type errors. Only a renamed key compiles, which renames the kit's published handle; a prefixed key passes against both. A composition of the minor with the extension built on the first base passes the types; expected: the composition's conflict check rejects it, and the cross-version test that the implementing pull request adds will show it | to come: the implementing pull request adds it |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
@@ -629,10 +643,10 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   downstream declared: its entry for that key becomes a placement on the base's part, where `className` is an error. The
   downstream can then fix it only by renaming a published handle (`parts.badge` becomes `parts.northwindBadge`), a break
   for its own users. The same error hits an application that composes the base with the downstream's published
-  extension, since the composition checks part keys again. The same holds when a base's minor defines a state on an
-  attribute value that an extension's state already uses: an error at the downstream's next build. ARIA and HTML
-  attributes have standard names that cannot be named apart, so for an attribute of a base part a downstream uses the
-  base's own state when it has one, and otherwise writes a selector state under a prefixed name
+  extension, since the composition checks part keys again. The same holds when a base's minor puts a state on a part
+  whose attribute and value an extension's state on that part already uses: an error at the downstream's next build.
+  ARIA and HTML attributes have standard names that cannot be named apart, so for an attribute of a base part a
+  downstream uses the base's own state when it has one, and otherwise writes a selector state under a prefixed name
   (`northwindLoading: { selector: '[aria-busy="true"]' }`), which gives the same handle strings and does not meet the
   attribute rule. A base's changelog names the part keys and state names it adds to blocks that others extend.
 - An extension's literal holds the parts it lists, so a module's export styles that module's parts; the block's other
