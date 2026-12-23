@@ -2193,6 +2193,21 @@
       "line": "2.0",
       "default": "(var(--b, 1px; 2px))",
       "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b, a\\ )",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "calc(1px * var(--b, var(--c, a\\\t )))",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b, a\\\\ ) var(--c,)",
+      "reference": "var(--acme-bg, var(--b, a\\\\ ) var(--c,))"
     }
   ],
   "fallbacks": [

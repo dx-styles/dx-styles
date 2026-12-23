@@ -251,8 +251,11 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - Every `var()` inside a default, at any depth, must be a reference that the grammar reads as well, so `"var(acme-fg)"`
   and `"calc(var(-b) * 2)"` fail. Browsers drop a declaration that holds such a `var()` even where the outer property is
   set, so the leaf would work nowhere, with no message. As in a leaf, a name with an escape or a comment around it fails
-  too, although CSS reads it; accepting it later breaks nobody. `parseVarRef()` itself reads the fallback of a
-  hand-written reference without this check. A malformed `url()` in a default is not reported.
+  too, although CSS reads it; accepting it later breaks nobody. The fallback of such a `var()` passes the check of a
+  default too, except that it may be empty. So a fallback that ends in an escaped space fails at every depth: Chromium
+  reads that space as U+FFFD, and `\20` writes one that it keeps. `parseVarRef()` itself reads the fallback of a
+  hand-written reference without this check. A malformed `url()` in a default is not reported, nor is an escaped space
+  at the end of an `env()` or an `attr()`.
 - `fallbackVar()` puts each further argument into the innermost reference: `fallbackVar(a, b, "4px")` gives
   `var(--a, var(--b, 4px))`, and `fallbackVar(buttonVars.bg, "#0b57d0")` gives
   `var(--acme-button-bg, var(--acme-color-primary, #0b57d0))`, which keeps the leaf's own default. An argument after a

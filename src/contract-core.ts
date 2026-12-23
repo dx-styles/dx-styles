@@ -1005,10 +1005,20 @@ export function parseVarRef(
 }
 
 /**
+ * Whether the grammar reads a trimmed text as the whole fallback of a reference.
+ * It does not where the text ended in an escaped space, which trimming takes
+ * from its backslash; Chromium reads such a space as U+FFFD.
+ */
+function isFallback(text: string): boolean {
+  return parseVarRef(`var(--a,${text})`)?.fallback === text;
+}
+
+/**
  * Whether every `var()` inside a fallback that the grammar reads is a reference
- * that it reads too. CSS drops a declaration with a broken one, such as
- * `var(acme-fg)`, even where the outer property is set. The tokens are strings,
- * comments and names, so that `"var(x)"` and `my-var(x)` are no `var()`.
+ * that it reads too, with a fallback that passes `isFallback`. CSS drops a
+ * declaration with a broken one, such as `var(acme-fg)`, even where the outer
+ * property is set. The tokens are strings, comments and names, so that
+ * `"var(x)"` and `my-var(x)` are no `var()`.
  */
 function hasReadableReferences(fallback: string): boolean {
   const tokens =
@@ -1021,7 +1031,8 @@ function hasReadableReferences(fallback: string): boolean {
 
     const characters = Array.from(fallback.slice(token.index));
     const end = readFallbackEnd(characters, token[0].length);
-    return parseVarRef(characters.slice(0, end + 1).join("")) !== null;
+    const reference = parseVarRef(characters.slice(0, end + 1).join(""));
+    return reference !== null && isFallback(reference.fallback ?? "");
   });
 }
 
@@ -1047,7 +1058,7 @@ function readFallback(value: unknown, subject: string): string {
     );
   }
 
-  if (parseVarRef(`var(--a,${fallback})`)?.fallback !== fallback) {
+  if (!isFallback(fallback)) {
     throw new Error(
       `${subject} is ${describeValue(value)}, which is not a fallback of var(): close every string, comment and bracket, and write no ";" and no "!" outside brackets.`,
     );
