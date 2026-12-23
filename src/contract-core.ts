@@ -926,6 +926,16 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
 }
 
 /**
+ * Whether a text closes every bracket, string and comment that it opens and no
+ * other, does not end in a backslash, and has no `;` and no `!` outside them. Such
+ * a text takes nothing that stands after it in a stylesheet along.
+ */
+export function isClosed(text: string): boolean {
+  const characters = [...Array.from(text), ")"];
+  return readFallbackEnd(characters, 0) === characters.length - 1;
+}
+
+/**
  * Reads a string that is exactly one `var()` reference: the function name in
  * any case, optional whitespace around the custom property name, and an
  * optional fallback after the first comma of the reference's own level.

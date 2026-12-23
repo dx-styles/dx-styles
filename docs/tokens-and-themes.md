@@ -123,6 +123,12 @@ A value is a string or a number, not a list as in `css()`. As there, `undefined`
 declare nothing, and a number on a CSS property gets `px` where the property takes a length. A
 selector is an error, and so is any other at-rule.
 
+Write a CSS property in camel case, `lineHeight`, and the name of a block in lower case with a space
+after it, `"@media (min-width: 40em)"`. Conditions, custom property names and strings go into the
+CSS as written. One that would take the CSS after it along is an error: one with an open bracket,
+string or comment, or with a `;` outside them. A condition also holds no comment. dx-styles does not
+check that browsers know a condition or a value.
+
 ### Calls inside a theme
 
 A build evaluates each `createTheme()` call once, where it stands.

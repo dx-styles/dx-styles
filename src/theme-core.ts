@@ -5,6 +5,7 @@ import {
   describeValue,
   flattenContractAssignments,
   hashString,
+  isClosed,
   isNameCharacter,
   isPlainObject,
   NAME_ADVICE,
@@ -143,6 +144,72 @@ function assertFinite(subject: string, value: number | string): void {
   }
 }
 
+// Strings and escapes, in which no character has a meaning of its own.
+const LITERALS = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\\[^]/gu;
+
+/**
+ * Whether the condition of a block leaves the block and the CSS after it in
+ * place. Whether browsers know the condition is not checked. No comment is taken:
+ * stylis loses the block where one in brackets holds a quote.
+ */
+function isCondition(text: string): boolean {
+  return (
+    text.trim() !== "" &&
+    isClosed(text) &&
+    !/[;{}]|\/\s*\*|\*\s*\//u.test(text.replace(LITERALS, ""))
+  );
+}
+
+/** `-webkit-line-clamp` as style objects name it: `WebkitLineClamp`. */
+function toCamelCase(property: string): string {
+  return property
+    .toLowerCase()
+    .replace(/^-ms-/u, "ms-")
+    .replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase());
+}
+
+/** Checks a key of `extra`, and returns whether it is that of a block. `place` names the block that holds it. */
+function isBlockKey(key: string, place: string): boolean {
+  const subject = `${CALL} extra has ${JSON.stringify(key)}${place}`;
+  const condition = /^@(?:media|supports|container) (?<text>[^]*)$/u.exec(key)?.groups?.text;
+
+  if (condition !== undefined) {
+    if (!isCondition(condition)) {
+      throw new Error(
+        `${subject}, whose condition is empty or does not close. Write one such as "@media (min-width: 40em)", with every bracket and string closed, and with no comment and no "{", "}" or ";" outside strings.`,
+      );
+    }
+
+    return true;
+  }
+
+  if (key.startsWith("--")) {
+    if (key === "--" || !Array.from(key).every(isNameCharacter)) {
+      throw new Error(
+        `${subject}, which is not the name of a custom property. Write at least one character after "--", and use only ${NAME_ADVICE}.`,
+      );
+    }
+
+    return false;
+  }
+
+  if (/^[a-z]+$/iu.test(key)) {
+    return false;
+  }
+
+  if (/^-?[a-z]+(?:-[a-z]+)*$/iu.test(key)) {
+    // The build finds the unit of a number by the name in camel case.
+    throw new Error(`${subject}. Write the property in camel case: "${toCamelCase(key)}".`);
+  }
+
+  const advice = /^@(?:media|supports|container)(?![\w-])/iu.test(key)
+    ? " Write the name of a block in lower case, and a space after it."
+    : "";
+  throw new Error(
+    `${subject}. It takes custom properties, CSS properties and @media, @supports and @container blocks.${advice}`,
+  );
+}
+
 /**
  * Reads `extra` or a block of it. A block comes after every declaration, since a
  * theme gives the value of a condition over the value without it, whatever the
@@ -163,17 +230,9 @@ function readDeclarations(
       continue;
     }
 
-    const isBlock = /^@(?:media|supports|container) /u.test(key);
-
-    if (!isBlock && !/^(?:--|-?[a-z][a-z-]*$)/iu.test(key)) {
-      throw new Error(
-        `${CALL} extra has ${JSON.stringify(key)}${place}. It takes custom properties, CSS properties and @media, @supports and @container blocks.`,
-      );
-    }
-
     const sets = `${subject} sets ${JSON.stringify(key)}`;
 
-    if (isBlock) {
+    if (isBlockKey(key, place)) {
       if (!isPlainObject(value)) {
         throw new Error(
           `${sets} to ${describeValue(value)}, which is not an object of declarations.`,
@@ -195,6 +254,12 @@ function readDeclarations(
 
     assertFinite(sets, value);
     assertDeclaration(subject, key, value);
+
+    if (typeof value === "string" && !isClosed(value.replace(/!\s*important\s*$/iu, ""))) {
+      throw new Error(
+        `${sets} to ${describeValue(value)}, which is not one complete value. Close every bracket, string and comment, and write no ";" outside them and no "!" but that of a last "!important".`,
+      );
+    }
 
     if (value !== "") {
       declarations[key] = value;

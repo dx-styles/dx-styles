@@ -443,19 +443,16 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     withExtra('{ "@media print": { "&:hover": { color: "red" } } }'),
     `dx-styles createTheme() extra has "&:hover" at "@media print". ${takes}`,
   );
-  for (const key of [
-    "&:hover",
-    ".a",
-    "$rtl",
-    "$noflip",
-    "@layer acme",
-    "@starting-style",
-    "@MEDIA print",
-    "@media",
-  ]) {
+  for (const key of ["&:hover", ".a", "$rtl", "$noflip", "@layer acme", "@starting-style"]) {
     itFails(
       withExtra(`{ ${JSON.stringify(key)}: { color: "red" } }`),
       `dx-styles createTheme() extra has ${JSON.stringify(key)}. ${takes}`,
+    );
+  }
+  for (const key of ["@MEDIA print", "@media", "@media(min-width: 1px)", "@supports(color: red)"]) {
+    itFails(
+      withExtra(`{ ${JSON.stringify(key)}: { color: "red" } }`),
+      `dx-styles createTheme() extra has ${JSON.stringify(key)}. ${takes} Write the name of a block in lower case, and a space after it.`,
     );
   }
   itFails(withExtra("{ $rtl: true }"), `dx-styles createTheme() extra has "$rtl". ${takes}`);
@@ -496,6 +493,111 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     withExtra('{ "--dx-styles-empty": "red" }'),
     "dx-styles createTheme() extra declares --dx-styles-empty, a name that dx-styles reserves for emptyValue.",
   );
+
+  // A build loses the block of such a condition with no message, or every rule after it.
+  const open = (key: string, place = "") =>
+    `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or does not close. Write one such as "@media (min-width: 40em)", with every bracket and string closed, and with no comment and no "{", "}" or ";" outside strings.`;
+
+  for (const key of [
+    "@media ",
+    "@supports  ",
+    "@media (prefers-contrast: more",
+    "@media (min-width: 1px))",
+    "@media (min-width: 1px]",
+    '@supports (content: "a)',
+    "@media screen \\",
+    "@media screen;",
+    "@supports (--x: a;b)",
+    "@media screen {",
+    "@media screen }",
+    "@media screen {}",
+    "@media /* print",
+    "@media (/* ' */ min-width: 1px)",
+    "@media screen */",
+    // stylis drops the space, so that a comment opens.
+    "@media screen / * print",
+    "@media screen * / print",
+  ]) {
+    itFails(withExtra(`{ ${JSON.stringify(key)}: { color: "red" } }`), open(key));
+  }
+  itFails(
+    withExtra('{ "@media print": { "@container (width > 1px": { color: "red" } } }'),
+    open("@container (width > 1px", ' at "@media print"'),
+  );
+
+  it("keep a condition that closes as it is", async () => {
+    for (const key of [
+      '@supports (content: "a;b{}/*)")',
+      "@supports (content: '\\'')",
+      "@supports selector(.a\\{b:not([data-x]))",
+      "@supports (background: url(http://acme.test/a.png)) and (not (color: red !important))",
+      "@container card style(--acme-own: 1px)",
+      "@media screen and (min-width: 1px),print",
+    ]) {
+      const expression = withExtra(`{ ${JSON.stringify(key)}: { opacity: 0.5 } }`);
+
+      expect((await buildExpression(expression)).cssText).toBe(
+        `.acme-dark{--acme-gap:1px;}${key}{.acme-dark{opacity:0.5;}}\n`,
+      );
+      expect(runInEntries(expression)).toEqual(["acme-dark", "acme-dark"]);
+    }
+  });
+
+  // A build finds the unit of a number by the name in camel case: `line-height: 1.5` would become `1.5px`.
+  for (const [key, name] of [
+    ["line-height", "lineHeight"],
+    ["Font-Weight", "fontWeight"],
+    ["-webkit-line-clamp", "WebkitLineClamp"],
+    ["-ms-flex", "msFlex"],
+  ]) {
+    for (const value of ["1.5", '"1.5"']) {
+      itFails(
+        withExtra(`{ "@media print": { ${JSON.stringify(key)}: ${value} } }`),
+        `dx-styles createTheme() extra has ${JSON.stringify(key)} at "@media print". Write the property in camel case: "${name}".`,
+      );
+    }
+  }
+
+  for (const name of ["--", "--k k", "--k;color", "--k{", "--k:"]) {
+    itFails(
+      withExtra(`{ ${JSON.stringify(name)}: "red" }`),
+      `dx-styles createTheme() extra has ${JSON.stringify(name)}, which is not the name of a custom property. Write at least one character after "--", and use only letters, digits, "-", "_" and the non-ASCII characters that a CSS identifier allows.`,
+    );
+  }
+
+  // A build writes each of these with no message, and browsers drop it, the next declaration or every later rule.
+  for (const value of [
+    "calc(1px",
+    "1px)",
+    "1px; color: red",
+    "1px }",
+    "'a",
+    "/* a",
+    "1px \\",
+    "1px !x",
+  ]) {
+    itFails(
+      withExtra(`{ "--x": ${JSON.stringify(value)} }`),
+      `${sets("", "--x", JSON.stringify(value))}, which is not one complete value. Close every bracket, string and comment, and write no ";" outside them and no "!" but that of a last "!important".`,
+    );
+  }
+
+  it("keep a complete value as it is", async () => {
+    for (const value of [
+      "1px !IMPORTANT",
+      "1px!important",
+      "a, (b; c) [d] /* ; */",
+      "url(data:image/png;base64,AA/BB==)",
+      '"a;b)\\""',
+    ]) {
+      const expression = withExtra(`{ "--x": ${JSON.stringify(value)} }`);
+
+      expect((await buildExpression(expression, { preprocessor: "none" })).cssText).toContain(
+        `--x:${value};`,
+      );
+      expect(runInEntries(expression)).toEqual(["acme-dark", "acme-dark"]);
+    }
+  });
 });
 
 describe("the class of an unnamed theme without the plugin", () => {
