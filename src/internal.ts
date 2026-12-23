@@ -1,11 +1,15 @@
 import type { PropertiesFallback } from "csstype";
 
 import {
+  assertDeclaration,
+  assertDeclaredName,
+  assertStyleDeclarations,
   buildContract,
-  flattenContractAssignments as flattenContractValues,
+  fallbackVar as buildFallbackVar,
+  flattenContractAssignments,
   hashString,
   isPlainObject,
-  readVarHandleName,
+  readReferenceName,
   stableStringify,
 } from "./contract-core.js";
 import {
@@ -607,6 +611,7 @@ function expectKeyframesFrames(
           }
 
           assertFiniteKeyframeValue(frame, property, propertyValue);
+          assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
 
           return {
             ...acc,
@@ -638,9 +643,19 @@ export function getDescriptorClassName(value: PreevalCssValue | PreevalThemeValu
   return value[WYW_META_KEY].className;
 }
 
+/** Checks the declarations of a style object; `call` names the call and the part of it that holds the object. */
+function checkStylePart(call: string, part: unknown): void {
+  if (isStyleObject(part) && !hasDxStylesDescriptorKey(part)) {
+    assertStyleDeclarations(call, part);
+  }
+}
+
 export function createCssDescriptor(...parts: StylePart[]): PreevalCssValue {
   const classNameRefs = collectStyleHandleClassNames(parts);
   const style = normalizeStyleParts(parts);
+  parts.forEach((part) => {
+    checkStylePart("css()", part);
+  });
   const className = toCssClassName(createRuntimeClassName(CSS_CLASS_NAME_PREFIX, style));
 
   runtimeStyleHandleRegistry.registerStyle(className, style);
@@ -877,23 +892,18 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-/** Flattens theme values at run time, with the runtime's texts of the value errors. */
-function flattenContractAssignments(
-  contract: unknown,
-  values: unknown,
-  allowPartial: boolean,
-): Record<string, string | number> {
-  return flattenContractValues(contract, values, allowPartial, {
-    invalidLeaf: (key) => `Missing contract leaf for "${key}".`,
-    invalidValue: (key) => `Invalid variable value for "${key}".`,
-  });
-}
+const invalidValue = (key: string) => `Invalid variable value for "${key}".`;
 
 export function createThemeDescriptor<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
 ): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, false);
+  const assignments = flattenContractAssignments(contract, values, {
+    call: "createTheme()",
+    invalidValue,
+    isBuildTime: true,
+    isPartial: false,
+  });
   const className = createRuntimeClassName("dxt", assignments);
 
   return {
@@ -920,7 +930,12 @@ export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
 ): Record<string, string | number> {
-  return flattenContractAssignments(contract, values, true);
+  return flattenContractAssignments(contract, values, {
+    call: "assignVars()",
+    invalidValue,
+    isBuildTime: false,
+    isPartial: true,
+  });
 }
 
 /**
@@ -942,19 +957,30 @@ export function createVar(): CssVar {
   return `var(--dx-r${runtimeVarCounter.toString(36)})` as CssVar;
 }
 
-/** Extracts the bare `--name` from a `var(--name)` handle (for declarations). */
-export function varName(handle: CssVar): string {
-  const name = readVarHandleName(handle);
-  if (name === null) {
-    throw new Error(`dx-styles varName() expects a createVar() handle, received "${handle}".`);
-  }
-
-  return name;
+/**
+ * Reads the `--name` of a reference: a `createVar()` handle, a leaf of a token
+ * contract, or a hand-written `var()`, each with or without a fallback.
+ */
+export function varName(ref: CssVar): string {
+  return readReferenceName("dx-styles varName() argument", ref);
 }
 
-/** Declares a value for a private var handle: `css(setVar(bg, "red"))`. */
-export function setVar(handle: CssVar, value: number | string): Record<string, number | string> {
-  return { [varName(handle)]: value };
+export { emptyValue, parseVarRef } from "./contract-core.js";
+
+/**
+ * Builds a reference that falls back to each further argument in turn:
+ * `fallbackVar(a, b, "4px")` gives `var(--a, var(--b, 4px))`. A reference that
+ * has a default keeps it, and the arguments follow it.
+ */
+export function fallbackVar(first: CssVar, ...rest: readonly (0 | CssVar | string)[]): CssVar {
+  return buildFallbackVar(first, ...rest) as CssVar;
+}
+
+/** Declares a value for the custom property of a reference: `css(setVar(bg, "red"))`. */
+export function setVar(ref: CssVar, value: number | string): Record<string, number | string> {
+  const name = readReferenceName("dx-styles setVar() argument", ref);
+  assertDeclaredName("dx-styles setVar()", name);
+  return { [name]: value };
 }
 
 export function css(...parts: StylePart[]): CssClassName {
@@ -1031,14 +1057,16 @@ function hasAllSlots<TSlot extends string>(
 function createSlotClassRecord<TSlot extends string>(
   slots: readonly TSlot[],
   styles: unknown,
-  context: string,
+  place: string,
   classNameFactory: StylePartClassNameFactory,
+  context = place,
 ): Record<TSlot, string> {
   const slotStyles = expectSlotStyleMap(styles, slots, context);
   const result: Partial<Record<TSlot, string>> = {};
 
   slots.forEach((slot) => {
     const slotStyle = slotStyles[slot];
+    checkStylePart(`slotRecipe() ${place} slot "${slot}"`, slotStyle);
     setRecordEntry(result, slot, toOptionalClassNameWithFactory(slotStyle, classNameFactory) ?? "");
   });
 
@@ -1111,6 +1139,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
 ): RuntimeRecipeDefinition {
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
+  checkStylePart("recipe() base", config.base);
 
   return {
     baseClassName: toOptionalClassNameWithFactory(config.base, classNameFactory),
@@ -1121,6 +1150,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
         index,
         new Set(variantOrder),
       );
+      checkStylePart(`recipe() compound variant #${index}`, style);
 
       return {
         className: classNameFactory(style),
@@ -1136,6 +1166,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       const axisValues = variants[axis];
       const nextAxisValues = recordEntries(axisValues).reduce<Record<string, string>>(
         (axisAcc, [value, style]) => {
+          checkStylePart(`recipe() variant "${axis}.${value}"`, style);
           setRecordEntry(axisAcc, value, classNameFactory(style));
           return axisAcc;
         },
@@ -1179,8 +1210,9 @@ export function compileSlotRecipeDefinition<
         classNames: createSlotClassRecord(
           config.slots,
           styles,
-          `compound variant #${index} css`,
+          `compound variant #${index}`,
           classNameFactory,
+          `compound variant #${index} css`,
         ),
         matches,
       };

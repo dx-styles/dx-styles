@@ -1,4 +1,5 @@
 import {
+  assertDeclaration,
   flattenContractAssignments as flattenContractValues,
   hashString,
   isPlainObject,
@@ -10,6 +11,8 @@ import {
 } from "./src/style-handle-contract.js";
 
 export {
+  assertDeclaredName,
+  assertStyleDeclarations,
   buildContract,
   compareCodePoints,
   type ContractDefinition,
@@ -378,17 +381,18 @@ export function createRuntimeClassName(prefix: string, value: unknown): string {
 }
 
 /**
- * Flattens theme values against a contract at build time (the `createTheme`
- * processor and `preevalCreateTheme`), with the build's texts of the value errors.
+ * Flattens the values of `createTheme()` against a contract at build time (the
+ * processor and `preevalCreateTheme`).
  */
-export function flattenContractAssignments(
+export function flattenThemeAssignments(
   contract: unknown,
   values: unknown,
-  allowPartial: boolean,
 ): Record<string, StylePrimitive> {
-  return flattenContractValues(contract, values, allowPartial, {
-    invalidLeaf: (key) => `Invalid contract leaf for "${key}".`,
+  return flattenContractValues(contract, values, {
+    call: "createTheme()",
     invalidValue: (key) => `Invalid value for "${key}".`,
+    isBuildTime: true,
+    isPartial: false,
   });
 }
 
@@ -471,6 +475,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
       }
 
       assertFiniteKeyframeValue(frame, property, propertyValue);
+      assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
 
       setRecordEntry(
         declarations,

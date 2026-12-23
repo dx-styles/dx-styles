@@ -17,19 +17,6 @@ export interface TokenContractObject {
   readonly [key: string]: string | TokenContractObject;
 }
 
-/** The texts of the value errors that differ between the build and the runtime. */
-export interface ContractValueErrors {
-  /** A value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
-  readonly invalidValue: (key: string) => string;
-  /** A string leaf that the leaf reader does not read. */
-  readonly invalidLeaf: (key: string) => string;
-}
-
-export interface VarReference {
-  readonly fallback?: string;
-  readonly name: `--${string}`;
-}
-
 /** A leaf of a built contract. */
 export interface ContractLeafEntry {
   /** The text of `$default`, trimmed. */
@@ -47,7 +34,14 @@ export interface ContractDefinition {
 }
 
 /** The custom property that `emptyValue` refers to: no page may declare it. */
-export const RESERVED_NAME = "--dx-styles-empty";
+const RESERVED_NAME = "--dx-styles-empty";
+
+/**
+ * The empty value of a custom property: a reference to a property that nobody
+ * declares, with an empty fallback. Every tool keeps it as an ordinary value,
+ * where some drop `--x: ;`.
+ */
+export const emptyValue = `var(${RESERVED_NAME},)`;
 
 const CALL = "dx-styles createTokenContract()";
 const NAME_ADVICE =
@@ -237,20 +231,6 @@ interface LeafSource {
   readonly name: null | string;
 }
 
-function readLeafDefault(value: unknown, path: readonly string[]): string {
-  const subject = `${CALL} leaf ${describePath(path)}`;
-
-  if (typeof value === "number" && value !== 0) {
-    throw new Error(`${subject} has the number ${value} as $default. ${adviseUnit(value)}`);
-  }
-
-  if (typeof value !== "number" && typeof value !== "string") {
-    throw new Error(`${subject} has ${describeValue(value)} as $default. Write a string, or 0.`);
-  }
-
-  return readFallback(String(value), `${subject} has ${describeValue(value)} as $default`);
-}
-
 function readLeafSource(value: unknown, path: readonly string[]): LeafSource {
   if (!isPlainObject(value)) {
     return { name: typeof value === "string" && value.length > 0 ? value : null };
@@ -273,7 +253,7 @@ function readLeafSource(value: unknown, path: readonly string[]): LeafSource {
   }
 
   return {
-    ...(defaultValue === undefined ? {} : { default: readLeafDefault(defaultValue, path) }),
+    ...(defaultValue === undefined ? {} : { default: readFallback(defaultValue, `${CALL} $default of leaf ${describePath(path)}`) }),
     name: name.length > 0 ? name : null,
   };
 }
@@ -416,34 +396,111 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
 }
 
 /**
- * Reads the custom property name of a contract leaf the way 1.7.1 does when it
- * flattens theme values: `var(--name)`, where the name runs up to the first `)`.
+ * Reads the custom property name of a reference that a call was given: a leaf
+ * of a contract, a `createVar()` handle, or a hand-written `var()`. Throws an
+ * error that starts with `subject` for anything else.
  */
-export function readContractLeafName(leaf: string): null | string {
-  return /^var\((--[^)]+)\)$/u.exec(leaf)?.[1] ?? null;
+export function readReferenceName(subject: string, reference: unknown): `--${string}` {
+  const name = typeof reference === "string" ? parseVarRef(reference)?.name : undefined;
+
+  if (name === undefined) {
+    throw new Error(
+      `${subject} is ${describeValue(reference)}, which is not one var() reference. Write it as "var(--name)" or "var(--name, <fallback>)", with a name of ${NAME_ADVICE}.`,
+    );
+  }
+
+  return name;
+}
+
+/** Throws when a call declares the reserved name; `subject` starts the message. */
+export function assertDeclaredName(subject: string, name: string): void {
+  if (name === RESERVED_NAME) {
+    throw new Error(
+      `${subject} declares ${RESERVED_NAME}, a name that dx-styles reserves for emptyValue. Use another custom property.`,
+    );
+  }
 }
 
 /**
- * Reads the custom property name of a `createVar()` handle the way 1.7.1's
- * `varName()` does: `var(--name)`, where the name holds no `)` and no `,`.
+ * Throws for a number that has no unit on a custom property of build-time CSS:
+ * 1.x added `px` to it. `subject` starts the message.
  */
-export function readVarHandleName(handle: string): null | string {
-  return /^var\((--[^),]+)\)$/u.exec(handle)?.[1] ?? null;
+function assertHasUnit(subject: string, value: unknown): void {
+  if (typeof value === "number" && value !== 0 && Number.isFinite(value)) {
+    throw new Error(
+      `${subject} to the number ${value}, which 1.x wrote as ${value}px. ${adviseUnit(value)}`,
+    );
+  }
 }
 
 /**
- * Flattens theme values against a contract into custom property assignments.
- * A missing value throws, or is skipped when `allowPartial` is set; so is a leaf
- * that is not a string, or a string leaf that the 1.7.1 leaf reader does not read.
+ * Checks one declaration of a style object or a keyframe: a number on a custom
+ * property, the reserved name, and `emptyValue` on a regular property are
+ * errors. `subject` names the place and starts the message.
+ */
+export function assertDeclaration(subject: string, property: string, value: unknown): void {
+  const values: readonly unknown[] = Array.isArray(value) ? value : [value];
+
+  if (property.startsWith("--")) {
+    assertDeclaredName(subject, property);
+    values.forEach((entry) => {
+      assertHasUnit(`${subject} sets "${property}"`, entry);
+    });
+    return;
+  }
+
+  if (values.includes(emptyValue)) {
+    throw new Error(
+      `${subject} sets "${property}" to emptyValue, which only a custom property can hold. Leave the property out.`,
+    );
+  }
+}
+
+/**
+ * Checks the declarations of a style object with `assertDeclaration`, nested
+ * keys included. `call` names the call and the part of it that holds the style,
+ * such as `recipe() base`.
+ */
+export function assertStyleDeclarations(
+  call: string,
+  style: Readonly<Record<string, unknown>>,
+  path: readonly string[] = [],
+): void {
+  for (const [key, value] of Object.entries(style)) {
+    if (isPlainObject(value)) {
+      assertStyleDeclarations(call, value, [...path, key]);
+    } else if (value !== undefined && value !== null && value !== false) {
+      const place = path.length === 0 ? "" : ` at "${path.join(" ")}"`;
+      assertDeclaration(`dx-styles ${call}${place}`, key, value);
+    }
+  }
+}
+
+/** How a call assigns values to the leaves of a contract. */
+export interface AssignmentRules {
+  /** The call, as messages name it: `createTheme()`. */
+  readonly call: string;
+  /** The message for a value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
+  readonly invalidValue: (key: string) => string;
+  /** Whether the call writes build-time CSS, where a number needs a unit. */
+  readonly isBuildTime: boolean;
+  /** Whether a leaf may have no value. */
+  readonly isPartial: boolean;
+}
+
+/**
+ * Flattens values against a contract into custom property assignments. A key
+ * that the contract does not have is ignored. A leaf that `parseVarRef` does not
+ * read throws where it has a value.
  */
 export function flattenContractAssignments(
   contract: unknown,
   values: unknown,
-  allowPartial: boolean,
-  errors: ContractValueErrors,
+  rules: AssignmentRules,
+  path: readonly string[] = [],
 ): Record<string, number | string> {
   if (!isPlainObject(contract)) {
-    if (allowPartial) {
+    if (rules.isPartial) {
       return {};
     }
 
@@ -451,63 +508,54 @@ export function flattenContractAssignments(
   }
 
   if (!isPlainObject(values)) {
-    if (allowPartial) {
+    if (rules.isPartial) {
       return {};
     }
 
     throw new Error("dx-styles theme values must be an object.");
   }
 
-  const result: Record<string, number | string> = {};
+  const assignments: Record<string, number | string> = {};
 
-  return Object.keys(contract).reduce((acc, key) => {
+  for (const key of Object.keys(contract)) {
     const contractValue = contract[key];
-    const nextValue = values[key];
+    const value = values[key];
+    const nextPath = [...path, key];
 
-    if (nextValue === undefined || nextValue === null) {
-      if (!allowPartial) {
+    if (value === undefined || value === null) {
+      if (!rules.isPartial) {
         throw new Error(`Missing value for "${key}".`);
       }
 
-      return acc;
+      continue;
     }
 
     if (isPlainObject(contractValue)) {
-      if (!isPlainObject(nextValue)) {
-        throw new Error(errors.invalidValue(key));
+      if (!isPlainObject(value)) {
+        throw new Error(rules.invalidValue(key));
       }
 
-      Object.assign(
-        acc,
-        flattenContractAssignments(contractValue, nextValue, allowPartial, errors),
-      );
-      return acc;
+      Object.assign(assignments, flattenContractAssignments(contractValue, value, rules, nextPath));
+      continue;
     }
 
-    if (typeof contractValue !== "string") {
-      if (allowPartial) {
-        return acc;
-      }
+    const leaf = `leaf ${describePath(nextPath)}`;
+    const name = readReferenceName(`dx-styles ${rules.call} ${leaf}`, contractValue);
 
-      throw new Error(`Missing contract leaf for "${key}".`);
+    if (typeof value !== "number" && typeof value !== "string") {
+      throw new Error(rules.invalidValue(key));
     }
 
-    const name = readContractLeafName(contractValue);
-    if (name === null) {
-      if (allowPartial) {
-        return acc;
-      }
+    assertDeclaredName(`dx-styles ${rules.call} ${leaf}`, name);
 
-      throw new Error(errors.invalidLeaf(key));
+    if (rules.isBuildTime) {
+      assertHasUnit(`dx-styles ${rules.call} sets ${leaf}`, value);
     }
 
-    if (typeof nextValue !== "number" && typeof nextValue !== "string") {
-      throw new Error(errors.invalidValue(key));
-    }
+    assignments[name] = value;
+  }
 
-    acc[name] = nextValue;
-    return acc;
-  }, result);
+  return assignments;
 }
 
 const WHITESPACE = new Set([" ", "\t", "\n", "\r", "\f"]);
@@ -651,7 +699,9 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
  * `""` after a comma with nothing behind it, and absent without a comma. Any
  * other string gives `null`, as does a string with a lone surrogate.
  */
-export function parseVarRef(ref: string): null | VarReference {
+export function parseVarRef(
+  ref: string,
+): { fallback?: string; name: `--${string}` } | null {
   const characters = Array.from(ref);
 
   if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
@@ -701,21 +751,30 @@ export function parseVarRef(ref: string): null | VarReference {
 }
 
 /**
- * Reads the text of a fallback: trimmed, not empty, and one that `parseVarRef`
- * reads back. Throws an error that starts with `subject` otherwise.
+ * Reads a fallback that a call was given: a string that `parseVarRef` reads
+ * back, trimmed and not empty, or 0. Throws an error that starts with `subject`
+ * for anything else.
  */
-function readFallback(text: string, subject: string): string {
-  const fallback = trimWhitespace(text);
+function readFallback(value: unknown, subject: string): string {
+  if (typeof value === "number" && value !== 0) {
+    throw new Error(`${subject} is the number ${value}. ${adviseUnit(value)}`);
+  }
+
+  if (typeof value !== "number" && typeof value !== "string") {
+    throw new Error(`${subject} is ${describeValue(value)}. Write a string, or 0.`);
+  }
+
+  const fallback = trimWhitespace(String(value));
 
   if (fallback.length === 0) {
     throw new Error(
-      `${subject}, which is empty. Write a value, or emptyValue for the empty value of a custom property.`,
+      `${subject} is ${describeValue(value)}, which is empty. Write a value, or emptyValue for the empty value of a custom property.`,
     );
   }
 
   if (parseVarRef(`var(--a,${fallback})`)?.fallback !== fallback) {
     throw new Error(
-      `${subject}, which is not a fallback of var(): close every string, comment and bracket, and write no ";" and no "!" outside brackets.`,
+      `${subject} is ${describeValue(value)}, which is not a fallback of var(): close every string, comment and bracket, and write no ";" and no "!" outside brackets.`,
     );
   }
 
@@ -725,4 +784,39 @@ function readFallback(text: string, subject: string): string {
 /** Writes a reference: `var(<name>)`, or `var(<name>, <fallback>)`. */
 function writeVarRef(name: string, fallback: string | undefined): string {
   return fallback === undefined ? `var(${name})` : `var(${name}, ${fallback})`;
+}
+
+/** Writes `fallback` into the last reference of a chain; null when the chain ends in a value. */
+function appendFallback(reference: string, fallback: string): null | string {
+  const parsed = parseVarRef(reference);
+
+  if (parsed === null) {
+    return null;
+  }
+
+  const next =
+    parsed.fallback === undefined ? fallback : appendFallback(parsed.fallback, fallback);
+  return next === null ? null : writeVarRef(parsed.name, next);
+}
+
+/**
+ * Builds a reference that falls back to each further argument in turn. Every
+ * argument goes into the last reference of the chain so far, so a leaf keeps
+ * its own default and the arguments follow it.
+ */
+export function fallbackVar(first: string, ...rest: readonly (number | string)[]): string {
+  readReferenceName("dx-styles fallbackVar() argument 1", first);
+
+  return rest.reduce<string>((reference, argument, index) => {
+    const subject = `dx-styles fallbackVar() argument ${index + 2}`;
+    const next = appendFallback(reference, readFallback(argument, subject));
+
+    if (next === null) {
+      throw new Error(
+        `${subject} follows a fallback that is a value, so nothing would read it. The reference so far is ${JSON.stringify(reference)}. Remove the argument.`,
+      );
+    }
+
+    return next;
+  }, first);
 }

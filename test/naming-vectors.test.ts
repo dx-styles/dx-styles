@@ -23,8 +23,12 @@ import * as testSupport from "../src/test-support";
  * Default cases: a leaf `bg` of a contract with the prefix `acme` and the
  * recorded `$default` gives the recorded reference, or an error, on every path.
  *
+ * Fallback cases: `fallbackVar` of `dx-styles` and `dx-styles/test-support`
+ * gives the recorded reference for the recorded arguments, or an error.
+ *
  * Reference cases: `parseVarRef` gives the recorded name and fallback, or
- * `null`; the 1.x helpers still read leaves as 1.7.1 did (the `v1_7_1` columns).
+ * `null`, and every helper reads a leaf as `parseVarRef` does. The `v1_7_1`
+ * columns record how the helpers of the published 1.7.1 read the same leaves.
  *
  * The processor path needs the compiled processors: run `bun run build:wyw` first.
  */
@@ -61,16 +65,30 @@ interface DefaultCase {
   readonly reference?: string;
 }
 
+interface FallbackCase {
+  readonly arguments: readonly [string, ...(0 | string)[]];
+  readonly error?: string;
+  readonly line: string;
+  readonly reference?: string;
+}
+
 interface NamingVectors {
   readonly defaults: readonly DefaultCase[];
+  readonly fallbacks: readonly FallbackCase[];
   readonly names: readonly NameCase[];
   readonly references: readonly ReferenceCase[];
   readonly version: number;
 }
 
+type AnyCall = (contract: unknown, values: unknown) => unknown;
 type BuildContract = (shape: ContractShape, options: ContractOptions) => unknown;
 
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Not an import: the types of 1.7.1 extend WyW's option types for the whole program.
+const published = createRequire(import.meta.url)("dx-styles-1x") as Pick<
+  typeof root,
+  "assignVars" | "varName"
+>;
 const vectors = JSON.parse(
   readFileSync(join(projectRoot, "test", "naming-vectors.json"), "utf8"),
 ) as NamingVectors;
@@ -197,6 +215,7 @@ describe("naming vectors", () => {
     expect(vectors.names.filter((entry) => entry.line === "1.x").length).toBeGreaterThan(20);
     expect(vectors.names.filter((entry) => entry.line === "2.0").length).toBeGreaterThan(50);
     expect(vectors.defaults.length).toBeGreaterThan(20);
+    expect(vectors.fallbacks.length).toBeGreaterThan(20);
   });
 });
 
@@ -281,58 +300,118 @@ describe("parseVarRef", () => {
   });
 });
 
-describe("1.x helpers", () => {
+describe("the helpers of the published 1.7.1", () => {
+  it("read a leaf as the assignVars column records it", () => {
+    for (const referenceCase of vectors.references) {
+      const name = referenceCase.v1_7_1.flattenContractAssignments;
+
+      expect(
+        published.assignVars({ k: referenceCase.input }, { k: "x" }),
+        JSON.stringify(referenceCase.input),
+      ).toEqual(name === null ? {} : { [name]: "x" });
+    }
+  });
+
+  it("read a handle as the varName column records it", () => {
+    for (const referenceCase of vectors.references) {
+      const name = referenceCase.v1_7_1.VAR_REFERENCE;
+      const read = () => published.varName(referenceCase.input);
+
+      if (name === null) {
+        expect(read, JSON.stringify(referenceCase.input)).toThrow();
+      } else {
+        expect(read(), JSON.stringify(referenceCase.input)).toBe(name);
+      }
+    }
+  });
+});
+
+describe("references", () => {
   for (const [entryName, entry] of [
     ["dx-styles", root],
     ["dx-styles/test-support", testSupport],
   ] as const) {
-    it(`assignVars of ${entryName} reads a leaf as 1.7.1 did`, () => {
-      for (const referenceCase of vectors.references) {
-        const expectedName = referenceCase.v1_7_1.flattenContractAssignments;
+    const assignVars = entry.assignVars as AnyCall;
+    const createTheme = entry.createTheme as AnyCall;
 
-        expect(
-          entry.assignVars({ k: referenceCase.input }, { k: "x" }),
-          JSON.stringify(referenceCase.input),
-        ).toEqual(expectedName === null ? {} : { [expectedName]: "x" });
-      }
-    });
+    it(`have the name that parseVarRef reads in every helper of ${entryName}`, () => {
+      for (const { input, parseVarRef: expected } of vectors.references) {
+        const label = JSON.stringify(input);
+        const contract = { group: { k: input } };
 
-    it(`varName of ${entryName} reads a handle as 1.7.1 did`, () => {
-      for (const referenceCase of vectors.references) {
-        const expectedName = referenceCase.v1_7_1.VAR_REFERENCE;
-        const read = () => entry.varName(referenceCase.input);
-
-        if (expectedName === null) {
-          expect(read, JSON.stringify(referenceCase.input)).toThrow(
-            "dx-styles varName() expects a createVar() handle",
+        if (expected === null) {
+          const message = `is ${label}, which is not one var() reference. Write it as "var(--name)" or`;
+          expect(() => entry.varName(input), label).toThrow(`dx-styles varName() argument ${message}`);
+          expect(() => entry.setVar(input, "x"), label).toThrow(
+            `dx-styles setVar() argument ${message}`,
+          );
+          expect(() => assignVars(contract, { group: { k: "x" } }), label).toThrow(
+            `dx-styles assignVars() leaf "group.k" ${message}`,
+          );
+          expect(() => createTheme(contract, { group: { k: "x" } }), label).toThrow(
+            `dx-styles createTheme() leaf "group.k" ${message}`,
           );
         } else {
-          expect(read(), JSON.stringify(referenceCase.input)).toBe(expectedName);
+          expect(entry.varName(input), label).toBe(expected.name);
+          expect(entry.setVar(input, "x"), label).toEqual({ [expected.name]: "x" });
+          expect(assignVars(contract, { group: { k: "x" } }), label).toEqual({
+            [expected.name]: "x",
+          });
         }
       }
     });
+
+    it(`take fallbacks from fallbackVar of ${entryName} as recorded`, () => {
+      for (const fallbackCase of vectors.fallbacks) {
+        const run = () => entry.fallbackVar(...fallbackCase.arguments);
+
+        if (fallbackCase.error === undefined) {
+          expect(run(), JSON.stringify(fallbackCase)).toBe(fallbackCase.reference as string);
+        } else {
+          expect(run, JSON.stringify(fallbackCase)).toThrow(fallbackCase.error);
+        }
+      }
+    });
+
+    it(`read only the leaves that have a value in assignVars of ${entryName}`, () => {
+      expect(entry.assignVars({ a: "var(--a b)", b: "var(--b)" }, { b: "x" })).toEqual({
+        "--b": "x",
+      });
+    });
   }
 
-  it("keeps the 1.7.1 example: a fallback is part of the assignVars key and fails varName", () => {
-    expect(root.assignVars({ k: "var(--a, 4px)" }, { k: "x" })).toEqual({ "--a, 4px": "x" });
-    expect(() => root.varName("var(--a, 4px)")).toThrow();
-  });
+  it("declare the custom property of the leaf in a theme, whatever its fallback", async () => {
+    for (const [index, { input, parseVarRef: expected }] of vectors.references.entries()) {
+      const label = JSON.stringify(input);
+      const build = transformModule(
+        [
+          'import { createTheme } from "dx-styles";',
+          `export const theme = createTheme(${toSource({ group: { k: input } })}, { group: { k: "x" } });`,
+        ].join("\n"),
+        `reference-${index}.ts`,
+      );
+
+      if (expected === null) {
+        expect(() => preevalCreateTheme({ group: { k: input } }, { group: { k: "x" } })).toThrow(
+          `dx-styles createTheme() leaf "group.k" is ${label}`,
+        );
+        expect(((await rejectionOf(build)) as Error).message, label).toContain(
+          `dx-styles createTheme() leaf "group.k" is ${label}, which is not one var() reference.`,
+        );
+      } else {
+        expect((await build).cssText, label).toContain(`{${expected.name}:x;}`);
+      }
+    }
+  }, 120_000);
 });
 
 describe("value errors", () => {
   const cases = [
     {
-      build: 'Invalid contract leaf for "k".',
-      contract: { k: "x" },
-      runtimeAssignVars: {},
-      runtimeCreateTheme: 'Missing contract leaf for "k".',
-      values: { k: "1px" },
-    },
-    {
-      build: 'Missing contract leaf for "k".',
+      build: 'dx-styles createTheme() leaf "k" is 5, which is not one var() reference.',
       contract: { k: 5 },
-      runtimeAssignVars: {},
-      runtimeCreateTheme: 'Missing contract leaf for "k".',
+      runtimeAssignVars: 'dx-styles assignVars() leaf "k" is 5, which is not one var() reference.',
+      runtimeCreateTheme: 'dx-styles createTheme() leaf "k" is 5, which is not one var() reference.',
       values: { k: "1px" },
     },
     {
@@ -350,8 +429,6 @@ describe("value errors", () => {
       values: { g: "1px" },
     },
   ] as const;
-
-  type AnyCall = (contract: unknown, values: unknown) => unknown;
 
   for (const [index, entry] of cases.entries()) {
     const label = `${JSON.stringify(entry.contract)} with ${JSON.stringify(entry.values)}`;
@@ -377,12 +454,7 @@ describe("value errors", () => {
         const assignVars = module.assignVars as AnyCall;
 
         expect(() => createTheme(entry.contract, entry.values)).toThrow(entry.runtimeCreateTheme);
-
-        if (typeof entry.runtimeAssignVars === "string") {
-          expect(() => assignVars(entry.contract, entry.values)).toThrow(entry.runtimeAssignVars);
-        } else {
-          expect(assignVars(entry.contract, entry.values)).toEqual(entry.runtimeAssignVars);
-        }
+        expect(() => assignVars(entry.contract, entry.values)).toThrow(entry.runtimeAssignVars);
       }
     });
   }

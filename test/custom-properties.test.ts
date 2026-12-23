@@ -1,0 +1,234 @@
+import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
+
+import * as root from "../src/index";
+import * as testSupport from "../src/test-support";
+import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
+
+/**
+ * What a style, a theme and keyframes may write to a custom property: numbers
+ * with a unit, `emptyValue`, and any name but the reserved one. Each expression
+ * runs in a build, and without the plugin in `dx-styles` and
+ * `dx-styles/test-support`, and gives one message in all three.
+ *
+ * Needs the compiled processors and `dist/`: run `bun run build:wyw` and
+ * `bun run build:js` first.
+ */
+
+const names = [
+  "assignVars",
+  "createTheme",
+  "createTokenContract",
+  "createVar",
+  "css",
+  "emptyValue",
+  "fallbackVar",
+  "keyframes",
+  "recipe",
+  "setVar",
+  "slotRecipe",
+] as const;
+
+const runtimeEntries = [
+  ["dx-styles", root],
+  ["dx-styles/test-support", testSupport],
+] as const;
+
+let fileIndex = 0;
+
+function build(expression: string) {
+  fileIndex += 1;
+  const used = names.filter((name) => expression.includes(name));
+
+  return transformStyles(
+    [
+      `import { ${used.join(", ")} } from "dx-styles";`,
+      `export const value = ${expression};`,
+    ].join("\n"),
+    join(projectRoot, ".tmp", "custom-properties", `case-${fileIndex}.ts`),
+  );
+}
+
+function run(expression: string, entry: typeof root | typeof testSupport): unknown {
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- one source for the build and the run
+  const evaluate = new Function(...names, `return ${expression};`) as (
+    ...values: readonly unknown[]
+  ) => unknown;
+  return evaluate(...names.map((name) => entry[name]));
+}
+
+/** Declares that an expression fails with a message, in the build and without the plugin. */
+function itFails(expression: string, message: string): void {
+  it(`${expression} fails`, async () => {
+    expect(await errorOf(() => build(expression))).toContain(message);
+
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(() => run(expression, entry), entryName).toThrow(message);
+    }
+  });
+}
+
+const contract = '{ size: "var(--acme-size)", color: { bg: "var(--acme-color-bg)" } }';
+const advice = (value: number) =>
+  `to the number ${value}, which 1.x wrote as ${value}px. Write "${value}px" for a length, or "${value}" where the property is read as a number (a font weight, a line height, a z-index, a factor in calc()).`;
+
+describe("a number on a custom property", () => {
+  itFails('css({ "--gap": 8 })', `dx-styles css() sets "--gap" ${advice(8)}`);
+  itFails('css({ "--gap": ["8px", 8] })', `dx-styles css() sets "--gap" ${advice(8)}`);
+  itFails(
+    'css({ "@media print": { "&:hover": { "--gap": -1.5 } } })',
+    `dx-styles css() at "@media print &:hover" sets "--gap" ${advice(-1.5)}`,
+  );
+  itFails(
+    'css({ color: "red" }, setVar("var(--gap)", 8))',
+    `dx-styles css() sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    `css(assignVars(${contract}, { size: 8 }))`,
+    `dx-styles css() sets "--acme-size" ${advice(8)}`,
+  );
+  itFails('recipe({ base: { "--gap": 8 } })', `dx-styles recipe() base sets "--gap" ${advice(8)}`);
+  itFails(
+    'recipe({ variants: { size: { sm: { "--gap": 8 } } } })',
+    `dx-styles recipe() variant "size.sm" sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    'recipe({ variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: { "--gap": 8 } }] })',
+    `dx-styles recipe() compound variant #0 sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    'slotRecipe({ slots: ["root"], base: { root: { "--gap": 8 } } })',
+    `dx-styles slotRecipe() base slot "root" sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    'slotRecipe({ slots: ["root"], variants: { size: { sm: { root: { "--gap": 8 } } } } })',
+    `dx-styles slotRecipe() variant "size.sm" slot "root" sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    'slotRecipe({ slots: ["root"], variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: { root: { "--gap": 8 } } }] })',
+    `dx-styles slotRecipe() compound variant #0 slot "root" sets "--gap" ${advice(8)}`,
+  );
+  itFails(
+    'keyframes({ to: { "--acme-progress": 100 } })',
+    `dx-styles keyframes() frame "to" sets "--acme-progress" ${advice(100)}`,
+  );
+  itFails(
+    `createTheme(${contract}, { size: "8px", color: { bg: 8 } })`,
+    `dx-styles createTheme() sets leaf "color.bg" ${advice(8)}`,
+  );
+
+  it("passes as 0 and as a string", async () => {
+    const { cssText } = await build('css({ "--gap": 0, "--rows": "8", "--size": "8px" })');
+    expect(cssText).toContain("{--gap:0;--rows:8;--size:8px;}");
+
+    const theme = await build(`createTheme(${contract}, { size: 0, color: { bg: "8" } })`);
+    expect(theme.cssText).toContain("{--acme-size:0;--acme-color-bg:8;}");
+
+    const frames = await build('keyframes({ to: { "--acme-progress": 0, width: 8 } })');
+    expect(frames.cssText).toContain("{--acme-progress:0;width:8px;}");
+  });
+
+  it("stays a number at run time in assignVars and setVar", () => {
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(run(`assignVars(${contract}, { size: 8 })`, entry), entryName).toEqual({
+        "--acme-size": 8,
+      });
+      expect(run('setVar("var(--gap)", 8)', entry), entryName).toEqual({ "--gap": 8 });
+    }
+  });
+});
+
+describe("a number that is a fallback", () => {
+  const number = 'the number 4. Write "4px" for a length, or "4" where';
+
+  itFails(
+    'createTokenContract({ color: { bg: { $default: 4 } } }, { prefix: "acme" })',
+    `dx-styles createTokenContract() $default of leaf "color.bg" is ${number}`,
+  );
+  itFails(
+    'css({ gap: fallbackVar("var(--gap)", 4) })',
+    `dx-styles fallbackVar() argument 2 is ${number}`,
+  );
+});
+
+describe("emptyValue", () => {
+  it("is a reference to the reserved property with an empty fallback", () => {
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(entry.emptyValue as string, entryName).toBe("var(--dx-styles-empty,)");
+    }
+  });
+
+  it("reaches the CSS from every call that writes a custom property", async () => {
+    const declaration = (name: string) => `${name}:var(--dx-styles-empty,);`;
+
+    expect((await build('css({ "--on": emptyValue })')).cssText).toContain(declaration("--on"));
+    expect((await build('css(setVar("var(--on)", emptyValue))')).cssText).toContain(
+      declaration("--on"),
+    );
+    expect(
+      (await build(`createTheme(${contract}, { size: emptyValue, color: { bg: "red" } })`)).cssText,
+    ).toContain(declaration("--acme-size"));
+    expect((await build('keyframes({ to: { "--on": emptyValue } })')).cssText).toContain(
+      declaration("--on"),
+    );
+  });
+
+  it("is a default and the end of a chain of fallbacks", async () => {
+    const { code } = await build(
+      'createTokenContract({ on: { $default: emptyValue } }, { prefix: "acme" })',
+    );
+    expect(code).toContain('"var(--acme-on, var(--dx-styles-empty,))"');
+
+    const { cssText } = await build('css({ boxShadow: fallbackVar("var(--on)", emptyValue) })');
+    expect(cssText).toContain("box-shadow:var(--on, var(--dx-styles-empty,));");
+  });
+
+  it('leaves "" without a declaration, as in 1.x', async () => {
+    const { cssText } = await build('css({ "--on": "", color: "red" })');
+    expect(cssText).toContain("{color:red;}");
+  });
+
+  itFails(
+    "css({ color: emptyValue })",
+    'dx-styles css() sets "color" to emptyValue, which only a custom property can hold.',
+  );
+  itFails(
+    'recipe({ base: { "&:hover": { color: ["red", emptyValue] } } })',
+    'dx-styles recipe() base at "&:hover" sets "color" to emptyValue',
+  );
+  itFails(
+    "keyframes({ to: { color: emptyValue } })",
+    'dx-styles keyframes() frame "to" sets "color" to emptyValue',
+  );
+});
+
+describe("the reserved name", () => {
+  const reserved = "declares --dx-styles-empty, a name that dx-styles reserves for emptyValue.";
+
+  itFails('css({ "--dx-styles-empty": "red" })', `dx-styles css() ${reserved}`);
+  itFails(
+    'keyframes({ to: { "--dx-styles-empty": "red" } })',
+    `dx-styles keyframes() frame "to" ${reserved}`,
+  );
+  itFails('css(setVar(emptyValue, "red"))', `dx-styles setVar() ${reserved}`);
+  itFails(
+    'createTheme({ size: emptyValue }, { size: "8px" })',
+    `dx-styles createTheme() leaf "size" ${reserved}`,
+  );
+  itFails(
+    'css(assignVars({ size: emptyValue }, { size: "8px" }))',
+    `dx-styles assignVars() leaf "size" ${reserved}`,
+  );
+
+  it("is no name of createVar()", async () => {
+    const message = await errorOf(() =>
+      transformStyles(
+        'import { createVar } from "dx-styles";\nexport const empty = createVar();',
+        join(projectRoot, ".tmp", "custom-properties", "reserved-var.ts"),
+        { classNameSlug: "dx-styles-[title]" },
+      ),
+    );
+
+    expect(message).toContain(`dx-styles createVar() ${reserved}`);
+  });
+});

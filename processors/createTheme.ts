@@ -12,7 +12,7 @@ import {
   createImportedPreevalCallNode,
   createPreevalCallNode,
   createRuntimeClassName,
-  flattenContractAssignments,
+  flattenThemeAssignments,
   getCallExpressions,
   resolveExpressionValue,
   ruleForSelector,
@@ -48,7 +48,7 @@ export default class CreateThemeProcessor extends BaseProcessor {
     const [contractExpression, valueExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
-    const assignments = flattenContractAssignments(contract, themeValues, false);
+    const assignments = flattenThemeAssignments(contract, themeValues);
 
     this.artifacts.push(
       createCssArtifact(

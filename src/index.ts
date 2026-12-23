@@ -68,7 +68,7 @@ export type {
   VariantSelection,
 } from "./internal.js";
 export type { CssVar } from "./internal.js";
-export { createVar, setVar, varName } from "./internal.js";
+export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
 
 /**
  * Composes statically analyzable style parts into a deterministic class name.

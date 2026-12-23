@@ -1750,22 +1750,274 @@
     {
       "line": "2.0",
       "default": 4,
-      "error": "has the number 4 as $default"
+      "error": "$default of leaf \"bg\" is the number 4. Write \"4px\" for a length"
     },
     {
       "line": "2.0",
       "default": -1.5,
-      "error": "has the number -1.5 as $default"
+      "error": "$default of leaf \"bg\" is the number -1.5"
     },
     {
       "line": "2.0",
       "default": null,
-      "error": "has null as $default"
+      "error": "$default of leaf \"bg\" is null. Write a string, or 0"
     },
     {
       "line": "2.0",
       "default": true,
-      "error": "has true as $default"
+      "error": "$default of leaf \"bg\" is true"
+    }
+  ],
+  "fallbacks": [
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(--b)",
+        "4px"
+      ],
+      "reference": "var(--a, var(--b, 4px))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--acme-button-bg, var(--acme-color-primary))",
+        "4px"
+      ],
+      "reference": "var(--acme-button-bg, var(--acme-color-primary, 4px))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(--b, var(--c))",
+        "red"
+      ],
+      "reference": "var(--a, var(--b, var(--c, red)))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        0
+      ],
+      "reference": "var(--a, 0)"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "  4px\n"
+      ],
+      "reference": "var(--a, 4px)"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "calc(var(--b) * 2)"
+      ],
+      "reference": "var(--a, calc(var(--b) * 2))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(--dx-styles-empty,)"
+      ],
+      "reference": "var(--a, var(--dx-styles-empty,))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)"
+      ],
+      "reference": "var(--a)"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "VAR( --a , VAR(--b) )"
+      ],
+      "reference": "VAR( --a , VAR(--b) )"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "VAR( --a , VAR(--b) )",
+        "4px"
+      ],
+      "reference": "var(--a, var(--b, 4px))"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a, 4px)",
+        "8px"
+      ],
+      "error": "argument 2 follows a fallback that is a value"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "4px",
+        "8px"
+      ],
+      "error": "argument 3 follows a fallback that is a value"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a,)",
+        "8px"
+      ],
+      "error": "argument 2 follows a fallback that is a value"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(--dx-styles-empty,)",
+        "8px"
+      ],
+      "error": "argument 3 follows a fallback that is a value"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a, calc(var(--b) * 2))",
+        "8px"
+      ],
+      "error": "argument 2 follows a fallback that is a value"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "--a",
+        "4px"
+      ],
+      "error": "argument 1 is \"--a\", which is not one var() reference"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "--a"
+      ],
+      "error": "argument 1 is \"--a\", which is not one var() reference"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "calc(var(--a) * 2)",
+        "4px"
+      ],
+      "error": "argument 1 is \"calc(var(--a) * 2)\""
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a b)",
+        "4px"
+      ],
+      "error": "argument 1 is \"var(--a b)\""
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        4
+      ],
+      "error": "argument 2 is the number 4. Write \"4px\" for a length"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(--b)",
+        1.5
+      ],
+      "error": "argument 3 is the number 1.5"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        null
+      ],
+      "error": "argument 2 is null. Write a string, or 0"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        ""
+      ],
+      "error": "which is empty"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "  "
+      ],
+      "error": "which is empty"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "1px !important"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "a)b"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "x; y"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "'open"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "calc(1px + (2px)"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "red /* note"
+      ],
+      "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "a]b"
+      ],
+      "error": "which is not a fallback of var()"
     }
   ]
 }

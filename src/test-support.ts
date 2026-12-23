@@ -86,7 +86,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 export { cx };
 export const cxTest = cx;
 export type { CssVar, TokenContractOptions } from "./internal.js";
-export { createVar, setVar, varName } from "./internal.js";
+export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
