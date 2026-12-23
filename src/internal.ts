@@ -20,7 +20,12 @@ import {
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
-import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support.js";
+import {
+  addHandleClassName,
+  createStyleHandleRegistry,
+  normalizeStyleHandleClassName,
+  type StyleHandleRegistry,
+} from "./style-handle-support.js";
 import {
   buildTheme,
   buildThemeClassName,
@@ -658,25 +663,44 @@ function resolveStylePart(
   );
 }
 
-const runtimeStyleHandleRegistry = createStyleHandleRegistry<StyleObject>({
-  cloneStyle: cloneStyleObject,
-  createEmptyStyle: () => ({}),
-  normalizeStyleParts(parts, readToken) {
-    return parts.reduce<StyleObject>(
-      (acc, part) => mergeStyleObjects(acc, resolveStylePart(part, readToken)),
-      {},
-    );
-  },
-  readCssDescriptorClassNameRefs,
-  readStyleHandleClassName,
-});
+/**
+ * The class tokens of the style handles that this copy of dx-styles knows. They
+ * are kept apart from the registry, so that a page that makes handles and does
+ * not call `css()` does not load its runtime.
+ */
+const runtimeHandleClassNames = new Set<string>();
+
+let runtimeStyleHandleRegistry: StyleHandleRegistry<StyleObject> | undefined;
+
+/**
+ * The styles that this copy of dx-styles knows. The registry is made on the
+ * first use: a call at the top level of the module would keep the runtime of
+ * `css()` in every page, one that imports only `cx()` or `varName()` too.
+ */
+function getRuntimeStyleHandleRegistry(): StyleHandleRegistry<StyleObject> {
+  runtimeStyleHandleRegistry ??= createStyleHandleRegistry<StyleObject>({
+    cloneStyle: cloneStyleObject,
+    createEmptyStyle: () => ({}),
+    handleClassNames: runtimeHandleClassNames,
+    normalizeStyleParts(parts, readToken) {
+      return parts.reduce<StyleObject>(
+        (acc, part) => mergeStyleObjects(acc, resolveStylePart(part, readToken)),
+        {},
+      );
+    },
+    readCssDescriptorClassNameRefs,
+    readStyleHandleClassName,
+  });
+
+  return runtimeStyleHandleRegistry;
+}
 
 export function normalizeStyleParts(parts: readonly StylePart[]): StyleObject {
-  return runtimeStyleHandleRegistry.normalizeStyleParts(parts);
+  return getRuntimeStyleHandleRegistry().normalizeStyleParts(parts);
 }
 
 export function collectStyleHandleClassNames(parts: readonly StylePart[]): string[] {
-  return runtimeStyleHandleRegistry.collectStyleHandleClassNames(parts);
+  return getRuntimeStyleHandleRegistry().collectStyleHandleClassNames(parts);
 }
 
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
@@ -814,7 +838,7 @@ export function createCssDescriptor(...parts: StylePart[]): PreevalCssValue {
   });
   const className = toCssClassName(createRuntimeClassName(CSS_CLASS_NAME_PREFIX, style));
 
-  runtimeStyleHandleRegistry.registerStyle(className, style);
+  getRuntimeStyleHandleRegistry().registerStyle(className, style);
 
   return {
     [DX_STYLES_DESCRIPTOR_KEY]: {
@@ -857,7 +881,7 @@ export function createStyleHandle(className: string): StyleHandle {
     writable: false,
   });
 
-  runtimeStyleHandleRegistry.registerStyleHandleClassName(descriptor.className);
+  addHandleClassName(runtimeHandleClassNames, descriptor.className);
 
   return Object.freeze(handle);
 }

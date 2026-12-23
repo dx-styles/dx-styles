@@ -61,8 +61,12 @@ const RESERVED_NAME = "--dx-styles-empty";
  * The empty value of a custom property: a reference to a property that nobody
  * declares, with an empty fallback. stylis, Lightning CSS, esbuild and cssnano
  * keep it as an ordinary value, where some versions of stylis drop `--x: ;`.
+ *
+ * It is written out, since esbuild keeps a template with a name in it in every
+ * page that loads this module.
  */
-export const emptyValue = `var(${RESERVED_NAME},)`;
+export const emptyValue =
+  "var(--dx-styles-empty,)" satisfies `var(${typeof RESERVED_NAME},)`;
 
 const CALL = "dx-styles createTokenContract()";
 /** The characters that `isNameCharacter` accepts, for a message. */
@@ -783,24 +787,26 @@ export function flattenContractAssignments(
   return assignments;
 }
 
-const WHITESPACE = new Set([" ", "\t", "\n", "\r", "\f"]);
-const LINE_BREAKS = new Set(["\n", "\r", "\f"]);
-const BLOCK_CLOSERS = new Map([
-  ["(", ")"],
-  ["[", "]"],
-  ["{", "}"],
-]);
+// No `Set` or `Map` here: webpack keeps a `new` call at the top level in every
+// page that loads this module.
+const WHITESPACE: readonly string[] = [" ", "\t", "\n", "\r", "\f"];
+const LINE_BREAKS: readonly string[] = ["\n", "\r", "\f"];
+const BLOCK_CLOSERS: Readonly<Partial<Record<string, string>>> = {
+  "(": ")",
+  "[": "]",
+  "{": "}",
+};
 
 /** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
 function trimWhitespace(text: string): string {
   let start = 0;
   let end = text.length;
 
-  while (WHITESPACE.has(text[start])) {
+  while (WHITESPACE.includes(text[start])) {
     start += 1;
   }
 
-  while (end > start && WHITESPACE.has(text[end - 1])) {
+  while (end > start && WHITESPACE.includes(text[end - 1])) {
     end -= 1;
   }
 
@@ -847,7 +853,7 @@ function isLoneSurrogate(character: string): boolean {
 /** Whether `characters[index]` is a backslash followed by a character that may be escaped. */
 function isEscape(characters: readonly string[], index: number): boolean {
   const escaped = characters[index + 1];
-  return characters[index] === "\\" && escaped !== undefined && !LINE_BREAKS.has(escaped);
+  return characters[index] === "\\" && escaped !== undefined && !LINE_BREAKS.includes(escaped);
 }
 
 /**
@@ -874,7 +880,7 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
       index += 1;
 
       while (characters[index] !== character) {
-        if (index >= characters.length || LINE_BREAKS.has(characters[index])) {
+        if (index >= characters.length || LINE_BREAKS.includes(characters[index])) {
           return -1;
         }
 
@@ -902,8 +908,8 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
       }
 
       index += 2;
-    } else if (BLOCK_CLOSERS.has(character)) {
-      closers.push(BLOCK_CLOSERS.get(character) ?? "");
+    } else if (BLOCK_CLOSERS[character] !== undefined) {
+      closers.push(BLOCK_CLOSERS[character]);
       index += 1;
     } else if (character === ")" || character === "]" || character === "}") {
       if (closers.length === 0) {
@@ -962,7 +968,7 @@ export function parseVarRef(
   }
 
   let index = 4;
-  while (WHITESPACE.has(characters[index])) {
+  while (WHITESPACE.includes(characters[index])) {
     index += 1;
   }
 
@@ -982,7 +988,7 @@ export function parseVarRef(
 
   const name = characters.slice(nameStart, index).join("") as `--${string}`;
 
-  while (WHITESPACE.has(characters[index])) {
+  while (WHITESPACE.includes(characters[index])) {
     index += 1;
   }
 

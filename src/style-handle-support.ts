@@ -2,12 +2,13 @@ export interface StyleHandleRegistry<TStyle> {
   collectStyleHandleClassNames(parts: readonly unknown[]): string[];
   normalizeStyleParts(parts: readonly unknown[]): TStyle;
   registerStyle(className: string, style: TStyle): void;
-  registerStyleHandleClassName(className: string): void;
 }
 
 interface StyleHandleRegistryOptions<TStyle> {
   cloneStyle(style: TStyle): TStyle;
   createEmptyStyle(): TStyle;
+  /** The class tokens of style handles; the registry reads them and adds those that it meets. */
+  readonly handleClassNames: Set<string>;
   normalizeStyleParts(
     parts: readonly unknown[],
     readToken: (token: string) => null | TStyle,
@@ -29,29 +30,29 @@ export function normalizeStyleHandleClassName(className: string): string {
   return normalizedClassName;
 }
 
+/** Adds the class tokens of a style handle to the known ones. */
+export function addHandleClassName(
+  handleClassNames: Set<string>,
+  className: string,
+): void {
+  splitClassNameTokens(className).forEach((token) => {
+    handleClassNames.add(token);
+  });
+}
+
 export function createStyleHandleRegistry<TStyle>(
   options: StyleHandleRegistryOptions<TStyle>,
 ): StyleHandleRegistry<TStyle> {
+  const { handleClassNames } = options;
   const styleRegistry = new Map<string, TStyle>();
-  const classRefRegistry = new Set<string>();
 
   function readRegisteredStyleToken(token: string): null | TStyle {
-    if (classRefRegistry.has(token)) {
+    if (handleClassNames.has(token)) {
       return options.cloneStyle(styleRegistry.get(token) ?? options.createEmptyStyle());
     }
 
     const style = styleRegistry.get(token);
     return style === undefined ? null : options.cloneStyle(style);
-  }
-
-  function registerStyleHandleClassName(className: string): void {
-    splitClassNameTokens(className).forEach((token) => {
-      classRefRegistry.add(token);
-
-      if (!styleRegistry.has(token)) {
-        styleRegistry.set(token, options.createEmptyStyle());
-      }
-    });
   }
 
   return {
@@ -63,7 +64,7 @@ export function createStyleHandleRegistry<TStyle>(
       parts.forEach((part) => {
         if (typeof part === "string") {
           splitClassNameTokens(part)
-            .filter((token) => classRefRegistry.has(token))
+            .filter((token) => handleClassNames.has(token))
             .forEach((token) => {
               collected.push(token);
             });
@@ -73,7 +74,7 @@ export function createStyleHandleRegistry<TStyle>(
         const descriptorClassNameRefs = options.readCssDescriptorClassNameRefs(part);
         if (descriptorClassNameRefs.length > 0) {
           descriptorClassNameRefs.forEach((className) => {
-            registerStyleHandleClassName(className);
+            addHandleClassName(handleClassNames, className);
             collected.push(className);
           });
           return;
@@ -84,7 +85,7 @@ export function createStyleHandleRegistry<TStyle>(
           return;
         }
 
-        registerStyleHandleClassName(className);
+        addHandleClassName(handleClassNames, className);
         splitClassNameTokens(className).forEach((token) => {
           collected.push(token);
         });
@@ -98,6 +99,5 @@ export function createStyleHandleRegistry<TStyle>(
     registerStyle(className, style) {
       styleRegistry.set(className, options.cloneStyle(style));
     },
-    registerStyleHandleClassName,
   };
 }
