@@ -1,0 +1,62 @@
+name: Host mistakes
+
+# What hosts do when an application puts its layer statement in a wrong place or leaves out a setting.
+# It changes with the versions of the hosts and with the tests, hardly ever with dx-styles, so this
+# workflow starts when an application or a helper of the tests changes, or the lockfile or package.json
+# of the repository or of test/hosts. The tests also install dx-styles into each application, but a
+# change of its sources alone does not start them here: drift.yml runs them daily, once the steps before
+# them in its job have passed.
+#
+# The repository has no required checks. This one cannot become required as it is: a pull request that
+# changes none of the files would wait for it forever. Move the job into ci.yml then, with a condition
+# on the changed files: GitHub counts a skipped job as passed.
+on:
+  pull_request:
+    paths: &files
+      - .github/workflows/host-mistakes.yml
+      - bun.lock
+      - package.json
+      - test/frameworks/shared/**
+      - test/frameworks/statement/**
+      - test/hosts/bun.lock
+      - test/hosts/hosts.ts
+      - test/hosts/package.json
+      - test/kit-layouts.ts
+      - test/kits.ts
+      - test/packed-package.ts
+      - test/wyw-transform.ts
+      - vitest.frameworks.config.ts
+  push:
+    branches:
+      - main
+    paths: *files
+
+jobs:
+  host-mistakes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Install hosts
+        run: bun install --frozen-lockfile --ignore-scripts --cwd test/hosts
+
+      # As in the job `frameworks` of ci.yml: Chromium runs headless only.
+      - name: Install Playwright's Chromium
+        run: bunx playwright install --only-shell chromium
+
+      - name: Layer statements in a wrong place
+        run: bun run test:host-mistakes

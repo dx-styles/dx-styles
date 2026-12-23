@@ -89,3 +89,6 @@ jobs:
         run: |
           bunx playwright install --with-deps chromium
           bun run test:hosts --project chromium
+
+      - name: Layer statements in a wrong place
+        run: bun run test:host-mistakes
