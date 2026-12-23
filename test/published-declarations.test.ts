@@ -65,6 +65,7 @@ export const same: [
   Same<root.CssEmptyValue, testSupport.CssEmptyValue>,
   Same<root.CssValue, testSupport.CssValue>,
   Same<root.CssVar, testSupport.CssVar>,
+  Same<root.GlobalThemeOptions, testSupport.GlobalThemeOptions>,
   Same<root.PartialContractValues<Shape>, testSupport.PartialContractValues<Shape>>,
   Same<root.PartialThemeValuesOf<Contract>, testSupport.PartialThemeValuesOf<Contract>>,
   Same<root.PartialValuesOf<Contract>, testSupport.PartialValuesOf<Contract>>,
@@ -77,6 +78,7 @@ export const same: [
   Same<Contract, testSupport.TokenContract<Shape>>,
   Same<root.TokenContractOptions, testSupport.TokenContractOptions>,
   Same<root.VarAssignments, testSupport.VarAssignments>,
+  Same<typeof root.createGlobalTheme, typeof testSupport.createGlobalTheme>,
   Same<typeof root.createTheme, typeof testSupport.createTheme>,
   Same<typeof root.createTokenContract, typeof testSupport.createTokenContract>,
   Same<typeof root.assignVars, typeof testSupport.assignVars>,
@@ -85,7 +87,7 @@ export const same: [
 ] = [
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
-  true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
 ];
 `;
 
