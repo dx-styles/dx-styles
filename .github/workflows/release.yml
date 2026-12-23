@@ -58,7 +58,7 @@ jobs:
 
       # Trusted publishing (OIDC) needs npm >= 11.5.1; the runner's bundled npm may be older.
       # Stay on npm 11: npm 12 changed `npm info --json` to emit an array, which
-      # @changesets/cli (<= 2.31.0) reads as "version never published", so every push to main
+      # @changesets/cli (<= 2.31.0) reads as "version never published", so every push to release/1.x
       # retries the publish and fails with "cannot publish over the previously published versions".
       # sudo because npm 11 links its man pages into /usr/local/share/man, which is root-owned
       # on the hosted runners (npm 12 dropped the man pages, so npm@latest installed without it).

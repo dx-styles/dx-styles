@@ -265,7 +265,7 @@ describe("the release workflow", () => {
   });
 
   it("stops before it publishes when npm fails or answers nothing", async () => {
-    for (const npm of ["exit 1", "exit 0"]) {
+    for (const npm of ["exit 1", "exit 0", "echo 1.7.1; exit 1"]) {
       const result = await runReleaseScript(npm, "echo published");
 
       expect(result.calls, npm).toEqual(["npm <view> <dx-styles> <dist-tags.latest>"]);
@@ -286,7 +286,11 @@ describe("the release workflow", () => {
       publish: "bun run release",
     });
     expect(create.if).toBe("steps.changesets.outputs.published == 'true'");
-    expect(create.env?.IS_LATEST).toBe("${{ steps.changesets.outputs.isLatest }}");
+    // Without the token `gh` would fail when npm already has the version.
+    expect(create.env).toEqual({
+      GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}",
+      IS_LATEST: "${{ steps.changesets.outputs.isLatest }}",
+    });
 
     await rm(calls, { force: true });
     await stub("gh", 'cp "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP/published-notes.md"');

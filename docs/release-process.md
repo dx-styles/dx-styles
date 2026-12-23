@@ -52,7 +52,8 @@ release workflow after Changesets creates a versioned release state.
 - while that is a 1.x version, it runs `changeset publish`, which publishes under `latest`;
 - once it is a 2.x version, it runs `changeset publish --tag latest-1`, so a 1.x patch never moves
   `latest` back;
-- when it cannot read a version, it stops, and nothing is published.
+- when it cannot read a version, or the version is neither 1.x nor 2.x, it stops, and nothing is
+  published.
 
 ### GitHub release
 
