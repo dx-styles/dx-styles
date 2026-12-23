@@ -232,3 +232,25 @@ describe("the reserved name", () => {
     expect(message).toContain(`dx-styles createVar() ${reserved}`);
   });
 });
+
+describe("a theme that leaves out a leaf", () => {
+  const withDefault =
+    '{ bg: "var(--acme-bg)", color: { fg: "var(--acme-fg, black)", muted: "var(--acme-muted)" } }';
+
+  it("passes when the leaf has a default, and declares nothing for it", async () => {
+    const theme = `createTheme(${withDefault}, { bg: "white", color: { muted: "gray" } })`;
+
+    const { cssText } = await build(theme);
+    expect(cssText).toContain("--acme-bg:white;--acme-muted:gray;");
+    expect(cssText).not.toContain("--acme-fg");
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(run(theme, entry), entryName).toMatch(/^dxt_/u);
+    }
+  });
+
+  itFails(
+    `createTheme(${withDefault}, { bg: "white", color: { fg: "red" } })`,
+    'Missing value for "muted".',
+  );
+  itFails(`createTheme(${withDefault}, { bg: "white" })`, 'Missing value for "color".');
+});

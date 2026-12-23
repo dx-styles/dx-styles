@@ -680,6 +680,11 @@ export function assertStyleDeclarations(
   }
 }
 
+/** Whether a value of a contract is a leaf with a default, which a theme may leave out. */
+function hasFallback(contractValue: unknown): boolean {
+  return typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
+}
+
 /** How a call assigns values to the leaves of a contract. */
 export interface AssignmentRules {
   /** The call, as messages name it: `createTheme()`. */
@@ -688,7 +693,7 @@ export interface AssignmentRules {
   readonly invalidValue: (key: string) => string;
   /** Whether the call writes build-time CSS, where a number needs a unit. */
   readonly isBuildTime: boolean;
-  /** Whether a leaf may have no value. */
+  /** Whether every leaf may have no value; otherwise only a leaf with a default may. */
   readonly isPartial: boolean;
 }
 
@@ -727,7 +732,7 @@ export function flattenContractAssignments(
     const nextPath = [...path, key];
 
     if (value === undefined || value === null) {
-      if (!rules.isPartial) {
+      if (!rules.isPartial && !hasFallback(contractValue)) {
         throw new Error(`Missing value for "${key}".`);
       }
 
