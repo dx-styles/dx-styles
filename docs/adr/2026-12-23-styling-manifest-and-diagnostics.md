@@ -462,7 +462,7 @@ names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
   and has no package-level property list. To come: the implementing pull request adds the schema check.
 - Run-time declarations: dx-styles' own `assignVars()` writes inline declarations. No build sees them, so
   `declaredOn` says nothing about them. To come: the implementing pull request adds it.
-- Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 27.2 to 30 keeps them in its CSSOM but ignores
+- Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 26.1 to 30 keeps them in its CSSOM but ignores
   them in computed styles; happy-dom 21 drops them. `test/jsdom/check-cascade.test.ts` shows it for jsdom 26.1.0,
   27.2.0, 30.1.3, 31.0.1 and 31.3.0, and `test/check-cascade-happy-dom.test.ts` for happy-dom 21.0.4.
 

@@ -201,6 +201,9 @@ utilities, or above acme's trailing layer.
   statement, but a statement in a file that the library writes by hand is the library's to keep in
   step with `cascade.sublayers` (see [Extra sublayers](./wyw-integration.md#extra-sublayers)).
 - **Unlayered rules narrower than a reset** (see [`unlayered-reset`](#unlayered-reset)).
+- **Whether an alternate stylesheet is in use.** In Chromium, a stylesheet that does not apply
+  because of its `title`, such as `<link rel="alternate stylesheet" title="dark">`, looks to a script
+  like one that does, so the check reads it with the others.
 
 ## A statement that the library ships
 
@@ -232,7 +235,7 @@ Test DOMs also differ in what `getComputedStyle` makes of a layered rule:
 | DOM              | A rule in `@layer`                                         |
 | ---------------- | ---------------------------------------------------------- |
 | happy-dom 21     | dropped with its layer                                     |
-| jsdom 27.2 to 30 | kept in `document.styleSheets`, ignored in computed styles |
+| jsdom 26.1 to 30 | kept in `document.styleSheets`, ignored in computed styles |
 | jsdom 31         | applied                                                    |
 
 So a test of computed styles runs in a browser, or in jsdom 31 with the library's CSS loaded.
