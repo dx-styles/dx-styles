@@ -319,11 +319,11 @@ describe("published declarations", () => {
 });
 
 /**
- * A library with token contracts emits its declarations with `tsc -b`, and an
+ * A library with token contracts and parts emits its declarations with `tsc -b`, and an
  * application checks against them. The declarations of a library name types of
  * dx-styles, and a later version may not rename them.
  */
-describe("the declarations of a library with token contracts", () => {
+describe("the declarations of a library with token contracts and parts", () => {
   const workRoot = join(projectRoot, ".tmp", "library-declarations");
   const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
   const appOf = (version: TypeScriptVersion) => join(workRoot, version);
@@ -384,9 +384,12 @@ describe("the declarations of a library with token contracts", () => {
         }
 
         expect([...names].sort()).toEqual([
+          "Block",
+          "BlockMeta",
           "ContractShape",
           "CssEmptyValue",
           "CssVar",
+          "Part",
           "PartialContractValues",
           "TokenContract",
           "VarAssignments",
