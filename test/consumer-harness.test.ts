@@ -353,6 +353,27 @@ describe("consumer harness", () => {
     expect(await errorOf(() => build("./var.js"))).toContain(`${failure} ./var.js`);
   }, 60_000);
 
+  it("reads emptyValue of the packed dx-styles without evaluation", async () => {
+    const libraryRoot = join(workRoot, "static-library");
+    await mkdir(libraryRoot, { recursive: true });
+    await installTarball(dxStylesTarball, join(libraryRoot, "node_modules"), "dx-styles");
+
+    const { code, cssText } = await transformStyles(
+      [
+        'import { createTokenContract, css, emptyValue } from "dx-styles";',
+        "export const cardVars = createTokenContract(",
+        '  { raised: { $default: emptyValue } }, { prefix: "acme-card" },',
+        ");",
+        'export const raised = css({ "--acme-card-raised": emptyValue });',
+      ].join("\n"),
+      join(libraryRoot, "card.ts"),
+      { pluginOptions: { eval: { strategy: "static" } }, root: libraryRoot },
+    );
+
+    expect(code).toContain('"var(--acme-card-raised, var(--dx-styles-empty,))"');
+    expect(cssText).toContain("--acme-card-raised:var(--dx-styles-empty,);");
+  }, 60_000);
+
   it("builds and renders a kit of Vue components, whose types take assignments as a style", async () => {
     const vueRoot = await setUpFixture("vue-kit", { "dx-styles": dxStylesTarball });
     run("node", [bin.vite, "build", "--config", join(vueRoot, "vite.config.mjs"), vueRoot], vueRoot);
