@@ -43,13 +43,51 @@ export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
 `;
 
+const SAME =
+  "type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;";
+
+// The types of token contracts, which a module and its replacement for tests name alike.
+const CONTRACT_TYPES = `import type * as root from "dx-styles";
+import type * as testSupport from "dx-styles/test-support";
+
+${SAME}
+interface Shape {
+  readonly bg: null;
+  readonly gap: { readonly $default: "4px" };
+}
+type Contract = root.TokenContract<Shape>;
+export const same: [
+  Same<root.AnyPart, testSupport.AnyPart>,
+  Same<root.ContractLeaf, testSupport.ContractLeaf>,
+  Same<root.ContractObject, testSupport.ContractObject>,
+  Same<root.ContractShape, testSupport.ContractShape>,
+  Same<root.ContractValues<Shape>, testSupport.ContractValues<Shape>>,
+  Same<root.CssEmptyValue, testSupport.CssEmptyValue>,
+  Same<root.CssValue, testSupport.CssValue>,
+  Same<root.CssVar, testSupport.CssVar>,
+  Same<root.PartialContractValues<Shape>, testSupport.PartialContractValues<Shape>>,
+  Same<root.PartialValuesOf<Contract>, testSupport.PartialValuesOf<Contract>>,
+  Same<root.Stability, testSupport.Stability>,
+  Same<Contract, testSupport.TokenContract<Shape>>,
+  Same<root.TokenContractOptions, testSupport.TokenContractOptions>,
+  Same<root.VarAssignments, testSupport.VarAssignments>,
+  Same<typeof root.createTokenContract, typeof testSupport.createTokenContract>,
+  Same<typeof root.assignVars, typeof testSupport.assignVars>,
+  Same<typeof root.fallbackVar, typeof testSupport.fallbackVar>,
+  Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
+] = [
+  true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
+];
+`;
+
 // A caller of `checkCascade()` whose default branch still compiles when a later minor adds a kind.
 const CASCADE_CHECK = `import type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "dx-styles";
 import { checkCascade } from "dx-styles/diagnostics";
 import type * as diagnostics from "dx-styles/diagnostics";
 import type * as testSupport from "dx-styles/test-support";
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+${SAME}
 export const same: [
   Same<CascadeProblem, diagnostics.CascadeProblem>,
   Same<CascadeReport, diagnostics.CascadeReport>,
@@ -206,6 +244,14 @@ describe("published declarations", () => {
   it("type the call of the cascade check and its report", async () => {
     for (const options of [{ module: "nodenext" }, { module: "esnext", moduleResolution: "bundler" }]) {
       expect(await typeCheckConsumer(CASCADE_CHECK, { ...options, skipLibCheck: false })).toBe("");
+    }
+  });
+
+  it("name the types of token contracts alike in the root entry and in test-support", async () => {
+    for (const lib of [["ES2022", "DOM"], ["ES2022"]]) {
+      expect(
+        await typeCheckConsumer(CONTRACT_TYPES, { lib, module: "nodenext", skipLibCheck: false }),
+      ).toBe("");
     }
   });
 
