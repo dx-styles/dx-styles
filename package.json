@@ -157,6 +157,7 @@
     "test:hosts": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.hosts.config.ts",
     "test:jsdom": "vitest run --config vitest.jsdom.config.ts",
     "test:pipeline": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.pipeline.config.ts",
+    "test:type-performance": "bun run build:wyw && bun run build:js && bun run build:types && bun test test/type-performance/contract-cases.test.ts",
     "test:published": "bun run build:wyw && bun run build:js && bun run build:types && bun test test/published-declarations.test.ts test/published-dependencies.test.ts test/published-package.test.ts",
     "typecheck": "bunx tsc -b tsconfig.json",
     "version": "bunx changeset version && bun install --lockfile-only --no-frozen-lockfile"

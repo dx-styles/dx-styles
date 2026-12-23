@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
+import { branchCopy, listFiles } from "./kit-builds.ts";
+import { expectMarkedErrors } from "./marked-errors.ts";
 import { listPackedFiles } from "./packed-package.ts";
+import { runTypeScript, type TypeScriptVersion } from "./typescript-versions.ts";
 
 /**
  * Regression tests for https://github.com/dx-styles/dx-styles/issues/49.
@@ -242,4 +245,84 @@ describe("published declarations", () => {
 
     expect(augmenting).toEqual([]);
   });
+});
+
+/**
+ * A library with token contracts emits its declarations with `tsc -b`, and an
+ * application checks against them. The declarations of a library name types of
+ * dx-styles, and a later version may not rename them.
+ */
+describe("the declarations of a library with token contracts", () => {
+  const workRoot = join(projectRoot, ".tmp", "library-declarations");
+  const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
+  const appOf = (version: TypeScriptVersion) => join(workRoot, version);
+  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "node_modules", "acme-kit");
+
+  beforeAll(async () => {
+    await rm(workRoot, { force: true, recursive: true });
+    const packed = await branchCopy(workRoot);
+    const fixture = join(projectRoot, "test", "fixtures", "contract-library");
+
+    for (const version of versions) {
+      await mkdir(join(appOf(version), "node_modules"), { recursive: true });
+      await cp(fixture, kitOf(version), { recursive: true });
+      await cp(join(fixture, "app.ts"), join(appOf(version), "app.ts"));
+      await symlink(packed, join(appOf(version), "node_modules", "dx-styles"), "junction");
+      await writeFile(
+        join(appOf(version), "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            lib: ["ES2022", "DOM"],
+            module: "ESNext",
+            moduleResolution: "Bundler",
+            noEmit: true,
+            skipLibCheck: false,
+            strict: true,
+            target: "ES2022",
+            types: [],
+          },
+          files: ["app.ts"],
+        }),
+      );
+    }
+  }, 60_000);
+
+  afterAll(async () => {
+    await rm(workRoot, { force: true, recursive: true });
+  });
+
+  for (const version of versions) {
+    it(
+      `are emitted and read by TypeScript ${version}`,
+      async () => {
+        expect(runTypeScript(version, ["-b", "--pretty", "false"], kitOf(version)).output).toBe("");
+        expectMarkedErrors(version, appOf(version), ["app.ts"]);
+
+        const dist = join(kitOf(version), "dist");
+        const names = new Set<string>();
+        let text = "";
+        for (const file of listFiles(dist).filter((name) => name.endsWith(".d.ts"))) {
+          const declarations = await readFile(join(dist, file), "utf8");
+          text += declarations;
+          for (const [, name] of declarations.matchAll(/import\("dx-styles"\)\.(\w+)/gu)) {
+            names.add(name);
+          }
+          for (const [, list] of declarations.matchAll(/import \{([^}]*)\} from "dx-styles"/gu)) {
+            list.split(",").forEach((name) => names.add(name.replace("type", "").trim()));
+          }
+        }
+
+        expect([...names].sort()).toEqual([
+          "ContractShape",
+          "CssVar",
+          "PartialContractValues",
+          "TokenContract",
+          "VarAssignments",
+        ]);
+        expect(text).toContain("/** The page's background. */");
+        expect(text).toContain("by default. */");
+      },
+      60_000,
+    );
+  }
 });

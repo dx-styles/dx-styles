@@ -1,13 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, it } from "bun:test";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { branchCopy } from "./kit-builds.ts";
-import {
-  runTypeScript,
-  typeScriptVersionNames,
-  type TypeScriptVersion,
-} from "./typescript-versions.ts";
+import { expectMarkedErrors } from "./marked-errors.ts";
+import { typeScriptVersionNames } from "./typescript-versions.ts";
 import { projectRoot } from "./wyw-transform.ts";
 
 /**
@@ -71,6 +68,7 @@ const programs: Readonly<Record<string, Program>> = {
   },
 };
 
+const folderOf = (name: string) => join(workRoot, "programs", name.replaceAll(/\W+/gu, "-"));
 const copyInto = (source: string, target: string) =>
   cp(source, target, { dereference: true, recursive: true });
 
@@ -80,8 +78,8 @@ async function setVersion(dir: string, version: string): Promise<void> {
   await writeFile(file, JSON.stringify({ ...manifest, version }));
 }
 
-async function writeProgram(name: string, program: Program): Promise<string> {
-  const dir = join(workRoot, "programs", name.replaceAll(/\W+/gu, "-"));
+async function writeProgram(name: string, program: Program): Promise<void> {
+  const dir = folderOf(name);
   const modules = join(dir, "node_modules");
   const packed = await branchCopy(workRoot);
   await copyInto(packed, join(modules, "dx-styles"));
@@ -136,53 +134,6 @@ async function writeProgram(name: string, program: Program): Promise<string> {
       files: program.files,
     }),
   );
-
-  return dir;
-}
-
-/** The lines marked as errors, as `<file>:<line>` with the code where the mark names one. */
-async function readMarks(files: readonly string[]): Promise<Map<string, string | undefined>> {
-  const marks = new Map<string, string | undefined>();
-
-  for (const file of files) {
-    const lines = (await readFile(join(sources, file), "utf8")).split("\n");
-    lines.forEach((line, index) => {
-      const mark = /\/\/ error(?: (?<code>TS\d+))?$/u.exec(line);
-      if (mark !== null) {
-        marks.set(`${file}:${index + 1}`, mark.groups?.code);
-      }
-    });
-  }
-
-  return marks;
-}
-
-async function check(name: string, version: TypeScriptVersion, program: Program): Promise<void> {
-  const dir = join(workRoot, "programs", name.replaceAll(/\W+/gu, "-"));
-  const marks = await readMarks(program.files);
-  const run = runTypeScript(version, ["--pretty", "false", "-p", "tsconfig.json"], dir);
-  const failed = new Map<string, string[]>();
-  const elsewhere: string[] = [];
-
-  for (const error of run.errors) {
-    const place = /^(?<file>[^(]+)\((?<line>\d+),\d+\): error (?<code>TS\d+):/u.exec(error)?.groups;
-    const line = place === undefined ? "" : `${place.file}:${place.line}`;
-
-    if (place !== undefined && marks.has(line)) {
-      failed.set(line, [...(failed.get(line) ?? []), place.code]);
-    } else {
-      elsewhere.push(error);
-    }
-  }
-
-  expect(elsewhere).toEqual([]);
-  expect([...failed.keys()].sort()).toEqual([...marks.keys()].sort());
-
-  for (const [line, code] of marks) {
-    if (code !== undefined) {
-      expect(failed.get(line), line).toEqual([code]);
-    }
-  }
 }
 
 beforeAll(async () => {
@@ -200,7 +151,13 @@ afterAll(async () => {
 for (const version of typeScriptVersionNames) {
   describe(`TypeScript ${version}`, () => {
     for (const [name, program] of Object.entries(programs)) {
-      it(`checks ${name}`, () => check(name, version, program), 60_000);
+      it(
+        `checks ${name}`,
+        () => {
+          expectMarkedErrors(version, folderOf(name), program.files);
+        },
+        60_000,
+      );
     }
   });
 }

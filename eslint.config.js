@@ -43,6 +43,7 @@ export default defineConfig([
     "test/hosts/.tmp",
     "test/hosts/apps",
     "test/hosts/node_modules",
+    "test/fixtures/contract-library",
     "test/fixtures/contract-types",
     "test/fixtures/cross-copy-types",
     "test/fixtures/salt-kits",
