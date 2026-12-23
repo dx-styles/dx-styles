@@ -756,13 +756,35 @@ h1, a, p { border-top-color: red; font-size: 1px }`),
     ]);
   });
 
+  test("reports `all` as every property of the documentation", () => {
+    expect(resets("button { all: unset }")).toEqual([
+      [
+        "button",
+        ["margin", "padding", "border", "font", "background", "color"],
+      ],
+    ]);
+  });
+
+  test("reports an element name inside :where() and :is() that are an item of their own", () => {
+    expect(
+      resets(`:where(button, input) { padding: 0 }
+h1, :is(p, :where(a)) { color: inherit }`),
+    ).toEqual([
+      [":where(button, input)", ["padding"]],
+      ["h1, :is(p, :where(a))", ["color"]],
+    ]);
+  });
+
   test("passes layered resets, other properties and narrower selectors", () => {
     expect(
       resets(`@layer reset { * { margin: 0 } }
 * { box-sizing: border-box; color-scheme: light }
 a:hover { color: red }
 .app a, .app :is(h1, a, p) { color: red }
-[data-tags="x, a, y"] { margin: 0 }
+.app :is(h1, a, p:not(.x)), .app:not(:has(p), a, b) { color: red }
+.card:has(> :is(img, a, video:not([muted]))) { padding: 0 }
+.app :where(button, a), :where(button, a):not(.x, .y) { margin: 0 }
+[data-tags="x, a, y"], .x\\,a { margin: 0 }
 .app { a { color: red } }
 @scope (.app) { a { color: red } }
 @media not all { a { color: red } }`),

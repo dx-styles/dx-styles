@@ -99,9 +99,16 @@ read, the message names them.
 ### `unlayered-reset`
 
 A rule outside every layer, on `*`, `button`, `input`, `select`, `textarea` or `a`, sets margin,
-padding, border, font, background or color. Unlayered rules beat every layer, so it restyles the
-library's components. The problem carries the rule's `selector`, the `properties` it sets and the
-`href` of its stylesheet (`null` for an inline one). There are two fixes:
+padding, border, font, background or color, or all of them with `all`. Unlayered rules beat every
+layer, so it restyles the library's components. The problem carries the rule's `selector`, the
+`properties` it sets and the `href` of its stylesheet (`null` for an inline one).
+
+The element name is a whole item of the selector list, also inside `:where()` or `:is()`:
+`h1, button` and `:where(button, input)` are reported. A narrower rule is not, although it beats the
+library where it applies: `.app button`, `button:hover`, `*:where(:not(img))`, or a rule inside
+`@scope` or a style rule.
+
+There are two fixes:
 
 - An application imports its reset into a layer that stands before the library's:
 
@@ -189,9 +196,10 @@ utilities, or above acme's trailing layer.
 
 ## What it does not check
 
-The order of a library's own sublayers. The modules that dx-styles builds carry their statement, but
-a statement in a file that the library writes by hand is the library's to keep in step with
-`cascade.sublayers` (see [Extra sublayers](./wyw-integration.md#extra-sublayers)).
+- **The order of a library's own sublayers.** The modules that dx-styles builds carry their
+  statement, but a statement in a file that the library writes by hand is the library's to keep in
+  step with `cascade.sublayers` (see [Extra sublayers](./wyw-integration.md#extra-sublayers)).
+- **Unlayered rules narrower than a reset** (see [`unlayered-reset`](#unlayered-reset)).
 
 ## A statement that the library ships
 

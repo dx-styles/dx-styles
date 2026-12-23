@@ -68,9 +68,12 @@ export interface CascadeReport {
  * - `layer-missing`: no rule in the library's layer or its sublayers.
  * - `unlayered-reset`: an unlayered rule on `*`, `button`, `input`, `select`,
  *   `textarea` or `a` that sets margin, padding, border, font, background or
- *   color. `selector` is the rule's whole selector, `properties` holds those of
- *   the six that it sets, and `href` is the address of its stylesheet, or
- *   `null` for an inline one.
+ *   color, or `all`. The element name is a whole item of the selector list,
+ *   also inside `:where()` or `:is()`; a narrower rule, such as `.app button`,
+ *   `button:hover` or one inside `@scope` or a style rule, is not reported.
+ *   `selector` is the rule's whole selector, `properties` holds those of the
+ *   six that it sets, and `href` is the address of its stylesheet, or `null`
+ *   for an inline one.
  *
  * Only dx-styles builds `CascadeProblem`. Within 2.x each problem object gains
  * only optional members, and new kinds (union members) may join; every kind
@@ -208,13 +211,18 @@ function supportedWindow(root: Document | ShadowRoot): DomWindow | null {
     : null;
 }
 
-/** The items of a selector list that are one of {@link RESET_ELEMENTS}. */
+/** Whether an item of a selector list is one of {@link RESET_ELEMENTS}. */
 function isResetSelector(selector: string): boolean {
-  // A comma inside a string or inside brackets, as in `:is(h1, a)`, separates no items.
-  let list = selector.replace(/"(?:\\.|[^"\\])*"/gsu, "");
+  // A comma separates no items when it is escaped, in a string or in brackets, as in
+  // `.app :is(h1, a)`, so these go, the innermost brackets first. A `:where()` or `:is()` that is
+  // an item by itself gives way to its own items: `:where(button, a)` reaches every button.
+  let list = selector.replace(/\\.|(["'])(?:\\.|(?!\1)[^\\])*\1/gsu, "_");
   for (let outer = ""; outer !== list; ) {
     outer = list;
-    list = list.replace(/\([^()]*\)/gu, "()");
+    list = list.replace(
+      /(^|[,(])\s*:(?:is|where)\(([^()]*)\)(?=\s*(?:[,)]|$))|\([^()]*\)/giu,
+      (_brackets, before = "", items = "") => `${before}${items}`,
+    );
   }
 
   return list
@@ -222,7 +230,10 @@ function isResetSelector(selector: string): boolean {
     .some((item) => RESET_ELEMENTS.includes(item.trim().toLowerCase()));
 }
 
-/** Those of {@link RESET_PROPERTIES} that a rule sets, as shorthands or as longhands. */
+/**
+ * Those of {@link RESET_PROPERTIES} that a rule sets, as shorthands or as
+ * longhands. `all` sets each of them, and some browsers list it by its name.
+ */
 function resetProperties(style: CSSStyleDeclaration): string[] {
   const names = Array.from(style);
 
@@ -230,6 +241,7 @@ function resetProperties(style: CSSStyleDeclaration): string[] {
     names.some(
       // `color-scheme` is no part of `color`, which has no longhands.
       (name) =>
+        name === "all" ||
         name === property ||
         (property !== "color" && name.startsWith(`${property}-`)),
     ),

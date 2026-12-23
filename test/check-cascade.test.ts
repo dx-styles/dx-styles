@@ -517,6 +517,10 @@ describe("unlayered-reset", () => {
       "BUTTON",
       ".app, a",
       "h1, *, ::before",
+      ":where(button, input)",
+      ":is(h1, A), p",
+      "h1, :where( .app, :is(select, p) )",
+      ".app:not(:has(p), b), a",
     ]) {
       expect(resetsOf(style(selector, ["padding-top"]))).toEqual([
         [selector, ["padding"]],
@@ -542,6 +546,15 @@ describe("unlayered-reset", () => {
     ]);
   });
 
+  it("reports `all` as every property group, since browsers may list it under its own name", () => {
+    expect(resetsOf(style("button", ["all"]))).toEqual([
+      [
+        "button",
+        ["margin", "padding", "border", "font", "background", "color"],
+      ],
+    ]);
+  });
+
   it("passes other properties and other selectors", () => {
     const rules = [
       style("*", ["box-sizing", "color-scheme", "--margin"]),
@@ -551,9 +564,34 @@ describe("unlayered-reset", () => {
       style("button.app", ["color"]),
       style(".app :is(h1, a, p), .app:not(b, a, i)", ["margin-top"]),
       style('[data-tags="x, a, y"]', ["margin-top"]),
+      style("[data-tags='x, a, y']", ["margin-top"]),
+      style(".x\\,a", ["margin-top"]),
     ];
 
     expect(resetsOf(...rules)).toEqual([]);
+  });
+
+  it("does not split a selector at the commas of nested brackets", () => {
+    for (const selector of [
+      ".app :is(h1, a, p:not(.x))",
+      ".app:not(:has(p), a, b)",
+      ".card:has(> :is(img, a, video:not([muted])))",
+    ]) {
+      expect(resetsOf(style(selector, ["margin-top"]))).toEqual([]);
+    }
+  });
+
+  it("passes `:where()` and `:is()` that are only a part of a selector", () => {
+    for (const selector of [
+      ".app :where(button, a)",
+      ":where(.app, a) p",
+      ":is(button, a):hover",
+      ":where(button, a):not(.x, .y)",
+      "a:is(button, a)",
+      ":not(:is(button, a))",
+    ]) {
+      expect(resetsOf(style(selector, ["margin-top"]))).toEqual([]);
+    }
   });
 
   it("passes rules that do not reach every element of the page", () => {
