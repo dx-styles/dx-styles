@@ -55,7 +55,7 @@ import { resolveCascadeAfter } from "./cascade-after.js";
 import { DxStylesBaseProcessor } from "./default-salt.js";
 
 export {
-  buildTokenContract,
+  buildContract,
   createRuntimeClassName,
   flattenContractAssignments,
   isPlainObject,
@@ -64,7 +64,7 @@ export {
 } from "../style-primitives.js";
 
 export type { StyleObject };
-export type { TokenContractObject } from "../style-primitives.js";
+export type { ContractDefinition } from "../style-primitives.js";
 
 type SourceLocation = {
   readonly start?: ICSSRule["start"];

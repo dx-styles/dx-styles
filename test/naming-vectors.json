@@ -681,6 +681,1091 @@
       },
       "path": ["leaf"],
       "throws": true
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bg": null
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-bg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "step10": null
+      },
+      "path": [
+        "step10"
+      ],
+      "name": "--acme-step10"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "primary100": null
+      },
+      "path": [
+        "primary100"
+      ],
+      "name": "--acme-primary100"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "URLColor": null
+      },
+      "path": [
+        "URLColor"
+      ],
+      "name": "--acme-url-color"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "focus-visible": null
+      },
+      "path": [
+        "focus-visible"
+      ],
+      "name": "--acme-focus-visible"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgURL": null
+      },
+      "path": [
+        "bgURL"
+      ],
+      "name": "--acme-bg-url"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "\u00e9": null
+      },
+      "path": [
+        "\u00e9"
+      ],
+      "name": "--acme-\u00e9"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "color": {
+          "bgHover": null
+        }
+      },
+      "path": [
+        "color",
+        "bgHover"
+      ],
+      "name": "--acme-color-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acmeKit",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acmeKit-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "as-is"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-bgHover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "--brandFg": null
+      },
+      "path": [
+        "--brandFg"
+      ],
+      "name": "--brand-fg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bg": "surfaceBg"
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-surfaceBg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgHover": ""
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "surface"
+        }
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-surface"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bg": {
+          "$name": "surfaceBg"
+        }
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-surfaceBg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bg": {
+          "$name": "--acme-old-bg"
+        }
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-old-bg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgHover": {
+          "$name": ""
+        }
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "--\u00e9"
+        }
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--\u00e9"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": null,
+        "a b": {
+          "$name": "ab"
+        }
+      },
+      "path": [
+        "a b"
+      ],
+      "name": "--acme-ab"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "\ud801\udc00": null
+      },
+      "path": [
+        "\ud801\udc00"
+      ],
+      "name": "--acme-\ud801\udc00"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "bg": null
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-dn1irq"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme-button",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-button-blpjn6"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme-button",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "color": {
+          "step10": null
+        }
+      },
+      "path": [
+        "color",
+        "step10"
+      ],
+      "name": "--acme-button-l434vo"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme-button",
+      "options": {
+        "case": "kebab",
+        "naming": "hash"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-button-blpjn6"
+    },
+    {
+      "line": "2.0",
+      "prefix": "  acme-button  ",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "bgHover": null
+      },
+      "path": [
+        "bgHover"
+      ],
+      "name": "--acme-button-blpjn6"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "a b": null
+      },
+      "path": [
+        "a b"
+      ],
+      "name": "--acme-nvj830"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "--brand": null
+      },
+      "path": [
+        "--brand"
+      ],
+      "name": "--acme-9y3ya8"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "bg": "surface"
+      },
+      "path": [
+        "bg"
+      ],
+      "name": "--acme-surface"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "readable"
+      },
+      "shape": {
+        "gap": null
+      },
+      "path": [
+        "gap"
+      ],
+      "name": "--acme-gap"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme-toolbar",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "root": {
+          "gap": null
+        }
+      },
+      "path": [
+        "root",
+        "gap"
+      ],
+      "name": "--acme-toolbar-3drcdm"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme-toolbar",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "root": {
+          "gap": {
+            "$default": "4px"
+          },
+          "bg": null
+        }
+      },
+      "path": [
+        "root",
+        "gap"
+      ],
+      "name": "--acme-toolbar-3drcdm"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a-b": null,
+        "a": {
+          "b": null
+        }
+      },
+      "path": [
+        "a",
+        "b"
+      ],
+      "name": "--acme-a-b"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bg": "--acme-x",
+        "fg": "--acme-x"
+      },
+      "path": [
+        "fg"
+      ],
+      "name": "--acme-x"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash"
+      },
+      "shape": {
+        "bb": null,
+        "cA": null
+      },
+      "error": "leaves \"bb\" and \"cA\" both get the name --acme-dn1ekh"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "bgHover": null,
+        "bg-hover": null
+      },
+      "error": "leaves \"bgHover\" and \"bg-hover\" both get the name --acme-bg-hover"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "kebab"
+      },
+      "shape": {
+        "aB": {
+          "c": null
+        },
+        "a": {
+          "bC": null
+        }
+      },
+      "error": "leaves \"aB.c\" and \"a.bC\" both get the name --acme-a-b-c"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a\u00a0b": null
+      },
+      "error": "(U+00A0), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a\u00a0b"
+      },
+      "error": "(U+00A0), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a\u00a0b"
+      },
+      "error": "(U+00A0), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a\u00a0b"
+        }
+      },
+      "error": "(U+00A0), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a\u00a0b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+00A0), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a\u00d7b": null
+      },
+      "error": "(U+00D7), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a\u00d7b"
+      },
+      "error": "(U+00D7), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a\u00d7b"
+      },
+      "error": "(U+00D7), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a\u00d7b"
+        }
+      },
+      "error": "(U+00D7), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a\u00d7b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+00D7), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a\u2028b": null
+      },
+      "error": "(U+2028), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a\u2028b"
+      },
+      "error": "(U+2028), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a\u2028b"
+      },
+      "error": "(U+2028), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a\u2028b"
+        }
+      },
+      "error": "(U+2028), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a\u2028b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+2028), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a\ud800b": null
+      },
+      "error": "(U+D800), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a\ud800b"
+      },
+      "error": "(U+D800), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a\ud800b"
+      },
+      "error": "(U+D800), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a\ud800b"
+        }
+      },
+      "error": "(U+D800), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a\ud800b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+D800), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a b": null
+      },
+      "error": "(U+0020), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a b"
+      },
+      "error": "(U+0020), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a b"
+      },
+      "error": "(U+0020), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a b"
+        }
+      },
+      "error": "(U+0020), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+0020), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a,b": null
+      },
+      "error": "(U+002C), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a,b"
+      },
+      "error": "(U+002C), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a,b"
+      },
+      "error": "(U+002C), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a,b"
+        }
+      },
+      "error": "(U+002C), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a,b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+002C), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "a.b": null
+      },
+      "error": "(U+002E), which a custom property name cannot hold. Rename the key"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "a.b"
+      },
+      "error": "(U+002E), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--a.b"
+      },
+      "error": "(U+002E), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "a.b"
+        }
+      },
+      "error": "(U+002E), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "a.b",
+      "shape": {
+        "bg": null
+      },
+      "error": "(U+002E), which a custom property name cannot hold"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--"
+      },
+      "error": "name \"--\" of leaf \"bg\" is reserved by CSS"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": "--"
+        }
+      },
+      "error": "name \"--\" of leaf \"bg\" is reserved by CSS"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "--": null
+      },
+      "error": "leaf \"--\" gets the name \"--\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$name": 4
+        }
+      },
+      "error": "leaf \"bg\" has 4 as $name"
+    },
+    {
+      "line": "2.0",
+      "prefix": "dx-styles",
+      "shape": {
+        "empty": null
+      },
+      "error": "gets the name --dx-styles-empty, which dx-styles reserves for emptyValue"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": "--dx-styles-empty"
+      },
+      "error": "gets the name --dx-styles-empty, which dx-styles reserves for emptyValue"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$default": "red",
+          "fg": null
+        }
+      },
+      "error": "group \"bg\" has the key \"$default\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "$default": "red"
+      },
+      "error": "shape has the key \"$default\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "color": {
+          "bg": null,
+          "$category": "Color"
+        }
+      },
+      "error": "group \"color\" has the key \"$category\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$defualt": "red"
+        }
+      },
+      "error": "leaf \"bg\" has an unknown key \"$defualt\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "case": "camel"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"case\" is \"camel\". Known values: \"as-is\", \"kebab\"."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hashed"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"naming\" is \"hashed\". Known values: \"readable\", \"hash\"."
+    }
+  ],
+  "defaults": [
+    {
+      "line": "2.0",
+      "default": "4px",
+      "reference": "var(--acme-bg, 4px)"
+    },
+    {
+      "line": "2.0",
+      "default": "red",
+      "reference": "var(--acme-bg, red)"
+    },
+    {
+      "line": "2.0",
+      "default": "x, y",
+      "reference": "var(--acme-bg, x, y)"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b)",
+      "reference": "var(--acme-bg, var(--b))"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b, var(--c, 4px))",
+      "reference": "var(--acme-bg, var(--b, var(--c, 4px)))"
+    },
+    {
+      "line": "2.0",
+      "default": "url(\"a)b.png\")",
+      "reference": "var(--acme-bg, url(\"a)b.png\"))"
+    },
+    {
+      "line": "2.0",
+      "default": "/* ) */ red",
+      "reference": "var(--acme-bg, /* ) */ red)"
+    },
+    {
+      "line": "2.0",
+      "default": "a\\)b",
+      "reference": "var(--acme-bg, a\\)b)"
+    },
+    {
+      "line": "2.0",
+      "default": "calc(1px + (2px))",
+      "reference": "var(--acme-bg, calc(1px + (2px)))"
+    },
+    {
+      "line": "2.0",
+      "default": "{a: b; c: d !important}",
+      "reference": "var(--acme-bg, {a: b; c: d !important})"
+    },
+    {
+      "line": "2.0",
+      "default": "  4px\n",
+      "reference": "var(--acme-bg, 4px)"
+    },
+    {
+      "line": "2.0",
+      "default": 0,
+      "reference": "var(--acme-bg, 0)"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--dx-styles-empty,)",
+      "reference": "var(--acme-bg, var(--dx-styles-empty,))"
+    },
+    {
+      "line": "2.0",
+      "default": "",
+      "error": "which is empty"
+    },
+    {
+      "line": "2.0",
+      "default": "  ",
+      "error": "which is empty"
+    },
+    {
+      "line": "2.0",
+      "default": "1px !important",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "a)b",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "x; y",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "'open",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "calc(1px + (2px)",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "red /* note",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "a]b",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "a\\",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": "a\ud800b",
+      "error": "which is not a fallback"
+    },
+    {
+      "line": "2.0",
+      "default": 4,
+      "error": "has the number 4 as $default"
+    },
+    {
+      "line": "2.0",
+      "default": -1.5,
+      "error": "has the number -1.5 as $default"
+    },
+    {
+      "line": "2.0",
+      "default": null,
+      "error": "has null as $default"
+    },
+    {
+      "line": "2.0",
+      "default": true,
+      "error": "has true as $default"
     }
   ]
 }

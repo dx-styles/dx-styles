@@ -16,6 +16,7 @@ import type {
   StyleHandle,
   StylePart,
   TokenContract,
+  TokenContractOptions,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -63,6 +64,7 @@ export type {
   StyleObject,
   StylePart,
   TokenContract,
+  TokenContractOptions,
   VariantSelection,
 } from "./internal.js";
 export type { CssVar } from "./internal.js";
@@ -176,7 +178,7 @@ export function createSlotRecipeStyleHandles<
  */
 export function createTokenContract<TShape extends ContractShape>(
   shape: TShape,
-  options: { readonly prefix: string },
+  options: TokenContractOptions,
 ): TokenContract<TShape> {
   return createTokenContractRuntime(shape, options);
 }

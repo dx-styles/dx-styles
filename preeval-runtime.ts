@@ -1,5 +1,5 @@
 import {
-  buildTokenContract,
+  buildContract,
   cloneStyleObject,
   createRuntimeClassName,
   createStyleHandleRegistry,
@@ -96,7 +96,7 @@ export function preevalCreateTheme(contract: unknown, values: unknown): PreevalT
 
 export function preevalCreateTokenContract(
   shape: unknown,
-  options: undefined | { readonly prefix: string },
+  options: unknown,
 ): TokenContractObject {
-  return buildTokenContract(shape, options);
+  return buildContract(shape, options).contract;
 }

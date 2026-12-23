@@ -20,6 +20,9 @@ import * as testSupport from "../src/test-support";
  * preeval runtime, `dx-styles` and `dx-styles/test-support`) gives the recorded
  * name, or throws where the case records an error.
  *
+ * Default cases: a leaf `bg` of a contract with the prefix `acme` and the
+ * recorded `$default` gives the recorded reference, or an error, on every path.
+ *
  * Reference cases: `parseVarRef` gives the recorded name and fallback, or
  * `null`; the 1.x helpers still read leaves as 1.7.1 did (the `v1_7_1` columns).
  *
@@ -36,22 +39,36 @@ interface ReferenceCase {
   };
 }
 
+type ContractOptions = Readonly<Record<string, unknown>> & { readonly prefix: string };
+
 interface NameCase {
+  /** A part of the error's message. */
+  readonly error?: string;
   readonly line: string;
   readonly name?: string;
-  readonly path: readonly string[];
+  /** Options next to `prefix`. */
+  readonly options?: Readonly<Record<string, unknown>>;
+  readonly path?: readonly string[];
   readonly prefix: string;
   readonly shape: ContractShape;
   readonly throws?: true;
 }
 
+interface DefaultCase {
+  readonly default: unknown;
+  readonly error?: string;
+  readonly line: string;
+  readonly reference?: string;
+}
+
 interface NamingVectors {
+  readonly defaults: readonly DefaultCase[];
   readonly names: readonly NameCase[];
   readonly references: readonly ReferenceCase[];
   readonly version: number;
 }
 
-type BuildContract = (shape: ContractShape, options: { readonly prefix: string }) => unknown;
+type BuildContract = (shape: ContractShape, options: ContractOptions) => unknown;
 
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const vectors = JSON.parse(
@@ -69,8 +86,17 @@ function readLeaf(contract: unknown, path: readonly string[]): unknown {
   }, contract);
 }
 
+function optionsOf(nameCase: NameCase): ContractOptions {
+  return { ...nameCase.options, prefix: nameCase.prefix };
+}
+
 function describeCase(nameCase: NameCase): string {
-  return `${JSON.stringify(nameCase.prefix)} ${JSON.stringify(nameCase.shape)} at ${nameCase.path.join(".")}`;
+  return `${JSON.stringify(optionsOf(nameCase))} ${JSON.stringify(nameCase.shape)} at ${nameCase.path?.join(".") ?? "the call"}`;
+}
+
+/** The part of the message that a case expects; "" for a case that only records that it throws, null for none. */
+function expectedError(vector: { readonly error?: string; readonly throws?: true }): null | string {
+  return vector.error ?? (vector.throws === true ? "" : null);
 }
 
 /** Writes a value as JavaScript source, every key computed so that `__proto__` stays an own key. */
@@ -132,13 +158,17 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 /** The contract literal that the processor writes in place of `createTokenContract()`. */
-async function buildWithProcessor(nameCase: NameCase, index: number): Promise<unknown> {
+async function buildWithProcessor(
+  shape: unknown,
+  options: ContractOptions,
+  fileName: string,
+): Promise<unknown> {
   const result = await transformModule(
     [
       'import { createTokenContract } from "dx-styles";',
-      `export const tokens = createTokenContract(${toSource(nameCase.shape)}, { prefix: ${JSON.stringify(nameCase.prefix)} });`,
+      `export const tokens = createTokenContract(${toSource(shape)}, ${toSource(options)});`,
     ].join("\n"),
-    `name-${index}.ts`,
+    fileName,
   );
   const code = result.code.replace(/^export const tokens = /u, "contract = ");
   const context: { contract?: unknown } = {};
@@ -151,7 +181,7 @@ function readName(leaf: unknown): unknown {
     return leaf;
   }
 
-  return /^var\((.*)\)$/su.exec(leaf)?.[1] ?? leaf;
+  return parseVarRef(leaf)?.name ?? leaf;
 }
 
 const runtimePaths: readonly (readonly [string, BuildContract])[] = [
@@ -161,10 +191,12 @@ const runtimePaths: readonly (readonly [string, BuildContract])[] = [
 ];
 
 describe("naming vectors", () => {
-  it("hold 1.x reference and name cases", () => {
+  it("hold cases of both release lines", () => {
     expect(vectors.version).toBe(1);
     expect(vectors.references.filter((entry) => entry.line === "1.x").length).toBeGreaterThan(30);
     expect(vectors.names.filter((entry) => entry.line === "1.x").length).toBeGreaterThan(20);
+    expect(vectors.names.filter((entry) => entry.line === "2.0").length).toBeGreaterThan(50);
+    expect(vectors.defaults.length).toBeGreaterThan(20);
   });
 });
 
@@ -172,37 +204,71 @@ describe("contract names", () => {
   for (const [pathName, build] of runtimePaths) {
     it(`come out of ${pathName} as recorded`, () => {
       for (const nameCase of vectors.names) {
-        const options = { prefix: nameCase.prefix };
+        const options = optionsOf(nameCase);
+        const error = expectedError(nameCase);
 
-        if (nameCase.throws === true) {
-          expect(() => build(nameCase.shape, options), describeCase(nameCase)).toThrow();
+        if (error !== null) {
+          expect(() => build(nameCase.shape, options), describeCase(nameCase)).toThrow(error);
           continue;
         }
 
         expect(
-          readName(readLeaf(build(nameCase.shape, options), nameCase.path)),
+          readName(readLeaf(build(nameCase.shape, options), nameCase.path ?? [])),
           describeCase(nameCase),
         ).toBe(nameCase.name);
+      }
+    });
+
+    it(`carry the defaults out of ${pathName} as recorded`, () => {
+      for (const defaultCase of vectors.defaults) {
+        const run = () =>
+          build({ bg: { $default: defaultCase.default } } as unknown as ContractShape, {
+            prefix: "acme",
+          });
+
+        if (defaultCase.error === undefined) {
+          expect(run(), JSON.stringify(defaultCase)).toEqual({ bg: defaultCase.reference });
+        } else {
+          expect(run, JSON.stringify(defaultCase)).toThrow(defaultCase.error);
+        }
       }
     });
   }
 
   it("come out of the WyW processor as recorded", async () => {
     for (const [index, nameCase] of vectors.names.entries()) {
-      if (nameCase.throws === true) {
-        expect(
-          await rejectionOf(buildWithProcessor(nameCase, index)),
-          describeCase(nameCase),
-        ).toBeInstanceOf(Error);
+      const build = buildWithProcessor(nameCase.shape, optionsOf(nameCase), `name-${index}.ts`);
+      const expected = expectedError(nameCase);
+
+      if (expected !== null) {
+        const error = await rejectionOf(build);
+        expect(error, describeCase(nameCase)).toBeInstanceOf(Error);
+        expect((error as Error).message, describeCase(nameCase)).toContain(expected);
         continue;
       }
 
-      expect(
-        readName(readLeaf(await buildWithProcessor(nameCase, index), nameCase.path)),
-        describeCase(nameCase),
-      ).toBe(nameCase.name);
+      expect(readName(readLeaf(await build, nameCase.path ?? [])), describeCase(nameCase)).toBe(
+        nameCase.name,
+      );
     }
-  }, 60_000);
+  }, 120_000);
+
+  it("carry the defaults out of the WyW processor as recorded", async () => {
+    for (const [index, defaultCase] of vectors.defaults.entries()) {
+      const build = buildWithProcessor(
+        { bg: { $default: defaultCase.default } },
+        { prefix: "acme" },
+        `default-${index}.ts`,
+      );
+
+      if (defaultCase.error === undefined) {
+        expect(await build, JSON.stringify(defaultCase)).toEqual({ bg: defaultCase.reference });
+      } else {
+        const error = await rejectionOf(build);
+        expect((error as Error).message, JSON.stringify(defaultCase)).toContain(defaultCase.error);
+      }
+    }
+  }, 120_000);
 });
 
 describe("parseVarRef", () => {

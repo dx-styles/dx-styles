@@ -37,6 +37,7 @@ import type {
   StyleHandle,
   StylePart,
   TokenContract,
+  TokenContractOptions,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -84,7 +85,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 export { cx };
 export const cxTest = cx;
-export type { CssVar } from "./internal.js";
+export type { CssVar, TokenContractOptions } from "./internal.js";
 export { createVar, setVar, varName } from "./internal.js";
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
@@ -160,7 +161,7 @@ export function createSlotRecipeStyleHandles<
 
 export function createTokenContract<TShape extends ContractShape>(
   shape: TShape,
-  options: { readonly prefix: string },
+  options: TokenContractOptions,
 ): TokenContract<TShape> {
   return createTokenContractRuntime(shape, options);
 }

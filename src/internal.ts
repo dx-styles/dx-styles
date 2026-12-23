@@ -3,8 +3,10 @@ import type { PropertiesFallback } from "csstype";
 import {
   buildContract,
   flattenContractAssignments as flattenContractValues,
+  hashString,
   isPlainObject,
   readVarHandleName,
+  stableStringify,
 } from "./contract-core.js";
 import {
   composeAtomicClassNames,
@@ -19,9 +21,6 @@ const WYW_META_KEY = "__wyw_meta";
 const RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.recipeDefinition");
 const SLOT_RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.slotRecipeDefinition");
 const STYLE_HANDLE_BRAND: unique symbol = Symbol("dx-styles.styleHandle");
-const HASH_MODULUS = 2147483647;
-const HASH_MULTIPLIER = 33;
-const HASH_SEED = 5381;
 const CSS_CLASS_NAME_PREFIX = "dxs";
 const KEYFRAMES_NAME_PREFIX = "dxk";
 
@@ -97,6 +96,15 @@ export type StylePart =
 
 export interface ContractShape {
   readonly [key: string]: ContractShape | null | string;
+}
+
+export interface TokenContractOptions {
+  /** How a key becomes a part of a name: as written, or in kebab case. Explicit names and the prefix stay as written. */
+  readonly case?: "as-is" | "kebab";
+  /** Whether a name comes from the keys of the leaf, or from their hash. */
+  readonly naming?: "hash" | "readable";
+  /** The first part of every name that does not start with `--`. */
+  readonly prefix: string;
 }
 
 export type ContractValues<TShape> = {
@@ -509,30 +517,6 @@ export function collectStyleHandleClassNames(parts: readonly StylePart[]): strin
   return runtimeStyleHandleRegistry.collectStyleHandleClassNames(parts);
 }
 
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((entry) => stableStringify(entry)).join(",")}]`;
-  }
-
-  if (isPlainObject(value)) {
-    const keys = Object.keys(value).sort((left, right) => left.localeCompare(right));
-
-    return `{${keys
-      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
-      .join(",")}}`;
-  }
-
-  return JSON.stringify(value);
-}
-
-export function hashString(source: string): string {
-  const hash = source.split("").reduce((acc, character) => {
-    return (acc * HASH_MULTIPLIER + character.charCodeAt(0)) % HASH_MODULUS;
-  }, HASH_SEED);
-
-  return hash.toString(36);
-}
-
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
   return composeAtomicClassNames(...classNames);
 }
@@ -925,38 +909,11 @@ export function createThemeDescriptor<TShape extends ContractShape>(
   };
 }
 
-function isTokenContract<TShape extends ContractShape>(
-  value: unknown,
-  shape: TShape,
-): value is TokenContract<TShape> {
-  if (!isPlainObject(value)) {
-    return false;
-  }
-
-  return recordEntries(shape).every(([key, shapeValue]) => {
-    const nextValue = value[key];
-
-    return isPlainObject(shapeValue)
-      ? isTokenContract(nextValue, shapeValue)
-      : typeof nextValue === "string";
-  });
-}
-
 export function createTokenContract<TShape extends ContractShape>(
   shape: TShape,
-  options: undefined | { readonly prefix: string },
+  options: TokenContractOptions,
 ): TokenContract<TShape> {
-  const prefix = typeof options?.prefix === "string" ? options.prefix.trim() : "";
-  if (prefix.length === 0) {
-    throw new Error("dx-styles createTokenContract() requires a non-empty prefix.");
-  }
-
-  const contract = buildContract(shape, prefix);
-  if (!isTokenContract(contract, shape)) {
-    throw new Error("Failed to build token contract.");
-  }
-
-  return contract;
+  return buildContract(shape, options).contract as TokenContract<TShape>;
 }
 
 export function assignVars<TShape extends ContractShape>(

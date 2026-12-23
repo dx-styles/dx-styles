@@ -5,6 +5,7 @@ import {
   type DxStylesExplainVariantPath,
   findDxStylesExplainPayload,
 } from "../processors/explain-schema.ts";
+import { compareCodePoints } from "../src/contract-core.ts";
 
 interface DxStylesLocation {
   readonly column: number;
@@ -133,7 +134,7 @@ function formatMatches(matches: undefined | Record<string, string>): null | stri
   }
 
   return Object.entries(matches)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compareCodePoints(left, right))
     .map(([axis, value]) => `${axis}=${value}`)
     .join(", ");
 }
