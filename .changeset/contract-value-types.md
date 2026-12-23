@@ -9,4 +9,3 @@ Type contracts so that `assignVars()`, `setVar()` and `varName()` take one that 
 - Code that compiled with 1.x may now fail to compile. None of these changes what the code does at run time:
   - `assignVars()` and `setVar()` return `VarAssignments`, a record with keys that start with `--`. Reading or writing another key (`assignVars(tokens, values).color`, TS2339) and reading with a plain `string` (TS7053) are errors. Copy the result into a new object, `{ ...assignVars(tokens, values), color: "red" }`, or type the variable as `Record<string, string | number>`.
   - A contract is read only (TS2540). Build a new object instead of writing into it.
-  - `createTheme()` does not accept a nested contract that another version of dx-styles typed (TS2345). 1.7.2 accepts it, so such a call stops compiling after an upgrade from 1.7.2 while the library stays on another version. The call builds and runs.

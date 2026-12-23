@@ -95,7 +95,8 @@ dx-styles fixes three roles, routed by name, never by position:
 
 - `tokens`: the defaults. No call writes here yet; a library fills it with its own CSS, in
   `@layer acme.tokens { … }`.
-- `themes`: the switchable themes; every `createTheme()` class lands in `<layer>.themes`.
+- `themes`: the switchable themes; a `createTheme()` class lands in `<layer>.themes`, unless its
+  option [`sublayer`](./tokens-and-themes.md#theme-options) names an extra sublayer.
 - `components`: the component styles; every rule of `css()`, `recipe()` and `slotRecipe()` lands in
   `<layer>.components`.
 
@@ -117,8 +118,8 @@ names.
 
 - A second theme axis that must win, such as a high-contrast theme over the colour scheme, goes in
   a sublayer between `themes` and `components`: `["tokens", "themes", "contrast", "components"]`.
-  `createTheme()` always writes to `themes`, so a library writes the contrast rules in its own CSS
-  file, in `@layer acme.contrast { … }`.
+  `createTheme(tokens, values, { sublayer: "contrast" })` writes there. Its range is `themes` and the
+  sublayers between `themes` and `components`; any other name is a build error.
 - Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
   writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
   CSS reorders under an application statement that names the bare layer.

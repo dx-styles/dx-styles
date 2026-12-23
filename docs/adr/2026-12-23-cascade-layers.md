@@ -2,7 +2,7 @@
 
 Status: Proposed (2026-12-23).
 
-Amended: 2026-12-23, the diagnostics are built.
+Amended: 2026-12-23, the diagnostics are built, and so are the options of `createTheme()`.
 
 ## Context
 
@@ -117,8 +117,8 @@ export const contrastMore = createTheme(tokens, contrastValues, {
 ```
 
 On one element, `acme-dark` beats the defaults, `acme-contrast-more` beats `acme-dark` where both set a value, and a
-component's own declaration beats both. `createGlobalTheme()` and the options of `createTheme()` are part of 2.0 and
-are not built yet (see the record on themes).
+component's own declaration beats both. `createGlobalTheme()` is part of 2.0 and is not built yet (see the record on
+themes).
 
 - Calls reach a sublayer by its name, never by its position in the list. Names after `components` take no call in this
   version. Any other `sublayer` is a build error that names the call's range. Without the build plugin, the root
