@@ -151,7 +151,7 @@ export interface TokenContractOptions {
   /**
    * Where the library's own dx-styles rules may declare the properties: rules on
    * the listed parts, and theme calls where the list holds `"themes"`. An empty
-   * list allows no place, and without a list nothing is checked.
+   * list allows no place. No build checks the rules against the list yet.
    */
   readonly declaredOn?: readonly (AnyPart | "themes")[];
   /** Marks every property as deprecated; a message names the replacement. */

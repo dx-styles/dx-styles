@@ -121,7 +121,8 @@ The names are part of what a library publishes. The rules above do not change wi
 ## Describe the properties
 
 These options describe the properties of a contract to tools and people. They change neither the CSS
-nor a name, and a wrong value is a build error.
+nor a name. dx-styles checks the form of the values, and a wrong one is a build error. Nothing reads
+them yet: a theme that sets a property against its `declaredOn` list builds with no message.
 
 ```ts
 export const toolbarVars = createTokenContract(
@@ -135,7 +136,7 @@ export const toolbarVars = createTokenContract(
 | `category` | `$category` | A heading for reference docs, in the library's own words. |
 | `stability` | `$stability` | `"stable"` (the default) or `"experimental"`. |
 | `deprecated` | `$deprecated` | `true`, or a message that names the replacement. |
-| `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: part handles, and `"themes"` for theme calls. `[]` means nowhere, no list means no check. |
+| `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: `"themes"` for theme calls, and part handles, which dx-styles cannot make yet. `[]` means nowhere. |
 | `internal` | | `true` for a contract that is private to the library. The default is `true` with `naming: "hash"` and `false` otherwise. |
 | | `$description` | What the property does. |
 
@@ -207,8 +208,11 @@ reads a library's contract in its own build without running the library.
 
 - List dx-styles in the `dependencies` of the library. An application may have another version: its
   styles, `assignVars()`, `setVar()` and `varName()` take a contract of any version. `createTheme()`
-  reads it too, but its types do not yet accept a contract with groups from another version.
-- An application on dx-styles 1.x needs 1.7.2 or later to read a contract that has defaults.
+  reads it too, but in this version a contract with groups that another version typed is a type error
+  there. 1.7.2 accepts it.
+- An application on dx-styles 1.x needs 1.7.2 or later to pass these four functions a contract that
+  has defaults, and for the types of a contract with groups. Its styles take the references as they
+  are.
 - Between two versions of dx-styles, TypeScript checks the keys of a contract that has groups. A
   contract without groups accepts an unknown key there, and `createTheme()` accepts a missing leaf
   of it.

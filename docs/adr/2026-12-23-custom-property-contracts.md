@@ -407,9 +407,10 @@ Prior art:
   plain `string`, are type errors (index with the `--` name, spread the result into a new object, or type the variable
   `Record<string, string | number>`), while writing a `--` key still compiles. Writing into a contract is a type error
   (build another contract, or set values with `assignVars()` and themes).
-- Applications that use the contracts of a library built with 2.0 in their own styles need dx-styles 2, or a 1.7
-  patch release that reads references with fallbacks and has the same two overloads; the documentation names the
-  minimum version. That patch release is planned and not yet released; its version number goes here when it ships.
+- Applications that pass a contract with defaults, of a library built with 2.0, to `assignVars()`, `createTheme()`,
+  `setVar()` or `varName()` need dx-styles 2, or a 1.7 patch release that reads references with fallbacks and has the
+  same two overloads; the documentation names the minimum version. That patch release is planned and not yet released;
+  its version number goes here when it ships.
 - The naming rules, the hash, the reference grammar and the way a default is written are frozen for 2.x; one file of
   test vectors is shared by the 1.7 patch release and 2.0.
 - `category`, `stability`, `deprecated`, `$description` and `declaredOn` never change CSS, names or the published
