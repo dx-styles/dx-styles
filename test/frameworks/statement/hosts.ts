@@ -12,7 +12,8 @@ import {
 import { pairValues, type KitSpec } from "../../kits.ts";
 import { outsideVitest } from "../shared/fixtures.ts";
 
-export type Mode = "dev" | "build";
+export const modes = ["dev", "build"] as const;
+export type Mode = (typeof modes)[number];
 
 /** How a page ranks the layers. */
 export interface Order {
@@ -414,6 +415,8 @@ export const hosts = {
     title: "SolidStart",
   },
 } satisfies Record<string, Host>;
+
+export const rows: readonly Host[] = Object.values(hosts);
 
 /** The folder of a host's application, beside this file. */
 export const source = (host: Host) => join(import.meta.dirname, host.app);
