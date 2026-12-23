@@ -1111,8 +1111,9 @@ export function createTheme(contract: object, values: object, options?: ThemeOpt
  *
  * It declares only the leaves it is given. The build writes the rule and leaves
  * the contract in place of the call, so the contract is a name, such as `tokens`
- * or `kit.tokens`. An application has the rule only where its bundler keeps the
- * module: list the module in `sideEffects` of the library's `package.json`.
+ * or `kit.tokens`. It also removes an import that only styles read, so import the
+ * module bare, `import "./tokens"`, and list it in `sideEffects` of a library's
+ * `package.json`: a bundler drops the rule otherwise.
  */
 export function createGlobalTheme<const TContract extends object>(
   selector: string,

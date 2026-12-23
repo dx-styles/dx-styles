@@ -199,16 +199,21 @@ createGlobalTheme('[data-acme-theme="dark"]', tokens, darkValues, {
 ```
 
 The call returns its contract, and the build writes the contract in its place:
-`export const tokens = contract;`. So an import of `tokens` brings the contract and, where the
-bundler keeps the module, its CSS. The annotation is optional and keeps the declaration file from
-listing every leaf again. See [Publish global themes](#publish-global-themes) for how the CSS
-reaches an application.
+`export const tokens = contract;`. The annotation is optional and keeps the declaration file from
+listing every leaf again.
+
+In an application, import such a module bare, `import "./tokens";`, once, for example in its entry.
+An import of `tokens` that only styles read does not bring the rule: the build puts the references
+into the CSS and removes the import. A library needs more: see
+[Publish global themes](#publish-global-themes).
 
 - **Contract.** Write a name or a chain of members, such as `tokens` or `tokens.color`. Any other
   expression is a build error: bind it to a constant first.
 - **Values.** Any leaf may be left out, as with `partial: true`. For a check that a theme gives every
   leaf, end the values with `satisfies ThemeValuesOf<typeof tokens>`. A call that declares nothing is
-  an error.
+  an error. So is a string that can take the CSS after it along, such as `"calc(1px"` or
+  `"https://acme.example"`, as in [`extra`](#extra-declarations). `createTheme()` looks for that in
+  `extra` alone.
 - **Options.** [`extra`](#extra-declarations) is that of `createTheme()`. `sublayer` names the
   [sublayer](./wyw-integration.md#extra-sublayers) in a library built with `cascade`: `"tokens"`, the
   default, or any other that is declared before `"components"`. Any other option is an error.
@@ -219,9 +224,11 @@ it at the top of a module.
 
 ### Which theme wins
 
-In the sublayer `tokens` a global theme loses to every theme class. In `themes` it ranks like a
-class of the same specificity, and dx-styles promises no order between two equal ones. A theme that
-must win goes in a later sublayer, such as `contrast`:
+In the sublayer `tokens` a global theme loses to every theme class. There a theme on an attribute or
+a class also ties with the defaults on `:root`, and the one that loads last wins: give such a theme
+`sublayer: "themes"`. In `themes` it ranks like a class of the same specificity, and dx-styles
+promises no order between two equal ones. A theme that must win over the others of the library on the
+same element goes in a later sublayer, such as `contrast`:
 
 ```ts
 createGlobalTheme(":where(:root)", tokens, {}, {
@@ -230,9 +237,14 @@ createGlobalTheme(":where(:root)", tokens, {}, {
 });
 ```
 
+It does not win over a theme on an inner element, nor over a theme of a kit that is built on the
+library. Put the block into the `extra` of such a theme as well.
+
 With the option `layer`, or with neither option, defaults and theme classes share one layer or none.
 Write the defaults on `:where(:root)` there. It has no specificity, so a theme class on `<html>` wins
-whatever loads first; on `:root` they tie.
+whatever loads first; on `:root` they tie. A second rule on `:where(:root)`, such as the one above,
+ties with the defaults. So put the values of a media condition into the `extra` of the defaults and
+of each theme, where they follow the values of the call.
 
 Two calls on one selector both apply. To add declarations to a named theme of the library or of a
 kit it is built on, write a global theme on its class, with `sublayer: "themes"`:
@@ -241,13 +253,14 @@ kit it is built on, write a global theme on its class, with `sublayer: "themes"`
 ### Selectors
 
 A selector goes into the CSS as written, a list too: `":root, .acme-light"`. One that can take the
-CSS after it along is an error. So it closes its brackets and strings and has no empty item in its
-list. Outside strings it has no comment, `@`, `{`, `}`, `;`, `!`, `&`, `/` or `:global(`, does not
-start with `--`, and ends an escape such as `\e900` with a space. dx-styles does not check that
-browsers know the selector: they drop the rule of `.1a` with no message.
+CSS after it along, or lose its own rule in the build, is an error. So it closes its brackets and
+strings, has no empty item in its list and no `:global(`. Outside strings it has no comment, `@`,
+`{`, `}`, `;`, `!`, `&` or `/`, does not start with `--`, and ends an escape such as `\e900` with a
+space. dx-styles does not check that browsers know the selector: they drop the rule of `.1a` with no
+message.
 
 Write a class as text. The result of `css()` or `createTheme()` is an object while the build runs, so
-`` `.${dark}` `` is an error: give the theme a `name`, and write that.
+`` `.${dark}` `` is an error in a build: give the theme a `name`, and write that.
 
 ### Modes with `light-dark()`
 
@@ -276,6 +289,9 @@ Vite 8, in the build of the application too. Then:
 
 Raise the CSS targets to browsers that know `light-dark()` in both builds, or write the values of
 each mode in a theme of its own, which works everywhere.
+
+A default that reads another leaf, such as `surface: contract.color.bg`, takes its colour on `:root`
+in every build. So a theme below `<html>` that sets `bg` sets `surface` again.
 
 ## Leaves
 
