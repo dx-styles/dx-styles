@@ -638,6 +638,33 @@ describe("what it reads", () => {
 });
 
 describe("options", () => {
+  it("refuses options that are no object", () => {
+    for (const options of [undefined, null, "acme"]) {
+      expect(() =>
+        checkCascade(options as unknown as CheckCascadeOptions),
+      ).toThrow(
+        new TypeError(
+          `dx-styles: checkCascade() got options ${options === "acme" ? '"acme"' : String(options)}. Pass an object with the library's layer, such as { layer: "acme" }.`,
+        ),
+      );
+    }
+  });
+
+  it("refuses anchors that are no object, which would turn the order check off", () => {
+    for (const anchors of [null, 1, "theme"]) {
+      expect(() =>
+        checkCascade({
+          anchors,
+          layer: "acme",
+        } as unknown as CheckCascadeOptions),
+      ).toThrow(
+        new TypeError(
+          `dx-styles: checkCascade() got anchors ${anchors === "theme" ? '"theme"' : String(anchors)}. Pass an object with lists of layer names, such as { after: ["base"], before: ["utilities"] }.`,
+        ),
+      );
+    }
+  });
+
   it("refuses a layer that is no layer name", () => {
     for (const layer of [undefined, "", 1]) {
       expect(() =>

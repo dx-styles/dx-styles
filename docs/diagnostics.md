@@ -50,8 +50,9 @@ The options:
   nothing. Both return the report.
 
 The options are closed. An unknown key, an unknown key in `anchors` or another `output` throws a
-`TypeError`, also without a DOM, so that a misspelled `anchors` cannot turn the check off. A build's
-`cascade` config therefore does not spread into the call when it has any key but `layer`:
+`TypeError`, also without a DOM, and so does a `layer` that is not a name or an anchor list that is
+not a list of names. A misspelled `anchors` therefore cannot turn the check off, and a build's
+`cascade` config does not spread into the call when it has any key but `layer`:
 
 ```ts
 checkCascade({ layer: cascade.layer, anchors });

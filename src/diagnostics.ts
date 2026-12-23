@@ -16,7 +16,8 @@ type DomClass<TName extends string> =
 
 /**
  * Options of {@link checkCascade}. They are closed: an unknown key here or in
- * `anchors`, or another `output`, throws a `TypeError`.
+ * `anchors`, or another `output`, throws a `TypeError`, and so does a `layer`
+ * that is not a name or an anchor list that is not a list of names.
  *
  * Callers build `CheckCascadeOptions`, which gains only optional members
  * within 2.x.
@@ -158,7 +159,16 @@ const show = (value: unknown) =>
 /** The first segment of a layer name; a dot after a backslash belongs to the segment. */
 const topLevel = (name: string) => /^(?:\\.|[^.\\])*/su.exec(name)?.[0] ?? name;
 
+const isObject = (value: unknown) =>
+  typeof value === "object" && value !== null;
+
 function checkOptions(options: CheckCascadeOptions): void {
+  if (!isObject(options)) {
+    throw new TypeError(
+      `dx-styles: checkCascade() got options ${show(options)}. Pass an object with the library's layer, such as { layer: "acme" }.`,
+    );
+  }
+
   const unknownOption = Object.keys(options).find(
     (key) => !OPTION_KEYS.includes(key),
   );
@@ -169,6 +179,12 @@ function checkOptions(options: CheckCascadeOptions): void {
   }
 
   const { anchors = {}, layer, output = "console" } = options;
+  if (!isObject(anchors)) {
+    throw new TypeError(
+      `dx-styles: checkCascade() got anchors ${show(anchors)}. Pass an object with lists of layer names, such as { after: ["base"], before: ["utilities"] }.`,
+    );
+  }
+
   const unknownAnchor = Object.keys(anchors).find(
     (key) => !ANCHOR_KEYS.includes(key),
   );
