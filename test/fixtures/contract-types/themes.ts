@@ -25,13 +25,18 @@ const nested = createTokenContract(
   { prefix: "acme" },
 );
 
-// Values: a string or 0 for each leaf.
+// Values: a string or 0 for each leaf. A number is an error in every form.
 createTheme(flat, { bg: "red", gap: 0, weight: "600" });
 createTheme(flat, { bg: "red", weight: "600" });
+createTheme(flat, { bg: "red", gap: "8px", weight: 600 }); // error
+createTheme(flat, { bg: "red", weight: 600 }); // error
 createTheme(flat, { weight: 600 }, { partial: true }); // error
 createTheme(nested, { color: { bg: "red" }, font: { weight: "600" } });
+createTheme(nested, { color: { bg: "red" }, font: { weight: 600 } }); // error
 createTheme(nested, { font: { weight: 600 } }, { partial: true }); // error
 createTheme({ bg: "var(--acme-bg)" }, { bg: "red" }, { name: "acme-dark" });
+declare const numbers: { bg: string; gap: string; weight: number };
+createTheme(flat, numbers); // error
 
 // Every leaf without a default, or some with `partial: true`.
 createTheme(flat, { bg: "red" }); // error
@@ -129,9 +134,13 @@ createTheme(flat, { bg: "red", gap: "8px", weight: "600" }, options);
 createTheme(flat, { bg: "red", weight: "600" }, options); // error
 createTheme(flat, { bg: "red", weight: "600" }, fullOptions);
 
-// Values in a constant.
+// Values in a constant. A constant 0 is a number: write "0", or `as const`.
 const strings: ContractValues<typeof shape> = { bg: "red", weight: "600" };
 createTheme(flat, strings);
+const widened = { bg: "red", gap: 0, weight: "600" };
+createTheme(flat, widened); // error
+createTheme(flat, { bg: "red", gap: 0, weight: "600" } as const);
+export const runTimeValues: ContractValues<typeof shape> = { bg: "red", weight: 600 }; // error
 const mixed: PartialContractValues<typeof shape> = { weight: 600 };
 assignVars(flat, mixed);
 createTheme(flat, mixed, { partial: true }); // error

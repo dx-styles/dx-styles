@@ -27,8 +27,10 @@ createTheme(flat, { bg: "red", gap: "4px" });
 
 createTheme(nested, { color: { bg: "red", fg: "black" }, gap: "4px" });
 createTheme(nested, { color: { fg: "white" } }, { name: "acme-dark", partial: true });
+createTheme(nested, { color: { bg: "red", fg: "black" }, gap: 4 }); // error
 createTheme(nested, { gap: 4 }, { partial: true }); // error
 createTheme(nested, { color: { bgg: "red" } }, { partial: true }); // error
+createTheme(flat, { bg: "red", gap: 4 }); // error
 createTheme(flat, { gap: 4 }, { partial: true }); // error
 createTheme(flat, { bgg: "red" }, { partial: true }); // error
 

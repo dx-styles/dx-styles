@@ -210,13 +210,17 @@ type DefaultedKeys<TShape> = {
       : never;
 }[keyof TShape];
 
-/** The values of a theme: every leaf, except that a leaf with a default may be left out. */
+/**
+ * The values of a theme: a string or 0 for every leaf, except that a leaf with a
+ * default may be left out. Values that change at run time, where a number is
+ * allowed, are `PartialContractValues`.
+ */
 export type ContractValues<TShape> = {
   [TKey in Exclude<keyof TShape, DefaultedKeys<TShape>>]: IsGroup<TShape[TKey]> extends true
     ? ContractValues<TShape[TKey]>
-    : CssValue;
+    : 0 | string;
 } & {
-  [TKey in DefaultedKeys<TShape>]?: CssValue;
+  [TKey in DefaultedKeys<TShape>]?: 0 | string;
 };
 
 export type PartialContractValues<TShape> = {
