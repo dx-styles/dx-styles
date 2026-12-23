@@ -171,13 +171,111 @@ A build evaluates each `createTheme()` call once, where it stands.
 A leaf of a theme takes a string or `0`, in the types as in the build (see [Numbers](#numbers)).
 
 - `ThemeValuesOf<typeof tokens>` and `PartialThemeValuesOf<typeof tokens>` type a palette. A
-  `PartialThemeValuesOf` palette fits a partial theme and `assignVars()`. One typed
+  `PartialThemeValuesOf` palette fits a partial and a global theme and `assignVars()`. One typed
   `PartialValuesOf` or `PartialContractValues` may hold numbers, so it does not fit a theme.
 - TypeScript widens a `0` in a constant to `number`. Write `"0"`, or end the object with `as const`.
   It widens `partial: true` to `boolean`: end options in a constant with `satisfies ThemeOptions`.
 - Options typed `ThemeOptions` may hold `partial: true`. A helper that is generic over
   `TokenContract<T>`, and a call that leaves out a leaf with a default, take
   `Omit<ThemeOptions, "partial">`.
+
+## Global themes
+
+`createGlobalTheme()` writes values on a selector and makes no class. A library writes its defaults
+with it, and themes that an attribute or a media condition switches:
+
+```ts
+// tokens.ts
+const contract = createTokenContract({ color: { bg: null, fg: null } }, { prefix: "acme" });
+export const tokens: typeof contract = createGlobalTheme(":root", contract, {
+  color: { bg: "#ffffff", fg: "#18181b" },
+});
+
+// dark.ts
+createGlobalTheme('[data-acme-theme="dark"]', tokens, darkValues, {
+  sublayer: "themes",
+  extra: { colorScheme: "dark" },
+});
+```
+
+The call returns its contract, and the build writes the contract in its place:
+`export const tokens = contract;`. So an import of `tokens` brings the contract and, where the
+bundler keeps the module, its CSS. The annotation is optional and keeps the declaration file from
+listing every leaf again. See [Publish global themes](#publish-global-themes) for how the CSS
+reaches an application.
+
+- **Contract.** Write a name or a chain of members, such as `tokens` or `tokens.color`. Any other
+  expression is a build error: bind it to a constant first.
+- **Values.** Any leaf may be left out, as with `partial: true`. For a check that a theme gives every
+  leaf, end the values with `satisfies ThemeValuesOf<typeof tokens>`. A call that declares nothing is
+  an error.
+- **Options.** [`extra`](#extra-declarations) is that of `createTheme()`. `sublayer` names the
+  [sublayer](./wyw-integration.md#extra-sublayers) in a library built with `cascade`: `"tokens"`, the
+  default, or any other that is declared before `"components"`. Any other option is an error.
+
+The errors are the same without the plugin, except those that only a build knows. As with
+`createTheme()`, [bind other calls of dx-styles to a constant first](#calls-inside-a-theme), and call
+it at the top of a module.
+
+### Which theme wins
+
+In the sublayer `tokens` a global theme loses to every theme class. In `themes` it ranks like a
+class of the same specificity, and dx-styles promises no order between two equal ones. A theme that
+must win goes in a later sublayer, such as `contrast`:
+
+```ts
+createGlobalTheme(":where(:root)", tokens, {}, {
+  sublayer: "contrast",
+  extra: { "@media (prefers-contrast: more)": assignVars(tokens, contrastValues) },
+});
+```
+
+With the option `layer`, or with neither option, defaults and theme classes share one layer or none.
+Write the defaults on `:where(:root)` there. It has no specificity, so a theme class on `<html>` wins
+whatever loads first; on `:root` they tie.
+
+Two calls on one selector both apply. To add declarations to a named theme of the library or of a
+kit it is built on, write a global theme on its class, with `sublayer: "themes"`:
+`createGlobalTheme(".acme-dark", …)`.
+
+### Selectors
+
+A selector goes into the CSS as written, a list too: `":root, .acme-light"`. One that can take the
+CSS after it along is an error. So it closes its brackets and strings and has no empty item in its
+list. Outside strings it has no comment, `@`, `{`, `}`, `;`, `!`, `&`, `/` or `:global(`, does not
+start with `--`, and ends an escape such as `\e900` with a space. dx-styles does not check that
+browsers know the selector: they drop the rule of `.1a` with no message.
+
+Write a class as text. The result of `css()` or `createTheme()` is an object while the build runs, so
+`` `.${dark}` `` is an error: give the theme a `name`, and write that.
+
+### Modes with `light-dark()`
+
+Defaults may hold both modes, and a theme then only sets `color-scheme`:
+
+```ts
+export const tokens: typeof contract = createGlobalTheme(
+  ":root",
+  contract,
+  { color: { bg: "light-dark(#ffffff, #18181b)", fg: "light-dark(#18181b, #e4e4e7)" } },
+  { extra: { colorScheme: "light" } },
+);
+export const dark = createTheme(tokens, {}, {
+  name: "acme-dark",
+  partial: true,
+  extra: { colorScheme: "dark" },
+});
+```
+
+A build for older browsers lowers `light-dark()`: Lightning CSS does so at the default targets of
+Vite 8, in the build of the application too. Then:
+
+- Without `colorScheme` on `:root` the tokens hold no colour.
+- With it, a mode class works on `<html>` only. Below it, the class changes nothing, since the tokens
+  took their colour on `:root`.
+
+Raise the CSS targets to browsers that know `light-dark()` in both builds, or write the values of
+each mode in a theme of its own, which works everywhere.
 
 ## Leaves
 
@@ -346,3 +444,39 @@ gives the same names and defaults.
 - `"static"` cannot read a call that WyW's CLI left in place when the library is installed outside
   the folder of the build, as in a workspace that hoists its packages. For such applications keep
   the contract in a module that also emits CSS.
+
+## Publish global themes
+
+A bundler drops a module that runs nothing, with its CSS, unless the package lists the module in
+`sideEffects`. The module of a global theme is such a module. A component that reads `tokens` in its
+styles does not keep it either: the build puts the references into the CSS and leaves no import that a
+bundler keeps. Three ways bring the CSS into an application:
+
+- **An entry of its own**, for a theme that no component reads. Export the module from the package,
+  list it in `sideEffects`, and let the application import it once, in its root:
+  `import "acme/dark";`. Import it after the CSS file that holds the application's
+  [`@layer` statement](./wyw-integration.md#the-applications-statement).
+- **A bare import**, for defaults that every component needs. Write `import "./tokens";` in each
+  component module, next to its other imports, and list the module in `sideEffects`. An entry that
+  only exports components, such as `index.js`, runs nothing itself: a bare import there needs the
+  entry in the list too, and then every import of the entry brings the CSS.
+- **A read in code that runs**, such as `fill={tokens.color.fg}` in a component. It needs no list.
+
+List the source and the built file. The library's own build reads the list too, and drops the bare
+import of a source that is not in it:
+
+```json
+{
+  "sideEffects": [
+    "**/*.css",
+    "./src/tokens.ts",
+    "./dist/tokens.js",
+    "./src/dark.ts",
+    "./dist/dark.js"
+  ],
+  "exports": { ".": "./dist/index.js", "./tokens": "./dist/tokens.js", "./dark": "./dist/dark.js" }
+}
+```
+
+The same holds for a kit that gives its base's theme new values with
+`createGlobalTheme(".acme-dark", …)`: give that module an entry of its own.

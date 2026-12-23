@@ -9,6 +9,8 @@ the rule for a path that starts with `--` covers `case` and `naming`, and WyW's 
 Amended: 2026-12-23, with the options of `createTheme()`: it takes the contract in two forms too, and the counts of the
 type check are measured again.
 
+Amended: 2026-12-23, with `createGlobalTheme()`: the counts of the type check include its calls.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
