@@ -83,7 +83,7 @@ export function preevalCreateTheme(
   values: unknown,
   options?: unknown,
 ): PreevalThemeValue {
-  const rules = readThemeOptions(options);
+  const rules = readThemeOptions("createTheme", options);
   const theme = buildTheme(contract, values, rules);
   const className = buildThemeClassName(theme, rules);
 

@@ -84,7 +84,10 @@ export default class CreateThemeProcessor extends BaseProcessor {
     const [contractExpression, valueExpression, optionsExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
-    const rules = readThemeOptions(resolveExpressionValue(optionsExpression, values));
+    const rules = readThemeOptions(
+      "createTheme",
+      resolveExpressionValue(optionsExpression, values),
+    );
     this.assertSublayer(rules.sublayer);
     const { assignments, extra } = buildTheme(contract, themeValues, rules);
 

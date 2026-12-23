@@ -29,8 +29,9 @@ export interface ThemeDeclarations {
   readonly [key: string]: number | string | ThemeDeclarations;
 }
 
-/** The options of `createTheme()`, checked. */
+/** The options of a theme call, checked. */
 export interface ThemeRules {
+  readonly call: ThemeCall;
   readonly extra: ThemeDeclarations;
   /** Whether a leaf without a default may have no value. */
   readonly isPartial: boolean;
@@ -50,7 +51,6 @@ export type ThemeCall = "createGlobalTheme" | "createTheme";
 /** The roles that dx-styles fixes, in ascending priority. */
 export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
 
-const CALL = "dx-styles createTheme()";
 const OPTION_KEYS: readonly string[] = ["name", "sublayer", "partial", "extra"];
 // WyW hands out the arguments of all calls of a file from one list, so a call
 // inside the contract or the values gives its argument to the theme, in place of
@@ -118,8 +118,8 @@ export function checkSublayerRange(
 }
 
 /** Checks the class name of a named theme: one token that a selector holds after the `.` as it is. */
-function assertThemeName(name: unknown): asserts name is string {
-  const subject = `${CALL} option "name" is ${describeValue(name)}`;
+function assertThemeName(caller: string, name: unknown): asserts name is string {
+  const subject = `${caller} option "name" is ${describeValue(name)}`;
 
   if (
     typeof name !== "string" ||
@@ -181,8 +181,8 @@ function toCamelCase(property: string): string {
 }
 
 /** Checks a key of `extra`, and returns whether it is that of a block. `place` names the block that holds it. */
-function isBlockKey(key: string, place: string): boolean {
-  const subject = `${CALL} extra has ${JSON.stringify(key)}${place}`;
+function isBlockKey(caller: string, key: string, place: string): boolean {
+  const subject = `${caller} extra has ${JSON.stringify(key)}${place}`;
   const condition = /^@(?:media|supports|container) (?<text>[^]*)$/u.exec(key)?.groups?.text;
 
   if (condition !== undefined) {
@@ -235,11 +235,12 @@ function isBlockKey(key: string, place: string): boolean {
  * such values.
  */
 function readDeclarations(
+  caller: string,
   source: Readonly<Record<string, unknown>>,
   path: readonly string[] = [],
 ): ThemeDeclarations {
   const place = path.length === 0 ? "" : ` at ${JSON.stringify(path.join(" "))}`;
-  const subject = `${CALL} extra${place}`;
+  const subject = `${caller} extra${place}`;
   const declarations: Record<string, number | string> = {};
   const blocks: Record<string, ThemeDeclarations> = {};
 
@@ -250,14 +251,14 @@ function readDeclarations(
 
     const sets = `${subject} sets ${JSON.stringify(key)}`;
 
-    if (isBlockKey(key, place)) {
+    if (isBlockKey(caller, key, place)) {
       if (!isPlainObject(value)) {
         throw new Error(
           `${sets} to ${describeValue(value)}, which is not an object of declarations.`,
         );
       }
 
-      const block = readDeclarations(value, [...path, key]);
+      const block = readDeclarations(caller, value, [...path, key]);
 
       if (Object.keys(block).length > 0) {
         blocks[key] = block;
@@ -288,16 +289,17 @@ function readDeclarations(
 }
 
 /**
- * Reads the options of `createTheme()`. The sublayer is only checked to be a
+ * Reads the options of a theme call. The sublayer is only checked to be a
  * string: `checkSublayerRange` checks the rest where the caller knows whether
  * the build declares sublayers.
  */
-export function readThemeOptions(options: unknown): ThemeRules {
+export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules {
+  const caller = `dx-styles ${call}()`;
   const record = options === undefined ? {} : options;
 
   if (!isPlainObject(record)) {
     throw new Error(
-      `${CALL} options are ${describeValue(record)}. Write an object, such as { name: "acme-dark" }. ${NESTED_CALL_ADVICE}`,
+      `${caller} options are ${describeValue(record)}. Write an object, such as { name: "acme-dark" }. ${NESTED_CALL_ADVICE}`,
     );
   }
 
@@ -305,16 +307,16 @@ export function readThemeOptions(options: unknown): ThemeRules {
 
   if (unknownKey !== undefined) {
     throw new Error(
-      `${CALL} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
+      `${caller} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
     );
   }
 
   const { extra = {}, name, partial, sublayer } = record;
   const describeOption = (key: string) =>
-    `${CALL} option "${key}" is ${describeValue(record[key])}.`;
+    `${caller} option "${key}" is ${describeValue(record[key])}.`;
 
   if (name !== undefined) {
-    assertThemeName(name);
+    assertThemeName(caller, name);
   }
 
   if (sublayer !== undefined && typeof sublayer !== "string") {
@@ -331,15 +333,23 @@ export function readThemeOptions(options: unknown): ThemeRules {
     throw new Error(`${describeOption("extra")} Write an object of declarations.`);
   }
 
-  return { extra: readDeclarations(extra), isPartial: partial === true, name, sublayer };
+  return {
+    call,
+    extra: readDeclarations(caller, extra),
+    isPartial: partial === true,
+    name,
+    sublayer,
+  };
 }
 
 /** Reads the values of a theme against its contract. */
 export function buildTheme(
   contract: unknown,
   values: unknown,
-  { extra, isPartial }: ThemeRules,
+  { call, extra, isPartial }: ThemeRules,
 ): ThemeDefinition {
+  const caller = `dx-styles ${call}()`;
+
   if (!isPlainObject(contract)) {
     throw new Error("dx-styles theme contract must be an object.");
   }
@@ -349,14 +359,14 @@ export function buildTheme(
   }
 
   const assignments = flattenContractAssignments(contract, values, {
-    call: "createTheme()",
+    call: `${call}()`,
     checkMissing(contractValue, path) {
       const hasDefault =
         typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
 
       if (!isPartial && !hasDefault) {
         throw new Error(
-          `${CALL}: Missing value for ${describePath(path)}. Give it a value, or pass { partial: true }.`,
+          `${caller}: Missing value for ${describePath(path)}. Give it a value, or pass { partial: true }.`,
         );
       }
     },
@@ -365,7 +375,7 @@ export function buildTheme(
       assertHasUnit(subject, value);
     },
     invalidValue: (path) =>
-      `${CALL}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
+      `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
     readReference: parseVarRef,
   });
 
@@ -374,7 +384,7 @@ export function buildTheme(
     Object.keys(extra).length === 0 &&
     Object.values(assignments).every((value) => value === "")
   ) {
-    throw new Error(`${CALL} declares nothing. Give it a value or an extra, or remove the call.`);
+    throw new Error(`${caller} declares nothing. Give it a value or an extra, or remove the call.`);
   }
 
   return { assignments, extra };

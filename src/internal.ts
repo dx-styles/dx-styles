@@ -1074,7 +1074,7 @@ export function createSlotRecipeStyleHandles<
 
 /** The class of a theme without the build plugin. */
 export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
-  const rules = readThemeOptions(options);
+  const rules = readThemeOptions("createTheme", options);
 
   if (rules.sublayer !== undefined) {
     checkSublayerRange("createTheme", rules.sublayer);
