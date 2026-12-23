@@ -1,0 +1,144 @@
+# Parts and states
+
+A component library gives its elements public classes and shows their states in attributes.
+`defineParts()` declares both in one place. The library uses the result in its markup and its
+styles, and an application uses the same result to restyle the component.
+
+```ts
+import { defineParts, type StateVocabulary } from "dx-styles";
+
+// The states that the components of the library share.
+export const acmeStates = {
+  disabled: { attribute: "disabled" },
+  open: { attribute: "data-state", value: "open" },
+  side: ["top", "bottom"],
+} as const satisfies StateVocabulary;
+
+export const select = defineParts(
+  "acme-select",
+  {
+    root: { states: ["disabled"] },
+    popup: { states: ["open", "side"] },
+    itemIndicator: {},
+  },
+  { states: acmeStates },
+);
+```
+
+The library puts the class of a part on its element with `cx()`, and uses the states as keys of a
+style:
+
+```tsx
+const popup = css({
+  opacity: 0,
+  [select.popup.is.open]: { opacity: 1 },
+  [select.popup.is.side.top]: { marginBottom: "4px" },
+});
+
+<div className={cx(select.popup.className, popup)} data-state={state} data-side={side} />;
+// class="acme-select__popup popup_1x2y3z"
+```
+
+`defineParts()` writes no CSS and no attribute: the component renders the attributes itself. `css()`
+and recipes do not take the class of a part, so join it with `cx()`.
+
+An application imports the parts from the library:
+
+```ts
+import { select } from "acme";
+
+export const hint = css({
+  [`${select.root.when.disabled} &`]: { opacity: 0.5 },
+});
+// .acme-select[disabled] .hint_4d5e6f { opacity: 0.5; }
+```
+
+## Handles
+
+| | Example | Value |
+| --- | --- | --- |
+| `className` | `select.popup.className` | `acme-select__popup` |
+| `selector` | `select.popup.selector` | `.acme-select__popup` |
+| `is` | `select.popup.is.open` | `&[data-state="open"]` |
+| `not` | `select.popup.not.open` | `&:not([data-state="open"])` |
+| `when` | `select.popup.when.open` | `.acme-select__popup[data-state="open"]` |
+
+`is` and `not` are keys for a style of the part itself. `when` is for a style of another element. A
+state with a list of values has a selector for each value, and `any` for all of them:
+`select.popup.is.side.any` is `&:is([data-side="top"], [data-side="bottom"])`.
+
+Each of them is one string without a comma or a pseudo-element, so they combine:
+
+```ts
+css({
+  [select.popup.is.open]: { [select.popup.not.side.top]: { marginTop: "4px" } },
+  [`${select.popup.is.open}::before`]: { content: '""' },
+});
+```
+
+`${select.root.when.disabled} &` matches each element inside a disabled root, also in a second
+component that stands there. It does not match a popup that the page holds outside the root: give
+the popup states of its own.
+
+## Parts
+
+A key of a part is camel case with one capital letter per word: `linkUrlText`, not `linkURLText`.
+The part `root` has the class of the block, `acme-select`. Any other part adds its key in kebab
+case: `itemIndicator` has the class `acme-select__item-indicator`. A block needs no `root`.
+
+To keep a class that the library has already published, set `className`:
+
+```ts
+defineParts("acme-select", { root: { className: "AcmeSelect" }, item: { className: "AcmeSelectItem" } });
+```
+
+The class is written as it is, also with `minifyClassNames`. It is one class that needs no escapes
+and does not have the form of an [atomic class](./atomic-output.md). Two parts of a block may not
+have one class, not even in another case, which a page in quirks mode does not tell apart. dx-styles
+does not compare the classes of two blocks, so give each block a name of its own.
+
+## States
+
+| Entry | The state holds for |
+| --- | --- |
+| `open: true` | `[data-open]` |
+| `open: { attribute: "data-expanded" }` | `[data-expanded]` |
+| `open: { value: "true" }` | `[data-open="true"]` |
+| `open: { attribute: "data-state", value: "open" }` | `[data-state="open"]` |
+| `side: ["top", "bottom"]` | `[data-side="top"]`, `[data-side="bottom"]` |
+| `sort: { attribute: "aria-sort", values: ["ascending", "descending"] }` | `[aria-sort="ascending"]`, `[aria-sort="descending"]` |
+
+A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. A vocabulary is
+plain data, so a package can hold one without depending on dx-styles. Keep `as const`: without it
+the types do not know the values.
+
+- **Presence.** An attribute that is there with the value `"false"` still matches `[data-open]`.
+  React renders `data-open={false}` that way. Leave the attribute out,
+  `data-open={open || undefined}`, or give the state a value. Attributes such as `aria-expanded`
+  often have the value `"false"`, so a state on the presence of one is an error. Only `data-*`
+  attributes and the boolean attributes of HTML, such as `disabled` and `open`, take it.
+- **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
+  space at either end, and holds no double quote, `\`, `&`, `:global(` or control character.
+- **One attribute.** One part may have two states on one attribute if each has values and they share
+  none, as with `data-state="open"` and `data-state="closed"`. On two parts they do not meet.
+
+## Publish parts
+
+In a build the call becomes a plain object. An application reads it from the published module
+without running the library. WyW's `eval.strategy: "static"` reads only a `const` that is exported
+by its name. It does not follow `export *` or read a frozen object, and a bundler may write `const`
+as `var`: see [tokens and themes](./tokens-and-themes.md#publish-a-contract).
+
+```ts
+export { acmeStates, select } from "./parts.js";
+```
+
+The classes, the names of states and their attributes are part of what the library publishes. An
+application breaks when one of them changes.
+
+## Errors
+
+The types know the states of a part and the values of a state, so a misspelled one does not compile.
+Everything else is an error of the call: a name, a value or an attribute outside the rules above, or
+an option that dx-styles does not know. The message is the same in the build, without the plugin and
+in `dx-styles/test-support`.

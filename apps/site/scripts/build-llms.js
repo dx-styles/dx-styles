@@ -15,6 +15,7 @@ const DOCS = [
   ["recipes", "docs/recipes.md", "recipe(): variant-driven styling for one element"],
   ["slot-recipes", "docs/slot-recipes.md", "slotRecipe(): multipart components"],
   ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract() and createTheme()"],
+  ["parts", "docs/parts.md", "defineParts(): public classes and states of a component"],
   ["runtime-values", "docs/runtime-values.md", "assignVars(): dynamic values via CSS custom properties"],
   ["rtl", "docs/rtl.md", "Compile-time RTL: logical properties and $rtl markers"],
   ["wyw-integration", "docs/wyw-integration.md", "How processors plug into wyw-in-js"],

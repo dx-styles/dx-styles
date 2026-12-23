@@ -119,6 +119,7 @@ Every column is a good library; pick by constraints. Corrections welcome —
 - `parseVarRef`
 - `fallbackVar`
 - `emptyValue`
+- `defineParts`
 - `checkCascade`, from `dx-styles/diagnostics`: a [development check](./docs/diagnostics.md) of the
   page's cascade layers
 

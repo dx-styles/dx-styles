@@ -12,6 +12,7 @@ The authoring API is small:
 - `createTokenContract(...)`, `createTheme(...)`, and `assignVars(...)` for CSS variable contracts.
 - `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
   `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
+- `defineParts(...)` for the public classes and the states of a component.
 - `cx(...)` for runtime class name joining without creating CSS.
 
 ## Guides
@@ -22,6 +23,7 @@ The authoring API is small:
 - [Recipes](./recipes.md)
 - [Slot recipes](./slot-recipes.md)
 - [Tokens and themes](./tokens-and-themes.md)
+- [Parts and states](./parts.md)
 - [Runtime values](./runtime-values.md)
 - [RTL authoring](./rtl.md)
 - [WyW integration](./wyw-integration.md)
