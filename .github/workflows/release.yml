@@ -67,9 +67,27 @@ jobs:
           sudo npm install -g npm@11
           npm --version
 
+      # `bun run release` chooses the npm dist-tag (tooling/release.ts) and sets this step's
+      # output `isLatest`. The action would mark any new release as Latest on GitHub, and that
+      # mark stays with 2.x once npm's `latest` does, so the next step creates the release.
       - name: Publish
+        id: changesets
         uses: changesets/action@v1
         with:
           publish: bun run release
+          createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # `changeset publish` made the tag in this checkout only. With --target GitHub creates it at
+      # the version commit; without it, at the default branch, which holds another release line.
+      - name: Create GitHub release
+        if: steps.changesets.outputs.published == 'true'
+        run: |
+          VERSION="$(bun -p 'require("./package.json").version')"
+          bun tooling/release-notes.ts > "$RUNNER_TEMP/release-notes.md"
+          gh release create "v$VERSION" --title "v$VERSION" --target "$GITHUB_SHA" \
+            --latest="$IS_LATEST" --notes-file "$RUNNER_TEMP/release-notes.md"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_LATEST: ${{ steps.changesets.outputs.isLatest }}
