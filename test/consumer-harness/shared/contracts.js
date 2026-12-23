@@ -3,6 +3,8 @@
 // both must give the same values.
 import {
   assignVars,
+  createGlobalTheme,
+  createTheme,
   createTokenContract,
   emptyValue,
   fallbackVar,
@@ -24,6 +26,8 @@ export const card = createTokenContract(
 export const references = {
   assigned: assignVars(tokens, { color: { bg: "white", fg: emptyValue }, gap: 8 }),
   assignedHash: assignVars(card, { bg: "red" }),
+  dark: createTheme(tokens, { gap: "8px" }, { name: "acme-app-dark", partial: true }),
+  defaults: createGlobalTheme(":root", tokens, { color: { bg: "white" } }),
   chain: fallbackVar(tokens.color.bgHover, card.bg, "white"),
   emptyValue,
   names: [varName(tokens.gap), varName(card.bg)],

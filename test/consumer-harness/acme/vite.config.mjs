@@ -16,7 +16,7 @@ export default defineConfig({
     cssCodeSplit: true,
     emptyOutDir: false,
     lib: {
-      entry: { button: "src/button.ts", index: "src/index.ts" },
+      entry: { button: "src/button.ts", index: "src/index.ts", theme: "src/theme.ts" },
       formats: ["es"],
     },
     minify: false,
