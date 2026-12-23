@@ -1,5 +1,6 @@
 import type { PropertiesFallback } from "csstype";
 
+import { readContractLeafName, readVarHandleName } from "./contract-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -964,15 +965,6 @@ function buildTokenContract(
   }, {});
 }
 
-function readRawVariableName(contractValue: unknown): null | string {
-  if (typeof contractValue !== "string") {
-    return null;
-  }
-
-  const match = /^var\((--[^)]+)\)$/u.exec(contractValue);
-  return match?.[1] ?? null;
-}
-
 function flattenContractAssignments(
   contract: unknown,
   values: unknown,
@@ -1023,7 +1015,8 @@ function flattenContractAssignments(
         return acc;
       }
 
-      const rawVariableName = readRawVariableName(contractValue);
+      const rawVariableName =
+        typeof contractValue === "string" ? readContractLeafName(contractValue) : null;
       if (rawVariableName === null) {
         if (allowPartial) {
           return acc;
@@ -1105,8 +1098,6 @@ export function assignVars(contract: unknown, values: unknown): Record<string, s
  */
 export type CssVar = string & { readonly __dxCssVar?: never };
 
-const VAR_REFERENCE = /^var\((--[^),]+)\)$/u;
-
 let runtimeVarCounter = 0;
 
 /**
@@ -1119,14 +1110,17 @@ export function createVar(): CssVar {
   return `var(--dx-r${runtimeVarCounter.toString(36)})` as CssVar;
 }
 
-/** Extracts the bare `--name` from a `var(--name)` handle (for declarations). */
+/**
+ * Extracts the bare `--name` from a `var(--name)` handle, or from a contract leaf
+ * with a fallback such as `var(--name, 4px)` (for declarations).
+ */
 export function varName(handle: CssVar): string {
-  const match = VAR_REFERENCE.exec(handle);
-  if (match === null) {
+  const name = readVarHandleName(handle);
+  if (name === null) {
     throw new Error(`dx-styles varName() expects a createVar() handle, received "${handle}".`);
   }
 
-  return match[1];
+  return name;
 }
 
 /** Declares a value for a private var handle: `css(setVar(bg, "red"))`. */

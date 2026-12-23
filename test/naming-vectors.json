@@ -1,0 +1,686 @@
+{
+  "version": 1,
+  "references": [
+    {
+      "line": "1.x",
+      "input": "var(--a)",
+      "parseVarRef": {
+        "name": "--a"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a",
+        "VAR_REFERENCE": "--a"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, 4px)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "4px"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, 4px",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, var(--b, 4px))",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "var(--b, 4px)"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var( --a )",
+      "parseVarRef": {
+        "name": "--a"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "VAR(--a)",
+      "parseVarRef": {
+        "name": "--a"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a,)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": ""
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a,",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, )",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": ""
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, ",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, x, y)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "x, y"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, x, y",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, url(\"a)b.png\"))",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "url(\"a)b.png\")"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, /* ) */ red)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "/* ) */ red"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, a\\)b)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "a\\)b"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--\u00e9)",
+      "parseVarRef": {
+        "name": "--\u00e9"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--\u00e9",
+        "VAR_REFERENCE": "--\u00e9"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\ud801\udc00)",
+      "parseVarRef": {
+        "name": "--a\ud801\udc00"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\ud801\udc00",
+        "VAR_REFERENCE": "--a\ud801\udc00"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(-a)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(a)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a b",
+        "VAR_REFERENCE": "--a b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a.b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a.b",
+        "VAR_REFERENCE": "--a.b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\\:b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\\:b",
+        "VAR_REFERENCE": "--a\\:b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(/**/--a)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\u00d7b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\u00d7b",
+        "VAR_REFERENCE": "--a\u00d7b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\u00a0b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\u00a0b",
+        "VAR_REFERENCE": "--a\u00a0b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\u2028b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\u2028b",
+        "VAR_REFERENCE": "--a\u2028b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a\ud800b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a\ud800b",
+        "VAR_REFERENCE": "--a\ud800b"
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a))",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, (b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, (b",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, \"b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, \"b",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, [)])",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, b; c)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, b; c",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a, b !important)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, b !important",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": " var(--a)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var(--a) var(--b)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "1.x",
+      "input": "var (--a)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
+    }
+  ],
+  "names": [
+    {
+      "line": "1.x",
+      "prefix": "runtime-contract",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        },
+        "size": {
+          "rowHeight": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--runtime-contract-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "runtime-contract",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        },
+        "size": {
+          "rowHeight": null
+        }
+      },
+      "path": ["color", "muted"],
+      "name": "--runtime-contract-color-muted"
+    },
+    {
+      "line": "1.x",
+      "prefix": "runtime-contract",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        },
+        "size": {
+          "rowHeight": null
+        }
+      },
+      "path": ["size", "rowHeight"],
+      "name": "--runtime-contract-size-rowHeight"
+    },
+    {
+      "line": "1.x",
+      "prefix": "runtime-special-contract",
+      "shape": {
+        "__proto__": null
+      },
+      "path": ["__proto__"],
+      "name": "--runtime-special-contract-__proto__"
+    },
+    {
+      "line": "1.x",
+      "prefix": "theme-contract",
+      "shape": {
+        "surface": {
+          "default": null
+        }
+      },
+      "path": ["surface", "default"],
+      "name": "--theme-contract-surface-default"
+    },
+    {
+      "line": "1.x",
+      "prefix": "runtime-theme",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--runtime-theme-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "runtime-theme",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        }
+      },
+      "path": ["color", "muted"],
+      "name": "--runtime-theme-color-muted"
+    },
+    {
+      "line": "1.x",
+      "prefix": "layer-fixture",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--layer-fixture-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "layer-check",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--layer-check-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "kf-usage",
+      "shape": {
+        "motion": {
+          "distance": null
+        }
+      },
+      "path": ["motion", "distance"],
+      "name": "--kf-usage-motion-distance"
+    },
+    {
+      "line": "1.x",
+      "prefix": "tc-transform",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--tc-transform-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "tc-static",
+      "shape": {
+        "color": {
+          "link": null
+        },
+        "spacing": "gap"
+      },
+      "path": ["color", "link"],
+      "name": "--tc-static-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "tc-static",
+      "shape": {
+        "color": {
+          "link": null
+        },
+        "spacing": "gap"
+      },
+      "path": ["spacing"],
+      "name": "--tc-static-gap"
+    },
+    {
+      "line": "1.x",
+      "prefix": "theme-transform",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--theme-transform-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "theme-invalid",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--theme-invalid-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "theme-invalid",
+      "shape": {
+        "color": {
+          "link": null,
+          "muted": null
+        }
+      },
+      "path": ["color", "muted"],
+      "name": "--theme-invalid-color-muted"
+    },
+    {
+      "line": "1.x",
+      "prefix": "theme-invalid-root",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--theme-invalid-root-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "explain-metadata",
+      "shape": {
+        "color": {
+          "link": null
+        }
+      },
+      "path": ["color", "link"],
+      "name": "--explain-metadata-color-link"
+    },
+    {
+      "line": "1.x",
+      "prefix": "app",
+      "shape": {
+        "color": {
+          "fg": null
+        }
+      },
+      "path": ["color", "fg"],
+      "name": "--app-color-fg"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "leaf": null
+      },
+      "path": ["leaf"],
+      "name": "--acme-leaf"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "leaf": "x"
+      },
+      "path": ["leaf"],
+      "name": "--acme-x"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "leaf": "--x"
+      },
+      "path": ["leaf"],
+      "name": "--x"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "leaf": ""
+      },
+      "path": ["leaf"],
+      "name": "--acme-leaf"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "leaf": 4
+      },
+      "path": ["leaf"],
+      "name": "--acme-leaf"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "group": {
+          "leaf": "x"
+        }
+      },
+      "path": ["group", "leaf"],
+      "name": "--acme-x"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "group": {
+          "leaf": "--x"
+        }
+      },
+      "path": ["group", "leaf"],
+      "name": "--x"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "--brand": null
+      },
+      "path": ["--brand"],
+      "name": "--brand"
+    },
+    {
+      "line": "1.x",
+      "prefix": "acme",
+      "shape": {
+        "--brand": {
+          "fg": null
+        }
+      },
+      "path": ["--brand", "fg"],
+      "name": "--brand-fg"
+    },
+    {
+      "line": "1.x",
+      "prefix": "  acme  ",
+      "shape": {
+        "leaf": null
+      },
+      "path": ["leaf"],
+      "name": "--acme-leaf"
+    },
+    {
+      "line": "1.x",
+      "prefix": "",
+      "shape": {
+        "leaf": null
+      },
+      "path": ["leaf"],
+      "throws": true
+    },
+    {
+      "line": "1.x",
+      "prefix": "   ",
+      "shape": {
+        "leaf": null
+      },
+      "path": ["leaf"],
+      "throws": true
+    }
+  ]
+}

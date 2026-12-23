@@ -1,3 +1,4 @@
+import { readContractLeafName } from "./src/contract-core.js";
 import {
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
@@ -444,8 +445,8 @@ export function flattenContractAssignments(
       throw new Error(`Missing contract leaf for "${key}".`);
     }
 
-    const match = /^var\((--[^)]+)\)$/u.exec(contractValue);
-    if (!match) {
+    const name = readContractLeafName(contractValue);
+    if (name === null) {
       if (allowPartial) {
         return acc;
       }
@@ -457,7 +458,7 @@ export function flattenContractAssignments(
       throw new Error(`Invalid value for "${key}".`);
     }
 
-    acc[match[1]] = nextValue;
+    acc[name] = nextValue;
 
     return acc;
   }, result);
