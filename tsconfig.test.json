@@ -23,5 +23,5 @@
     "test/**/*.ts",
     "tooling/**/*.ts"
   ],
-  "exclude": ["test/consumer-harness/**", "test/fixtures/next-app", "test/fixtures/vite-ssr", "test/hosts/apps", "test/hosts/node_modules", "test/hosts/.tmp", "test/frameworks/*/*/*", "test/fixtures/cross-copy-types", "test/fixtures/salt-kits"]
+  "exclude": ["test/consumer-harness/**", "test/fixtures/next-app", "test/fixtures/vite-ssr", "test/hosts/apps", "test/hosts/node_modules", "test/hosts/.tmp", "test/frameworks/*/*/*", "test/fixtures/cross-copy-types", "test/fixtures/contract-types", "test/fixtures/salt-kits"]
 }

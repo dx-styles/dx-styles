@@ -19,12 +19,14 @@ import {
   toCssClassName,
 } from "./internal.js";
 import type {
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -38,6 +40,7 @@ import type {
   StylePart,
   TokenContract,
   TokenContractOptions,
+  VarAssignments,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -85,7 +88,16 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 export { cx };
 export const cxTest = cx;
-export type { CssVar, TokenContractOptions } from "./internal.js";
+export type {
+  ContractLeaf,
+  ContractObject,
+  CssEmptyValue,
+  CssValue,
+  CssVar,
+  PartialValuesOf,
+  TokenContractOptions,
+  VarAssignments,
+} from "./internal.js";
 export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
@@ -159,7 +171,7 @@ export function createSlotRecipeStyleHandles<
   return createSlotRecipeStyleHandlesRuntime(recipeValue);
 }
 
-export function createTokenContract<TShape extends ContractShape>(
+export function createTokenContract<const TShape extends ContractShape>(
   shape: TShape,
   options: TokenContractOptions,
 ): TokenContract<TShape> {
@@ -173,10 +185,15 @@ export function createTheme<TShape extends ContractShape>(
   return getDescriptorClassName(createThemeDescriptor(contract, values));
 }
 
+export function assignVars<const TContract extends ContractObject>(
+  contract: TContract,
+  values: PartialValuesOf<TContract>,
+): VarAssignments;
 export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+): VarAssignments;
+export function assignVars(contract: object, values: object): VarAssignments {
   return assignVarsRuntime(contract, values);
 }
 

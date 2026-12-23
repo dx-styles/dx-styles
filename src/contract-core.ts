@@ -498,7 +498,7 @@ export function flattenContractAssignments(
   values: unknown,
   rules: AssignmentRules,
   path: readonly string[] = [],
-): Record<string, number | string> {
+): Record<`--${string}`, number | string> {
   if (!isPlainObject(contract)) {
     if (rules.isPartial) {
       return {};
@@ -515,7 +515,7 @@ export function flattenContractAssignments(
     throw new Error("dx-styles theme values must be an object.");
   }
 
-  const assignments: Record<string, number | string> = {};
+  const assignments: Record<`--${string}`, number | string> = {};
 
   for (const key of Object.keys(contract)) {
     const contractValue = contract[key];

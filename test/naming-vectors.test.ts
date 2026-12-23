@@ -320,7 +320,7 @@ describe("the helpers of the published 1.7.1", () => {
       if (name === null) {
         expect(read, JSON.stringify(referenceCase.input)).toThrow();
       } else {
-        expect(read(), JSON.stringify(referenceCase.input)).toBe(name);
+        expect(read() as string, JSON.stringify(referenceCase.input)).toBe(name);
       }
     }
   });

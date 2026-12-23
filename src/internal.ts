@@ -5,6 +5,7 @@ import {
   assertDeclaredName,
   assertStyleDeclarations,
   buildContract,
+  emptyValue as EMPTY_VALUE,
   fallbackVar as buildFallbackVar,
   flattenContractAssignments,
   hashString,
@@ -98,8 +99,22 @@ export type StylePart =
   | StyleObject
   | undefined;
 
+/**
+ * A leaf of a contract shape: `null` takes its name from its keys, a string is
+ * its name, and an object may set both a name and a default.
+ */
+export type ContractLeaf =
+  | null
+  | string
+  | {
+      /** The value of every reference to the leaf where nothing sets the property: a string, or 0. */
+      readonly $default?: 0 | string;
+      /** The name, by the rule of a string leaf: `--x` as written, `x` as `--<prefix>-x`. */
+      readonly $name?: string;
+    };
+
 export interface ContractShape {
-  readonly [key: string]: ContractShape | null | string;
+  readonly [key: string]: ContractLeaf | ContractShape;
 }
 
 export interface TokenContractOptions {
@@ -111,21 +126,80 @@ export interface TokenContractOptions {
   readonly prefix: string;
 }
 
+/**
+ * Whether a value of a shape is a group: an object that is not an array, unless
+ * every key starts with `$`. An object leaf with a key of a later version stays
+ * a leaf. The test does not distribute, so `TokenContract<ContractShape>` is a
+ * record of leaves.
+ */
+type IsGroup<TValue> = [TValue] extends [object]
+  ? [TValue] extends [readonly unknown[]]
+    ? false
+    : [keyof TValue] extends [never]
+      ? true
+      : [keyof TValue] extends [`$${string}`]
+        ? false
+        : true
+  : false;
+
+/**
+ * A reference to a custom property: a leaf of a token contract or a
+ * `createVar()` handle, the string `var(--name)` or `var(--name, <fallback>)`.
+ * Usable as a style value; `setVar()` and `varName()` read its name.
+ */
+export type CssVar = string & { readonly __dxCssVar?: never };
+
+/** The contract of a shape: the same object with a reference in place of each leaf. */
+export type TokenContract<TShape> = {
+  readonly [TKey in keyof TShape]: IsGroup<TShape[TKey]> extends true
+    ? TokenContract<TShape[TKey]>
+    : CssVar;
+};
+
+/** The keys of the leaves with a default. A key filter in the mapped types below would make large contracts slow to check. */
+type DefaultedKeys<TShape> = {
+  [TKey in keyof TShape]-?: IsGroup<TShape[TKey]> extends true
+    ? never
+    : TShape[TKey] extends { readonly $default: 0 | string }
+      ? TKey
+      : never;
+}[keyof TShape];
+
+/** The values of a theme: every leaf, except that a leaf with a default may be left out. */
 export type ContractValues<TShape> = {
-  [TKey in keyof TShape]: TShape[TKey] extends Record<string, unknown>
+  [TKey in Exclude<keyof TShape, DefaultedKeys<TShape>>]: IsGroup<TShape[TKey]> extends true
     ? ContractValues<TShape[TKey]>
-    : string | number;
+    : CssValue;
+} & {
+  [TKey in DefaultedKeys<TShape>]?: CssValue;
 };
 
 export type PartialContractValues<TShape> = {
-  [TKey in keyof TShape]?: TShape[TKey] extends Record<string, unknown>
+  [TKey in keyof TShape]?: IsGroup<TShape[TKey]> extends true
     ? PartialContractValues<TShape[TKey]>
-    : string | number;
+    : CssValue;
 };
 
-export type TokenContract<TShape extends ContractShape> = {
-  [TKey in keyof TShape]: TShape[TKey] extends ContractShape ? TokenContract<TShape[TKey]> : string;
+/** A contract as a value, whichever copy of dx-styles typed it. */
+export interface ContractObject {
+  readonly [key: string]: ContractObject | string;
+}
+
+/** Values for some leaves of a contract, typed from the contract itself. */
+export type PartialValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? CssValue
+    : PartialValuesOf<TContract[TKey]>;
 };
+
+/** A value of a custom property at run time. */
+export type CssValue = number | string;
+
+/** Custom properties and their values, for `style`, `css()` and theme values. */
+export type VarAssignments = Record<`--${string}`, CssValue>;
+
+/** The type of `emptyValue`. */
+export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
@@ -919,17 +993,14 @@ export function createThemeDescriptor<TShape extends ContractShape>(
   };
 }
 
-export function createTokenContract<TShape extends ContractShape>(
+export function createTokenContract<const TShape extends ContractShape>(
   shape: TShape,
   options: TokenContractOptions,
 ): TokenContract<TShape> {
   return buildContract(shape, options).contract as TokenContract<TShape>;
 }
 
-export function assignVars<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+export function assignVars(contract: object, values: object): VarAssignments {
   return flattenContractAssignments(contract, values, {
     call: "assignVars()",
     invalidValue,
@@ -937,13 +1008,6 @@ export function assignVars<TShape extends ContractShape>(
     isPartial: true,
   });
 }
-
-/**
- * Value-form handle for a private (build-time hashed) CSS custom property: the
- * string `var(--name)`. Usable directly as a style value; unwrap with `varName`
- * (or `setVar`) when declaring its value.
- */
-export type CssVar = string & { readonly __dxCssVar?: never };
 
 let runtimeVarCounter = 0;
 
@@ -961,11 +1025,17 @@ export function createVar(): CssVar {
  * Reads the `--name` of a reference: a `createVar()` handle, a leaf of a token
  * contract, or a hand-written `var()`, each with or without a fallback.
  */
-export function varName(ref: CssVar): string {
+export function varName(ref: CssVar): `--${string}` {
   return readReferenceName("dx-styles varName() argument", ref);
 }
 
-export { emptyValue, parseVarRef } from "./contract-core.js";
+export { parseVarRef } from "./contract-core.js";
+
+/**
+ * The empty value of a custom property, `var(--dx-styles-empty,)`: a reference
+ * with an empty fallback to a property that nobody declares.
+ */
+export const emptyValue: CssEmptyValue = EMPTY_VALUE;
 
 /**
  * Builds a reference that falls back to each further argument in turn:
@@ -977,7 +1047,7 @@ export function fallbackVar(first: CssVar, ...rest: readonly (0 | CssVar | strin
 }
 
 /** Declares a value for the custom property of a reference: `css(setVar(bg, "red"))`. */
-export function setVar(ref: CssVar, value: number | string): Record<string, number | string> {
+export function setVar(ref: CssVar, value: CssValue): VarAssignments {
   const name = readReferenceName("dx-styles setVar() argument", ref);
   assertDeclaredName("dx-styles setVar()", name);
   return { [name]: value };

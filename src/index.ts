@@ -1,10 +1,12 @@
 import type {
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -17,6 +19,7 @@ import type {
   StylePart,
   TokenContract,
   TokenContractOptions,
+  VarAssignments,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -45,13 +48,19 @@ export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagn
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {
+  ContractLeaf,
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
+  CssEmptyValue,
+  CssValue,
+  CssVar,
   KeyframeFrame,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -65,9 +74,9 @@ export type {
   StylePart,
   TokenContract,
   TokenContractOptions,
+  VarAssignments,
   VariantSelection,
 } from "./internal.js";
-export type { CssVar } from "./internal.js";
 export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
 
 /**
@@ -176,7 +185,7 @@ export function createSlotRecipeStyleHandles<
 /**
  * Creates a token contract backed by CSS custom properties using an explicit stable prefix.
  */
-export function createTokenContract<TShape extends ContractShape>(
+export function createTokenContract<const TShape extends ContractShape>(
   shape: TShape,
   options: TokenContractOptions,
 ): TokenContract<TShape> {
@@ -196,9 +205,14 @@ export function createTheme<TShape extends ContractShape>(
 /**
  * Assigns runtime values to a token contract without generating new CSS rules.
  */
+export function assignVars<const TContract extends ContractObject>(
+  contract: TContract,
+  values: PartialValuesOf<TContract>,
+): VarAssignments;
 export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+): VarAssignments;
+export function assignVars(contract: object, values: object): VarAssignments {
   return assignVarsRuntime(contract, values);
 }
