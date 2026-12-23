@@ -537,7 +537,7 @@ function isBrokenByComment(item: string, global: GlobalItem): boolean {
   }
 
   // The brackets closed with the comments read as text: without them the quotes and brackets must still pair.
-  return /["']/u.test(rest) || findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
+  return findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
 }
 
 /** Checks a selector key inside a `":global()"` block, where WyW reads `&` only at the start of a nested key. */
