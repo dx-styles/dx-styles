@@ -82,6 +82,19 @@ function runNode(args: readonly string[]): string[] {
   return JSON.parse(output) as string[];
 }
 
+/** What a page with this module as its script loads. */
+async function bundlePage(contents: string): Promise<string> {
+  const { outputFiles } = await build({
+    bundle: true,
+    format: "esm",
+    logLevel: "silent",
+    stdin: { contents, resolveDir: consumerRoot },
+    write: false,
+  });
+
+  return outputFiles[0].text;
+}
+
 describe("published package", () => {
   it("gives every subpath a default condition equal to import", () => {
     const subpaths = Object.keys(exportsMap);
@@ -156,20 +169,7 @@ console.log(JSON.stringify(urls));`,
   });
 
   it("keeps the parser of references out of a page that only sets properties", async () => {
-    /** What a page that uses one export of the root entry loads. */
-    const pageWith = async (name: string) => {
-      const { outputFiles } = await build({
-        bundle: true,
-        format: "esm",
-        logLevel: "silent",
-        stdin: {
-          contents: `export { ${name} } from "dx-styles";`,
-          resolveDir: consumerRoot,
-        },
-        write: false,
-      });
-      return outputFiles[0].text;
-    };
+    const pageWith = (name: string) => bundlePage(`export { ${name} } from "dx-styles";`);
     // The brackets that the parser pairs in a fallback: the names in `dist/` are minified.
     const parser = /\["\{",\s*"\}"\]/u;
 
@@ -177,6 +177,43 @@ console.log(JSON.stringify(urls));`,
     for (const name of ["assignVars", "setVar", "varName"]) {
       expect(await pageWith(name), name).not.toMatch(parser);
     }
+  });
+
+  it("loads the runtime of css() only with the calls that the build plugin replaces", async () => {
+    const names = runNode([
+      "--input-type=module",
+      "-e",
+      'console.log(JSON.stringify(Object.keys(await import("dx-styles"))))',
+    ]);
+    const pages: Record<string, string> = {
+      "dx-styles/runtime": await bundlePage('export * from "dx-styles/runtime";'),
+    };
+    for (const name of names) {
+      pages[name] = await bundlePage(`export { ${name} } from "dx-styles";`);
+    }
+
+    // Text that the minified `dist/` keeps: a method of the registry of styles, and the check of
+    // a style object, which the registry runs when it copies one.
+    for (const marker of [/collectStyleHandleClassNames/u, /dx-styles style key/u]) {
+      const found = Object.keys(pages).filter((page) => marker.test(pages[page]));
+      expect(found, String(marker)).toEqual(["css", "recipe", "slotRecipe"]);
+    }
+  });
+
+  it("knows the class of a style handle made before or after the first call of css()", () => {
+    // In a process of its own, since the first call makes the registry of styles.
+    const [before, after] = runNode([
+      "--input-type=module",
+      "-e",
+      `import { createStyleHandle, css } from "dx-styles";
+createStyleHandle("acme-before");
+const before = css("acme-before", { color: "red" });
+createStyleHandle("acme-after");
+console.log(JSON.stringify([before, css("acme-after", { color: "red" })]));`,
+    ]);
+
+    expect(before).toMatch(/^acme-before dxs_\w+$/u);
+    expect(after).toMatch(/^acme-after dxs_\w+$/u);
   });
 
   // `files` lists "!docs/adr" after "docs": with npm 11.19.1 the same entry
