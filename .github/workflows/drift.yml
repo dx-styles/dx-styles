@@ -87,7 +87,7 @@ jobs:
 
       - name: Host rows
         run: |
-          bunx playwright install --with-deps chromium
+          bunx playwright install --only-shell chromium
           bun run test:hosts --project chromium
 
       - name: Layer statements in a wrong place
