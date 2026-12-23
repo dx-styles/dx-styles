@@ -1,4 +1,4 @@
-import { css, recipe } from "dx-styles";
+import { createTokenContract, css, emptyValue, recipe, setVar } from "dx-styles";
 
 // The application's own styles, compiled by WyW inside the Next.js build.
 export const appRangeThumb = css({
@@ -30,3 +30,16 @@ export const appButton = recipe({
 });
 
 export const appInlineStart = css({ $rtl: true, paddingLeft: "4px" });
+
+// The application's own toggle, as the kit's `tile.styles.ts` has one.
+const appTileVars = createTokenContract(
+  { raised: null, ring: { $default: emptyValue } },
+  { prefix: "acme-app-tile" },
+);
+
+export const appTile = css({
+  boxShadow: `${appTileVars.raised} ${appTileVars.ring} 0 1px 2px rgb(1, 1, 1)`,
+});
+export const appTileRaised = css(setVar(appTileVars.raised, emptyValue));
+export const appTileFlat = css(setVar(appTileVars.raised, "initial"));
+export const appTileRing = css(setVar(appTileVars.ring, "0 0 0 1px rgb(2, 2, 2),"));

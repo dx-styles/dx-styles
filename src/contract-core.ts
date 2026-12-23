@@ -1,29 +1,122 @@
 /**
  * The naming module of token contracts: building a contract from a shape, the
- * leaf name rule, flattening theme values and reading `var()` references.
+ * name rules, the hash of names, flattening theme values, and reading and
+ * writing `var()` references.
  *
  * The build of the processors (`tsconfig.wyw.json`) and the build of `dist/`
  * both compile this one file, so the WyW processors, the preeval runtime and the
  * runtime entries name every leaf the same way. It imports nothing and has no
  * top-level `await`, so `require()` can load it.
+ *
+ * The name rules, the hash and its input, and the way a reference is read and
+ * written are part of the dx-styles 2.x contract: `test/naming-vectors.json`
+ * pins them, and a change to one of them is a major release.
  */
 
-export interface TokenContractObject {
-  readonly [key: string]: string | TokenContractObject;
+/** A contract as a value, whichever copy of dx-styles typed it. */
+export interface ContractObject {
+  readonly [key: string]: ContractObject | string;
 }
 
-/** The texts of the value errors that differ between the build and the runtime. */
-export interface ContractValueErrors {
-  /** A value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
-  readonly invalidValue: (key: string) => string;
-  /** A string leaf that the leaf reader does not read. */
-  readonly invalidLeaf: (key: string) => string;
+/** How far users may rely on something that a library publishes. */
+export type Stability = "experimental" | "stable";
+
+/** Where dx-styles rules may declare a property: theme calls, or the rules of one part. */
+export type DeclarationPlace = "themes" | { readonly block: string; readonly part: string };
+
+/**
+ * What a contract says about a leaf besides its name and its default. It changes
+ * no CSS, no name and no reference, so it stays out of the contract's object.
+ */
+interface LeafLabels {
+  readonly category?: string;
+  readonly declaredOn?: readonly DeclarationPlace[];
+  readonly deprecated?: string | true;
+  readonly description?: string;
+  readonly stability: Stability;
 }
 
-export interface VarReference {
-  readonly fallback?: string;
+/** A leaf of a built contract, with the labels that hold for it. */
+export interface ContractLeafEntry extends LeafLabels {
+  /** The text of `$default`, trimmed. */
+  readonly default?: string;
   readonly name: `--${string}`;
+  /** The keys of the shape that lead to the leaf. */
+  readonly path: readonly string[];
 }
+
+/** A contract built from a shape, with what the build reads about its leaves. */
+export interface ContractDefinition {
+  readonly contract: ContractObject;
+  /** Whether the contract is private to its library. */
+  readonly internal: boolean;
+  readonly leaves: readonly ContractLeafEntry[];
+  readonly naming: ContractNaming;
+}
+
+/** The custom property that `emptyValue` refers to: no page may declare it. */
+const RESERVED_NAME = "--dx-styles-empty";
+
+/**
+ * The empty value of a custom property: a reference to a property that nobody
+ * declares, with an empty fallback. stylis, Lightning CSS, esbuild and cssnano
+ * keep it as an ordinary value, where some versions of stylis drop `--x: ;`.
+ */
+export const emptyValue = `var(${RESERVED_NAME},)`;
+
+const CALL = "dx-styles createTokenContract()";
+const NAME_ADVICE =
+  'letters, digits, "-", "_" and the non-ASCII characters that a CSS identifier allows';
+
+// The first value of each option is its default.
+const CASES = ["as-is", "kebab"] as const;
+const NAMINGS = ["readable", "hash"] as const;
+const STABILITIES: readonly Stability[] = ["stable", "experimental"];
+const OPTION_KEYS: readonly string[] = [
+  "prefix",
+  "case",
+  "naming",
+  "internal",
+  "category",
+  "stability",
+  "deprecated",
+  "declaredOn",
+];
+const LEAF_KEYS: readonly string[] = [
+  "$name",
+  "$default",
+  "$description",
+  "$category",
+  "$stability",
+  "$deprecated",
+  "$declaredOn",
+];
+
+// A part handle as a library publishes it. The last three fields only describe
+// the part.
+const PART_KIND = "dx-styles/part";
+const PART_VERSION = 1;
+const PART_FIELDS: readonly string[] = [
+  "kind",
+  "version",
+  "block",
+  "key",
+  "className",
+  "selector",
+  "is",
+  "not",
+  "when",
+  "description",
+  "stability",
+  "deprecated",
+];
+
+type ContractCase = (typeof CASES)[number];
+type ContractNaming = (typeof NAMINGS)[number];
+
+const HASH_MODULUS = 2147483647;
+const HASH_MULTIPLIER = 33;
+const HASH_SEED = 5381;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -43,87 +136,614 @@ function setRecordEntry<TValue>(record: Record<string, TValue>, key: string, val
   });
 }
 
-/**
- * The leaf name rule: an explicit string leaf names the leaf, otherwise the key
- * path does; a name that starts with `--` is used as written, any other gets
- * `--<prefix>-` in front.
- */
-function buildContractLeafName(
-  prefix: string,
-  path: readonly string[],
-  explicitName: null | string,
-): string {
-  const leafName = explicitName !== null && explicitName.length > 0 ? explicitName : path.join("-");
-  return leafName.startsWith("--") ? leafName : `--${prefix}-${leafName}`;
+/** A UTF-16 code unit as it sorts among code points: a surrogate comes after U+E000 to U+FFFF. */
+function toSortUnit(unit: number): number {
+  if (unit < 0xd800) {
+    return unit;
+  }
+
+  return unit < 0xe000 ? unit + 0x2000 : unit - 0x800;
 }
 
-function buildContractObject(
-  shape: Readonly<Record<string, unknown>>,
-  prefix: string,
-  path: readonly string[],
-): TokenContractObject {
-  const result: Record<string, string | TokenContractObject> = {};
+/** Compares two strings in code-point order, which no locale changes. */
+export function compareCodePoints(left: string, right: string): number {
+  const length = Math.min(left.length, right.length);
 
-  return Object.keys(shape).reduce((acc, key) => {
-    const value = shape[key];
-    const nextPath = [...path, key];
+  for (let index = 0; index < length; index += 1) {
+    const leftUnit = left.charCodeAt(index);
+    const rightUnit = right.charCodeAt(index);
 
-    if (isPlainObject(value)) {
-      setRecordEntry(acc, key, buildContractObject(value, prefix, nextPath));
-      return acc;
+    if (leftUnit !== rightUnit) {
+      return toSortUnit(leftUnit) - toSortUnit(rightUnit);
     }
+  }
 
-    setRecordEntry(
-      acc,
-      key,
-      `var(${buildContractLeafName(prefix, nextPath, typeof value === "string" ? value : null)})`,
+  return left.length - right.length;
+}
+
+/** The JSON text of a value, with the keys of its objects in code-point order. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableStringify(entry)).join(",")}]`;
+  }
+
+  if (isPlainObject(value)) {
+    return `{${Object.keys(value)
+      .sort(compareCodePoints)
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(",")}}`;
+  }
+
+  return JSON.stringify(value);
+}
+
+/** djb2 over the UTF-16 code units, modulo 2^31 - 1, in base 36. */
+export function hashString(source: string): string {
+  const hash = source.split("").reduce((acc, character) => {
+    return (acc * HASH_MULTIPLIER + character.charCodeAt(0)) % HASH_MODULUS;
+  }, HASH_SEED);
+
+  return hash.toString(36);
+}
+
+/** A value in an error message: a string in quotes, any other primitive as text. */
+function describeValue(value: unknown): string {
+  if (typeof value === "string") {
+    return JSON.stringify(value);
+  }
+
+  if (Array.isArray(value)) {
+    return "an array";
+  }
+
+  return typeof value === "object" && value !== null ? "an object" : String(value);
+}
+
+function describePath(path: readonly string[]): string {
+  return JSON.stringify(path.join("."));
+}
+
+/** What to write in place of a number that has no unit. */
+function adviseUnit(value: number): string {
+  return Number.isFinite(value)
+    ? `Write "${value}px" for a length, or "${value}" where the property is read as a number (a font weight, a line height, a z-index, a factor in calc()).`
+    : "Write a string, or 0.";
+}
+
+/** Names the first character of `text` that a CSS identifier cannot hold; null when there is none. */
+function findForeignCharacter(text: string): null | string {
+  const foreign = Array.from(text).find((character) => !isNameCharacter(character));
+
+  if (foreign === undefined) {
+    return null;
+  }
+
+  const codePoint = (foreign.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
+  return `${JSON.stringify(foreign)} (U+${codePoint})`;
+}
+
+/** Digits never split a key (`step10`); a run of capitals splits before its last one (`URLColor`). */
+function toKebabCase(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/gu, "$1-$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1-$2")
+    .toLowerCase();
+}
+
+/** What `createTokenContract()` reads from its options. */
+interface ContractRules {
+  readonly case: ContractCase;
+  readonly internal: boolean;
+  /** The labels of a leaf that sets none of its own. */
+  readonly labels: LeafLabels;
+  readonly naming: ContractNaming;
+  readonly prefix: string;
+}
+
+/** Reads a value out of a closed list; the first one is the default. `subject` starts the message. */
+function readChoice<TValue extends string>(
+  subject: string,
+  value: unknown,
+  values: readonly TValue[],
+): TValue {
+  const known = value === undefined ? values[0] : values.find((entry) => entry === value);
+
+  if (known === undefined) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}. Known values: ${values.map((entry) => JSON.stringify(entry)).join(", ")}.`,
     );
+  }
 
-    return acc;
-  }, result);
+  return known;
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/** Reads one item of a `declaredOn` list; `subject` starts the message. */
+function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace {
+  if (item === "themes") {
+    return item;
+  }
+
+  if (!isPlainObject(item) || item.kind !== PART_KIND || typeof item.version !== "number") {
+    throw new Error(
+      `${subject} holds ${describeValue(item)}, which is not a part handle. List part handles, such as toolbar.root, and "themes".`,
+    );
+  }
+
+  const { block, key, version } = item;
+  const unknownField = Object.keys(item).find((field) => !PART_FIELDS.includes(field));
+
+  if (version !== PART_VERSION || unknownField !== undefined) {
+    const reason =
+      version === PART_VERSION
+        ? `the field ${JSON.stringify(unknownField)}`
+        : `version ${version}`;
+
+    throw new Error(
+      `${subject} holds a part handle with ${reason}, which this version of dx-styles does not know. A later 2.x built the handle: update dx-styles.`,
+    );
+  }
+
+  if (!isText(block) || !isText(key)) {
+    throw new Error(
+      `${subject} holds a part handle without a block and a key. Use the handle that the library exports, such as toolbar.root.`,
+    );
+  }
+
+  return { block, part: key };
+}
+
+/**
+ * Reads the labels of a contract or of a leaf. A label that `source` does not
+ * set comes from `inherited`. `describeKey` names a label and its owner.
+ */
+function readLabels(
+  source: Readonly<Record<"category" | "declaredOn" | "deprecated" | "stability", unknown>>,
+  inherited: LeafLabels,
+  describeKey: (key: string) => string,
+): LeafLabels {
+  const { category, declaredOn, deprecated, stability } = source;
+
+  if (category !== undefined && !isText(category)) {
+    throw new Error(
+      `${describeKey("category")} is ${describeValue(category)}. Write a non-empty string.`,
+    );
+  }
+
+  if (deprecated !== undefined && deprecated !== true && !isText(deprecated)) {
+    throw new Error(
+      `${describeKey("deprecated")} is ${describeValue(deprecated)}. Write true, or a non-empty message that names the replacement.`,
+    );
+  }
+
+  if (declaredOn !== undefined && !Array.isArray(declaredOn)) {
+    throw new Error(
+      `${describeKey("declaredOn")} is ${describeValue(declaredOn)}. Write a list of part handles, such as toolbar.root, and "themes".`,
+    );
+  }
+
+  const places = declaredOn?.map((item: unknown) =>
+    readDeclarationPlace(describeKey("declaredOn"), item),
+  );
+
+  return {
+    ...inherited,
+    ...(category === undefined ? {} : { category }),
+    ...(places === undefined ? {} : { declaredOn: places }),
+    ...(deprecated === undefined ? {} : { deprecated }),
+    ...(stability === undefined
+      ? {}
+      : { stability: readChoice(describeKey("stability"), stability, STABILITIES) }),
+  };
+}
+
+function readContractRules(options: unknown): ContractRules {
+  const record = isPlainObject(options) ? options : {};
+  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS.includes(key));
+
+  if (unknownKey !== undefined) {
+    throw new Error(
+      `${CALL} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key.`,
+    );
+  }
+
+  const prefix = typeof record.prefix === "string" ? record.prefix.trim() : "";
+
+  if (prefix.length === 0) {
+    throw new Error(`${CALL} requires a non-empty prefix.`);
+  }
+
+  const foreign = findForeignCharacter(prefix);
+
+  if (foreign !== null) {
+    throw new Error(
+      `${CALL} prefix ${JSON.stringify(prefix)} holds ${foreign}, which a custom property name cannot hold. Use ${NAME_ADVICE}.`,
+    );
+  }
+
+  const describeKey = (key: string) => `${CALL} option "${key}"`;
+  const naming = readChoice(describeKey("naming"), record.naming, NAMINGS);
+  const { internal = naming === "hash" } = record;
+
+  if (typeof internal !== "boolean") {
+    throw new Error(
+      `${describeKey("internal")} is ${describeValue(internal)}. Write true or false.`,
+    );
+  }
+
+  return {
+    case: readChoice(describeKey("case"), record.case, CASES),
+    internal,
+    labels: readLabels(
+      {
+        category: record.category,
+        declaredOn: record.declaredOn,
+        deprecated: record.deprecated,
+        stability: record.stability,
+      },
+      { stability: STABILITIES[0] },
+      describeKey,
+    ),
+    naming,
+    prefix,
+  };
+}
+
+/** Whether a value of a shape is an object leaf: it has keys, and each of them starts with `$`. */
+function isLeafObject(value: Readonly<Record<string, unknown>>): boolean {
+  const keys = Object.keys(value);
+  return keys.length > 0 && keys.every((key) => key.startsWith("$"));
+}
+
+/** What a leaf of a shape says about itself. */
+interface LeafSource {
+  readonly default?: string;
+  readonly labels: LeafLabels;
+  /** The explicit name; null when the leaf takes its name from its keys. */
+  readonly name: null | string;
+}
+
+function readLeafSource(
+  value: unknown,
+  path: readonly string[],
+  inherited: LeafLabels,
+): LeafSource {
+  if (!isPlainObject(value)) {
+    return {
+      labels: inherited,
+      name: typeof value === "string" && value.length > 0 ? value : null,
+    };
+  }
+
+  const unknownKey = Object.keys(value).find((key) => !LEAF_KEYS.includes(key));
+
+  if (unknownKey !== undefined) {
+    throw new Error(
+      `${CALL} leaf ${describePath(path)} has an unknown key ${JSON.stringify(unknownKey)}. Known keys: ${LEAF_KEYS.join(", ")}. Remove or correct the key.`,
+    );
+  }
+
+  const { $default: defaultValue, $description: description, $name: name = "" } = value;
+  const describeKey = (key: string) => `${CALL} $${key} of leaf ${describePath(path)}`;
+
+  if (typeof name !== "string") {
+    throw new Error(`${describeKey("name")} is ${describeValue(name)}. Write a string.`);
+  }
+
+  if (description !== undefined && typeof description !== "string") {
+    throw new Error(
+      `${describeKey("description")} is ${describeValue(description)}. Write a string.`,
+    );
+  }
+
+  const labels = readLabels(
+    {
+      category: value.$category,
+      declaredOn: value.$declaredOn,
+      deprecated: value.$deprecated,
+      stability: value.$stability,
+    },
+    inherited,
+    describeKey,
+  );
+
+  return {
+    ...(defaultValue === undefined
+      ? {}
+      : { default: readFallback(defaultValue, describeKey("default")) }),
+    labels: { ...labels, ...(description === undefined ? {} : { description }) },
+    name: name.length > 0 ? name : null,
+  };
+}
+
+/** The name of a leaf that names itself: `--x` as written, `x` as `--<prefix>-x`. */
+function buildExplicitName(name: string, prefix: string, path: readonly string[]): string {
+  const subject = `${CALL} name ${JSON.stringify(name)} of leaf ${describePath(path)}`;
+
+  if (name === "--") {
+    throw new Error(
+      `${subject} is reserved by CSS. Write at least one more character after "--".`,
+    );
+  }
+
+  const foreign = findForeignCharacter(name);
+
+  if (foreign !== null) {
+    throw new Error(
+      `${subject} holds ${foreign}, which a custom property name cannot hold. Use ${NAME_ADVICE}.`,
+    );
+  }
+
+  return name.startsWith("--") ? name : `--${prefix}-${name}`;
+}
+
+/** The name of a leaf from its keys. As in 1.x, a path that starts with `--` is the name without the prefix. */
+function buildPathName(rules: ContractRules, path: readonly string[]): string {
+  for (const key of path) {
+    const foreign = findForeignCharacter(key);
+
+    if (foreign !== null) {
+      throw new Error(
+        `${CALL} key ${JSON.stringify(key)} of leaf ${describePath(path)} holds ${foreign}, which a custom property name cannot hold. Rename the key, or give the leaf a $name, with ${NAME_ADVICE}.`,
+      );
+    }
+  }
+
+  const name = path.map((key) => (rules.case === "kebab" ? toKebabCase(key) : key)).join("-");
+
+  if (name === "--") {
+    throw new Error(
+      `${CALL} leaf ${describePath(path)} gets the name "--", which is reserved by CSS. Rename the key, or give the leaf a $name.`,
+    );
+  }
+
+  return name.startsWith("--") ? name : `--${rules.prefix}-${name}`;
+}
+
+/** The name of a leaf from the hash of the prefix and the keys as written, whatever they hold. */
+function buildHashedName(prefix: string, path: readonly string[]): string {
+  return `--${prefix}-${hashString(stableStringify(["contract-leaf", prefix, ...path]))}`;
+}
+
+/** The name of a leaf without an explicit one. */
+function buildGeneratedName(rules: ContractRules, path: readonly string[]): string {
+  return rules.naming === "hash" ? buildHashedName(rules.prefix, path) : buildPathName(rules, path);
 }
 
 /**
  * Builds a token contract from a shape: a (possibly nested) object whose leaves
- * are `var(--<prefix>-<path>)` strings. The result is a pure function of
- * `(shape, prefix)`; the callers check their arguments and trim the prefix.
+ * are `var(--name)` or `var(--name, <default>)` strings. The result is a pure
+ * function of `(shape, options)`, so the build and the runtime give one
+ * contract, and both throw the same errors.
  */
-export function buildContract(
-  shape: Readonly<Record<string, unknown>>,
-  prefix: string,
-): TokenContractObject {
-  return buildContractObject(shape, prefix, []);
+export function buildContract(shape: unknown, options: unknown): ContractDefinition {
+  const rules = readContractRules(options);
+
+  if (!isPlainObject(shape)) {
+    throw new Error(`${CALL} requires a statically analyzable shape object.`);
+  }
+
+  const leaves: ContractLeafEntry[] = [];
+  // The leaf that got each generated name. As in 1.x, two leaves may share an
+  // explicit name, and so may two paths of readable names in the case of the keys.
+  const checksNames = rules.naming === "hash" || rules.case === "kebab";
+  const pathByName = new Map<string, readonly string[]>();
+
+  const buildLeaf = (value: unknown, path: readonly string[]): string => {
+    const source = readLeafSource(value, path, rules.labels);
+    const name =
+      source.name === null
+        ? buildGeneratedName(rules, path)
+        : buildExplicitName(source.name, rules.prefix, path);
+
+    if (name === RESERVED_NAME) {
+      throw new Error(
+        `${CALL} leaf ${describePath(path)} gets the name ${RESERVED_NAME}, which dx-styles reserves for emptyValue. Rename the leaf, or change the prefix.`,
+      );
+    }
+
+    if (checksNames && source.name === null) {
+      const otherPath = pathByName.get(name);
+
+      if (otherPath !== undefined) {
+        throw new Error(
+          `${CALL} leaves ${describePath(otherPath)} and ${describePath(path)} both get the name ${name}. Give one of them a $name.`,
+        );
+      }
+
+      pathByName.set(name, path);
+    }
+
+    leaves.push({
+      ...source.labels,
+      ...(source.default === undefined ? {} : { default: source.default }),
+      name: name as `--${string}`,
+      path,
+    });
+    return writeVarRef(name, source.default);
+  };
+
+  const buildGroup = (
+    group: Readonly<Record<string, unknown>>,
+    path: readonly string[],
+  ): ContractObject => {
+    const contract: Record<string, string | ContractObject> = {};
+
+    for (const key of Object.keys(group)) {
+      if (key.startsWith("$")) {
+        throw new Error(
+          `${CALL} ${path.length === 0 ? "shape" : `group ${describePath(path)}`} has the key ${JSON.stringify(key)}. Keys that start with "$" belong to a leaf object, which holds no other keys: move the key into a leaf, or rename it.`,
+        );
+      }
+
+      const value = group[key];
+      const nextPath = [...path, key];
+
+      setRecordEntry(
+        contract,
+        key,
+        isPlainObject(value) && !isLeafObject(value)
+          ? buildGroup(value, nextPath)
+          : buildLeaf(value, nextPath),
+      );
+    }
+
+    return contract;
+  };
+
+  return {
+    contract: buildGroup(shape, []),
+    internal: rules.internal,
+    leaves,
+    naming: rules.naming,
+  };
 }
 
 /**
- * Reads the custom property name of a contract leaf the way 1.7.1 does when it
- * flattens theme values: `var(--name)`, where the name runs up to the first `)`.
+ * Reads the name of a leaf, and gives `null` for a string that it does not read:
+ * `parseVarRef` for every string that is not one reference, `readNameAlone` only
+ * where it finds no name.
  */
-export function readContractLeafName(leaf: string): null | string {
-  return /^var\((--[^)]+)\)$/u.exec(leaf)?.[1] ?? null;
+type ReferenceReader = typeof parseVarRef;
+
+/**
+ * A reference, read for its name alone. The text after the comma is not looked
+ * at, even where a second reference follows the first, so that a page does not
+ * load a parser and run it on each render to drop what it reads. The name may
+ * hold any non-ASCII character: the list of `isNameCharacter` would add about
+ * 80 bytes to a page, gzipped.
+ */
+const REFERENCE = /^[vV][aA][rR]\([ \t\n\r\f]*(--[-\w\u{80}-\u{10ffff}]+)[ \t\n\r\f]*(?:,[^]*)?\)$/u;
+
+/** Reads the name of a reference and leaves its fallback out. */
+export function readNameAlone(reference: string): { readonly name: `--${string}` } | null {
+  const name = REFERENCE.exec(reference)?.[1];
+  return name === undefined ? null : { name: name as `--${string}` };
 }
 
 /**
- * Reads the custom property name of a `createVar()` handle the way 1.7.1's
- * `varName()` does: `var(--name)`, where the name holds no `)` and no `,`.
+ * Reads the custom property name of a reference that a call was given: a leaf
+ * of a contract, a `createVar()` handle, or a hand-written `var()`. Throws an
+ * error that starts with `subject` for anything that `read` does not read.
  */
-export function readVarHandleName(handle: string): null | string {
-  return /^var\((--[^),]+)\)$/u.exec(handle)?.[1] ?? null;
+export function readReferenceName(
+  subject: string,
+  reference: unknown,
+  read: ReferenceReader = readNameAlone,
+): `--${string}` {
+  const name = typeof reference === "string" ? read(reference)?.name : undefined;
+
+  if (name === undefined) {
+    throw new Error(
+      `${subject} is ${describeValue(reference)}, which is not one var() reference. Write it as "var(--name)" or "var(--name, <fallback>)", with a name of ${NAME_ADVICE}.`,
+    );
+  }
+
+  return name;
+}
+
+/** Throws when a call declares the reserved name; `subject` starts the message. */
+export function assertDeclaredName(subject: string, name: string): void {
+  if (name === RESERVED_NAME) {
+    throw new Error(
+      `${subject} declares ${RESERVED_NAME}, a name that dx-styles reserves for emptyValue. Use another custom property.`,
+    );
+  }
 }
 
 /**
- * Flattens theme values against a contract into custom property assignments.
- * A missing value throws, or is skipped when `allowPartial` is set; so is a leaf
- * that is not a string, or a string leaf that the 1.7.1 leaf reader does not read.
+ * Throws for a number that has no unit on a custom property of build-time CSS:
+ * 1.x added `px` to it. `subject` starts the message.
+ */
+function assertHasUnit(subject: string, value: unknown): void {
+  if (typeof value === "number" && value !== 0 && Number.isFinite(value)) {
+    throw new Error(
+      `${subject} to the number ${value}, which 1.x wrote as ${value}px. ${adviseUnit(value)}`,
+    );
+  }
+}
+
+/**
+ * Checks one declaration of a style object or a keyframe: a number on a custom
+ * property, the reserved name, and `emptyValue` on a regular property are
+ * errors. `subject` names the place and starts the message.
+ */
+export function assertDeclaration(subject: string, property: string, value: unknown): void {
+  const values: readonly unknown[] = Array.isArray(value) ? value : [value];
+
+  if (property.startsWith("--")) {
+    assertDeclaredName(subject, property);
+    values.forEach((entry) => {
+      assertHasUnit(`${subject} sets "${property}"`, entry);
+    });
+    return;
+  }
+
+  if (values.includes(emptyValue)) {
+    throw new Error(
+      `${subject} sets "${property}" to emptyValue, which only a custom property can hold. Leave the property out.`,
+    );
+  }
+}
+
+/**
+ * Checks the declarations of a style object with `assertDeclaration`, nested
+ * keys included. `call` names the call and the part of it that holds the style,
+ * such as `recipe() base`.
+ */
+export function assertStyleDeclarations(
+  call: string,
+  style: Readonly<Record<string, unknown>>,
+  path: readonly string[] = [],
+): void {
+  for (const [key, value] of Object.entries(style)) {
+    if (isPlainObject(value)) {
+      assertStyleDeclarations(call, value, [...path, key]);
+    } else if (value !== undefined && value !== null && value !== false) {
+      const place = path.length === 0 ? "" : ` at "${path.join(" ")}"`;
+      assertDeclaration(`dx-styles ${call}${place}`, key, value);
+    }
+  }
+}
+
+/** Whether a value of a contract is a leaf with a default, which a theme may leave out. */
+function hasFallback(contractValue: unknown, read: ReferenceReader): boolean {
+  return typeof contractValue === "string" && read(contractValue)?.fallback !== undefined;
+}
+
+/** How a call assigns values to the leaves of a contract. */
+export interface AssignmentRules {
+  /** The call, as messages name it: `createTheme()`. */
+  readonly call: string;
+  /** The message for a value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
+  readonly invalidValue: (key: string) => string;
+  /** Whether the call writes build-time CSS, where a number needs a unit. */
+  readonly isBuildTime: boolean;
+  /** Whether every leaf may have no value; otherwise only a leaf with a default may. */
+  readonly isPartial: boolean;
+  /**
+   * How the call reads a leaf: with `parseVarRef`, or with `readNameAlone`, which
+   * does not check the fallback. A page loads only the reader that its calls name.
+   */
+  readonly readReference: ReferenceReader;
+}
+
+/**
+ * Flattens values against a contract into custom property assignments. A key
+ * that the contract does not have is ignored. A leaf that `readReference` of the
+ * rules does not read throws where it has a value.
  */
 export function flattenContractAssignments(
   contract: unknown,
   values: unknown,
-  allowPartial: boolean,
-  errors: ContractValueErrors,
-): Record<string, number | string> {
+  rules: AssignmentRules,
+  path: readonly string[] = [],
+): Record<`--${string}`, number | string> {
   if (!isPlainObject(contract)) {
-    if (allowPartial) {
+    if (rules.isPartial) {
       return {};
     }
 
@@ -131,63 +751,58 @@ export function flattenContractAssignments(
   }
 
   if (!isPlainObject(values)) {
-    if (allowPartial) {
+    if (rules.isPartial) {
       return {};
     }
 
     throw new Error("dx-styles theme values must be an object.");
   }
 
-  const result: Record<string, number | string> = {};
+  const assignments: Record<`--${string}`, number | string> = {};
 
-  return Object.keys(contract).reduce((acc, key) => {
+  for (const key of Object.keys(contract)) {
     const contractValue = contract[key];
-    const nextValue = values[key];
+    const value = values[key];
+    const nextPath = [...path, key];
 
-    if (nextValue === undefined || nextValue === null) {
-      if (!allowPartial) {
+    if (value === undefined || value === null) {
+      if (!rules.isPartial && !hasFallback(contractValue, rules.readReference)) {
         throw new Error(`Missing value for "${key}".`);
       }
 
-      return acc;
+      continue;
     }
 
     if (isPlainObject(contractValue)) {
-      if (!isPlainObject(nextValue)) {
-        throw new Error(errors.invalidValue(key));
+      if (!isPlainObject(value)) {
+        throw new Error(rules.invalidValue(key));
       }
 
-      Object.assign(
-        acc,
-        flattenContractAssignments(contractValue, nextValue, allowPartial, errors),
-      );
-      return acc;
+      Object.assign(assignments, flattenContractAssignments(contractValue, value, rules, nextPath));
+      continue;
     }
 
-    if (typeof contractValue !== "string") {
-      if (allowPartial) {
-        return acc;
-      }
+    const leaf = `leaf ${describePath(nextPath)}`;
+    const name = readReferenceName(
+      `dx-styles ${rules.call} ${leaf}`,
+      contractValue,
+      rules.readReference,
+    );
 
-      throw new Error(`Missing contract leaf for "${key}".`);
+    if (typeof value !== "number" && typeof value !== "string") {
+      throw new Error(rules.invalidValue(key));
     }
 
-    const name = readContractLeafName(contractValue);
-    if (name === null) {
-      if (allowPartial) {
-        return acc;
-      }
+    assertDeclaredName(`dx-styles ${rules.call} ${leaf}`, name);
 
-      throw new Error(errors.invalidLeaf(key));
+    if (rules.isBuildTime) {
+      assertHasUnit(`dx-styles ${rules.call} sets ${leaf}`, value);
     }
 
-    if (typeof nextValue !== "number" && typeof nextValue !== "string") {
-      throw new Error(errors.invalidValue(key));
-    }
+    assignments[name] = value;
+  }
 
-    acc[name] = nextValue;
-    return acc;
-  }, result);
+  return assignments;
 }
 
 const WHITESPACE = new Set([" ", "\t", "\n", "\r", "\f"]);
@@ -197,6 +812,22 @@ const BLOCK_CLOSERS = new Map([
   ["[", "]"],
   ["{", "}"],
 ]);
+
+/** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
+function trimWhitespace(text: string): string {
+  let start = 0;
+  let end = text.length;
+
+  while (WHITESPACE.has(text[start])) {
+    start += 1;
+  }
+
+  while (end > start && WHITESPACE.has(text[end - 1])) {
+    end -= 1;
+  }
+
+  return text.slice(start, end);
+}
 
 /**
  * A code point that a CSS identifier holds without an escape: an ASCII letter
@@ -326,7 +957,16 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
  * `""` after a comma with nothing behind it, and absent without a comma. Any
  * other string gives `null`, as does a string with a lone surrogate.
  */
-export function parseVarRef(ref: string): null | VarReference {
+export function parseVarRef(
+  ref: string,
+): { fallback?: string; name: `--${string}` } | null {
+  // The common form, `var(--name)` in ASCII, needs no reading by character.
+  const plainName = /^var\((?<name>--[\w-]+)\)$/u.exec(ref)?.groups?.name;
+
+  if (plainName !== undefined) {
+    return { name: plainName as `--${string}` };
+  }
+
   const characters = Array.from(ref);
 
   if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
@@ -372,15 +1012,114 @@ export function parseVarRef(ref: string): null | VarReference {
     return null;
   }
 
-  let trimmedStart = fallbackStart;
-  let trimmedEnd = fallbackEnd;
-  while (trimmedStart < trimmedEnd && WHITESPACE.has(characters[trimmedStart])) {
-    trimmedStart += 1;
+  return { fallback: trimWhitespace(characters.slice(fallbackStart, fallbackEnd).join("")), name };
+}
+
+/**
+ * Whether the grammar reads a trimmed text as the whole fallback of a reference.
+ * It does not where the text ended in an escaped space, which trimming takes
+ * from its backslash; Chromium reads such a space as U+FFFD.
+ */
+function isFallback(text: string): boolean {
+  return parseVarRef(`var(--a,${text})`)?.fallback === text;
+}
+
+/**
+ * Whether every `var()` inside a fallback that the grammar reads is a reference
+ * that it reads too, with a fallback that passes `isFallback`. CSS drops a
+ * declaration with a broken one, such as `var(acme-fg)`, even where the outer
+ * property is set. The tokens are strings, comments and names, so that
+ * `"var(x)"` and `my-var(x)` are no `var()`.
+ */
+function hasReadableReferences(fallback: string): boolean {
+  const tokens =
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/|(?:\\.|[\w-]|\P{ASCII})+\(?/gsu;
+
+  return Array.from(fallback.matchAll(tokens)).every((token) => {
+    if (token[0].toLowerCase() !== "var(") {
+      return true;
+    }
+
+    const characters = Array.from(fallback.slice(token.index));
+    const end = readFallbackEnd(characters, token[0].length);
+    const reference = parseVarRef(characters.slice(0, end + 1).join(""));
+    return reference !== null && isFallback(reference.fallback ?? "");
+  });
+}
+
+/**
+ * Reads a fallback that a call was given: a string that `parseVarRef` reads
+ * back, trimmed and not empty, or 0. Throws an error that starts with `subject`
+ * for anything else.
+ */
+function readFallback(value: unknown, subject: string): string {
+  if (typeof value === "number" && value !== 0) {
+    throw new Error(`${subject} is the number ${value}. ${adviseUnit(value)}`);
   }
 
-  while (trimmedEnd > trimmedStart && WHITESPACE.has(characters[trimmedEnd - 1])) {
-    trimmedEnd -= 1;
+  if (typeof value !== "number" && typeof value !== "string") {
+    throw new Error(`${subject} is ${describeValue(value)}. Write a string, or 0.`);
   }
 
-  return { fallback: characters.slice(trimmedStart, trimmedEnd).join(""), name };
+  const fallback = trimWhitespace(String(value));
+
+  if (fallback.length === 0) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}, which is empty. Write a value, or emptyValue for the empty value of a custom property.`,
+    );
+  }
+
+  if (!isFallback(fallback)) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}, which is not a fallback of var(): close every string, comment and bracket, and write no ";" and no "!" outside brackets.`,
+    );
+  }
+
+  if (!hasReadableReferences(fallback)) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}, which holds a var() that is not one reference. Write it as "var(--name)" or "var(--name, <fallback>)", with a name of ${NAME_ADVICE}.`,
+    );
+  }
+
+  return fallback;
+}
+
+/** Writes a reference: `var(<name>)`, or `var(<name>, <fallback>)`. */
+function writeVarRef(name: string, fallback: string | undefined): string {
+  return fallback === undefined ? `var(${name})` : `var(${name}, ${fallback})`;
+}
+
+/** Writes `fallback` into the last reference of a chain; null when the chain ends in a value. */
+function appendFallback(reference: string, fallback: string): null | string {
+  const parsed = parseVarRef(reference);
+
+  if (parsed === null) {
+    return null;
+  }
+
+  const next =
+    parsed.fallback === undefined ? fallback : appendFallback(parsed.fallback, fallback);
+  return next === null ? null : writeVarRef(parsed.name, next);
+}
+
+/**
+ * Builds a reference that falls back to each further argument in turn. Every
+ * argument goes into the last reference of the chain so far, so a leaf keeps
+ * its own default and the arguments follow it.
+ */
+export function fallbackVar(first: string, ...rest: readonly (number | string)[]): string {
+  readReferenceName("dx-styles fallbackVar() argument 1", first, parseVarRef);
+
+  return rest.reduce<string>((reference, argument, index) => {
+    const subject = `dx-styles fallbackVar() argument ${index + 2}`;
+    const next = appendFallback(reference, readFallback(argument, subject));
+
+    if (next === null) {
+      throw new Error(
+        `${subject} follows a fallback that is a value, so nothing would read it. The reference so far is ${JSON.stringify(reference)}. Remove the argument.`,
+      );
+    }
+
+    return next;
+  }, first);
 }

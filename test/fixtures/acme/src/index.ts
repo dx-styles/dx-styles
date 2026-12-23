@@ -12,3 +12,4 @@ export {
 export { atomicRangeThumb } from "./range.atomic";
 export { rangeThumb } from "./range.styles";
 export { selectPicker } from "./select.styles";
+export { tile, tileFlat, tileRaised, tileRing } from "./tile.styles";

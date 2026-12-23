@@ -1,7 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
-import { expectKeyframesConfig } from "../style-primitives.js";
+import { compareCodePoints, expectKeyframesConfig } from "../style-primitives.js";
 import { toCSS } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -68,7 +68,7 @@ export default class KeyframesProcessor extends BaseProcessor {
         {
           className: this.className,
           composeRefs: [],
-          frames: Object.keys(frames).sort((left, right) => left.localeCompare(right)),
+          frames: Object.keys(frames).sort(compareCodePoints),
           kind: "keyframes",
           node: "keyframes",
           preevalClassName: createRuntimeClassName("dxk", frames),

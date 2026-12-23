@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
+import { transform as lightningcss } from "lightningcss";
+import type * as stylis from "stylis";
+
 import { layerOfDeclaration, layerStatements } from "./cascade-css.ts";
-import { createStylis43Preprocessor, stylisVersion } from "./stylis-4.3-preprocessor.ts";
+import { emptyValue } from "../src/index.ts";
+import { createStylis43Preprocessor, type StylisCopy, stylisVersion } from "./stylis-4.3-preprocessor.ts";
 import { projectRoot, transformStyles } from "./wyw-transform.ts";
 
 // Every case runs through WyW's real transform on both stylis versions that
@@ -41,6 +45,50 @@ describe("the stylis copies", () => {
     expect(newer.cssText).toContain("--acme-off:");
     expect(older.cssText).toContain("color:red;");
     expect(older.cssText).not.toContain("--acme-off");
+  });
+});
+
+// Why `emptyValue` is a reference: the other forms of an empty custom property do not come out of
+// every stylis that WyW allows.
+describe("an empty custom property", () => {
+  const forms = { comment: "/**/", emptyValue, space: "" };
+
+  const written = async (name: "stylis" | StylisCopy) => {
+    const { compile, serialize, stringify } = (await import(name)) as typeof stylis;
+    return Object.fromEntries(
+      Object.entries(forms).map(([form, value]) => [
+        form,
+        serialize(compile(`.x{--on: ${value};color:red;}`), stringify),
+      ]),
+    );
+  };
+
+  const dropped = ".x{color:red;}";
+  const kept = ".x{--on:var(--dx-styles-empty,);color:red;}";
+
+  it("comes out of stylis itself only as emptyValue in every version", async () => {
+    expect(await written("stylis-4.3.0")).toEqual({ comment: dropped, emptyValue: kept, space: dropped });
+    expect(await written("stylis-4.3")).toEqual({
+      comment: ".x{--on: ;color:red;}",
+      emptyValue: kept,
+      space: dropped,
+    });
+    expect(await written("stylis")).toEqual({
+      comment: ".x{--on: ;color:red;}",
+      emptyValue: kept,
+      space: ".x{--on:;color:red;}",
+    });
+  });
+
+  it("comes out of Lightning CSS in every form", () => {
+    for (const value of Object.values(forms)) {
+      const { code } = lightningcss({
+        code: Buffer.from(`.x{--on: ${value};color:red}`),
+        filename: "x.css",
+        minify: true,
+      });
+      expect(code.toString()).toMatch(/^\.x\{--on:(?: |var\(--dx-styles-empty,\))?;color:red\}$/u);
+    }
   });
 });
 

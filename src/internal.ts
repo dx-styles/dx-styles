@@ -1,10 +1,20 @@
 import type { PropertiesFallback } from "csstype";
 
 import {
+  assertDeclaration,
+  assertDeclaredName,
+  assertStyleDeclarations,
   buildContract,
-  flattenContractAssignments as flattenContractValues,
+  emptyValue as EMPTY_VALUE,
+  fallbackVar as buildFallbackVar,
+  flattenContractAssignments,
+  hashString,
   isPlainObject,
-  readVarHandleName,
+  parseVarRef,
+  readNameAlone,
+  readReferenceName,
+  type Stability,
+  stableStringify,
 } from "./contract-core.js";
 import {
   composeAtomicClassNames,
@@ -19,9 +29,6 @@ const WYW_META_KEY = "__wyw_meta";
 const RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.recipeDefinition");
 const SLOT_RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.slotRecipeDefinition");
 const STYLE_HANDLE_BRAND: unique symbol = Symbol("dx-styles.styleHandle");
-const HASH_MODULUS = 2147483647;
-const HASH_MULTIPLIER = 33;
-const HASH_SEED = 5381;
 const CSS_CLASS_NAME_PREFIX = "dxs";
 const KEYFRAMES_NAME_PREFIX = "dxk";
 
@@ -95,25 +102,139 @@ export type StylePart =
   | StyleObject
   | undefined;
 
-export interface ContractShape {
-  readonly [key: string]: ContractShape | null | string;
+/** The handle of any part of any block, for APIs that take one. */
+export interface AnyPart {
+  readonly block: string;
+  readonly className: string;
+  readonly is: object;
+  readonly key: string;
+  readonly kind: "dx-styles/part";
+  readonly not: object;
+  readonly selector: string;
+  readonly version: 1;
+  readonly when: object;
 }
 
+/**
+ * A leaf of a contract shape: `null` takes its name from its keys, a string is
+ * its name, and an object may set both a name and a default.
+ */
+export type ContractLeaf =
+  | null
+  | string
+  | {
+      /** The heading for the property in reference docs, in place of the contract's `category`. */
+      readonly $category?: string;
+      /** Where the library's rules may declare the property, in place of the contract's `declaredOn`. */
+      readonly $declaredOn?: readonly (AnyPart | "themes")[];
+      /** The value of every reference to the leaf where nothing sets the property: a string, or 0. */
+      readonly $default?: 0 | string;
+      /** Marks the property as deprecated; a message names the replacement. */
+      readonly $deprecated?: string | true;
+      /** What the property is for, as reference docs print it. */
+      readonly $description?: string;
+      /** The name, by the rule of a string leaf: `--x` as written, `x` as `--<prefix>-x`. */
+      readonly $name?: string;
+      /** The stability of the property, in place of the contract's `stability`. */
+      readonly $stability?: Stability;
+    };
+
+export interface ContractShape {
+  readonly [key: string]: ContractLeaf | ContractShape;
+}
+
+export interface TokenContractOptions {
+  /** How a key becomes a part of a name: as written, or in kebab case. Explicit names and the prefix stay as written. */
+  readonly case?: "as-is" | "kebab";
+  /** The heading for the properties in reference docs. dx-styles gives it no meaning. */
+  readonly category?: string;
+  /**
+   * Where the library's own dx-styles rules may declare the properties: rules on
+   * the listed parts, and theme calls where the list holds `"themes"`. An empty
+   * list allows no place. No build checks the rules against the list yet.
+   */
+  readonly declaredOn?: readonly (AnyPart | "themes")[];
+  /** Marks every property as deprecated; a message names the replacement. */
+  readonly deprecated?: string | true;
+  /** Whether the contract is private to the library. `true` by default with `naming: "hash"`, `false` otherwise. */
+  readonly internal?: boolean;
+  /** Whether a name comes from the keys of the leaf, or from their hash. */
+  readonly naming?: "hash" | "readable";
+  /** The first part of every name that does not start with `--`. */
+  readonly prefix: string;
+  /** The stability of the properties; `"stable"` by default. */
+  readonly stability?: Stability;
+}
+
+/**
+ * Whether a value of a shape is a group: an object that is not an array, unless
+ * every key starts with `$`. An object leaf with a key of a later version stays
+ * a leaf. The test does not distribute, so `TokenContract<ContractShape>` is a
+ * record of leaves.
+ */
+type IsGroup<TValue> = [TValue] extends [object]
+  ? [TValue] extends [readonly unknown[]]
+    ? false
+    : [keyof TValue] extends [never]
+      ? true
+      : [keyof TValue] extends [`$${string}`]
+        ? false
+        : true
+  : false;
+
+/**
+ * A reference to a custom property: a leaf of a token contract or a
+ * `createVar()` handle, the string `var(--name)` or `var(--name, <fallback>)`.
+ * Usable as a style value; `setVar()` and `varName()` read its name.
+ */
+export type CssVar = string & { readonly __dxCssVar?: never };
+
+/** The contract of a shape: the same object with a reference in place of each leaf. */
+export type TokenContract<TShape> = {
+  readonly [TKey in keyof TShape]: IsGroup<TShape[TKey]> extends true
+    ? TokenContract<TShape[TKey]>
+    : CssVar;
+};
+
+/** The keys of the leaves with a default. A key filter in the mapped types below would make large contracts slow to check. */
+type DefaultedKeys<TShape> = {
+  [TKey in keyof TShape]-?: IsGroup<TShape[TKey]> extends true
+    ? never
+    : TShape[TKey] extends { readonly $default: 0 | string }
+      ? TKey
+      : never;
+}[keyof TShape];
+
+/** The values of a theme: every leaf, except that a leaf with a default may be left out. */
 export type ContractValues<TShape> = {
-  [TKey in keyof TShape]: TShape[TKey] extends Record<string, unknown>
+  [TKey in Exclude<keyof TShape, DefaultedKeys<TShape>>]: IsGroup<TShape[TKey]> extends true
     ? ContractValues<TShape[TKey]>
-    : string | number;
+    : CssValue;
+} & {
+  [TKey in DefaultedKeys<TShape>]?: CssValue;
 };
 
 export type PartialContractValues<TShape> = {
-  [TKey in keyof TShape]?: TShape[TKey] extends Record<string, unknown>
+  [TKey in keyof TShape]?: IsGroup<TShape[TKey]> extends true
     ? PartialContractValues<TShape[TKey]>
-    : string | number;
+    : CssValue;
 };
 
-export type TokenContract<TShape extends ContractShape> = {
-  [TKey in keyof TShape]: TShape[TKey] extends ContractShape ? TokenContract<TShape[TKey]> : string;
+/** Values for some leaves of a contract, typed from the contract itself. */
+export type PartialValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? CssValue
+    : PartialValuesOf<TContract[TKey]>;
 };
+
+/** A value of a custom property at run time. */
+export type CssValue = number | string;
+
+/** Custom properties and their values, for `style`, `css()` and theme values. */
+export type VarAssignments = Record<`--${string}`, CssValue>;
+
+/** The type of `emptyValue`. */
+export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
@@ -509,30 +630,6 @@ export function collectStyleHandleClassNames(parts: readonly StylePart[]): strin
   return runtimeStyleHandleRegistry.collectStyleHandleClassNames(parts);
 }
 
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((entry) => stableStringify(entry)).join(",")}]`;
-  }
-
-  if (isPlainObject(value)) {
-    const keys = Object.keys(value).sort((left, right) => left.localeCompare(right));
-
-    return `{${keys
-      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
-      .join(",")}}`;
-  }
-
-  return JSON.stringify(value);
-}
-
-export function hashString(source: string): string {
-  const hash = source.split("").reduce((acc, character) => {
-    return (acc * HASH_MULTIPLIER + character.charCodeAt(0)) % HASH_MODULUS;
-  }, HASH_SEED);
-
-  return hash.toString(36);
-}
-
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
   return composeAtomicClassNames(...classNames);
 }
@@ -623,6 +720,7 @@ function expectKeyframesFrames(
           }
 
           assertFiniteKeyframeValue(frame, property, propertyValue);
+          assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
 
           return {
             ...acc,
@@ -654,9 +752,19 @@ export function getDescriptorClassName(value: PreevalCssValue | PreevalThemeValu
   return value[WYW_META_KEY].className;
 }
 
+/** Checks the declarations of a style object; `call` names the call and the part of it that holds the object. */
+function checkStylePart(call: string, part: unknown): void {
+  if (isStyleObject(part) && !hasDxStylesDescriptorKey(part)) {
+    assertStyleDeclarations(call, part);
+  }
+}
+
 export function createCssDescriptor(...parts: StylePart[]): PreevalCssValue {
   const classNameRefs = collectStyleHandleClassNames(parts);
   const style = normalizeStyleParts(parts);
+  parts.forEach((part) => {
+    checkStylePart("css()", part);
+  });
   const className = toCssClassName(createRuntimeClassName(CSS_CLASS_NAME_PREFIX, style));
 
   runtimeStyleHandleRegistry.registerStyle(className, style);
@@ -893,23 +1001,19 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-/** Flattens theme values at run time, with the runtime's texts of the value errors. */
-function flattenContractAssignments(
-  contract: unknown,
-  values: unknown,
-  allowPartial: boolean,
-): Record<string, string | number> {
-  return flattenContractValues(contract, values, allowPartial, {
-    invalidLeaf: (key) => `Missing contract leaf for "${key}".`,
-    invalidValue: (key) => `Invalid variable value for "${key}".`,
-  });
-}
+const invalidValue = (key: string) => `Invalid variable value for "${key}".`;
 
 export function createThemeDescriptor<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
 ): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, false);
+  const assignments = flattenContractAssignments(contract, values, {
+    call: "createTheme()",
+    invalidValue,
+    isBuildTime: true,
+    isPartial: false,
+    readReference: parseVarRef,
+  });
   const className = createRuntimeClassName("dxt", assignments);
 
   return {
@@ -925,53 +1029,22 @@ export function createThemeDescriptor<TShape extends ContractShape>(
   };
 }
 
-function isTokenContract<TShape extends ContractShape>(
-  value: unknown,
+export function createTokenContract<const TShape extends ContractShape>(
   shape: TShape,
-): value is TokenContract<TShape> {
-  if (!isPlainObject(value)) {
-    return false;
-  }
+  options: TokenContractOptions,
+): TokenContract<TShape> {
+  return buildContract(shape, options).contract as TokenContract<TShape>;
+}
 
-  return recordEntries(shape).every(([key, shapeValue]) => {
-    const nextValue = value[key];
-
-    return isPlainObject(shapeValue)
-      ? isTokenContract(nextValue, shapeValue)
-      : typeof nextValue === "string";
+export function assignVars(contract: object, values: object): VarAssignments {
+  return flattenContractAssignments(contract, values, {
+    call: "assignVars()",
+    invalidValue,
+    isBuildTime: false,
+    isPartial: true,
+    readReference: readNameAlone,
   });
 }
-
-export function createTokenContract<TShape extends ContractShape>(
-  shape: TShape,
-  options: undefined | { readonly prefix: string },
-): TokenContract<TShape> {
-  const prefix = typeof options?.prefix === "string" ? options.prefix.trim() : "";
-  if (prefix.length === 0) {
-    throw new Error("dx-styles createTokenContract() requires a non-empty prefix.");
-  }
-
-  const contract = buildContract(shape, prefix);
-  if (!isTokenContract(contract, shape)) {
-    throw new Error("Failed to build token contract.");
-  }
-
-  return contract;
-}
-
-export function assignVars<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: PartialContractValues<TShape>,
-): Record<string, string | number> {
-  return flattenContractAssignments(contract, values, true);
-}
-
-/**
- * Value-form handle for a private (build-time hashed) CSS custom property: the
- * string `var(--name)`. Usable directly as a style value; unwrap with `varName`
- * (or `setVar`) when declaring its value.
- */
-export type CssVar = string & { readonly __dxCssVar?: never };
 
 let runtimeVarCounter = 0;
 
@@ -985,19 +1058,37 @@ export function createVar(): CssVar {
   return `var(--dx-r${runtimeVarCounter.toString(36)})` as CssVar;
 }
 
-/** Extracts the bare `--name` from a `var(--name)` handle (for declarations). */
-export function varName(handle: CssVar): string {
-  const name = readVarHandleName(handle);
-  if (name === null) {
-    throw new Error(`dx-styles varName() expects a createVar() handle, received "${handle}".`);
-  }
-
-  return name;
+/**
+ * Reads the `--name` of a reference: a `createVar()` handle, a leaf of a token
+ * contract, or a hand-written `var()`, each with or without a fallback. It does
+ * not look at the text after the comma; `parseVarRef()` checks it.
+ */
+export function varName(ref: CssVar): `--${string}` {
+  return readReferenceName("dx-styles varName() argument", ref);
 }
 
-/** Declares a value for a private var handle: `css(setVar(bg, "red"))`. */
-export function setVar(handle: CssVar, value: number | string): Record<string, number | string> {
-  return { [varName(handle)]: value };
+export { type ContractObject, parseVarRef, type Stability } from "./contract-core.js";
+
+/**
+ * The empty value of a custom property, `var(--dx-styles-empty,)`: a reference
+ * with an empty fallback to a property that nobody declares.
+ */
+export const emptyValue: CssEmptyValue = EMPTY_VALUE;
+
+/**
+ * Builds a reference that falls back to each further argument in turn:
+ * `fallbackVar(a, b, "4px")` gives `var(--a, var(--b, 4px))`. A reference that
+ * has a default keeps it, and the arguments follow it.
+ */
+export function fallbackVar(first: CssVar, ...rest: readonly (0 | CssVar | string)[]): CssVar {
+  return buildFallbackVar(first, ...rest) as CssVar;
+}
+
+/** Declares a value for the custom property of a reference: `css(setVar(bg, "red"))`. */
+export function setVar(ref: CssVar, value: CssValue): VarAssignments {
+  const name = readReferenceName("dx-styles setVar() argument", ref);
+  assertDeclaredName("dx-styles setVar()", name);
+  return { [name]: value };
 }
 
 export function css(...parts: StylePart[]): CssClassName {
@@ -1074,14 +1165,16 @@ function hasAllSlots<TSlot extends string>(
 function createSlotClassRecord<TSlot extends string>(
   slots: readonly TSlot[],
   styles: unknown,
-  context: string,
+  place: string,
   classNameFactory: StylePartClassNameFactory,
+  context = place,
 ): Record<TSlot, string> {
   const slotStyles = expectSlotStyleMap(styles, slots, context);
   const result: Partial<Record<TSlot, string>> = {};
 
   slots.forEach((slot) => {
     const slotStyle = slotStyles[slot];
+    checkStylePart(`slotRecipe() ${place} slot "${slot}"`, slotStyle);
     setRecordEntry(result, slot, toOptionalClassNameWithFactory(slotStyle, classNameFactory) ?? "");
   });
 
@@ -1154,6 +1247,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
 ): RuntimeRecipeDefinition {
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
+  checkStylePart("recipe() base", config.base);
 
   return {
     baseClassName: toOptionalClassNameWithFactory(config.base, classNameFactory),
@@ -1164,6 +1258,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
         index,
         new Set(variantOrder),
       );
+      checkStylePart(`recipe() compound variant #${index}`, style);
 
       return {
         className: classNameFactory(style),
@@ -1179,6 +1274,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       const axisValues = variants[axis];
       const nextAxisValues = recordEntries(axisValues).reduce<Record<string, string>>(
         (axisAcc, [value, style]) => {
+          checkStylePart(`recipe() variant "${axis}.${value}"`, style);
           setRecordEntry(axisAcc, value, classNameFactory(style));
           return axisAcc;
         },
@@ -1222,8 +1318,9 @@ export function compileSlotRecipeDefinition<
         classNames: createSlotClassRecord(
           config.slots,
           styles,
-          `compound variant #${index} css`,
+          `compound variant #${index}`,
           classNameFactory,
+          `compound variant #${index} css`,
         ),
         matches,
       };

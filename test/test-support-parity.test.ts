@@ -153,8 +153,9 @@ describe("private variables", () => {
       expect(entry.setVar(handle, "1px")).toEqual({ [entry.varName(handle)]: "1px" });
       expect(entry.setVar("var(--a)", "1px")).toEqual({ "--a": "1px" });
       expect(entry.varName("var(--a)")).toBe("--a");
-      expect(() => entry.varName("var(--a, 4px)")).toThrow(
-        'dx-styles varName() expects a createVar() handle, received "var(--a, 4px)".',
+      expect(entry.varName("var(--a, 4px)")).toBe("--a");
+      expect(() => entry.varName("--a")).toThrow(
+        'dx-styles varName() argument is "--a", which is not one var() reference.',
       );
     });
   }

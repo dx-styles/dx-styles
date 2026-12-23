@@ -1,7 +1,7 @@
 import "@acme/styles/acme.css";
 import "./app.css";
 
-import { Badge, Button } from "@acme/solid";
+import { Badge, Button, cardInternals, cardVars } from "@acme/solid";
 import { darkTheme } from "@acme/styles";
 import { createSignal, lazy, Loading } from "solid-js";
 
@@ -31,10 +31,18 @@ export default function App() {
       <Badge id="badge-color" strong color="rgb(220, 38, 38)">
         New
       </Badge>
+      <Badge id="badge-compact" compact>
+        New
+      </Badge>
 
       <div class={darkTheme}>
         <Button id="dark">Save</Button>
       </div>
+
+      {/* The library's contracts as this build has them; after the click, as the client has them. */}
+      <output id="contracts">
+        {JSON.stringify({ cardInternals, cardVars, saved: saved() })}
+      </output>
 
       <Loading>
         <Cards />

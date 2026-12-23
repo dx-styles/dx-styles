@@ -1,8 +1,10 @@
 import {
-  buildContract,
+  assertDeclaration,
   flattenContractAssignments as flattenContractValues,
+  hashString,
   isPlainObject,
-  type TokenContractObject,
+  parseVarRef,
+  stableStringify,
 } from "./src/contract-core.js";
 import {
   DX_STYLES_DESCRIPTOR_KEY,
@@ -10,8 +12,15 @@ import {
 } from "./src/style-handle-contract.js";
 
 export {
+  assertDeclaredName,
+  assertStyleDeclarations,
+  buildContract,
+  compareCodePoints,
+  type ContractDefinition,
+  type ContractObject,
+  hashString,
   isPlainObject,
-  type TokenContractObject,
+  stableStringify,
 } from "./src/contract-core.js";
 
 export {
@@ -368,75 +377,25 @@ export function createStyleHandleRegistry(): StyleHandleRegistry {
   };
 }
 
-export function hashString(source: string): string {
-  const hash = source.split("").reduce((acc, character) => {
-    return (acc * 33 + character.charCodeAt(0)) % 2147483647;
-  }, 5381);
-
-  return hash.toString(36);
-}
-
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((entry) => stableStringify(entry)).join(",")}]`;
-  }
-
-  if (isPlainObject(value)) {
-    return `{${Object.entries(value)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`)
-      .join(",")}}`;
-  }
-
-  return JSON.stringify(value);
-}
-
 export function createRuntimeClassName(prefix: string, value: unknown): string {
   return `${prefix}_${hashString(stableStringify(value))}`;
 }
 
 /**
- * Flattens theme values against a contract at build time (the `createTheme`
- * processor and `preevalCreateTheme`), with the build's texts of the value errors.
+ * Flattens the values of `createTheme()` against a contract at build time (the
+ * processor and `preevalCreateTheme`).
  */
-export function flattenContractAssignments(
+export function flattenThemeAssignments(
   contract: unknown,
   values: unknown,
-  allowPartial: boolean,
 ): Record<string, StylePrimitive> {
-  return flattenContractValues(contract, values, allowPartial, {
-    invalidLeaf: (key) => `Invalid contract leaf for "${key}".`,
+  return flattenContractValues(contract, values, {
+    call: "createTheme()",
     invalidValue: (key) => `Invalid value for "${key}".`,
+    isBuildTime: true,
+    isPartial: false,
+    readReference: parseVarRef,
   });
-}
-
-/**
- * Builds a token contract: a (possibly nested) object whose leaves are
- * `var(--<prefix>-<path>)` strings. Leaf names come from the dotted path unless
- * the shape supplies an explicit string (used verbatim when it already starts
- * with `--`, otherwise prefixed).
- *
- * The names come from `buildContract` of `src/contract-core.ts`, which the
- * runtime `createTokenContract` in `src/internal.ts` calls too, so the build and
- * the runtime name every leaf the same way. This wrapper keeps the build's
- * checks of the prefix and the shape.
- */
-export function buildTokenContract(
-  shape: unknown,
-  options: undefined | { readonly prefix: string },
-): TokenContractObject {
-  const prefix = typeof options?.prefix === "string" ? options.prefix.trim() : "";
-  if (prefix.length === 0) {
-    throw new Error("dx-styles createTokenContract() requires a non-empty prefix.");
-  }
-
-  if (!isPlainObject(shape)) {
-    throw new Error(
-      "dx-styles createTokenContract() requires a statically analyzable shape object.",
-    );
-  }
-
-  return buildContract(shape, prefix);
 }
 
 export type KeyframesFrames = Record<
@@ -473,8 +432,7 @@ function assertFiniteKeyframeValue(
 // Build-time twin of `expectKeyframesFrames` in src/internal.ts: same branch
 // order, byte-identical error messages, so extracted and runtime-fallback
 // validation behave identically. (src/ cannot import this module under
-// tsconfig.lib's rootDir — the same constraint that keeps
-// `buildTokenContract` twinned.)
+// tsconfig.lib's rootDir.)
 export function expectKeyframesConfig(value: unknown): KeyframesFrames {
   if (!isPlainObject(value) || hasDxStylesDescriptorKey(value)) {
     throw new Error("dx-styles keyframes() requires a statically analyzable keyframes object.");
@@ -519,6 +477,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
       }
 
       assertFiniteKeyframeValue(frame, property, propertyValue);
+      assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
 
       setRecordEntry(
         declarations,

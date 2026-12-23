@@ -27,6 +27,9 @@ export default defineConfig({
         entryFileNames: "[name].js",
         preserveModules: true,
         preserveModulesRoot: "src",
+        // Vite writes a top-level `const` as `var` by default, and WyW's `static`
+        // strategy reads the exported constants of a library only.
+        topLevelVar: false,
       },
     },
   },

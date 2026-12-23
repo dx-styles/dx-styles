@@ -1,0 +1,17 @@
+{
+  "name": "northwind-vue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "dx-styles": "^2.0.0"
+  },
+  "peerDependencies": {
+    "vue": "*"
+  }
+}

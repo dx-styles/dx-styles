@@ -10,7 +10,8 @@ export default defineConfig({
     minify: false,
     outDir: "dist",
     rollupOptions: {
-      input: "src/main.ts",
+      // `contracts.js` is the module that the test runners load without the plugin.
+      input: ["src/main.ts", "src/contracts.js"],
       output: { entryFileNames: "[name].js" },
       preserveEntrySignatures: "strict",
     },

@@ -7,6 +7,7 @@ import {
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
+  checkStylePart,
   collectComposeRefs,
   collectDependencies,
   collectStringMatches,
@@ -23,7 +24,6 @@ import {
   getCallExpressions,
   normalizeStyleParts,
   readOutputModel,
-  reportStylePartDiagnostics,
   resolveExpressionValue,
   ruleForSelector,
   shouldEmitLocalStyleRule,
@@ -117,7 +117,7 @@ export default class RecipeProcessor extends BaseProcessor {
     this.runtimeDefinition = runtimeDefinition;
 
     if (config.base !== undefined && config.base !== null && config.base !== false) {
-      reportStylePartDiagnostics(this, config.base, "recipe() base");
+      checkStylePart(this, config.base, "recipe() base");
       const baseStyle = normalizeStyleParts([config.base]);
       const styleHandleClassNames = collectStyleHandleClassNames([config.base]);
       if (shouldEmitLocalStyleRule(baseStyle, styleHandleClassNames)) {
@@ -146,7 +146,7 @@ export default class RecipeProcessor extends BaseProcessor {
     for (const axis of runtimeDefinition.variantOrder) {
       const valuesByAxis = config.variants?.[axis] ?? {};
       for (const [value, style] of Object.entries(valuesByAxis)) {
-        reportStylePartDiagnostics(this, style, `recipe() variant "${axis}.${value}"`);
+        checkStylePart(this, style, `recipe() variant "${axis}.${value}"`);
         const normalizedStyle = normalizeStyleParts([style]);
         const styleHandleClassNames = collectStyleHandleClassNames([style]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -183,7 +183,7 @@ export default class RecipeProcessor extends BaseProcessor {
     }
 
     (config.compoundVariants ?? []).forEach((entry, index) => {
-      reportStylePartDiagnostics(this, entry.css, `recipe() compound variant #${index}`);
+      checkStylePart(this, entry.css, `recipe() compound variant #${index}`);
       const normalizedStyle = normalizeStyleParts([entry.css]);
       const styleHandleClassNames = collectStyleHandleClassNames([entry.css]);
       if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -227,7 +227,7 @@ export default class RecipeProcessor extends BaseProcessor {
     const nodes: (AtomicRecipeNode & { readonly composeRefs: readonly string[] })[] = [];
 
     if (config.base !== undefined && config.base !== null && config.base !== false) {
-      reportStylePartDiagnostics(this, config.base, "recipe() base");
+      checkStylePart(this, config.base, "recipe() base");
       nodes.push({
         className: localRuntimeDefinition.baseClassName ?? "",
         composeRefs: collectComposeRefs([config.base]),
@@ -240,7 +240,7 @@ export default class RecipeProcessor extends BaseProcessor {
 
     for (const axis of localRuntimeDefinition.variantOrder) {
       for (const [value, style] of Object.entries(config.variants?.[axis] ?? {})) {
-        reportStylePartDiagnostics(this, style, `recipe() variant "${axis}.${value}"`);
+        checkStylePart(this, style, `recipe() variant "${axis}.${value}"`);
         nodes.push({
           className: localRuntimeDefinition.variants[axis][value],
           composeRefs: collectComposeRefs([style]),
@@ -255,7 +255,7 @@ export default class RecipeProcessor extends BaseProcessor {
 
     localRuntimeDefinition.compoundVariants.forEach((compoundVariant, index) => {
       const entry = config.compoundVariants?.[index];
-      reportStylePartDiagnostics(this, entry?.css, `recipe() compound variant #${index}`);
+      checkStylePart(this, entry?.css, `recipe() compound variant #${index}`);
       nodes.push({
         className: compoundVariant.className,
         composeRefs: collectComposeRefs([entry?.css]),

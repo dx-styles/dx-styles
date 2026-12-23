@@ -8,6 +8,7 @@ import { type ExpressionValue, type ICSSRule, ValueType } from "@wyw-in-js/share
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import {
+  assertStyleDeclarations,
   cloneStyleObject,
   createStyleHandleRegistry,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -55,16 +56,17 @@ import { resolveCascadeAfter } from "./cascade-after.js";
 import { DxStylesBaseProcessor } from "./default-salt.js";
 
 export {
-  buildTokenContract,
+  assertDeclaredName,
+  buildContract,
   createRuntimeClassName,
-  flattenContractAssignments,
+  flattenThemeAssignments,
   isPlainObject,
   mergeStyleObjects,
   stableStringify,
 } from "../style-primitives.js";
 
 export type { StyleObject };
-export type { TokenContractObject } from "../style-primitives.js";
+export type { ContractDefinition } from "../style-primitives.js";
 
 type SourceLocation = {
   readonly start?: ICSSRule["start"];
@@ -397,7 +399,11 @@ function reportStyleObjectDiagnostics(
   }
 }
 
-export function reportStylePartDiagnostics(
+/**
+ * Checks the style object of a call, or of a part of it: throws for a
+ * declaration that no build may write, and reports the others as diagnostics.
+ */
+export function checkStylePart(
   processor: Pick<BaseProcessor, "addDiagnostic">,
   part: unknown,
   context: string,
@@ -411,6 +417,7 @@ export function reportStylePartDiagnostics(
     return;
   }
 
+  assertStyleDeclarations(context, part);
   reportStyleObjectDiagnostics(processor, part, context, [], { disabled: false, enabled: false });
 }
 

@@ -7,6 +7,10 @@ import {
   appInlineStart,
   appRangeThumb,
   appSelectPicker,
+  appTile,
+  appTileFlat,
+  appTileRaised,
+  appTileRing,
 } from "./styles";
 
 export default function AcmePage() {
@@ -22,6 +26,9 @@ export default function AcmePage() {
       >
         Save
       </button>
+      <section className={`${appTile} ${appTileRaised}`}>
+        <div className={`${appTile} ${appTileFlat} ${appTileRing}`} />
+      </section>
     </main>
   );
 }

@@ -6,6 +6,7 @@ const loadStyles = [
   () => import("../src/select.styles"),
   () => import("../src/button.styles"),
   () => import("../src/direction.styles"),
+  () => import("../src/tile.styles"),
 ];
 
 void Promise.all(loadStyles.map((load) => load()));

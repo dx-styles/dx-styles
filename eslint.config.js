@@ -37,12 +37,14 @@ export default defineConfig([
     "test/consumer-harness/",
     // Sources that the cases copy into folders of their own and compile there:
     // the libraries and applications of the framework fixtures, the applications
-    // of the host rows, the cells of the cross-copy types, and the kits of the
-    // default salt.
+    // of the host rows, the cells of the contract and cross-copy types, and the
+    // kits of the default salt.
     "test/frameworks/*/*/",
     "test/hosts/.tmp",
     "test/hosts/apps",
     "test/hosts/node_modules",
+    "test/fixtures/contract-library",
+    "test/fixtures/contract-types",
     "test/fixtures/cross-copy-types",
     "test/fixtures/salt-kits",
   ]),

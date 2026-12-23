@@ -1,12 +1,12 @@
 import {
-  buildTokenContract,
+  buildContract,
   cloneStyleObject,
+  type ContractObject,
   createRuntimeClassName,
   createStyleHandleRegistry,
   DX_STYLES_DESCRIPTOR_KEY,
-  flattenContractAssignments,
+  flattenThemeAssignments,
   type StyleObject,
-  type TokenContractObject,
 } from "./style-primitives.js";
 
 interface PreevalMetadata {
@@ -78,7 +78,7 @@ export function preevalSlotRecipe(config: unknown): {
 }
 
 export function preevalCreateTheme(contract: unknown, values: unknown): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, false);
+  const assignments = flattenThemeAssignments(contract, values);
   const className = createRuntimeClassName("dxt", assignments);
 
   return {
@@ -96,7 +96,7 @@ export function preevalCreateTheme(contract: unknown, values: unknown): PreevalT
 
 export function preevalCreateTokenContract(
   shape: unknown,
-  options: undefined | { readonly prefix: string },
-): TokenContractObject {
-  return buildTokenContract(shape, options);
+  options: unknown,
+): ContractObject {
+  return buildContract(shape, options).contract;
 }

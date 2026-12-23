@@ -104,6 +104,12 @@ describe("the 1.x behaviour of at-rule and :global() keys", () => {
     "the :global() keys": globalForms.map((style, index) => `export const probe${index} = css(${style});`).join("\n"),
   };
 
+  // The metadata holds the class that css() makes without the build plugin. Its hash sorts the keys
+  // of a style by code point since 2.0, not by locale, so the style with the keys ":global(.acme-y)"
+  // and ".acme-z" gets another one. No other file holds that class.
+  const readPublished = (file: string, text: string) =>
+    file.endsWith(".wyw-in-js.json") ? text.replaceAll('"dxs_cg98ym"', '"dxs_bu1v08"') : text;
+
   for (const [row, body] of Object.entries(rows)) {
     const slug = row.replaceAll(/\W+/gu, "-");
     for (const [option, dxStyles] of [
@@ -129,7 +135,7 @@ describe("the 1.x behaviour of at-rule and :global() keys", () => {
         expect(Object.keys(builds["1.7.1"]).length).toBeGreaterThan(0);
         expect(Object.keys(builds.branch)).toEqual(Object.keys(builds["1.7.1"]));
         for (const file of Object.keys(builds["1.7.1"])) {
-          expect(builds.branch[file]).toBe(builds["1.7.1"][file]);
+          expect(builds.branch[file]).toBe(readPublished(file, builds["1.7.1"][file]));
         }
       }, 60_000);
     }

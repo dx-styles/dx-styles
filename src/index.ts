@@ -1,10 +1,12 @@
 import type {
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -16,6 +18,8 @@ import type {
   StyleHandle,
   StylePart,
   TokenContract,
+  TokenContractOptions,
+  VarAssignments,
   VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
@@ -44,13 +48,20 @@ export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagn
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {
+  AnyPart,
+  ContractLeaf,
+  ContractObject,
   ContractShape,
   ContractValues,
   CssClassName,
+  CssEmptyValue,
+  CssValue,
+  CssVar,
   KeyframeFrame,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialValuesOf,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -59,14 +70,16 @@ export type {
   SlotRecipeConfig,
   SlotRecipeStyleHandles,
   SlotVariantSelection,
+  Stability,
   StyleHandle,
   StyleObject,
   StylePart,
   TokenContract,
+  TokenContractOptions,
+  VarAssignments,
   VariantSelection,
 } from "./internal.js";
-export type { CssVar } from "./internal.js";
-export { createVar, setVar, varName } from "./internal.js";
+export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
 
 /**
  * Composes statically analyzable style parts into a deterministic class name.
@@ -174,9 +187,9 @@ export function createSlotRecipeStyleHandles<
 /**
  * Creates a token contract backed by CSS custom properties using an explicit stable prefix.
  */
-export function createTokenContract<TShape extends ContractShape>(
+export function createTokenContract<const TShape extends ContractShape>(
   shape: TShape,
-  options: { readonly prefix: string },
+  options: TokenContractOptions,
 ): TokenContract<TShape> {
   return createTokenContractRuntime(shape, options);
 }
@@ -194,9 +207,14 @@ export function createTheme<TShape extends ContractShape>(
 /**
  * Assigns runtime values to a token contract without generating new CSS rules.
  */
+export function assignVars<const TContract extends ContractObject>(
+  contract: TContract,
+  values: PartialValuesOf<TContract>,
+): VarAssignments;
 export function assignVars<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: PartialContractValues<TShape>,
-): Record<string, string | number> {
+): VarAssignments;
+export function assignVars(contract: object, values: object): VarAssignments {
   return assignVarsRuntime(contract, values);
 }

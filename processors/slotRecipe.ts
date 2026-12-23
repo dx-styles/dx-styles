@@ -8,6 +8,7 @@ import {
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
+  checkStylePart,
   collectComposeRefs,
   collectDependencies,
   collectStringMatches,
@@ -25,7 +26,6 @@ import {
   getCallExpressions,
   normalizeStyleParts,
   readOutputModel,
-  reportStylePartDiagnostics,
   resolveExpressionValue,
   ruleForSelector,
   shouldEmitLocalStyleRule,
@@ -168,7 +168,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     for (const slot of config.slots) {
       const slotStyle = baseStyles[slot];
       if (slotStyle !== undefined && slotStyle !== null && slotStyle !== false) {
-        reportStylePartDiagnostics(this, slotStyle, `slotRecipe() base slot "${slot}"`);
+        checkStylePart(this, slotStyle, `slotRecipe() base slot "${slot}"`);
         const normalizedStyle = normalizeStyleParts([slotStyle]);
         const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -211,7 +211,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             continue;
           }
 
-          reportStylePartDiagnostics(
+          checkStylePart(
             this,
             slotStyle,
             `slotRecipe() variant "${axis}.${value}" slot "${slot}"`,
@@ -267,7 +267,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           continue;
         }
 
-        reportStylePartDiagnostics(
+        checkStylePart(
           this,
           slotStyle,
           `slotRecipe() compound variant #${index} slot "${slot}"`,
@@ -327,7 +327,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
       const slotBase = baseStyles[slot];
 
       if (isDefined(slotBase)) {
-        reportStylePartDiagnostics(this, slotBase, `slotRecipe() base slot "${slot}"`);
+        checkStylePart(this, slotBase, `slotRecipe() base slot "${slot}"`);
         const className = localRuntimeDefinition.baseClassNames[slot];
         nodes.push({
           className,
@@ -352,7 +352,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             continue;
           }
 
-          reportStylePartDiagnostics(
+          checkStylePart(
             this,
             slotStyle,
             `slotRecipe() variant "${axis}.${value}" slot "${slot}"`,
@@ -387,7 +387,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           return;
         }
 
-        reportStylePartDiagnostics(
+        checkStylePart(
           this,
           slotStyle,
           `slotRecipe() compound variant #${index} slot "${slot}"`,

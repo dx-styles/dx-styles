@@ -1,3 +1,4 @@
+import { emptyValue, setVar } from "dx-styles";
 import { describe, expect, test } from "vitest";
 
 import { colorOf, computed, inFrame } from "./render";
@@ -27,6 +28,44 @@ describe("an empty custom property value works as a space toggle", () => {
 
   test("--t:/**/; (a comment)", () => {
     expect(colorOf(toggle("--t:/**/;"), toggleBody, ".x")).toBe(red);
+  });
+});
+
+// The pipeline suite checks that every build and minifier of its matrix keeps this text.
+describe("emptyValue", () => {
+  const onElement = '<span class="x on">x</span>';
+
+  test("works as a space toggle where initial does not", () => {
+    expect(colorOf(toggle(`--t:${emptyValue};`), onElement, ".x")).toBe(red);
+    expect(colorOf(toggle("--t:initial;"), onElement, ".x")).toBe("rgb(0, 0, 255)");
+  });
+
+  test("is inherited", () => {
+    expect(colorOf(toggle(`--t:${emptyValue};`), toggleBody, ".x")).toBe(red);
+  });
+
+  test("is a fallback", () => {
+    const css = `.x{color:var(--unset, ${emptyValue}) rgb(255,0,0)}`;
+    expect(colorOf(css, onElement, ".x")).toBe(red);
+  });
+
+  test("switches inside @media", () => {
+    const css = (condition: string) => `${toggle("")}@media ${condition}{.on{--t:${emptyValue}}}`;
+    expect(colorOf(css("(min-width: 1px)"), toggleBody, ".x")).toBe(red);
+    expect(colorOf(css("(max-width: 1px)"), toggleBody, ".x")).toBe("rgb(0, 0, 255)");
+  });
+
+  test("works from an inline style and from style.setProperty()", () => {
+    const result = inFrame(
+      [toggle("")],
+      `<p style="--t: ${emptyValue}"><span class="x">x</span></p><div id="set"><b class="x">x</b></div>`,
+      (frame) => {
+        const [name, value] = Object.entries(setVar("var(--t)", emptyValue))[0];
+        frame.document.getElementById("set")?.style.setProperty(name, String(value));
+        return [computed(frame, "p .x", "color"), computed(frame, "#set .x", "color")];
+      },
+    );
+    expect(result).toEqual([red, red]);
   });
 });
 

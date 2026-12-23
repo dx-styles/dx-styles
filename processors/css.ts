@@ -6,6 +6,7 @@ import {
   assertNotAtomShapedClassName,
   BaseProcessor,
   checkAtomicStyleOrder,
+  checkStylePart,
   collectComposeRefs,
   collectDependencies,
   collectStyleHandleClassNames,
@@ -20,7 +21,6 @@ import {
   normalizeStyleParts,
   readOutputModel,
   registerExtractedStyle,
-  reportStylePartDiagnostics,
   resolveExpressionValue,
   ruleForSelector,
   shouldEmitLocalStyleRule,
@@ -65,7 +65,7 @@ export default class CssProcessor extends BaseProcessor {
       resolveExpressionValue(expression, values),
     );
     resolvedParts.forEach((part) => {
-      reportStylePartDiagnostics(this, part, "css()");
+      checkStylePart(this, part, "css()");
     });
     const composeRefs = collectComposeRefs(resolvedParts);
 

@@ -25,6 +25,8 @@ export interface StyleTransformResult {
   readonly code: string;
   readonly cssSourceMapText?: string;
   readonly cssText: string;
+  /** Set with the plugin option `outputMetadata`. */
+  readonly metadata?: Awaited<ReturnType<typeof transform>>["metadata"];
 }
 
 function resolveImport(specifier: string, importer: string): Promise<null | string> {
@@ -79,6 +81,7 @@ export async function transformStyles(
       code: result.code,
       cssSourceMapText: result.cssSourceMapText,
       cssText: result.cssText ?? "",
+      metadata: result.metadata,
     };
   } finally {
     disposeEvalBroker(cache);

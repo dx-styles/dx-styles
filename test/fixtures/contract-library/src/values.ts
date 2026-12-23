@@ -1,0 +1,26 @@
+import {
+  assignVars,
+  type ContractShape,
+  createTheme,
+  createVar,
+  emptyValue,
+  fallbackVar,
+  type PartialContractValues,
+  setVar,
+  type TokenContract,
+} from "dx-styles";
+
+import { tokens, toolbarVars } from "./tokens.js";
+
+export const ring = createVar();
+export const ringColor = fallbackVar(ring, tokens.color.primary);
+export const emptyRing = setVar(ring, emptyValue);
+export const compactToolbar = assignVars(toolbarVars, { gap: "2px" });
+export const theme = createTheme(tokens, { color: { bg: "white", fg: "black" } });
+
+export function setSome<T extends ContractShape>(
+  contract: TokenContract<T>,
+  values: PartialContractValues<T>,
+) {
+  return assignVars(contract, values);
+}

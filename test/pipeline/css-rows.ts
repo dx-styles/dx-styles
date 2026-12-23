@@ -162,6 +162,8 @@ export function hasPickerRuleInSupports(
  * Problems with the order of a recipe's rules: by first and by last occurrence, the base comes
  * before every listed axis rule and every axis rule before the compound variant. `recipeClass` is
  * the recipe's class prefix (`button_`), the parts are its suffixes (`__base`).
+ * Another recipe of the same name counts only when it has the compound variant too: the CSS files
+ * of a build come here in the order of their names, not in their load order.
  */
 export function recipeOrderProblems(
   rules: readonly CssRule[],
@@ -172,8 +174,18 @@ export function recipeOrderProblems(
     readonly compound: string;
   },
 ): string[] {
+  const names = new Set(
+    rules.flatMap((rule) =>
+      rule.selectors.flatMap((selector) =>
+        [...selector.matchAll(new RegExp(`\\.(${recipeClass}[a-z0-9]+)${parts.compound}(?![\\w-])`, "gu"))].map(
+          ([, name]) => name,
+        ),
+      ),
+    ),
+  );
+  const recipeName = names.size === 0 ? `${recipeClass}[a-z0-9]+` : `(?:${[...names].join("|")})`;
   const positions = (suffix: string) => {
-    const pattern = new RegExp(`\\.${recipeClass}[a-z0-9]+${suffix}(?![\\w-])`);
+    const pattern = new RegExp(`\\.${recipeName}${suffix}(?![\\w-])`);
     return rules
       .filter((rule) =>
         rule.selectors.some((selector) => pattern.test(selector)),

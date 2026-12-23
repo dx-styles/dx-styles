@@ -636,6 +636,9 @@ export default defineConfig(async (): Promise<UserConfig> => {
           format: "es",
           preserveModules: true,
           preserveModulesRoot: srcRoot,
+          // WyW's `static` strategy reads a constant of a library only from a `const`,
+          // and Vite writes `var` by default.
+          topLevelVar: false,
           entryFileNames: "[name].js",
           assetFileNames: getAssetFileName,
         },

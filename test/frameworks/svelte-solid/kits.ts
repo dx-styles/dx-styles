@@ -9,8 +9,14 @@ import { expect } from "vitest";
 
 import { filesUnder } from "../../hosts/hosts.ts";
 import { projectRoot } from "../../wyw-transform.ts";
-import { copyFixtures, type Fixtures } from "../shared/fixtures.ts";
-import { openingStatement, type Styles } from "../shared/pages.ts";
+import { copyFixtures, runModule, type Fixtures } from "../shared/fixtures.ts";
+import {
+  COMPACT_BADGE,
+  customProperties,
+  leavesOf,
+  openingStatement,
+  type Styles,
+} from "../shared/pages.ts";
 
 const root = import.meta.dirname;
 
@@ -28,6 +34,11 @@ export const STYLES: Styles = {
   // A hashed custom property: the package's value, and the one that a component sets.
   "#badge color": "rgb(109, 40, 217)",
   "#badge-color background-color": "rgb(220, 38, 38)",
+  // The defaults of two contracts, which nothing sets, and the values that a component sets.
+  "#badge padding": "1px 8px",
+  "#badge border-radius": "10px",
+  "#badge-compact padding": "0px 4px",
+  "#badge-compact border-radius": "3px",
   "#dark background-color": "rgb(196, 181, 253)",
 };
 
@@ -38,6 +49,10 @@ export const CARDS: Styles = {
   "#card outline-color": "rgb(109, 40, 217)",
   "#card>h2 text-align": "center",
   "#card row-gap": "8px",
+  // The defaults of the library's own contracts.
+  "#card border-radius": "12px",
+  "#card>h2 border-radius": "12px",
+  "#card>h2 padding": "4px",
   "#card-gap row-gap": "20px",
 };
 
@@ -59,11 +74,18 @@ export async function buildKit(kit: string, app: string): Promise<Fixtures> {
   return fixtures;
 }
 
+/**
+ * The contracts of the cards, as a plain run of the library's module gives them. The module emits no CSS,
+ * and WyW's CLI leaves the calls in it.
+ */
+export const publishedContracts = (published: string) =>
+  runModule(join(published, "card-vars.styles.js"));
+
 /** WyW's CLI has rewritten the style module of the card, and every stylesheet opens with the statement. */
-export function expectStyleModules(
+export async function expectStyleModules(
   published: string,
   layers: readonly string[],
-): void {
+): Promise<void> {
   const module = readFileSync(join(published, "card.styles.js"), "utf8");
   expect(module).not.toContain("dx-styles");
   expect(module).toContain('import "./card.styles.css";');
@@ -73,6 +95,10 @@ export function expectStyleModules(
   const css = readFileSync(join(published, "card.styles.css"), "utf8");
   for (const text of [`gap:${variable};`, `.${card}{`, `.${title}{`])
     expect(css).toContain(text);
+  // WyW has given the stylesheet the references that the calls give at run time.
+  const leaves = leavesOf(await publishedContracts(published));
+  expect(leaves).toHaveLength(3);
+  for (const leaf of leaves) expect(css).toContain(`:${leaf};`);
 
   for (const sheet of filesUnder(published, ".css"))
     expect(openingStatement(sheet)).toEqual(layers);
@@ -86,4 +112,7 @@ export async function expectPublishedNames(page: Page): Promise<void> {
   expect(await page.getAttribute("#badge-color", "style")).toContain(
     "--tint_t14m11on:",
   );
+  expect(
+    customProperties(await page.getAttribute("#badge-compact", "style")),
+  ).toEqual(COMPACT_BADGE);
 }
