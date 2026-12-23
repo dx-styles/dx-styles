@@ -10,6 +10,7 @@ import { UiButton } from "./ui/button";
     <app-card id="card" [emphasized]="true">
       <button id="button" uiButton>Save</button>
       <button id="variants" uiButton variant="outline" size="sm">Save</button>
+      <button id="square" class="square" uiButton>Save</button>
     </app-card>
   `,
 })

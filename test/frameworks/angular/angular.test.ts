@@ -11,14 +11,13 @@ import {
 import { rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
   filesUnder,
   freePort,
   startServer,
-  type PageSheet,
   type RunningServer,
 } from "../../hosts/hosts.ts";
 import { rootWywVersions, run } from "../../kit-layouts.ts";
@@ -31,7 +30,7 @@ import {
 import {
   inlineStyles,
   openingStatement,
-  readSheets,
+  readStatements,
   readStyles,
   withPage,
   type Styles,
@@ -129,10 +128,11 @@ async function serveBuild(outputPath: string): Promise<RunningServer> {
 }
 
 /** The application's statement is first on the page, and every other stylesheet opens with one too. */
-function expectStatements(sheets: readonly PageSheet[]): void {
-  expect(sheets[0]?.statement).toEqual(APP_LAYERS);
-  for (const sheet of sheets)
-    expect([APP_LAYERS, ACME_LAYERS]).toContainEqual(sheet.statement);
+async function expectStatements(page: Page): Promise<void> {
+  const statements = await readStatements(page);
+  expect(statements[0]).toEqual(APP_LAYERS);
+  for (const statement of statements)
+    expect([APP_LAYERS, ACME_LAYERS]).toContainEqual(statement);
 }
 
 describe("the package of styles", () => {
@@ -179,6 +179,28 @@ describe("the package of styles", () => {
     ]);
   });
 });
+
+test.each([
+  {
+    file: "@northwind/styles/dist/northwind.css",
+    layers: [
+      "acme",
+      "northwind.tokens",
+      "northwind.themes",
+      "northwind.components",
+    ],
+  },
+  {
+    file: "app-theme/dist/theme.css",
+    layers: ["app-theme.tokens", "app-theme.themes", "app-theme.components"],
+  },
+])(
+  "$file opens with the layer statement of its package",
+  ({ file, layers }) => {
+    const css = readFileSync(join(app, "node_modules", file), "utf8");
+    expect(openingStatement(css)).toEqual(layers);
+  },
+);
 
 describe("a production build of the application", () => {
   test("opens every stylesheet and every inlined style with a layer statement", () => {
@@ -241,7 +263,7 @@ describe.each([
           javaScript,
           async (page) => {
             expect(await readStyles(page, expected)).toEqual(expected);
-            expectStatements(await readSheets(page));
+            await expectStatements(page);
           },
         );
       },
@@ -259,7 +281,7 @@ describe.each([
       ] as const) {
         await page.click(link);
         await expect.poll(() => readStyles(page, expected)).toEqual(expected);
-        expectStatements(await readSheets(page));
+        await expectStatements(page);
       }
     });
   });
@@ -286,12 +308,15 @@ describe("docs: what leaves an element without the kit's styles, with no error",
   test("a stylesheet that only the package's JavaScript imports: the build writes it, no page links it", async () => {
     const sheets = filesUnder(join(app, "dist/app/browser"), ".css");
     expect(sheets.some((css) => css.includes(".note_"))).toBe(true);
-    await expectRoute("app", "mistakes", true, { "#note padding": "0px" });
+    await expectRoute("app", "mistakes", true, {
+      '#note[class*="note_"] padding': "0px",
+    });
   });
 
-  test("a class on the host of a component with the default encapsulation", async () => {
+  test("a class on the host of a component with the default encapsulation, whose template the CSS reaches", async () => {
     await expectRoute("app", "mistakes", true, {
-      "#tag-scoped padding": "0px",
+      '#tag-scoped[class*="tag_"] padding': "0px",
+      "#tag-scoped>span padding": "3px 10px",
     });
   });
 
@@ -307,6 +332,7 @@ describe("docs: what leaves an element without the kit's styles, with no error",
   test("the kit's stylesheet before the application's statement: the application's reset wins", async () => {
     fixtures.script("app", "build", ["--configuration", "kit-css-first"]);
     await expectRoute("kit-css-first", "", false, {
+      "#button background-color": "rgb(109, 40, 217)",
       "#button padding": "0px",
       "#button border-radius": "30px",
     });
