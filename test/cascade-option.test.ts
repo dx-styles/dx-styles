@@ -17,7 +17,7 @@ type Preprocessor = "none" | "stylis";
 
 const fixture = (name: string) => join(projectRoot, "test/fixtures/cascade", `${name}.styles.ts`);
 
-const header = `import { createTheme, createTokenContract, createVar, css, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
+const header = `import { createGlobalTheme, createTheme, createTokenContract, createVar, css, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
 
 function build(
   body: string,
@@ -206,6 +206,7 @@ describe("cascade option errors", () => {
 
 describe("the closed processor options", () => {
   const calls: Record<string, string> = {
+    createGlobalTheme: `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\ncreateGlobalTheme(":root", tokens, { color: { fg: "gray" } });\n`,
     createTheme: `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\nexport const theme = createTheme(tokens, { color: { fg: "red" } });\n`,
     createTokenContract: `export const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\n`,
     createVar: `export const size = createVar();\n`,
@@ -239,6 +240,7 @@ describe("the closed processor options", () => {
 
 describe("sublayers and routing", () => {
   const everyCall = `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
+createGlobalTheme(":root", tokens, { color: { fg: "gray" } });
 export const theme = createTheme(tokens, { color: { fg: "red" } });
 export const root = css({ color: "blue" });
 export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } }, compoundVariants: [{ tone: "brand", css: { color: "navy" } }] });
@@ -266,6 +268,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
       });
 
       expect(layerStatements(cssText)[0]).toEqual(sublayers.map((name) => `acme.${name}`));
+      expect(layerOfDeclaration(cssText, "--acme-color-fg", "gray")).toBe("acme.tokens");
       expect(layerOfDeclaration(cssText, "--acme-color-fg", "red")).toBe("acme.themes");
       for (const color of ["blue", "green", "teal", "navy", "olive", "maroon", "purple"]) {
         expect(layerOfDeclaration(cssText, "color", color)).toBe("acme.components");
@@ -276,7 +279,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
       // Names other than the roles get no call.
       const layered = [...cssText.matchAll(/@layer ([\w.-]+)\{/gu)].map((match) => match[1]);
-      expect(new Set(layered)).toEqual(new Set(["acme.themes", "acme.components"]));
+      expect(new Set(layered)).toEqual(new Set(["acme.tokens", "acme.themes", "acme.components"]));
     });
   }
 
@@ -349,6 +352,7 @@ describe("the range rule of the theme calls", () => {
 
 describe("the order statement", () => {
   const layeredCalls = `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
+createGlobalTheme(":root", tokens, { color: { fg: "gray" } });
 export const theme = createTheme(tokens, { color: { fg: "red" } });
 export const root = css({ color: "blue", "&:hover": { color: "navy" } });
 export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } } });
@@ -366,9 +370,9 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
 
   it("precedes every layered rule of every call kind with the statement under stylis", async () => {
     const { cssText } = await buildCascade(layeredCalls, "carrier-stylis");
-    const blocks = [...cssText.matchAll(/@layer acme\.(?:themes|components)\{/gu)];
+    const blocks = [...cssText.matchAll(/@layer acme\.(?:tokens|themes|components)\{/gu)];
 
-    expect(blocks.length).toBe(5);
+    expect(blocks.length).toBe(6);
     for (const block of blocks) {
       expect(cssText.slice(0, block.index)).toEndWith("@layer acme.tokens,acme.themes,acme.components;");
     }
