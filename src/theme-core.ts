@@ -162,17 +162,26 @@ function withoutLiterals(text: string): string {
 }
 
 /**
- * Whether a condition or a value of `extra` leaves the CSS after it in place, in
- * browsers and in stylis. Whether browsers know it is not checked. stylis reads
- * `//` as a comment to the end of the line, drops the space of `/ *`, so that a
- * comment opens, and takes `{` for the start of a rule. It takes the character
- * after an escape such as `\e900` into the escape, even a `;`. In a CSS property or a
- * condition it skips from `@-` to the next `-`, and reads `\(` after an `@` as a
- * bracket. No comment is taken either: in brackets, stylis reads a quote in it as the
- * start of a string.
+ * Whether a condition or a value of `extra`, or a value of a global theme, leaves the
+ * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
+ * checked. stylis reads `//` as a comment to the end of the line, drops the space of
+ * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
+ * character after an escape such as `\e900` into the escape, even a `;`. In a CSS
+ * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
+ * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
+ * as the start of a string.
  */
 function isComplete(text: string): boolean {
   return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
+}
+
+/** Checks that a string is complete, but for a last `!important`. `sets` names what holds it. */
+function assertComplete(sets: string, value: number | string): void {
+  if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
+    throw new Error(
+      `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
+    );
+  }
 }
 
 /**
@@ -180,8 +189,8 @@ function isComplete(text: string): boolean {
  * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
  * character of it as anything else. No comment is taken, since in `[]` stylis reads a
  * quote in it as the start of a string, nor `--` at the start, which stylis takes for a
- * custom property. Whether browsers know the selector is not checked: they drop the rule
- * of one they do not know, and no other.
+ * custom property, nor `:global(`, which WyW reads in a string too. Whether browsers know
+ * the selector is not checked: they drop the rule of one they do not know, and no other.
  */
 export function assertSelector(selector: unknown): asserts selector is string {
   const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;
@@ -193,22 +202,17 @@ export function assertSelector(selector: unknown): asserts selector is string {
   }
 
   // stylis drops the white space at the end, also behind a last `\`.
-  if (typeof selector === "string" && isClosed(selector.trim())) {
-    const bare = withoutLiterals(selector);
-    // The list without its brackets, innermost first, since a comma in one starts no item.
-    let list = bare;
-    for (let before = ""; before !== list; ) {
-      before = list;
-      list = list.replace(/[([][^()[\]]*[)\]]/gu, "_");
-    }
-
-    if (!/[@{};&/\\]|:global\(|^\s*--/u.test(bare) && !/(?:^|,)\s*(?:,|$)/u.test(list)) {
-      return;
-    }
+  if (
+    typeof selector === "string" &&
+    isClosed(selector.trim()) &&
+    !selector.includes(":global(") &&
+    !/[@{};&/\\]|^\s*--|(?:^|,)\s*(?:,|$)/u.test(withoutLiterals(selector))
+  ) {
+    return;
   }
 
   throw new Error(
-    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&", "/" or ":global(".`,
+    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Write no ":global(". Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&" or "/".`,
   );
 }
 
@@ -313,12 +317,7 @@ function readDeclarations(
 
     assertFinite(sets, value);
     assertDeclaration(subject, key, value);
-
-    if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
-      throw new Error(
-        `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
-      );
-    }
+    assertComplete(sets, value);
 
     if (value !== "") {
       declarations[key] = value;
@@ -413,6 +412,11 @@ export function buildTheme(
     checkValue(subject, value) {
       assertFinite(subject, value);
       assertHasUnit(subject, value);
+
+      // `createTheme()` builds such a value as 1.x did.
+      if (call === "createGlobalTheme") {
+        assertComplete(subject, value);
+      }
     },
     invalidValue: (path) =>
       `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,

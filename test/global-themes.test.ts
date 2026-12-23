@@ -217,6 +217,64 @@ describe("two global themes on one selector", () => {
   });
 });
 
+describe("the values of a global theme", () => {
+  // Each would lose a part of itself, the next value or the rules after it, with no message. The check
+  // is that of `extra`, which `themes.test.ts` covers.
+  for (const value of [
+    "calc(1px",
+    "1px)",
+    "a;b",
+    "1px }",
+    "{",
+    "'a",
+    "/* a",
+    "4px // small",
+    "https://acme.example",
+    "\\e900",
+  ]) {
+    itFails(
+      `createGlobalTheme(":root", contract, { bg: "white", space: { 2: ${JSON.stringify(value)} } })`,
+      `dx-styles createGlobalTheme() sets leaf "space.2" to ${JSON.stringify(value)}, which is not one complete value in every build. Close every bracket and string.`,
+    );
+  }
+
+  it("are written as they are, with the CSS after them", async () => {
+    const plain = (text: string) => text.replace(/\s/gu, "");
+
+    for (const preprocessor of ["stylis", "none"] as const) {
+      for (const value of [
+        "0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px var(--acme-line, #000)",
+        "linear-gradient(to right, light-dark(#fff, #000) 0%, transparent)",
+        '"Acme Sans", system-ui, sans-serif',
+        "calc((1px + 2px) * 3 / 4)",
+        "url(https://acme.example/a.svg)",
+        "red !important",
+        "\\e900 ",
+      ]) {
+        const { cssText } = await buildModule(
+          [
+            `createGlobalTheme(":root", tokens, { bg: ${JSON.stringify(value)}, gap: "1px" });`,
+            'export const next = css({ color: "red" });',
+          ].join("\n"),
+          { dxStyles: { cascade: { ...cascade, preprocessor } }, preprocessor },
+        );
+
+        expect(plain(cssText)).toContain(plain(`{--acme-bg:${value};--acme-gap:1px;}`));
+        expect(layerOfDeclaration(cssText, "color", "red")).toBe("acme.components");
+      }
+    }
+  });
+
+  it("are checked in this call alone, since createTheme() builds what it did in 1.x", async () => {
+    const expression = 'createTheme(contract, { bg: "https://acme.example", space: { 2: "0" } })';
+
+    expect((await buildExpression(expression)).cssText).toContain("--acme-bg:https:");
+    for (const [, entry] of runtimeEntries) {
+      expect(runExpression(expression, entry)).toMatch(/^dxt_/u);
+    }
+  });
+});
+
 describe("the options of a global theme", () => {
   for (const option of ['name: "acme-dark"', "partial: true"]) {
     itFails(
@@ -321,7 +379,7 @@ describe("the selector of a global theme", () => {
   });
 
   const advice =
-    'Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&", "/" or ":global(".';
+    'Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Write no ":global(". Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&" or "/".';
   const bad: readonly (number | string | null)[] = [
     5,
     null,
@@ -335,6 +393,8 @@ describe("the selector of a global theme", () => {
     ":root @x",
     ":root{",
     ":root}",
+    ":root{}",
+    ".a{color:red}.b",
     ":root;",
     ":is(.a;.b)",
     ".a!b",
@@ -342,6 +402,9 @@ describe("the selector of a global theme", () => {
     ".a &",
     ":global(.a)",
     ":root :global(.a)",
+    // WyW reads this one in a string and behind an escape as well.
+    '[data-x=":global(.a)"]',
+    ".a\\:global(.b)",
     ":is(:root",
     ":root)",
     ":is(:root]",
