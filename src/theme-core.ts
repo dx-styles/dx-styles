@@ -141,45 +141,6 @@ function assertThemeName(caller: string, name: unknown): asserts name is string 
   }
 }
 
-// Strings, comments and escapes in a selector, in which no character has a meaning of its own.
-const SELECTOR_LITERALS = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\/\*[^]*?\*\/|\\[^]/gu;
-
-/**
- * Checks that the selector of a global theme leaves the CSS around it in place, in
- * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
- * character of it as anything else. Whether browsers know it is not checked: they
- * drop the rule of a selector they do not know, and no other.
- */
-export function assertSelector(selector: unknown): asserts selector is string {
-  const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;
-
-  if (typeof selector === "string" && selector.includes("[object Object]")) {
-    throw new Error(
-      `${subject}, which holds an object. Write the class name itself, such as ".acme-dark": the name of a theme is its option "name".`,
-    );
-  }
-
-  if (typeof selector === "string" && isClosed(selector)) {
-    const bare = selector.replace(SELECTOR_LITERALS, (literal) =>
-      literal.startsWith("/*") ? "" : "_",
-    );
-    // The list without its brackets, innermost first, since a comma in one starts no item.
-    let list = bare;
-    for (let before = ""; before !== list; ) {
-      before = list;
-      list = list.replace(/[([][^()[\]]*[)\]]/gu, "_");
-    }
-
-    if (!/[@{};&/]|:global\(/u.test(bare) && !/(?:^|,)\s*(?:,|$)/u.test(list)) {
-      return;
-    }
-  }
-
-  throw new Error(
-    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket, string, comment and escape, leave no item of the list empty, and write no "@", "{", "}", ";", "!", "&", "/" or ":global(" outside strings.`,
-  );
-}
-
 function assertFinite(subject: string, value: number | string): void {
   if (typeof value === "number" && !Number.isFinite(value)) {
     throw new Error(`${subject} to ${value}, which is not a finite number.`);
@@ -212,6 +173,43 @@ function withoutLiterals(text: string): string {
  */
 function isComplete(text: string): boolean {
   return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
+}
+
+/**
+ * Checks that the selector of a global theme leaves the CSS around it in place, in
+ * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
+ * character of it as anything else. No comment is taken, since in `[]` stylis reads a
+ * quote in it as the start of a string, nor `--` at the start, which stylis takes for a
+ * custom property. Whether browsers know the selector is not checked: they drop the rule
+ * of one they do not know, and no other.
+ */
+export function assertSelector(selector: unknown): asserts selector is string {
+  const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;
+
+  if (typeof selector === "string" && selector.includes("[object Object]")) {
+    throw new Error(
+      `${subject}, which holds an object. Write the class name itself, such as ".acme-dark": the name of a theme is its option "name".`,
+    );
+  }
+
+  // stylis drops the white space at the end, also behind a last `\`.
+  if (typeof selector === "string" && isClosed(selector.trim())) {
+    const bare = withoutLiterals(selector);
+    // The list without its brackets, innermost first, since a comma in one starts no item.
+    let list = bare;
+    for (let before = ""; before !== list; ) {
+      before = list;
+      list = list.replace(/[([][^()[\]]*[)\]]/gu, "_");
+    }
+
+    if (!/[@{};&/\\]|:global\(|^\s*--/u.test(bare) && !/(?:^|,)\s*(?:,|$)/u.test(list)) {
+      return;
+    }
+  }
+
+  throw new Error(
+    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&", "/" or ":global(".`,
+  );
 }
 
 /** `-webkit-line-clamp` as style objects name it: `WebkitLineClamp`. */

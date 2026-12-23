@@ -281,15 +281,15 @@ describe("the selector of a global theme", () => {
     "::backdrop",
     ":nth-child(2n + 1 of .a)",
     "svg|a:dir(rtl)",
-    // Characters that would end a selector mean nothing in a string, a comment or an escape.
+    // Characters that would end a selector mean nothing in a string or an escape.
     ":root[data-x='{;&@}']",
     '[data-x="//"]',
     "[data-x='it\\'s']",
     ".w-\\[10px\\]",
     ".a\\&b",
     ".a\\;b",
-    ".a\\,b, .\\e900",
-    ":root /* don't, { */",
+    ".a\\,b, .\\e900 ",
+    ".\\31 0, .acme--dark",
     // Not a selector, but the browser drops this rule alone.
     ":is(, .a)",
     "> .a",
@@ -321,16 +321,15 @@ describe("the selector of a global theme", () => {
   });
 
   const advice =
-    'Write a string such as ":root, .acme-light", close every bracket, string, comment and escape, leave no item of the list empty, and write no "@", "{", "}", ";", "!", "&", "/" or ":global(" outside strings.';
+    'Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&", "/" or ":global(".';
   const bad: readonly (number | string | null)[] = [
     5,
     null,
     "",
     "  ",
-    "/* :root */",
     ":root,",
     ", .a",
-    ".a, /* .b */, .c",
+    ".a, , .c",
     "@media print",
     " @layer x",
     ":root @x",
@@ -347,8 +346,13 @@ describe("the selector of a global theme", () => {
     ":root)",
     ":is(:root]",
     '[data-x="a]',
-    ":root /* x",
     ":root\\",
+    ".a\\ ",
+    // stylis reads a quote in the comment as the start of a string, `\2c)` as one escape, and `--`
+    // as the start of a custom property.
+    ":is(.a, [data-x /* don't */])",
+    ":is(.a\\2c)",
+    "--acme-dark",
     // stylis reads the rest of the line, or of the stylesheet, as a comment.
     ".a // .b",
     ".a / * .b",
