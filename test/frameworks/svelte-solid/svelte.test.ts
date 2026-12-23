@@ -156,6 +156,7 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
       await expectContracts(page);
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
+      await expectPublishedNames(page);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
       // Without the application's client each click would load another document.
       expect(await documentStart()).toBe(start);

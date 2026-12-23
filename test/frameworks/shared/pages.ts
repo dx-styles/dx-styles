@@ -74,6 +74,25 @@ export const readContracts = async (page: Page): Promise<unknown> =>
 export const leavesOf = (contracts: Readonly<Record<string, unknown>>) =>
   JSON.stringify(contracts).match(/var\([^"]+/gu) ?? [];
 
+/**
+ * What `compactBadge` of @acme/styles sets: one `assignVars()` on a hashed contract. Every test that uses
+ * the package builds it anew, and the names are the same in every build and in every framework.
+ */
+export const COMPACT_BADGE: Readonly<Record<string, string>> = {
+  "--acme-badge-internal-2pjpoc": "0px 4px",
+  "--acme-badge-internal-iafasa": "3px",
+};
+
+/** The custom properties that the text of a `style` attribute sets. */
+export const customProperties = (
+  style: string | null | undefined,
+): Record<string, string> =>
+  Object.fromEntries(
+    [...(style ?? "").matchAll(/(--[\w-]+): *([^;]+)/gu)].map(
+      ([, name, value]) => [name, value],
+    ),
+  );
+
 /** The names of the layer statement that a stylesheet's text opens with; empty when something else is first. */
 export function openingStatement(css: string): string[] {
   const text = css.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*/u, "");

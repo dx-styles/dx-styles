@@ -29,6 +29,8 @@ import {
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
+  COMPACT_BADGE,
+  customProperties,
   inlineStyles,
   openingStatement,
   readContracts,
@@ -67,9 +69,11 @@ const KITS: Styles = {
   // A hashed custom property: the kit's value, and the one that a directive sets.
   "#badge color": "rgb(109, 40, 217)",
   "#badge-color background-color": "rgb(220, 38, 38)",
-  // The defaults of two contracts, which nothing sets.
+  // The defaults of two contracts, which nothing sets, and the values that a directive sets.
   "#badge padding": "1px 8px",
   "#badge border-radius": "10px",
+  "#badge-compact padding": "0px 4px",
+  "#badge-compact border-radius": "3px",
   // Themes of the kit, of the kit built on it and of the application on one element.
   "#dark background-color": "rgb(196, 181, 253)",
   "#northwind background-color": "rgb(3, 105, 161)",
@@ -145,9 +149,12 @@ async function expectStatements(page: Page): Promise<void> {
     expect([APP_LAYERS, ACME_LAYERS]).toContainEqual(statement);
 }
 
-/** The application has the contracts of the package. */
+/** The application has the contracts of the package, and the kit's directive sets the properties of one. */
 async function expectContracts(page: Page): Promise<void> {
   expect(await readContracts(page)).toEqual(contracts);
+  expect(
+    customProperties(await page.getAttribute("#badge-compact", "style")),
+  ).toEqual(COMPACT_BADGE);
 }
 
 describe("the package of styles", () => {

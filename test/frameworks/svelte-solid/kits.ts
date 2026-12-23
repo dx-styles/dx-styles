@@ -10,7 +10,13 @@ import { expect } from "vitest";
 import { filesUnder } from "../../hosts/hosts.ts";
 import { projectRoot } from "../../wyw-transform.ts";
 import { copyFixtures, runModule, type Fixtures } from "../shared/fixtures.ts";
-import { leavesOf, openingStatement, type Styles } from "../shared/pages.ts";
+import {
+  COMPACT_BADGE,
+  customProperties,
+  leavesOf,
+  openingStatement,
+  type Styles,
+} from "../shared/pages.ts";
 
 const root = import.meta.dirname;
 
@@ -28,9 +34,11 @@ export const STYLES: Styles = {
   // A hashed custom property: the package's value, and the one that a component sets.
   "#badge color": "rgb(109, 40, 217)",
   "#badge-color background-color": "rgb(220, 38, 38)",
-  // The defaults of two contracts, which nothing sets.
+  // The defaults of two contracts, which nothing sets, and the values that a component sets.
   "#badge padding": "1px 8px",
   "#badge border-radius": "10px",
+  "#badge-compact padding": "0px 4px",
+  "#badge-compact border-radius": "3px",
   "#dark background-color": "rgb(196, 181, 253)",
 };
 
@@ -104,4 +112,7 @@ export async function expectPublishedNames(page: Page): Promise<void> {
   expect(await page.getAttribute("#badge-color", "style")).toContain(
     "--tint_t14m11on:",
   );
+  expect(
+    customProperties(await page.getAttribute("#badge-compact", "style")),
+  ).toEqual(COMPACT_BADGE);
 }

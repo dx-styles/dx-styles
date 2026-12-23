@@ -31,6 +31,9 @@ export default function App() {
       <Badge id="badge-color" strong color="rgb(220, 38, 38)">
         New
       </Badge>
+      <Badge id="badge-compact" compact>
+        New
+      </Badge>
 
       <div class={darkTheme}>
         <Button id="dark">Save</Button>

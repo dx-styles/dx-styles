@@ -17,6 +17,7 @@ import { appTheme } from "app-theme";
 
     <span id="badge" acmeBadge>New</span>
     <span id="badge-color" acmeBadge strong color="rgb(220, 38, 38)">New</span>
+    <span id="badge-compact" acmeBadge compact>New</span>
     <!-- The kit's contracts as this build has them. -->
     <output id="contracts">{{ contracts }}</output>
 

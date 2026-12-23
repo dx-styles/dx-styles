@@ -8,7 +8,9 @@ import ts from "typescript";
 import { build } from "vite";
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { fixturesRoot, pipelineRoot } from "./builds";
+import { copyFixtures } from "../frameworks/shared/fixtures";
+import { COMPACT_BADGE, customProperties } from "../frameworks/shared/pages";
+import { checkoutRoot, fixturesRoot, pipelineRoot } from "./builds";
 import { hasClass, readRules } from "./css-rows";
 import { readManifest } from "./matrix";
 import {
@@ -37,6 +39,18 @@ const stylesheetLinks = (html: string) =>
   [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*>/g)].map(
     (match) => /href="([^"]+)"/.exec(match[0])?.[1] ?? "",
   );
+
+/**
+ * Builds @acme/styles, the package of styles of the framework fixtures, from a copy of its source, with its
+ * own `build` script and this checkout's tools, and installs it into `.tmp/<app>`.
+ */
+async function installAcmeStyles(app: string): Promise<void> {
+  const styles = "test/frameworks/angular/kits/acme-styles";
+  const { dir, install, script } = await copyFixtures(checkoutRoot, [styles]);
+  await install(checkoutRoot, [styles, app]);
+  script(styles);
+  await install(join(dir, styles), [app]);
+}
 
 /** The `'use client'`-style directives of a module's prologue, parsed with TypeScript. */
 function directivePrologue(fileName: string, code: string): string[] {
@@ -68,6 +82,7 @@ describe("a Vite SSR application over the fixture library", () => {
     await rm(appDir, { force: true, recursive: true });
     await cp(join(fixturesRoot, "vite-ssr"), appDir, { recursive: true });
     await linkPackages(appDir);
+    await installAcmeStyles("pipeline/vite-ssr");
     const shared = {
       root: appDir,
       configFile: false as const,
@@ -124,6 +139,16 @@ describe("a Vite SSR application over the fixture library", () => {
           rule.declarations.has("color"),
       ),
     ).toBe(true);
+  });
+
+  test("the server-rendered page sets the properties of a hashed contract that the framework fixtures set", () => {
+    const style = /<span[^>]* id="badge-compact"[^>]* style="([^"]+)"/u.exec(
+      page,
+    )?.[1];
+    expect(customProperties(style)).toEqual(COMPACT_BADGE);
+    // The rules of the stylesheet that the page links read them.
+    for (const name of Object.keys(COMPACT_BADGE))
+      expect(pageCss.join("\n")).toContain(`var(${name},`);
   });
 });
 
