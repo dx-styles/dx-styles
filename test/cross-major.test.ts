@@ -35,8 +35,8 @@ const APPLICATION = `import { box, theme, tokens } from "acme-kit";
 import { assignVars, createTheme, css, type CssVar, fallbackVar, setVar, type VarAssignments, varName } from "dx-styles";
 
 export const card = css({ color: tokens.color.fg, gap: fallbackVar(tokens.gap, "8px") });
-// @ts-expect-error the types of createTheme() do not infer a nested contract of another copy
 export const dark = createTheme(tokens, { color: { bg: "black", fg: "white" }, gap: "4px", "--acme-raw": "2" });
+export const darker = createTheme(tokens, { color: { bg: "black" } }, { name: "acme-darker", partial: true });
 export const library = { box, theme, tokens };
 
 const leaf: CssVar = tokens.color.bg;
@@ -74,6 +74,7 @@ describe("an application on this version with a library built with 1.7.1", () =>
     expect(built?.css).toContain(
       "--acme-color-bg:black;--acme-text:white;--acme-gap:4px;--acme-raw:2;",
     );
+    expect(built?.css).toContain(".acme-darker{--acme-color-bg:black;}");
   });
 
   it("reads its contract at run time", () => {

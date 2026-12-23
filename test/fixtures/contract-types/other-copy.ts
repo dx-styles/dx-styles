@@ -4,6 +4,7 @@ import { flat, nested } from "acme-kit";
 import {
   assignVars,
   type ContractShape,
+  type ContractValues,
   createTheme,
   css,
   type CssVar,
@@ -24,12 +25,28 @@ assignVars(flat, { bg: "red" });
 setVar(flat.bg, "red");
 createTheme(flat, { bg: "red", gap: "4px" });
 
-// A contract without groups of another copy accepts an unknown key, and a theme without a leaf.
+createTheme(nested, { color: { bg: "red", fg: "black" }, gap: "4px" });
+createTheme(nested, { color: { fg: "white" } }, { name: "acme-dark", partial: true });
+createTheme(nested, { gap: 4 }, { partial: true }); // error
+createTheme(nested, { color: { bgg: "red" } }, { partial: true }); // error
+createTheme(flat, { gap: 4 }, { partial: true }); // error
+createTheme(flat, { bgg: "red" }, { partial: true }); // error
+
+// A nested contract of another copy needs a value for each leaf, one with a default as well.
+createTheme(nested, { color: { bg: "red" }, gap: "4px" }); // error
+
+// A contract without groups of another copy accepts an unknown key, and a full theme without a leaf.
 assignVars(flat, { bgg: "red" });
 createTheme(flat, { bg: "red" });
+createTheme(flat, { bg: "red", gapp: "4px" });
 
-// createTheme() is typed from the shape only, which it cannot infer from a nested contract of another copy.
-createTheme(nested, { color: { bg: "red", fg: "black" }, gap: "4px" }); // error
+export function themeOf<T extends ContractShape>(
+  contract: TokenContract<T>,
+  values: ContractValues<T>,
+): string {
+  return createTheme(contract, values);
+}
+themeOf(flat, { bg: "red", gap: "4px" });
 
 export function setSome<T extends ContractShape>(
   contract: TokenContract<T>,

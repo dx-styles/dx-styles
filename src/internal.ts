@@ -1,4 +1,4 @@
-import type { PropertiesFallback } from "csstype";
+import type { Properties, PropertiesFallback } from "csstype";
 
 import {
   assertDeclaration,
@@ -21,7 +21,12 @@ import {
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
 import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support.js";
-import { buildTheme, buildThemeClassName } from "./theme-core.js";
+import {
+  buildTheme,
+  buildThemeClassName,
+  checkSublayerRange,
+  readThemeOptions,
+} from "./theme-core.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
 
@@ -230,8 +235,59 @@ export type PartialValuesOf<TContract> = {
 /** A value of a custom property at run time. */
 export type CssValue = number | string;
 
-/** Custom properties and their values, for `style`, `css()` and theme values. */
+/** Custom properties and their values, for `style`, `css()` and the `extra` of a theme. */
 export type VarAssignments = Record<`--${string}`, CssValue>;
+
+/** The values of a theme, typed from the contract itself: a string or 0 for every leaf. */
+export type ThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]: TContract[TKey] extends string
+    ? 0 | string
+    : ThemeValuesOf<TContract[TKey]>;
+};
+
+/** The values of a partial theme, typed from the contract itself: a string or 0 for some leaves. */
+export type PartialThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? 0 | string
+    : PartialThemeValuesOf<TContract[TKey]>;
+};
+
+/** A value that `extra` leaves out, as `css()` does: `isDark && "dark"`. */
+type Skipped = false | null | undefined;
+
+/** The CSS properties that a theme may set on its element, such as `colorScheme`. */
+export type ThemeProperties = {
+  readonly [TProperty in keyof Properties<CssValue>]?: Properties<CssValue>[TProperty] | Skipped;
+};
+
+/** The conditions under which a theme may declare more. */
+export type ThemeAtRules = {
+  readonly [TRule in `@container ${string}` | `@media ${string}` | `@supports ${string}`]?:
+    | Skipped
+    | ThemeExtra;
+};
+
+/**
+ * More declarations of a theme: custom properties, such as a result of
+ * `assignVars()` or `setVar()`, CSS properties, and `@media`, `@supports` and
+ * `@container` blocks of the same, nested to any depth.
+ */
+export type ThemeExtra = ThemeAtRules &
+  ThemeProperties & { readonly [TName in `--${string}`]?: CssValue | Skipped };
+
+export interface ThemeOptions {
+  /** More declarations of the theme's rule. They follow the values, and at-rule blocks come last. */
+  readonly extra?: ThemeExtra;
+  /** The class name of the theme, as written: applications may use it in their markup. */
+  readonly name?: string;
+  /** Lets the theme leave out any leaf. It declares only what it is given. */
+  readonly partial?: true;
+  /**
+   * The sublayer of the plugin option `cascade` that holds the theme: `"themes"`,
+   * the default, or one that the build declares between `"themes"` and `"components"`.
+   */
+  readonly sublayer?: string;
+}
 
 /** The type of `emptyValue`. */
 export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
@@ -989,8 +1045,14 @@ export function createSlotRecipeStyleHandles<
 }
 
 /** The class of a theme without the build plugin. */
-export function createTheme(contract: object, values: object): string {
-  return buildThemeClassName(buildTheme(contract, values));
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  const rules = readThemeOptions(options);
+
+  if (rules.sublayer !== undefined) {
+    checkSublayerRange("createTheme", rules.sublayer);
+  }
+
+  return buildThemeClassName(buildTheme(contract, values, rules), rules);
 }
 
 export function createTokenContract<const TShape extends ContractShape>(

@@ -26,6 +26,7 @@ import type {
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialThemeValuesOf,
   PartialValuesOf,
   Recipe,
   RecipeConfig,
@@ -38,6 +39,8 @@ import type {
   SlotVariantSelection,
   StyleHandle,
   StylePart,
+  ThemeOptions,
+  ThemeValuesOf,
   TokenContract,
   TokenContractOptions,
   VarAssignments,
@@ -98,8 +101,14 @@ export type {
   CssValue,
   CssVar,
   PartialContractValues,
+  PartialThemeValuesOf,
   PartialValuesOf,
   Stability,
+  ThemeAtRules,
+  ThemeExtra,
+  ThemeOptions,
+  ThemeProperties,
+  ThemeValuesOf,
   TokenContract,
   TokenContractOptions,
   VarAssignments,
@@ -184,11 +193,23 @@ export function createTokenContract<const TShape extends ContractShape>(
   return createTokenContractRuntime(shape, options);
 }
 
+export function createTheme<const TContract extends ContractObject>(
+  contract: TContract,
+  values: ThemeValuesOf<TContract>,
+  options?: ThemeOptions,
+): string;
+export function createTheme<const TContract extends ContractObject>(
+  contract: TContract,
+  values: PartialThemeValuesOf<TContract>,
+  options: ThemeOptions & { readonly partial: true },
+): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-): string {
-  return createThemeRuntime(contract, values);
+  options?: ThemeOptions & { readonly partial?: undefined },
+): string;
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  return createThemeRuntime(contract, values, options);
 }
 
 export function assignVars<const TContract extends ContractObject>(

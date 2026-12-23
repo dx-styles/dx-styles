@@ -7,7 +7,7 @@ import {
   DX_STYLES_DESCRIPTOR_KEY,
   type StyleObject,
 } from "./style-primitives.js";
-import { buildTheme, buildThemeClassName } from "./src/theme-core.js";
+import { buildTheme, buildThemeClassName, readThemeOptions } from "./src/theme-core.js";
 
 interface PreevalMetadata {
   readonly className: string;
@@ -77,9 +77,15 @@ export function preevalSlotRecipe(config: unknown): {
   };
 }
 
-export function preevalCreateTheme(contract: unknown, values: unknown): PreevalThemeValue {
-  const theme = buildTheme(contract, values);
-  const className = buildThemeClassName(theme);
+/** The sublayer is not checked here: the processor knows what the build declares. */
+export function preevalCreateTheme(
+  contract: unknown,
+  values: unknown,
+  options?: unknown,
+): PreevalThemeValue {
+  const rules = readThemeOptions(options);
+  const theme = buildTheme(contract, values, rules);
+  const className = buildThemeClassName(theme, rules);
 
   return {
     [DX_STYLES_DESCRIPTOR_KEY]: {

@@ -65,7 +65,8 @@ const RESERVED_NAME = "--dx-styles-empty";
 export const emptyValue = `var(${RESERVED_NAME},)`;
 
 const CALL = "dx-styles createTokenContract()";
-const NAME_ADVICE =
+/** The characters that `isNameCharacter` accepts, for a message. */
+export const NAME_ADVICE =
   'letters, digits, "-", "_" and the non-ASCII characters that a CSS identifier allows';
 
 // The first value of each option is its default.
@@ -187,7 +188,7 @@ export function hashString(source: string): string {
 }
 
 /** A value in an error message: a string in quotes, any other primitive as text. */
-function describeValue(value: unknown): string {
+export function describeValue(value: unknown): string {
   if (typeof value === "string") {
     return JSON.stringify(value);
   }
@@ -811,7 +812,7 @@ function trimWhitespace(text: string): string {
  * or digit, `-`, `_`, or a non-ASCII ident code point of CSS Syntax Level 3
  * (https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point).
  */
-function isNameCharacter(character: string): boolean {
+export function isNameCharacter(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;
 
   return (
