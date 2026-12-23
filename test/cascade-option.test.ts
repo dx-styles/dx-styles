@@ -738,7 +738,7 @@ describe(":global() keys under cascade with stylis", () => {
   const unclosed = (key: string) =>
     `dx-styles: css() "probe" uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`;
   const signInComment = (key: string) =>
-    `dx-styles: css() "probe" uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so the CSS it writes does not parse and the rules after it are lost. Remove the comment from the brackets, or the quote or bracket from the comment.`;
+    `dx-styles: css() "probe" uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`;
   const probe = (style: string) => `export const probe = css(${style});\n`;
 
   const failing: Record<string, readonly [string, string]> = {

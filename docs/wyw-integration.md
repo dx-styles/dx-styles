@@ -274,7 +274,8 @@ style or inside an at-rule key. The keys of a block are already global selectors
 either spelling below a block is a build error.
 
 These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
-wrong element or with no selector, or into CSS that breaks the rules after it:
+wrong element or with no selector, turns it into CSS that breaks the rules after it, or drops the
+whole style:
 
 - `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
 - `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;

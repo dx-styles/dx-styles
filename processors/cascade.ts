@@ -614,7 +614,7 @@ function checkGlobalKey(
 
     if (isBrokenByComment(item, global)) {
       throw new Error(
-        `dx-styles: ${check.place} uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so the CSS it writes does not parse and the rules after it are lost. Remove the comment from the brackets, or the quote or bracket from the comment.`,
+        `dx-styles: ${check.place} uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`,
       );
     }
 
