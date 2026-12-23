@@ -17,8 +17,23 @@ export interface TokenContractObject {
   readonly [key: string]: string | TokenContractObject;
 }
 
-/** A leaf of a built contract. */
-export interface ContractLeafEntry {
+/** Where dx-styles rules may declare a property: theme calls, or the rules of one part. */
+export type DeclarationPlace = "themes" | { readonly block: string; readonly part: string };
+
+/**
+ * What a contract says about a leaf besides its name and its default. It changes
+ * no CSS, no name and no reference, so it stays out of the contract's object.
+ */
+interface LeafLabels {
+  readonly category?: string;
+  readonly declaredOn?: readonly DeclarationPlace[];
+  readonly deprecated?: string | true;
+  readonly description?: string;
+  readonly stability: Stability;
+}
+
+/** A leaf of a built contract, with the labels that hold for it. */
+export interface ContractLeafEntry extends LeafLabels {
   /** The text of `$default`, trimmed. */
   readonly default?: string;
   readonly name: `--${string}`;
@@ -29,6 +44,8 @@ export interface ContractLeafEntry {
 /** A contract built from a shape, with what the build reads about its leaves. */
 export interface ContractDefinition {
   readonly contract: TokenContractObject;
+  /** Whether the contract is private to its library. */
+  readonly internal: boolean;
   readonly leaves: readonly ContractLeafEntry[];
   readonly naming: ContractNaming;
 }
@@ -50,10 +67,49 @@ const NAME_ADVICE =
 // The first value of each option is its default.
 const CASES = ["as-is", "kebab"] as const;
 const NAMINGS = ["readable", "hash"] as const;
-const LEAF_KEYS: readonly string[] = ["$name", "$default"];
+const STABILITIES = ["stable", "experimental"] as const;
+const OPTION_KEYS: readonly string[] = [
+  "prefix",
+  "case",
+  "naming",
+  "internal",
+  "category",
+  "stability",
+  "deprecated",
+  "declaredOn",
+];
+const LEAF_KEYS: readonly string[] = [
+  "$name",
+  "$default",
+  "$description",
+  "$category",
+  "$stability",
+  "$deprecated",
+  "$declaredOn",
+];
+
+// A part handle as a library publishes it. The last three fields only describe
+// the part.
+const PART_KIND = "dx-styles/part";
+const PART_VERSION = 1;
+const PART_FIELDS: readonly string[] = [
+  "kind",
+  "version",
+  "block",
+  "key",
+  "className",
+  "selector",
+  "is",
+  "not",
+  "when",
+  "description",
+  "stability",
+  "deprecated",
+];
 
 type ContractCase = (typeof CASES)[number];
 type ContractNaming = (typeof NAMINGS)[number];
+type Stability = (typeof STABILITIES)[number];
 
 const HASH_MODULUS = 2147483647;
 const HASH_MULTIPLIER = 33;
@@ -174,29 +230,123 @@ function toKebabCase(key: string): string {
 /** What `createTokenContract()` reads from its options. */
 interface ContractRules {
   readonly case: ContractCase;
+  readonly internal: boolean;
+  /** The labels of a leaf that sets none of its own. */
+  readonly labels: LeafLabels;
   readonly naming: ContractNaming;
   readonly prefix: string;
 }
 
+/** Reads a value out of a closed list; the first one is the default. `subject` starts the message. */
 function readChoice<TValue extends string>(
-  options: Readonly<Record<string, unknown>>,
-  key: string,
+  subject: string,
+  value: unknown,
   values: readonly TValue[],
 ): TValue {
-  const value = options[key];
   const known = value === undefined ? values[0] : values.find((entry) => entry === value);
 
   if (known === undefined) {
     throw new Error(
-      `${CALL} option "${key}" is ${describeValue(value)}. Known values: ${values.map((entry) => JSON.stringify(entry)).join(", ")}.`,
+      `${subject} is ${describeValue(value)}. Known values: ${values.map((entry) => JSON.stringify(entry)).join(", ")}.`,
     );
   }
 
   return known;
 }
 
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/** Reads one item of a `declaredOn` list; `subject` starts the message. */
+function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace {
+  if (item === "themes") {
+    return item;
+  }
+
+  if (!isPlainObject(item) || item.kind !== PART_KIND) {
+    throw new Error(
+      `${subject} holds ${describeValue(item)}, which is not a part handle. List part handles, such as toolbar.root, and "themes".`,
+    );
+  }
+
+  const { block, key, version } = item;
+  const unknownField = Object.keys(item).find((field) => !PART_FIELDS.includes(field));
+
+  if (version !== PART_VERSION || unknownField !== undefined) {
+    const reason =
+      version === PART_VERSION
+        ? `the field ${JSON.stringify(unknownField)}`
+        : `version ${describeValue(version)}`;
+
+    throw new Error(
+      `${subject} holds a part handle with ${reason}, which this version of dx-styles does not know. A later 2.x built the handle: update dx-styles.`,
+    );
+  }
+
+  if (!isText(block) || !isText(key)) {
+    throw new Error(
+      `${subject} holds a part handle without a block and a key. Use the handle that the library exports, such as toolbar.root.`,
+    );
+  }
+
+  return { block, part: key };
+}
+
+/**
+ * Reads the labels of a contract or of a leaf. A label that `source` does not
+ * set comes from `inherited`. `describeKey` names a label and its owner.
+ */
+function readLabels(
+  source: Readonly<Record<"category" | "declaredOn" | "deprecated" | "stability", unknown>>,
+  inherited: LeafLabels,
+  describeKey: (key: string) => string,
+): LeafLabels {
+  const { category, declaredOn, deprecated, stability } = source;
+
+  if (category !== undefined && !isText(category)) {
+    throw new Error(
+      `${describeKey("category")} is ${describeValue(category)}. Write a non-empty string.`,
+    );
+  }
+
+  if (deprecated !== undefined && deprecated !== true && !isText(deprecated)) {
+    throw new Error(
+      `${describeKey("deprecated")} is ${describeValue(deprecated)}. Write true, or a non-empty message that names the replacement.`,
+    );
+  }
+
+  if (declaredOn !== undefined && !Array.isArray(declaredOn)) {
+    throw new Error(
+      `${describeKey("declaredOn")} is ${describeValue(declaredOn)}. Write a list of part handles, such as toolbar.root, and "themes".`,
+    );
+  }
+
+  const places = declaredOn?.map((item: unknown) =>
+    readDeclarationPlace(describeKey("declaredOn"), item),
+  );
+
+  return {
+    ...inherited,
+    ...(category === undefined ? {} : { category }),
+    ...(places === undefined ? {} : { declaredOn: places }),
+    ...(deprecated === undefined ? {} : { deprecated }),
+    ...(stability === undefined
+      ? {}
+      : { stability: readChoice(describeKey("stability"), stability, STABILITIES) }),
+  };
+}
+
 function readContractRules(options: unknown): ContractRules {
   const record = isPlainObject(options) ? options : {};
+  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS.includes(key));
+
+  if (unknownKey !== undefined) {
+    throw new Error(
+      `${CALL} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key.`,
+    );
+  }
+
   const prefix = typeof record.prefix === "string" ? record.prefix.trim() : "";
 
   if (prefix.length === 0) {
@@ -211,9 +361,30 @@ function readContractRules(options: unknown): ContractRules {
     );
   }
 
+  const describeKey = (key: string) => `${CALL} option "${key}"`;
+  const naming = readChoice(describeKey("naming"), record.naming, NAMINGS);
+  const { internal = naming === "hash" } = record;
+
+  if (typeof internal !== "boolean") {
+    throw new Error(
+      `${describeKey("internal")} is ${describeValue(internal)}. Write true or false.`,
+    );
+  }
+
   return {
-    case: readChoice(record, "case", CASES),
-    naming: readChoice(record, "naming", NAMINGS),
+    case: readChoice(describeKey("case"), record.case, CASES),
+    internal,
+    labels: readLabels(
+      {
+        category: record.category,
+        declaredOn: record.declaredOn,
+        deprecated: record.deprecated,
+        stability: record.stability,
+      },
+      { stability: STABILITIES[0] },
+      describeKey,
+    ),
+    naming,
     prefix,
   };
 }
@@ -227,13 +398,21 @@ function isLeafObject(value: Readonly<Record<string, unknown>>): boolean {
 /** What a leaf of a shape says about itself. */
 interface LeafSource {
   readonly default?: string;
+  readonly labels: LeafLabels;
   /** The explicit name; null when the leaf takes its name from its keys. */
   readonly name: null | string;
 }
 
-function readLeafSource(value: unknown, path: readonly string[]): LeafSource {
+function readLeafSource(
+  value: unknown,
+  path: readonly string[],
+  inherited: LeafLabels,
+): LeafSource {
   if (!isPlainObject(value)) {
-    return { name: typeof value === "string" && value.length > 0 ? value : null };
+    return {
+      labels: inherited,
+      name: typeof value === "string" && value.length > 0 ? value : null,
+    };
   }
 
   const unknownKey = Object.keys(value).find((key) => !LEAF_KEYS.includes(key));
@@ -244,16 +423,35 @@ function readLeafSource(value: unknown, path: readonly string[]): LeafSource {
     );
   }
 
-  const { $default: defaultValue, $name: name = "" } = value;
+  const { $default: defaultValue, $description: description, $name: name = "" } = value;
+  const describeKey = (key: string) => `${CALL} $${key} of leaf ${describePath(path)}`;
 
   if (typeof name !== "string") {
+    throw new Error(`${describeKey("name")} is ${describeValue(name)}. Write a string.`);
+  }
+
+  if (description !== undefined && typeof description !== "string") {
     throw new Error(
-      `${CALL} leaf ${describePath(path)} has ${describeValue(name)} as $name. Write a string.`,
+      `${describeKey("description")} is ${describeValue(description)}. Write a string.`,
     );
   }
 
+  const labels = readLabels(
+    {
+      category: value.$category,
+      declaredOn: value.$declaredOn,
+      deprecated: value.$deprecated,
+      stability: value.$stability,
+    },
+    inherited,
+    describeKey,
+  );
+
   return {
-    ...(defaultValue === undefined ? {} : { default: readFallback(defaultValue, `${CALL} $default of leaf ${describePath(path)}`) }),
+    ...(defaultValue === undefined
+      ? {}
+      : { default: readFallback(defaultValue, describeKey("default")) }),
+    labels: { ...labels, ...(description === undefined ? {} : { description }) },
     name: name.length > 0 ? name : null,
   };
 }
@@ -332,7 +530,7 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
   const pathByName = new Map<string, readonly string[]>();
 
   const buildLeaf = (value: unknown, path: readonly string[]): string => {
-    const source = readLeafSource(value, path);
+    const source = readLeafSource(value, path, rules.labels);
     const name =
       source.name === null
         ? buildGeneratedName(rules, path)
@@ -357,6 +555,7 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
     }
 
     leaves.push({
+      ...source.labels,
       ...(source.default === undefined ? {} : { default: source.default }),
       name: name as `--${string}`,
       path,
@@ -392,7 +591,12 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
     return contract;
   };
 
-  return { contract: buildGroup(shape, []), leaves, naming: rules.naming };
+  return {
+    contract: buildGroup(shape, []),
+    internal: rules.internal,
+    leaves,
+    naming: rules.naming,
+  };
 }
 
 /**

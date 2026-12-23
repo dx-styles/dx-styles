@@ -691,9 +691,7 @@
       "shape": {
         "bg": null
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-bg"
     },
     {
@@ -705,9 +703,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-bg-hover"
     },
     {
@@ -719,9 +715,7 @@
       "shape": {
         "step10": null
       },
-      "path": [
-        "step10"
-      ],
+      "path": ["step10"],
       "name": "--acme-step10"
     },
     {
@@ -733,9 +727,7 @@
       "shape": {
         "primary100": null
       },
-      "path": [
-        "primary100"
-      ],
+      "path": ["primary100"],
       "name": "--acme-primary100"
     },
     {
@@ -747,9 +739,7 @@
       "shape": {
         "URLColor": null
       },
-      "path": [
-        "URLColor"
-      ],
+      "path": ["URLColor"],
       "name": "--acme-url-color"
     },
     {
@@ -761,9 +751,7 @@
       "shape": {
         "focus-visible": null
       },
-      "path": [
-        "focus-visible"
-      ],
+      "path": ["focus-visible"],
       "name": "--acme-focus-visible"
     },
     {
@@ -775,9 +763,7 @@
       "shape": {
         "bgURL": null
       },
-      "path": [
-        "bgURL"
-      ],
+      "path": ["bgURL"],
       "name": "--acme-bg-url"
     },
     {
@@ -789,9 +775,7 @@
       "shape": {
         "\u00e9": null
       },
-      "path": [
-        "\u00e9"
-      ],
+      "path": ["\u00e9"],
       "name": "--acme-\u00e9"
     },
     {
@@ -805,10 +789,7 @@
           "bgHover": null
         }
       },
-      "path": [
-        "color",
-        "bgHover"
-      ],
+      "path": ["color", "bgHover"],
       "name": "--acme-color-bg-hover"
     },
     {
@@ -820,9 +801,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acmeKit-bg-hover"
     },
     {
@@ -834,9 +813,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-bgHover"
     },
     {
@@ -848,9 +825,7 @@
       "shape": {
         "--brandFg": null
       },
-      "path": [
-        "--brandFg"
-      ],
+      "path": ["--brandFg"],
       "name": "--brand-fg"
     },
     {
@@ -862,9 +837,7 @@
       "shape": {
         "bg": "surfaceBg"
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-surfaceBg"
     },
     {
@@ -876,9 +849,7 @@
       "shape": {
         "bgHover": ""
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-bg-hover"
     },
     {
@@ -889,9 +860,7 @@
           "$name": "surface"
         }
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-surface"
     },
     {
@@ -905,9 +874,7 @@
           "$name": "surfaceBg"
         }
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-surfaceBg"
     },
     {
@@ -921,9 +888,7 @@
           "$name": "--acme-old-bg"
         }
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-old-bg"
     },
     {
@@ -937,9 +902,7 @@
           "$name": ""
         }
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-bg-hover"
     },
     {
@@ -950,9 +913,7 @@
           "$name": "--\u00e9"
         }
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--\u00e9"
     },
     {
@@ -964,9 +925,7 @@
           "$name": "ab"
         }
       },
-      "path": [
-        "a b"
-      ],
+      "path": ["a b"],
       "name": "--acme-ab"
     },
     {
@@ -975,9 +934,7 @@
       "shape": {
         "\ud801\udc00": null
       },
-      "path": [
-        "\ud801\udc00"
-      ],
+      "path": ["\ud801\udc00"],
       "name": "--acme-\ud801\udc00"
     },
     {
@@ -989,9 +946,7 @@
       "shape": {
         "bg": null
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-dn1irq"
     },
     {
@@ -1003,9 +958,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-button-blpjn6"
     },
     {
@@ -1019,10 +972,7 @@
           "step10": null
         }
       },
-      "path": [
-        "color",
-        "step10"
-      ],
+      "path": ["color", "step10"],
       "name": "--acme-button-l434vo"
     },
     {
@@ -1035,9 +985,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-button-blpjn6"
     },
     {
@@ -1049,9 +997,7 @@
       "shape": {
         "bgHover": null
       },
-      "path": [
-        "bgHover"
-      ],
+      "path": ["bgHover"],
       "name": "--acme-button-blpjn6"
     },
     {
@@ -1063,9 +1009,7 @@
       "shape": {
         "a b": null
       },
-      "path": [
-        "a b"
-      ],
+      "path": ["a b"],
       "name": "--acme-nvj830"
     },
     {
@@ -1077,9 +1021,7 @@
       "shape": {
         "--brand": null
       },
-      "path": [
-        "--brand"
-      ],
+      "path": ["--brand"],
       "name": "--acme-9y3ya8"
     },
     {
@@ -1091,9 +1033,7 @@
       "shape": {
         "bg": "surface"
       },
-      "path": [
-        "bg"
-      ],
+      "path": ["bg"],
       "name": "--acme-surface"
     },
     {
@@ -1105,9 +1045,7 @@
       "shape": {
         "gap": null
       },
-      "path": [
-        "gap"
-      ],
+      "path": ["gap"],
       "name": "--acme-gap"
     },
     {
@@ -1121,10 +1059,7 @@
           "gap": null
         }
       },
-      "path": [
-        "root",
-        "gap"
-      ],
+      "path": ["root", "gap"],
       "name": "--acme-toolbar-3drcdm"
     },
     {
@@ -1141,10 +1076,7 @@
           "bg": null
         }
       },
-      "path": [
-        "root",
-        "gap"
-      ],
+      "path": ["root", "gap"],
       "name": "--acme-toolbar-3drcdm"
     },
     {
@@ -1156,10 +1088,7 @@
           "b": null
         }
       },
-      "path": [
-        "a",
-        "b"
-      ],
+      "path": ["a", "b"],
       "name": "--acme-a-b"
     },
     {
@@ -1172,9 +1101,7 @@
         "bg": "--acme-x",
         "fg": "--acme-x"
       },
-      "path": [
-        "fg"
-      ],
+      "path": ["fg"],
       "name": "--acme-x"
     },
     {
@@ -1545,7 +1472,7 @@
           "$name": 4
         }
       },
-      "error": "leaf \"bg\" has 4 as $name"
+      "error": "$name of leaf \"bg\" is 4. Write a string."
     },
     {
       "line": "2.0",
@@ -1624,6 +1551,405 @@
         "bg": null
       },
       "error": "option \"naming\" is \"hashed\". Known values: \"readable\", \"hash\"."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "internal": false,
+        "category": "Palette",
+        "stability": "stable",
+        "deprecated": true,
+        "declaredOn": []
+      },
+      "shape": {
+        "bg": {
+          "$description": "The background.",
+          "$category": "Surface",
+          "$stability": "experimental",
+          "$deprecated": "Use fg.",
+          "$declaredOn": [
+            "themes",
+            {
+              "kind": "dx-styles/part",
+              "version": 1,
+              "block": "acme-toolbar",
+              "key": "root",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {}
+            }
+          ]
+        }
+      },
+      "path": ["bg"],
+      "name": "--acme-bg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "naming": "hash",
+        "internal": true
+      },
+      "shape": {
+        "bg": {
+          "$description": "The background.",
+          "$category": "Surface",
+          "$stability": "experimental",
+          "$deprecated": "Use fg.",
+          "$declaredOn": [
+            "themes",
+            {
+              "kind": "dx-styles/part",
+              "version": 1,
+              "block": "acme-toolbar",
+              "key": "root",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {}
+            }
+          ]
+        }
+      },
+      "path": ["bg"],
+      "name": "--acme-dn1irq"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": []
+        }
+      },
+      "path": ["bg"],
+      "name": "--acme-bg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "kind": "dx-styles/part",
+              "version": 1,
+              "block": "acme-toolbar",
+              "key": "root",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {},
+              "description": "The bar.",
+              "stability": "experimental",
+              "deprecated": true
+            }
+          ]
+        }
+      },
+      "path": ["bg"],
+      "name": "--acme-bg"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "catgory": "Palette"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "has an unknown option \"catgory\". Known options: prefix, case, naming, internal, category, stability, deprecated, declaredOn. Remove or correct the key."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "kind": "private"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "has an unknown option \"kind\""
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "internal": "yes"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"internal\" is \"yes\". Write true or false."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "category": ""
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"category\" is \"\". Write a non-empty string."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "category": [
+          "Palette"
+        ]
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"category\" is an array"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "stability": "beta"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"stability\" is \"beta\". Known values: \"stable\", \"experimental\"."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "deprecated": false
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"deprecated\" is false. Write true, or a non-empty message"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "deprecated": " "
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"deprecated\" is \" \". Write true, or a non-empty message"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "declaredOn": "themes"
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"declaredOn\" is \"themes\". Write a list of part handles"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "options": {
+        "declaredOn": [
+          "root"
+        ]
+      },
+      "shape": {
+        "bg": null
+      },
+      "error": "option \"declaredOn\" holds \"root\", which is not a part handle. List part handles, such as toolbar.root, and \"themes\"."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$description": 4
+        }
+      },
+      "error": "$description of leaf \"bg\" is 4. Write a string."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$category": ""
+        }
+      },
+      "error": "$category of leaf \"bg\" is \"\". Write a non-empty string."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "color": {
+          "bg": {
+            "$category": null
+          }
+        }
+      },
+      "error": "$category of leaf \"color.bg\" is null"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$stability": "preview"
+        }
+      },
+      "error": "$stability of leaf \"bg\" is \"preview\". Known values: \"stable\", \"experimental\"."
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$deprecated": ""
+        }
+      },
+      "error": "$deprecated of leaf \"bg\" is \"\". Write true, or a non-empty message"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": {
+            "kind": "dx-styles/part",
+            "version": 1,
+            "block": "acme-toolbar",
+            "key": "root",
+            "className": "acme-toolbar",
+            "selector": ".acme-toolbar",
+            "is": {},
+            "not": {},
+            "when": {}
+          }
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" is an object. Write a list of part handles"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "color": {
+          "bg": {
+            "$declaredOn": [
+              "themes",
+              "root"
+            ]
+          }
+        }
+      },
+      "error": "$declaredOn of leaf \"color.bg\" holds \"root\", which is not a part handle"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "$block": {
+                "name": "acme-toolbar",
+                "version": 1
+              },
+              "root": {
+                "kind": "dx-styles/part",
+                "version": 1,
+                "block": "acme-toolbar",
+                "key": "root",
+                "className": "acme-toolbar",
+                "selector": ".acme-toolbar",
+                "is": {},
+                "not": {},
+                "when": {}
+              }
+            }
+          ]
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" holds an object, which is not a part handle"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "kind": "dx-styles/part",
+              "version": 2,
+              "block": "acme-toolbar",
+              "key": "root",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {}
+            }
+          ]
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with version 2, which this version of dx-styles does not know"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "kind": "dx-styles/part",
+              "version": 1,
+              "block": "acme-toolbar",
+              "key": "root",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {},
+              "match": ".x"
+            }
+          ]
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with the field \"match\", which this version of dx-styles does not know"
+    },
+    {
+      "line": "2.0",
+      "prefix": "acme",
+      "shape": {
+        "bg": {
+          "$declaredOn": [
+            {
+              "kind": "dx-styles/part",
+              "version": 1,
+              "block": "acme-toolbar",
+              "className": "acme-toolbar",
+              "selector": ".acme-toolbar",
+              "is": {},
+              "not": {},
+              "when": {}
+            }
+          ]
+        }
+      },
+      "error": "$declaredOn of leaf \"bg\" holds a part handle without a block and a key"
     }
   ],
   "defaults": [
@@ -1771,244 +2097,152 @@
   "fallbacks": [
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "var(--b)",
-        "4px"
-      ],
+      "arguments": ["var(--a)", "var(--b)", "4px"],
       "reference": "var(--a, var(--b, 4px))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--acme-button-bg, var(--acme-color-primary))",
-        "4px"
-      ],
+      "arguments": ["var(--acme-button-bg, var(--acme-color-primary))", "4px"],
       "reference": "var(--acme-button-bg, var(--acme-color-primary, 4px))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "var(--b, var(--c))",
-        "red"
-      ],
+      "arguments": ["var(--a)", "var(--b, var(--c))", "red"],
       "reference": "var(--a, var(--b, var(--c, red)))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        0
-      ],
+      "arguments": ["var(--a)", 0],
       "reference": "var(--a, 0)"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "  4px\n"
-      ],
+      "arguments": ["var(--a)", "  4px\n"],
       "reference": "var(--a, 4px)"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "calc(var(--b) * 2)"
-      ],
+      "arguments": ["var(--a)", "calc(var(--b) * 2)"],
       "reference": "var(--a, calc(var(--b) * 2))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "var(--dx-styles-empty,)"
-      ],
+      "arguments": ["var(--a)", "var(--dx-styles-empty,)"],
       "reference": "var(--a, var(--dx-styles-empty,))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)"
-      ],
+      "arguments": ["var(--a)"],
       "reference": "var(--a)"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "VAR( --a , VAR(--b) )"
-      ],
+      "arguments": ["VAR( --a , VAR(--b) )"],
       "reference": "VAR( --a , VAR(--b) )"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "VAR( --a , VAR(--b) )",
-        "4px"
-      ],
+      "arguments": ["VAR( --a , VAR(--b) )", "4px"],
       "reference": "var(--a, var(--b, 4px))"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a, 4px)",
-        "8px"
-      ],
+      "arguments": ["var(--a, 4px)", "8px"],
       "error": "argument 2 follows a fallback that is a value"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "4px",
-        "8px"
-      ],
+      "arguments": ["var(--a)", "4px", "8px"],
       "error": "argument 3 follows a fallback that is a value"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a,)",
-        "8px"
-      ],
+      "arguments": ["var(--a,)", "8px"],
       "error": "argument 2 follows a fallback that is a value"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "var(--dx-styles-empty,)",
-        "8px"
-      ],
+      "arguments": ["var(--a)", "var(--dx-styles-empty,)", "8px"],
       "error": "argument 3 follows a fallback that is a value"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a, calc(var(--b) * 2))",
-        "8px"
-      ],
+      "arguments": ["var(--a, calc(var(--b) * 2))", "8px"],
       "error": "argument 2 follows a fallback that is a value"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "--a",
-        "4px"
-      ],
+      "arguments": ["--a", "4px"],
       "error": "argument 1 is \"--a\", which is not one var() reference"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "--a"
-      ],
+      "arguments": ["--a"],
       "error": "argument 1 is \"--a\", which is not one var() reference"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "calc(var(--a) * 2)",
-        "4px"
-      ],
+      "arguments": ["calc(var(--a) * 2)", "4px"],
       "error": "argument 1 is \"calc(var(--a) * 2)\""
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a b)",
-        "4px"
-      ],
+      "arguments": ["var(--a b)", "4px"],
       "error": "argument 1 is \"var(--a b)\""
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        4
-      ],
+      "arguments": ["var(--a)", 4],
       "error": "argument 2 is the number 4. Write \"4px\" for a length"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "var(--b)",
-        1.5
-      ],
+      "arguments": ["var(--a)", "var(--b)", 1.5],
       "error": "argument 3 is the number 1.5"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        null
-      ],
+      "arguments": ["var(--a)", null],
       "error": "argument 2 is null. Write a string, or 0"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        ""
-      ],
+      "arguments": ["var(--a)", ""],
       "error": "which is empty"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "  "
-      ],
+      "arguments": ["var(--a)", "  "],
       "error": "which is empty"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "1px !important"
-      ],
+      "arguments": ["var(--a)", "1px !important"],
       "error": "which is not a fallback of var()"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "a)b"
-      ],
+      "arguments": ["var(--a)", "a)b"],
       "error": "which is not a fallback of var()"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "x; y"
-      ],
+      "arguments": ["var(--a)", "x; y"],
       "error": "which is not a fallback of var()"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "'open"
-      ],
+      "arguments": ["var(--a)", "'open"],
       "error": "which is not a fallback of var()"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "calc(1px + (2px)"
-      ],
+      "arguments": ["var(--a)", "calc(1px + (2px)"],
       "error": "which is not a fallback of var()"
     },
     {
       "line": "2.0",
-      "arguments": [
-        "var(--a)",
-        "red /* note"
-      ],
+      "arguments": ["var(--a)", "red /* note"],
       "error": "which is not a fallback of var()"
     },
     {

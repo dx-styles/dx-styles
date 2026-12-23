@@ -1,6 +1,7 @@
 // One copy of dx-styles. A line that ends in `// error` must fail to compile,
 // with the named code where there is one, and every other line must compile.
 import {
+  type AnyPart,
   assignVars,
   type ContractShape,
   type ContractValues,
@@ -15,6 +16,7 @@ import {
   type PartialContractValues,
   type PartialValuesOf,
   setVar,
+  type Stability,
   type TokenContract,
   type VarAssignments,
   varName,
@@ -30,6 +32,44 @@ const nested = createTokenContract(
   },
   { case: "kebab", naming: "hash", prefix: "acme" },
 );
+
+
+// Labels. A part handle keeps the literal types that its library publishes.
+declare const root: {
+  readonly block: "acme-toolbar";
+  readonly className: "acme-toolbar";
+  readonly is: { readonly vertical: "&[data-vertical]" };
+  readonly key: "root";
+  readonly kind: "dx-styles/part";
+  readonly not: { readonly vertical: "&:not([data-vertical])" };
+  readonly selector: ".acme-toolbar";
+  readonly version: 1;
+  readonly when: { readonly vertical: ".acme-toolbar[data-vertical]" };
+};
+export const anyPart: AnyPart = root;
+const stability: Stability = "experimental";
+export const labelled = createTokenContract(
+  {
+    bg: { $category: "Surface", $declaredOn: [root, "themes"], $deprecated: true },
+    fg: { $deprecated: "Use bg.", $description: "The text.", $stability: stability },
+    gap: { $declaredOn: [] },
+  },
+  {
+    category: "Palette",
+    declaredOn: [root, "themes"],
+    deprecated: "Use the palette of the kit.",
+    internal: true,
+    prefix: "acme",
+    stability: "stable",
+  },
+);
+export const labelledLeaf: CssVar = labelled.bg;
+createTokenContract({ gap: { $stability: true } }, { prefix: "acme" }); // error
+createTokenContract({ gap: { $deprecated: false } }, { prefix: "acme" }); // error
+createTokenContract({ gap: { $declaredOn: ["root"] } }, { prefix: "acme" }); // error
+createTokenContract({ gap: null }, { prefix: "acme", stability: "beta" }); // error
+createTokenContract({ gap: null }, { declaredOn: "themes", prefix: "acme" }); // error
+createTokenContract({ gap: null }, { kind: "private", prefix: "acme" }); // error
 
 // Reads.
 export const bg: CssVar = nested.color.bg;

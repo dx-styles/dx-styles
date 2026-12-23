@@ -99,6 +99,22 @@ export type StylePart =
   | StyleObject
   | undefined;
 
+/** How far users may rely on something that a library publishes. */
+export type Stability = "experimental" | "stable";
+
+/** The handle of any part of any block, for APIs that take one. */
+export interface AnyPart {
+  readonly block: string;
+  readonly className: string;
+  readonly is: object;
+  readonly key: string;
+  readonly kind: "dx-styles/part";
+  readonly not: object;
+  readonly selector: string;
+  readonly version: 1;
+  readonly when: object;
+}
+
 /**
  * A leaf of a contract shape: `null` takes its name from its keys, a string is
  * its name, and an object may set both a name and a default.
@@ -107,10 +123,20 @@ export type ContractLeaf =
   | null
   | string
   | {
+      /** The heading for the property in reference docs, in place of the contract's `category`. */
+      readonly $category?: string;
+      /** Where the library's rules may declare the property, in place of the contract's `declaredOn`. */
+      readonly $declaredOn?: readonly (AnyPart | "themes")[];
       /** The value of every reference to the leaf where nothing sets the property: a string, or 0. */
       readonly $default?: 0 | string;
+      /** Marks the property as deprecated; a message names the replacement. */
+      readonly $deprecated?: string | true;
+      /** What the property is for, as reference docs print it. */
+      readonly $description?: string;
       /** The name, by the rule of a string leaf: `--x` as written, `x` as `--<prefix>-x`. */
       readonly $name?: string;
+      /** The stability of the property, in place of the contract's `stability`. */
+      readonly $stability?: Stability;
     };
 
 export interface ContractShape {
@@ -120,10 +146,24 @@ export interface ContractShape {
 export interface TokenContractOptions {
   /** How a key becomes a part of a name: as written, or in kebab case. Explicit names and the prefix stay as written. */
   readonly case?: "as-is" | "kebab";
+  /** The heading for the properties in reference docs. dx-styles gives it no meaning. */
+  readonly category?: string;
+  /**
+   * Where the library's own dx-styles rules may declare the properties: rules on
+   * the listed parts, and theme calls where the list holds `"themes"`. An empty
+   * list allows no place, and without a list nothing is checked.
+   */
+  readonly declaredOn?: readonly (AnyPart | "themes")[];
+  /** Marks every property as deprecated; a message names the replacement. */
+  readonly deprecated?: string | true;
+  /** Whether the contract is private to the library. `true` by default with `naming: "hash"`, `false` otherwise. */
+  readonly internal?: boolean;
   /** Whether a name comes from the keys of the leaf, or from their hash. */
   readonly naming?: "hash" | "readable";
   /** The first part of every name that does not start with `--`. */
   readonly prefix: string;
+  /** The stability of the properties; `"stable"` by default. */
+  readonly stability?: Stability;
 }
 
 /**

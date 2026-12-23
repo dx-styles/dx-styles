@@ -119,6 +119,10 @@ function expectedError(vector: { readonly error?: string; readonly throws?: true
 
 /** Writes a value as JavaScript source, every key computed so that `__proto__` stays an own key. */
 function toSource(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => toSource(entry)).join(", ")}]`;
+  }
+
   if (typeof value === "object" && value !== null) {
     const entries = Object.keys(value).map(
       (key) => `[${JSON.stringify(key)}]: ${toSource((value as Record<string, unknown>)[key])}`,

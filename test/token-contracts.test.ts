@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { findDxStylesExplainPayload } from "../processors/explain-schema";
 import { buildContract, compareCodePoints, parseVarRef } from "../src/contract-core";
-import { createTokenContract } from "../src/index";
+import { type AnyPart, createTokenContract } from "../src/index";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
 
 /**
@@ -54,9 +54,9 @@ describe("leaves of a contract", () => {
       gap: "var(--acme-gap, 0)",
     });
     expect(definition.leaves).toEqual([
-      { default: "red", name: "--acme-bg", path: ["bg"] },
-      { name: "--acme-fg", path: ["fg"] },
-      { default: "0", name: "--acme-gap", path: ["gap"] },
+      { default: "red", name: "--acme-bg", path: ["bg"], stability: "stable" },
+      { name: "--acme-fg", path: ["fg"], stability: "stable" },
+      { default: "0", name: "--acme-gap", path: ["gap"], stability: "stable" },
     ]);
   });
 
@@ -69,6 +69,114 @@ describe("leaves of a contract", () => {
       c: "--acme-c",
       d: "--acme-d",
     });
+  });
+});
+
+// The handle that a library publishes for the root of its toolbar.
+const toolbarRoot = {
+  block: "acme-toolbar",
+  className: "acme-toolbar",
+  is: { vertical: "&[data-vertical]" },
+  key: "root",
+  kind: "dx-styles/part",
+  not: { vertical: "&:not([data-vertical])" },
+  selector: ".acme-toolbar",
+  version: 1,
+  when: { vertical: ".acme-toolbar[data-vertical]" },
+} as const satisfies AnyPart;
+
+describe("labels of a contract", () => {
+  const labelsOf = (shape: unknown, options: Readonly<Record<string, unknown>>): unknown[] =>
+    buildContract(shape, { prefix: "acme", ...options }).leaves.map((leaf) =>
+      Object.fromEntries(
+        Object.entries(leaf).filter(([key]) => key !== "name" && key !== "path"),
+      ),
+    );
+
+  it("hold for each leaf that sets none of its own", () => {
+    const options = {
+      category: "Palette",
+      declaredOn: ["themes", toolbarRoot],
+      deprecated: true,
+      stability: "experimental",
+    };
+    const labels = {
+      category: "Palette",
+      declaredOn: ["themes", { block: "acme-toolbar", part: "root" }],
+      deprecated: true,
+      stability: "experimental",
+    };
+
+    expect(labelsOf({ color: { bg: null }, fg: { $name: "fg" } }, options)).toEqual([
+      labels,
+      labels,
+    ]);
+    expect(labelsOf({ bg: null }, {})).toEqual([{ stability: "stable" }]);
+  });
+
+  it("give way to the labels of a leaf, one by one", () => {
+    const options = { category: "Palette", declaredOn: ["themes"], deprecated: true };
+
+    expect(
+      labelsOf(
+        {
+          bg: { $category: "Surface", $description: "The background." },
+          fg: { $deprecated: "Use text.", $stability: "experimental" },
+          gap: { $category: undefined, $declaredOn: [] },
+        },
+        options,
+      ),
+    ).toEqual([
+      {
+        category: "Surface",
+        declaredOn: ["themes"],
+        deprecated: true,
+        description: "The background.",
+        stability: "stable",
+      },
+      {
+        category: "Palette",
+        declaredOn: ["themes"],
+        deprecated: "Use text.",
+        stability: "experimental",
+      },
+      { category: "Palette", declaredOn: [], deprecated: true, stability: "stable" },
+    ]);
+  });
+
+  it("make a contract internal by default when its names are hashed", () => {
+    const isInternal = (options: Readonly<Record<string, unknown>>) =>
+      buildContract({ bg: null }, { prefix: "acme", ...options }).internal;
+
+    expect(isInternal({})).toBe(false);
+    expect(isInternal({ internal: true })).toBe(true);
+    expect(isInternal({ naming: "hash" })).toBe(true);
+    expect(isInternal({ internal: false, naming: "hash" })).toBe(false);
+  });
+
+  it("change nothing in the build output or in the contract of the runtime", async () => {
+    const shape = (labels: string) => `{ bg: { $default: "red"${labels} }, color: { fg: null } }`;
+    const plain = await transformContracts(
+      "plain.ts",
+      `export const tokens = createTokenContract(${shape("")}, { prefix: "acme" });`,
+    );
+    const labelled = await transformContracts(
+      "labelled.ts",
+      `const root = ${JSON.stringify(toolbarRoot)};`,
+      `export const tokens = createTokenContract(${shape(', $category: "Surface", $declaredOn: [root], $deprecated: "Use fg.", $description: "The background.", $stability: "experimental"')}, { prefix: "acme", category: "Palette", declaredOn: ["themes"], deprecated: true, internal: true, stability: "stable" });`,
+    );
+    const contractOf = (code: string) => code.slice(code.indexOf("export const tokens"));
+
+    expect(contractOf(labelled.code)).toBe(contractOf(plain.code));
+    expect(contractOf(plain.code)).toContain('"var(--acme-bg, red)"');
+    expect(labelled.cssText ?? "").toBe("");
+
+    const contract = createTokenContract(
+      { bg: { $category: "Surface", $declaredOn: [toolbarRoot] }, fg: null },
+      { declaredOn: ["themes"], prefix: "acme" },
+    );
+    expect(contract).toEqual({ bg: "var(--acme-bg)", fg: "var(--acme-fg)" });
+    expect(Object.isFrozen(contract)).toBe(false);
   });
 });
 

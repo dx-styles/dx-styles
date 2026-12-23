@@ -89,12 +89,14 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 export { cx };
 export const cxTest = cx;
 export type {
+  AnyPart,
   ContractLeaf,
   ContractObject,
   CssEmptyValue,
   CssValue,
   CssVar,
   PartialValuesOf,
+  Stability,
   TokenContractOptions,
   VarAssignments,
 } from "./internal.js";

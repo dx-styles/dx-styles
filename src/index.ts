@@ -48,6 +48,7 @@ export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagn
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {
+  AnyPart,
   ContractLeaf,
   ContractObject,
   ContractShape,
@@ -69,6 +70,7 @@ export type {
   SlotRecipeConfig,
   SlotRecipeStyleHandles,
   SlotVariantSelection,
+  Stability,
   StyleHandle,
   StyleObject,
   StylePart,
