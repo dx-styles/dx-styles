@@ -921,6 +921,13 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
 export function parseVarRef(
   ref: string,
 ): { fallback?: string; name: `--${string}` } | null {
+  // The common form, `var(--name)` in ASCII, needs no reading by character.
+  const plainName = /^var\((?<name>--[\w-]+)\)$/u.exec(ref)?.groups?.name;
+
+  if (plainName !== undefined) {
+    return { name: plainName as `--${string}` };
+  }
+
   const characters = Array.from(ref);
 
   if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
