@@ -24,33 +24,34 @@ import {
   ruleForSelector,
 } from "./shared.js";
 
-// The named themes of each file: the index of the call and its binding, by name.
-// WyW gives every processor of one transform of a file the same context object.
-const themesByFile = new WeakMap<object, Map<string, { bindingName: string; index: number }>>();
+// The bindings of the named themes of each file, by name. WyW gives every
+// processor of one transform of a file the same context object, and builds each
+// of them once.
+const themesByFile = new WeakMap<object, Map<string, string>>();
 
 /** Two themes of a file with one name would write one rule: WyW keeps the last of them. */
-function assertOwnThemeName(
-  context: object,
-  name: string,
-  theme: { readonly bindingName: string; readonly index: number },
-): void {
-  const themes = themesByFile.get(context) ?? new Map<string, typeof theme>();
+function assertOwnThemeName(context: object, name: string, bindingName: string): void {
+  const themes = themesByFile.get(context) ?? new Map<string, string>();
   themesByFile.set(context, themes);
   const other = themes.get(name);
 
-  if (other !== undefined && other.index !== theme.index) {
+  if (other !== undefined) {
     throw new Error(
-      `dx-styles createTheme() themes "${other.bindingName}" and "${theme.bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name.`,
+      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name.`,
     );
   }
 
-  themes.set(name, theme);
+  themes.set(name, bindingName);
 }
 
-/** The custom properties that a theme declares, always or under a condition. */
+/** The custom properties that a theme declares, always or under a condition: an empty string declares nothing. */
 function listCustomProperties(declarations: ThemeDeclarations): string[] {
   return Object.entries(declarations).flatMap(([key, value]) =>
-    typeof value === "object" ? listCustomProperties(value) : key.startsWith("--") ? [key] : [],
+    typeof value === "object"
+      ? listCustomProperties(value)
+      : key.startsWith("--") && value !== ""
+        ? [key]
+        : [],
   );
 }
 
@@ -83,21 +84,14 @@ export default class CreateThemeProcessor extends BaseProcessor {
     const [contractExpression, valueExpression, optionsExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
-    const rules = readThemeOptions(
-      optionsExpression === undefined
-        ? undefined
-        : resolveExpressionValue(optionsExpression, values),
-    );
+    const rules = readThemeOptions(resolveExpressionValue(optionsExpression, values));
     this.assertSublayer(rules.sublayer);
     const { assignments, extra } = buildTheme(contract, themeValues, rules);
 
     if (rules.name === undefined) {
       assertNotAtomShapedClassName(this.className);
     } else {
-      assertOwnThemeName(this.context, rules.name, {
-        bindingName: this.displayName,
-        index: this.idx,
-      });
+      assertOwnThemeName(this.context, rules.name, this.displayName);
       // WyW reads the class of its metadata from the processor after the build,
       // and declares the field read-only.
       Object.assign(this, { className: rules.name });
@@ -124,9 +118,7 @@ export default class CreateThemeProcessor extends BaseProcessor {
           kind: "theme",
           node: "theme",
           preevalClassName: buildThemeClassName({ assignments, extra }, rules),
-          variables: [
-            ...new Set([...Object.keys(assignments), ...listCustomProperties(extra)]),
-          ].sort(),
+          variables: [...new Set([assignments, extra].flatMap(listCustomProperties))].sort(),
         },
       ]),
     );

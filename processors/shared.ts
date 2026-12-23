@@ -1698,7 +1698,15 @@ function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig
   return true;
 }
 
-export function resolveExpressionValue(expression: ExpressionValue, values: ValueCache): unknown {
+/** The value of an argument; undefined for one that the call leaves out. */
+export function resolveExpressionValue(
+  expression: ExpressionValue | undefined,
+  values: ValueCache,
+): unknown {
+  if (expression === undefined) {
+    return undefined;
+  }
+
   if ("value" in expression) {
     return expression.value;
   }

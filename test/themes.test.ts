@@ -84,6 +84,11 @@ describe("a theme without options", () => {
   });
 });
 
+describe("a call without its arguments", () => {
+  itFails("createTheme()", "dx-styles theme contract must be an object.");
+  itFails(`createTheme(${contract})`, "dx-styles theme values must be an object.");
+});
+
 describe("a leaf without a value", () => {
   const missing = (path: string) =>
     `dx-styles createTheme(): Missing value for "${path}". Give it a value, or pass { partial: true }.`;
@@ -420,11 +425,20 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     );
   });
 
-  it("count as custom properties of the theme in an explain report", async () => {
-    const { metadata } = await buildModule(golden, { pluginOptions: { outputMetadata: true } });
+  it("count as custom properties of the theme in an explain report, under a condition too", async () => {
+    const { metadata } = await buildModule(
+      `export const dark = createTheme(tokens, { bg: "", gap: "1px" }, {
+        partial: true,
+        extra: {
+          "--acme-own": "1px",
+          "@media print": { "@supports (color: red)": { "--acme-print": "1px", "--acme-own": "2px" } },
+        },
+      });`,
+      { pluginOptions: { outputMetadata: true } },
+    );
 
     expect(JSON.stringify(metadata?.processors)).toContain(
-      '"variables":["--acme-bg","--northwind-ring"]',
+      '"variables":["--acme-gap","--acme-own","--acme-print"]',
     );
   });
 
@@ -611,6 +625,7 @@ describe("the class of an unnamed theme without the plugin", () => {
           '{ partial: true, extra: { "@media print": { colorScheme: "dark" } } }',
         ),
         theme('{ gap: "1px" }', '{ partial: true, sublayer: "contrast" }'),
+        theme('{ gap: "1px" }', '{ partial: true, sublayer: "density" }'),
         theme("{}", '{ partial: true, extra: { colorScheme: "dark" } }'),
         theme("{}", '{ partial: true, extra: { colorScheme: "light" } }'),
       ].map((expression) => runExpression(expression, entry));
