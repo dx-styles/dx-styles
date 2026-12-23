@@ -324,6 +324,14 @@ describe("parseVarRef", () => {
       );
     }
   });
+
+  it("reads a long fallback in a time that grows with its length", () => {
+    const fallback = `a${" ".repeat(100_000)}b`;
+    const start = performance.now();
+    expect(parseVarRef(`var(--a, ${fallback} )`)?.fallback === fallback).toBe(true);
+    // A search for the spaces at the end that starts anew at each space takes seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("the helpers of the published 1.7.1", () => {

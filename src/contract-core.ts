@@ -815,7 +815,18 @@ const BLOCK_CLOSERS = new Map([
 
 /** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
 function trimWhitespace(text: string): string {
-  return text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/gu, "");
+  let start = 0;
+  let end = text.length;
+
+  while (WHITESPACE.has(text[start])) {
+    start += 1;
+  }
+
+  while (end > start && WHITESPACE.has(text[end - 1])) {
+    end -= 1;
+  }
+
+  return text.slice(start, end);
 }
 
 /**
