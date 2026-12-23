@@ -1,16 +1,11 @@
+import { isSublayerName, ROLE_SUBLAYERS } from "../src/theme-core.js";
 import { isPlainObject, isStyleObject, type StyleObject } from "../style-primitives.js";
 
 /**
- * The `cascade` option of the processors: its parsing and errors, the roles and
- * their ranges, the order statement, and the checks of the keys of a style that
- * a build under `cascade` cannot carry. Only the build reads it.
+ * The `cascade` option of the processors: its parsing and errors, the order
+ * statement, and the checks of the keys of a style that a build under `cascade`
+ * cannot carry. Only the build reads it.
  */
-
-/** The roles that dx-styles fixes, in ascending priority. */
-export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
-
-/** The sublayer a call routes to, by role name; `"none"` for calls outside layers. */
-export type CascadeRole = "components" | "none" | "themes";
 
 export type CascadePreprocessor = "none" | "stylis";
 
@@ -24,24 +19,9 @@ export interface CascadeConfig {
 const KNOWN_CASCADE_KEYS = ["layer", "sublayers", "after", "preprocessor"];
 const APPLICATION_LAYER_KEYS = new Set(["anchors", "placement"]);
 
-// Dot-separated CSS identifiers, without escapes.
-const IDENTIFIER_PATTERN = /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*$/u;
-// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
-// the browser would drop every style inside it.
-const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "revert-rule", "unset"]);
-
-function isLayerSegment(value: string): boolean {
-  return IDENTIFIER_PATTERN.test(value) && !CSS_WIDE_KEYWORDS.has(value.toLowerCase());
-}
-
 /** A CSS layer name: CSS identifiers joined by dots, none a CSS-wide keyword. */
 export function isCssLayerName(value: unknown): value is string {
-  return typeof value === "string" && value.split(".").every(isLayerSegment);
-}
-
-/** A sublayer name: one CSS identifier without dots, not a CSS-wide keyword. */
-export function isSublayerName(value: unknown): value is string {
-  return typeof value === "string" && isLayerSegment(value);
+  return typeof value === "string" && value.split(".").every(isSublayerName);
 }
 
 function describe(value: unknown): string {
@@ -200,42 +180,6 @@ export function cascadeStatement(
   chain: readonly string[],
 ): string {
   return `@layer ${[...chain, ...sublayerNames(cascade)].join(", ")};`;
-}
-
-/** The layer a call of a role routes to, in full; undefined outside layers. */
-export function roleLayer(cascade: Pick<CascadeConfig, "layer">, role: CascadeRole): string | undefined {
-  return role === "none" ? undefined : `${cascade.layer}.${role}`;
-}
-
-export type ThemeCall = "createGlobalTheme" | "createTheme";
-
-/**
- * The range rule of the theme calls: `createGlobalTheme()` may name any
- * declared sublayer before `components`; `createTheme()` may name `themes` or
- * a declared sublayer between `themes` and `components`. Throws an error that
- * names the range otherwise.
- */
-export function checkSublayerRange(
-  call: ThemeCall,
-  sublayer: string,
-  sublayers: readonly string[] = ROLE_SUBLAYERS,
-): void {
-  const themes = sublayers.indexOf("themes");
-  const components = sublayers.indexOf("components");
-  const range =
-    call === "createGlobalTheme"
-      ? sublayers.slice(0, components)
-      : sublayers.slice(themes, components);
-
-  if (!range.includes(sublayer)) {
-    const description =
-      call === "createGlobalTheme"
-        ? `a sublayer declared before "components"`
-        : `"themes", or a sublayer declared between "themes" and "components"`;
-    throw new Error(
-      `dx-styles: ${call}() names the sublayer ${JSON.stringify(sublayer)}, outside its range: ${description} (here: ${range.join(", ")}).`,
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------

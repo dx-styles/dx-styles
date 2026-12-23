@@ -41,7 +41,6 @@ import { type CascadePart, checkAtomicCascade } from "./atomic-cascade.js";
 import { toCSS } from "./serialization.js";
 import {
   type CascadeConfig,
-  type CascadeRole,
   cascadeStatement,
   checkCascadeStyleKeys,
   findCommentEnd,
@@ -49,7 +48,6 @@ import {
   isNonElementAtRule,
   parseCascadeOption,
   readGlobalItem,
-  roleLayer,
   splitSelectorItems,
 } from "./cascade.js";
 import { resolveCascadeAfter } from "./cascade-after.js";
@@ -1515,11 +1513,11 @@ function readCascadeStatement(cascade: CascadeConfig, context: ProcessorFileCont
 /**
  * The css artifact of the rules.
  *
- * With `cascade`, each rule goes into the sublayer of its role, written in full
+ * With `cascade`, each rule goes into the given sublayer, written in full
  * with dots (`@layer acme.components{…}`); the order statement comes first,
  * as a verbatim rule of its own and, with `cascade.preprocessor: "stylis"`,
- * also directly before each layer block. `keyframes()` passes the role
- * `"none"`: its rules stay outside layers and carry the verbatim statement.
+ * also directly before each layer block. `keyframes()` passes `null`: its rules
+ * stay outside layers and carry the verbatim statement.
  *
  * With the 1.x `layer` option each rule goes into that cascade layer, so that
  * unlayered application styles override it whatever their specificity and the
@@ -1529,13 +1527,13 @@ export function createCssArtifact(
   options: unknown,
   context: ProcessorFileContext,
   rules: Record<string, ICSSRule>,
-  role: CascadeRole,
+  sublayer: null | string,
 ): CssArtifact {
   const cascade = readCascade(options);
 
   if (cascade !== undefined) {
     const statement = readCascadeStatement(cascade, context);
-    const target = roleLayer(cascade, role);
+    const target = sublayer === null ? null : `${cascade.layer}.${sublayer}`;
     const [first] = Object.values(rules);
     const statementRule: ICSSRule = {
       atom: true,
@@ -1551,7 +1549,7 @@ export function createCssArtifact(
       [
         {
           [statement]: statementRule,
-          ...(target === undefined
+          ...(target === null
             ? rules
             : Object.fromEntries(
                 Object.entries(rules).map(([selector, rule]) => [
@@ -1567,7 +1565,7 @@ export function createCssArtifact(
 
   const layer = readCssLayer(options);
 
-  if (layer === undefined || role === "none") {
+  if (layer === undefined || sublayer === null) {
     return ["css", [rules, []]];
   }
 

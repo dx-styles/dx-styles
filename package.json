@@ -30,6 +30,8 @@
     "src/contract-core.d.ts",
     "src/style-handle-contract.js",
     "src/style-handle-contract.d.ts",
+    "src/theme-core.js",
+    "src/theme-core.d.ts",
     "style-primitives.js",
     "style-primitives.d.ts",
     "README.md"
@@ -182,11 +184,14 @@
       "src/contract-core.ts",
       "src/contract-core.js",
       "src/style-handle-contract.ts",
-      "src/style-handle-contract.js"
+      "src/style-handle-contract.js",
+      "src/theme-core.ts",
+      "src/theme-core.js"
     ],
     "ignoredWatchFiles": [
       "src/contract-core.js",
-      "src/style-handle-contract.js"
+      "src/style-handle-contract.js",
+      "src/theme-core.js"
     ],
     "obsoleteArtifactSuffixes": [
       ".cjs",
