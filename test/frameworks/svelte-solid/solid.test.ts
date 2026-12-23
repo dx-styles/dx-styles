@@ -123,11 +123,15 @@ describe.each([
   });
 
   test.each([
-    { javaScript: false, title: "off" },
-    { javaScript: true, title: "on" },
-  ])("the page is styled, JavaScript $title", async ({ javaScript }) => {
-    await withPage(browser, server.url, javaScript, async (page) => {
-      await expect.poll(() => readStyles(page, PAGE)).toEqual(PAGE);
+    { clicked: "rgb(109, 40, 217)", javaScript: false, title: "off" },
+    { clicked: "rgb(229, 231, 235)", javaScript: true, title: "on" },
+  ])("the page is styled, JavaScript $title", async (row) => {
+    await withPage(browser, server.url, row.javaScript, async (page) => {
+      // The click gives the button another variant, by the client alone. When the client fails, the
+      // server's HTML stays on the page and has the other styles.
+      await page.click("#click");
+      const expected = { ...PAGE, "#click background-color": row.clicked };
+      await expect.poll(() => readStyles(page, expected)).toEqual(expected);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
       await expectPublishedNames(page, app);
     });

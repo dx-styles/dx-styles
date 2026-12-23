@@ -3,11 +3,12 @@ import "./app.css";
 
 import { Badge, Button } from "@acme/solid";
 import { darkTheme } from "@acme/styles";
-import { lazy, Loading } from "solid-js";
+import { createSignal, lazy, Loading } from "solid-js";
 
 const Cards = lazy(() => import("./Cards"));
 
 export default function App() {
+  const [saved, setSaved] = createSignal(false);
   return (
     <main>
       <Button id="button">Save</Button>
@@ -15,6 +16,13 @@ export default function App() {
         Save
       </Button>
       <Button id="square" class="square">
+        Save
+      </Button>
+      <Button
+        id="click"
+        tone={saved() ? "neutral" : "primary"}
+        onClick={() => setSaved(true)}
+      >
         Save
       </Button>
       <div id="hidden" class="toolbar" data-acme-hidden />

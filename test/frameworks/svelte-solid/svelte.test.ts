@@ -138,11 +138,15 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
 
   test("client navigation loads the styles of the next route", async () => {
     await withPage(browser, server.url, true, async (page) => {
+      const documentStart = () => page.evaluate(() => performance.timeOrigin);
+      const start = await documentStart();
       await page.click("#to-card");
       await expect.poll(() => readStyles(page, CARDS)).toEqual(CARDS);
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+      // Without the application's client each click would load another document.
+      expect(await documentStart()).toBe(start);
     });
   });
 
