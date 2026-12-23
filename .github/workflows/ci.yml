@@ -139,6 +139,9 @@ jobs:
       - name: Install the Angular fixtures
         run: bun install --frozen-lockfile --ignore-scripts --cwd test/frameworks/angular
 
+      - name: Install the Svelte and Solid fixtures
+        run: bun install --frozen-lockfile --ignore-scripts --cwd test/frameworks/svelte-solid
+
       - name: Install Playwright's Chromium
         run: bunx playwright install --with-deps chromium
 
