@@ -56,6 +56,13 @@ export const CARDS: Styles = {
   "#card-gap row-gap": "20px",
 };
 
+/** What the theme of a component library gives: a token of @acme/styles, the corners of a card and `color-scheme`. */
+export const DIM_THEME: Styles = {
+  "#dim color-scheme": "dark",
+  "#dim-card border-radius": "2px",
+  "#dim-card outline-color": "rgb(94, 234, 212)",
+};
+
 /** Builds @acme/styles and the component library `kit` over it, and installs both into `app`. */
 export async function buildKit(kit: string, app: string): Promise<Fixtures> {
   const fixtures = await copyFixtures(root, [kit, app]);

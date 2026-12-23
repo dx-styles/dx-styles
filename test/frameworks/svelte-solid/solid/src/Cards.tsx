@@ -1,4 +1,4 @@
-import { Card } from "@acme/solid";
+import { Card, dimTheme } from "@acme/solid";
 
 /** Loaded lazily, with the kit's stylesheet that only it needs. */
 export default function Cards() {
@@ -10,6 +10,11 @@ export default function Cards() {
       <Card id="card-gap" title="Card" gap="20px">
         Text
       </Card>
+      <div id="dim" class={dimTheme}>
+        <Card id="dim-card" title="Card">
+          Text
+        </Card>
+      </div>
     </>
   );
 }
