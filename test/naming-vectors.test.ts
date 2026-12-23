@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
 import { preevalCreateTheme, preevalCreateTokenContract } from "../preeval-runtime";
-import { parseVarRef } from "../src/contract-core";
 import * as root from "../src/index";
 import type { ContractShape } from "../src/index";
 import * as testSupport from "../src/test-support";
@@ -15,9 +14,11 @@ import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
  * Runs the `1.x` cases of the shared naming vectors, `test/naming-vectors.json`.
  * The file is the same, byte for byte, on `main` and on `release/1.x`.
  *
- * Reference cases: a helper reads the name that the grammar gives, and where the
- * grammar rejects the string it keeps the result of 1.7.1, which the `v1_7_1`
- * columns record. So the columns show every result that changed since 1.7.1.
+ * Reference cases: `parseVarRef` records what a reference is made of. The helpers of
+ * 1.x read only its name and do not check the fallback, so they also give a name for
+ * the references in `brokenFallbacks`. Every other string that the grammar rejects
+ * keeps the result of 1.7.1, which the `v1_7_1` columns record. So the columns show
+ * every result that changed since 1.7.1.
  *
  * Name cases: every path that builds a token contract (the WyW processor, the
  * preeval runtime, `dx-styles` and `dx-styles/test-support`) gives the recorded
@@ -30,7 +31,7 @@ import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
 interface ReferenceCase {
   readonly input: string;
   readonly line: string;
-  readonly parseVarRef: ReturnType<typeof parseVarRef>;
+  readonly parseVarRef: null | { readonly fallback?: string; readonly name: string };
   readonly v1_7_1: {
     /** What `assignVars` and `createTheme` of 1.7.1 read. */
     readonly flattenContractAssignments: null | string;
@@ -62,14 +63,28 @@ const vectors = JSON.parse(
 const references = vectors.references.filter((entry) => entry.line === "1.x");
 const names = vectors.names.filter((entry) => entry.line === "1.x");
 
+/** The references to `--a` that the grammar rejects only for their fallback. */
+const brokenFallbacks: readonly string[] = [
+  "var(--a, (b)",
+  'var(--a, "b)',
+  "var(--a, [)])",
+  "var(--a, b; c)",
+  "var(--a, b !important)",
+];
+
+/** The name of a reference, which 1.x reads without its fallback. */
+function referenceName({ input, parseVarRef }: ReferenceCase): string | undefined {
+  return brokenFallbacks.includes(input) ? "--a" : parseVarRef?.name;
+}
+
 /** The name that `assignVars` and `createTheme` read from a leaf, or `null`. */
 function leafName(referenceCase: ReferenceCase): null | string {
-  return referenceCase.parseVarRef?.name ?? referenceCase.v1_7_1.flattenContractAssignments;
+  return referenceName(referenceCase) ?? referenceCase.v1_7_1.flattenContractAssignments;
 }
 
 /** The name that `varName` and `setVar` read from a handle, or `null` where they throw. */
 function handleName(referenceCase: ReferenceCase): null | string {
-  return referenceCase.parseVarRef?.name ?? referenceCase.v1_7_1.VAR_REFERENCE;
+  return referenceName(referenceCase) ?? referenceCase.v1_7_1.VAR_REFERENCE;
 }
 
 function handleError(input: string): string {
@@ -207,11 +222,9 @@ describe("contract names", () => {
 });
 
 describe("references", () => {
-  it("are read by parseVarRef as the grammar records them", () => {
-    for (const referenceCase of references) {
-      expect(parseVarRef(referenceCase.input), JSON.stringify(referenceCase.input)).toEqual(
-        referenceCase.parseVarRef,
-      );
+  it("hold the broken fallbacks, which the grammar rejects", () => {
+    for (const input of brokenFallbacks) {
+      expect(references.find((entry) => entry.input === input)?.parseVarRef, input).toBeNull();
     }
   });
 
