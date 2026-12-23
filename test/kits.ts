@@ -71,7 +71,7 @@ export interface BuiltKit {
  */
 export const pairProperty = (i: number, j: number) => `--pr-w${i}${j}`;
 
-function pairValues(universe: readonly string[], layer: string): Record<string, string> {
+export function pairValues(universe: readonly string[], layer: string): Record<string, string> {
   const own = universe.indexOf(layer);
   if (own < 0) return {};
   const values: Record<string, string> = {};

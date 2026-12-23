@@ -15,11 +15,14 @@ import { projectRoot } from "../../wyw-transform.ts";
 import {
   copyFixtures,
   outsideVitest,
+  runModule,
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
   declaredLayers,
+  leavesOf,
   openingStatement,
+  readContracts,
   readStyles,
   withPage,
   type Styles,
@@ -34,7 +37,8 @@ const MODULE_LAYERS = ["app.tokens", "app.themes", "app.components"];
 
 /** `/`, a route in the application's entry. */
 const HOME: Styles = {
-  // A component with its styles in its own module, over the application's reset.
+  // A component with its styles in its own module, over the application's reset. Its padding and its
+  // corners are the defaults of the application's contracts, which nothing sets.
   "#card>section display": "grid",
   "#card>section padding": "16px",
   "#card>section border-radius": "12px",
@@ -65,12 +69,15 @@ const LAZY_WITHOUT_STYLES: Styles = {
 let browser: Browser;
 let fixtures: Fixtures;
 let app: string;
+/** What a plain run gives for the application's contracts, whose module the application builds itself. */
+let contracts: Record<string, unknown>;
 
 beforeAll(async () => {
   browser = await chromium.launch();
   fixtures = await copyFixtures(root, ["analog"]);
   app = join(fixtures.dir, "analog");
   await fixtures.install(projectRoot, ["analog"]);
+  contracts = await runModule(join(app, "src/app/card-vars.ts"));
   fixtures.script("analog");
 });
 
@@ -98,6 +105,18 @@ test("every stylesheet of the build names its layers in the order of the stateme
   expect(sheets).toHaveLength(2);
   expect(sheets).toContainEqual([...APP_LAYERS, ...MODULE_LAYERS]);
   expect(sheets).toContainEqual(MODULE_LAYERS);
+});
+
+test("the stylesheets and the JavaScript of the build have the references that a plain run of the contracts gives", () => {
+  const client = (extension: string) =>
+    filesUnder(join(app, "dist/client"), extension).join("\n");
+  const leaves = leavesOf(contracts);
+  expect(leaves).toHaveLength(3);
+  const css = client(".css");
+  for (const leaf of leaves) expect(css).toContain(leaf.replaceAll(", ", ","));
+  // The pages cannot show that WyW has replaced the calls: in the browser they would give the same values.
+  const js = client(".js");
+  expect(leaves.filter((leaf) => js.includes(leaf))).toEqual(leaves);
 });
 
 describe.each([
@@ -149,6 +168,8 @@ describe.each([
       await withPage(browser, server.url + route, javaScript, async (page) => {
         // The dev server reloads the first page after it has optimized its dependencies.
         await expect.poll(() => readStyles(page, expected)).toEqual(expected);
+        if (route === "")
+          await expect.poll(() => readContracts(page)).toEqual(contracts);
       });
     },
   );
@@ -159,6 +180,7 @@ describe.each([
       await expect.poll(() => readStyles(page, LAZY)).toEqual(LAZY);
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
+      expect(await readContracts(page)).toEqual(contracts);
       // The dev server puts the CSS of each style module into a `style` element of its own.
       for (const css of await page.locator("style").allTextContents())
         expect(openingStatement(css)).toEqual(MODULE_LAYERS);

@@ -1,0 +1,23 @@
+---
+import "./global.css";
+import "./kit.js";
+import { ClientRouter } from "astro:transitions";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <style is:inline>@layer reset, acme, northwind, utilities, app, acme-final;</style>
+    <ClientRouter />
+  </head>
+  <body>
+    <a id="to-eager" href="/eager">eager</a>
+    <a id="to-lazy" href="/lazy">lazy</a>
+    <slot />
+    <script>
+      document.addEventListener("astro:page-load", () => {
+        document.body.dataset.hydrated = "yes";
+      });
+    </script>
+  </body>
+</html>

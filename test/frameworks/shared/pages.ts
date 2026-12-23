@@ -50,21 +50,48 @@ export const readLayers = (page: Page): Promise<string[]> =>
   page.evaluate(declaredLayersScript);
 
 /** Opens a page in a context of its own, reads it and closes it. Without JavaScript it is the server's HTML. */
-export async function withPage(
+export async function withPage<T>(
   browser: Browser,
   url: string,
   javaScript: boolean,
-  read: (page: Page) => Promise<void>,
-): Promise<void> {
+  read: (page: Page) => Promise<T>,
+): Promise<T> {
   const context = await browser.newContext({ javaScriptEnabled: javaScript });
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "networkidle" });
-    await read(page);
+    return await read(page);
   } finally {
     await context.close();
   }
 }
+
+/** The token contracts that a page prints into `#contracts`: what they are at run time in the application's build. */
+export const readContracts = async (page: Page): Promise<unknown> =>
+  JSON.parse((await page.textContent("#contracts")) ?? "");
+
+/** The reference of every leaf of some contracts. */
+export const leavesOf = (contracts: Readonly<Record<string, unknown>>) =>
+  JSON.stringify(contracts).match(/var\([^"]+/gu) ?? [];
+
+/**
+ * What `compactBadge` of @acme/styles sets: one `assignVars()` on a hashed contract. Every test that uses
+ * the package builds it anew, and the names are the same in every build and in every framework.
+ */
+export const COMPACT_BADGE: Readonly<Record<string, string>> = {
+  "--acme-badge-internal-2pjpoc": "0px 4px",
+  "--acme-badge-internal-iafasa": "3px",
+};
+
+/** The custom properties that the text of a `style` attribute sets. */
+export const customProperties = (
+  style: string | null | undefined,
+): Record<string, string> =>
+  Object.fromEntries(
+    [...(style ?? "").matchAll(/(--[\w-]+): *([^;]+)/gu)].map(
+      ([, name, value]) => [name, value],
+    ),
+  );
 
 /** The names of the layer statement that a stylesheet's text opens with; empty when something else is first. */
 export function openingStatement(css: string): string[] {

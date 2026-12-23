@@ -17,6 +17,7 @@ import {
 import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
   declaredLayers,
+  readContracts,
   readLayers,
   readStyles,
   withPage,
@@ -27,6 +28,7 @@ import {
   CARDS,
   expectPublishedNames,
   expectStyleModules,
+  publishedContracts,
   STYLES,
 } from "./kits.ts";
 
@@ -77,11 +79,11 @@ async function serve(
   );
 }
 
-describe("the component library", () => {
-  const kit = () => join(app, "node_modules/@acme/solid/dist");
+const kit = () => join(app, "node_modules/@acme/solid/dist");
 
-  test("publishes JSX whose style modules WyW has rewritten", () => {
-    expectStyleModules(join(kit(), "source"), KIT_LAYERS);
+describe("the component library", () => {
+  test("publishes JSX whose style modules WyW has rewritten", async () => {
+    await expectStyleModules(join(kit(), "source"), KIT_LAYERS);
   });
 
   test("gives the compiled build the same names, and its stylesheet as a file of its own", () => {
@@ -141,6 +143,11 @@ describe.each([
       await expect.poll(() => readStyles(page, expected)).toEqual(expected);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
       await expectPublishedNames(page);
+      // The server's values, or the client's, which writes them after the click.
+      expect(await readContracts(page)).toEqual({
+        ...(await publishedContracts(join(kit(), "source"))),
+        saved: row.javaScript,
+      });
     });
   });
 });

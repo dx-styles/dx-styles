@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     cssCodeSplit: true,
     lib: {
-      entry: ["badge", "button", "note", "tag", "tokens"].map(
+      entry: ["badge", "badge-vars", "button", "note", "tag", "tokens"].map(
         (name) => `src/${name}.styles.ts`,
       ),
       formats: ["es"],

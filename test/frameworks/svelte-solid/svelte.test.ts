@@ -2,7 +2,7 @@
 // WyW's CLI rewrites after it, and a SvelteKit application that uses it and authors styles of its own.
 import { join } from "node:path";
 
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -15,6 +15,7 @@ import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
   declaredLayers,
   inlineStyles,
+  readContracts,
   readLayers,
   readStyles,
   withPage,
@@ -25,6 +26,7 @@ import {
   CARDS,
   expectPublishedNames,
   expectStyleModules,
+  publishedContracts,
   STYLES,
 } from "./kits.ts";
 
@@ -72,9 +74,18 @@ async function serve(command: "dev" | "preview"): Promise<RunningServer> {
   );
 }
 
+const library = () => join(app, "node_modules/@acme/svelte/dist");
+
+/** The application has the contracts of the library's cards. */
+async function expectContracts(page: Page): Promise<void> {
+  expect(await readContracts(page)).toEqual(
+    await publishedContracts(library()),
+  );
+}
+
 describe("the component library", () => {
-  test("publishes components whose style modules WyW has rewritten", () => {
-    expectStyleModules(join(app, "node_modules/@acme/svelte/dist"), KIT_LAYERS);
+  test("publishes components whose style modules WyW has rewritten", async () => {
+    await expectStyleModules(library(), KIT_LAYERS);
   });
 
   test("passes its own specs in jsdom and in Chromium", () => {
@@ -115,11 +126,11 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
 
   for (const javaScript of [false, true]) {
     test.each([
-      { expected: HOME, route: "" },
-      { expected: CARDS, route: "card" },
+      { expected: HOME, expectNames: expectPublishedNames, route: "" },
+      { expected: CARDS, expectNames: expectContracts, route: "card" },
     ])(
       `/$route is styled, JavaScript ${javaScript ? "on" : "off"}`,
-      async ({ expected, route }) => {
+      async ({ expected, expectNames, route }) => {
         await withPage(
           browser,
           server.url + route,
@@ -129,7 +140,7 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
               .poll(() => readStyles(page, expected))
               .toEqual(expected);
             expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
-            if (route === "") await expectPublishedNames(page);
+            await expectNames(page);
           },
         );
       },
@@ -142,8 +153,10 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
       const start = await documentStart();
       await page.click("#to-card");
       await expect.poll(() => readStyles(page, CARDS)).toEqual(CARDS);
+      await expectContracts(page);
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
+      await expectPublishedNames(page);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
       // Without the application's client each click would load another document.
       expect(await documentStart()).toBe(start);

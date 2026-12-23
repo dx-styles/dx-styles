@@ -1,6 +1,7 @@
 import "./defaults.css";
 
-export { badge, badgeStrong, tint } from "./badge.styles";
+export { badge, badgeStrong, compactBadge, tint } from "./badge.styles";
+export { badgeInternals, badgeVars } from "./badge-vars.styles";
 export { button } from "./button.styles";
 export { darkTheme, tokens } from "./tokens.styles";
 

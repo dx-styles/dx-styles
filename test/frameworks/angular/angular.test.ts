@@ -25,11 +25,15 @@ import { projectRoot } from "../../wyw-transform.ts";
 import {
   copyFixtures,
   outsideVitest,
+  runModule,
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
+  COMPACT_BADGE,
+  customProperties,
   inlineStyles,
   openingStatement,
+  readContracts,
   readStatements,
   readStyles,
   withPage,
@@ -65,6 +69,11 @@ const KITS: Styles = {
   // A hashed custom property: the kit's value, and the one that a directive sets.
   "#badge color": "rgb(109, 40, 217)",
   "#badge-color background-color": "rgb(220, 38, 38)",
+  // The defaults of two contracts, which nothing sets, and the values that a directive sets.
+  "#badge padding": "1px 8px",
+  "#badge border-radius": "10px",
+  "#badge-compact padding": "0px 4px",
+  "#badge-compact border-radius": "3px",
   // Themes of the kit, of the kit built on it and of the application on one element.
   "#dark background-color": "rgb(196, 181, 253)",
   "#northwind background-color": "rgb(3, 105, 161)",
@@ -88,6 +97,8 @@ let browser: Browser;
 let fixtures: Fixtures;
 let app: string;
 let tarballs: { readonly dxStyles: string; readonly styles: string };
+/** The contracts of a style module that emits no CSS, as @acme/styles publishes them. */
+let contracts: Record<string, unknown>;
 
 beforeAll(async () => {
   browser = await chromium.launch();
@@ -102,6 +113,9 @@ beforeAll(async () => {
     "app",
   ]);
   tarballs = { dxStyles, styles };
+  contracts = await runModule(
+    join(app, "node_modules/@acme/styles/dist/modules/badge-vars.styles.js"),
+  );
   script("kits/northwind-styles");
   await install(join(dir, "kits/northwind-styles"), ["app"]);
   script("kits/acme-angular");
@@ -135,6 +149,14 @@ async function expectStatements(page: Page): Promise<void> {
     expect([APP_LAYERS, ACME_LAYERS]).toContainEqual(statement);
 }
 
+/** The application has the contracts of the package, and the kit's directive sets the properties of one. */
+async function expectContracts(page: Page): Promise<void> {
+  expect(await readContracts(page)).toEqual(contracts);
+  expect(
+    customProperties(await page.getAttribute("#badge-compact", "style")),
+  ).toEqual(COMPACT_BADGE);
+}
+
 describe("the package of styles", () => {
   const dist = () => join(fixtures.dir, "kits/acme-styles/dist");
 
@@ -158,6 +180,19 @@ describe("the package of styles", () => {
     expect(entry).toContain('"var(--tint_t14m11on)"');
   });
 
+  test("publishes the contracts of a module that emits no CSS as literals, the same in both builds and in a plain run", async () => {
+    const module = readFileSync(
+      join(dist(), "modules/badge-vars.styles.js"),
+      "utf8",
+    );
+    expect(module).not.toMatch(/import|createTokenContract/u);
+    expect(await runModule(join(dist(), "index.js"))).toMatchObject(contracts);
+    // No page shows a build that loses the default of a default.
+    expect(contracts).toEqual(
+      await runModule(join(dist(), "../src/badge-vars.styles.ts")),
+    );
+  });
+
   test("opens every stylesheet with the layer statement", () => {
     const sheets = filesUnder(dist(), ".css");
     expect(sheets).toHaveLength(6);
@@ -167,7 +202,7 @@ describe("the package of styles", () => {
 
   test("has WyW's metadata of each style module of the entry, which the published package leaves out", () => {
     expect(readdirSync(join(dist(), "src")).sort()).toEqual(
-      ["badge", "button", "tokens"].map(
+      ["badge-vars", "badge", "button", "tokens"].map(
         (name) => `${name}.styles.wyw-in-js.json`,
       ),
     );
@@ -270,6 +305,7 @@ describe.each([
           async (page) => {
             expect(await readStyles(page, expected)).toEqual(expected);
             await expectStatements(page);
+            await expectContracts(page);
           },
         );
       },
@@ -290,6 +326,7 @@ describe.each([
         await page.click(link);
         await expect.poll(() => readStyles(page, expected)).toEqual(expected);
         await expectStatements(page);
+        await expectContracts(page);
       }
       // Without the application's client each click would load another document.
       expect(await documentStart()).toBe(start);

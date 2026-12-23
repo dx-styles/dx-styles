@@ -3,6 +3,8 @@
 Status: Proposed (2026-12-23).
 
 Amended: 2026-12-23, the diagnostics are built, and so are the options of `createTheme()`.
+Amended: 2026-12-23, tests read the hosts in development and in a build: the statement moves into the page's head in
+SvelteKit, Nuxt's `noExternal` is confirmed, and the Next.js pages router, Astro and SolidStart have a row.
 
 ## Context
 
@@ -329,20 +331,21 @@ CSS always wins. A library that needs some rules to beat an application's utilit
   library that sets `animation: none` drops the state, and the utility wins; a near-zero duration with a fill holds
   the end value, and the common application reset `*{animation-duration:.01ms!important}` does the same. The library
   chooses between the two.
-- **A trailing layer.** A hand-written stylesheet in a top-level layer of the library's own, such as `acme-final`,
-  which the application places after its utilities:
-  `@layer properties, theme, base, acme, components, utilities, acme-final;`. A trailing layer that the application's
-  statement does not name is appended after every name it does name, provided the statement is parsed before any of
-  the library's CSS: the statement is the first rule of the first stylesheet the application loads ("Where the
-  statement goes", below). Next.js App Router (Turbopack and webpack, with the library imported from server or client
-  components), React Router framework mode, SvelteKit and Nuxt kept that order on eager, lazy and client-navigated
-  routes, in development and production (on routes that render the library; the host table gives Nuxt's exception and
-  the browsers that read each host). A statement that leaves the trailing layer out ran in Next.js 16.5.1 (Turbopack dev
-  and build, webpack build) and React Router 8.5.4 (dev and build), and the trailing layer ranked last in every read, in
-  Chromium. When a module that uses the library is imported above the statement's file, some hosts parse the library's
-  CSS first: Turbopack in `next dev` and `next build`, webpack in both when the library's CSS is imported through server
-  components only, React Router and SvelteKit in development after hydration, the SvelteKit build, and a React Router
-  build in which only the root imports the library. Then the application's layers beat the library's layers, and its
+- **A trailing layer.** A hand-written stylesheet in a top-level layer of the library's own, such as `acme-final`, which
+  the application places after its utilities: `@layer properties, theme, base, acme, components, utilities,
+  acme-final;`. A trailing layer that the application's statement does not name is appended after every name it does
+  name, provided the statement is parsed before any of the library's CSS: the statement is the first rule of the first
+  stylesheet the application loads ("Where the statement goes", below). Next.js App Router (Turbopack and webpack, with
+  the library imported from server or client components), React Router framework mode, SvelteKit and Nuxt kept that
+  order on eager, lazy and client-navigated routes, in development and production (on routes that render the library;
+  the host table gives Nuxt's exception and the browsers that read each host). A statement that leaves the trailing
+  layer out ran in Next.js 16.5.1 (Turbopack dev and build, webpack build) and React Router 8.5.4 (dev and build), and
+  the trailing layer ranked last in every read, in Chromium. When a module that uses the library is imported above the
+  statement's file, some hosts parse the library's CSS first: Turbopack in `next dev` and `next build`, webpack in both
+  in the pages router and when the library's CSS is imported through server components only, a Vite application, React
+  Router and SvelteKit in development after hydration, the SvelteKit build, and a React Router build in which only the
+  root imports the library. The builds of SvelteKit and of a Vite application can do so with the import below the
+  statement's file too, as the host table says. Then the application's layers beat the library's layers, and its
   trailing layer loses to them, with no error. The diagnostics report it when they are called for the trailing layer,
   with `utilities` as the layer it must follow; that call covers only application layers. A base library that keeps the
   utilities its props apply above the libraries built on it uses such a layer; a base with a trailing layer and a
@@ -489,36 +492,45 @@ the table names `acme`. Layers that the application places around the libraries 
 `@layer app.base, acme, app.overrides;` puts both application layers below `acme`, at the place where `app` is first
 named.
 
-**Where the statement goes.** The statement is the first rule of the first stylesheet the application loads: a CSS
-file that it imports first in its root layout or root route, or the first entry of a host's configured stylesheets
+**Where the statement goes.** The statement is the first rule of the first stylesheet the application loads: a CSS file
+that it imports first in its root layout or root route, or the first entry of a host's configured stylesheets
 (`angular.json` `styles`, Nuxt's `css`). With Tailwind CSS v4 that file is the Tailwind entry file, and the statement
-goes above `@import "tailwindcss"`. When a module that uses a library is imported above that file, some hosts parse
-the library's CSS first: Next.js with Turbopack, Next.js with webpack when the library's CSS is imported through server
-components only, React Router and SvelteKit in development after hydration, the SvelteKit build, and a React Router
-build whose root alone imports the library. Then the application's layers beat that library's layers, and a trailing
-layer of that library loses to them, with no error.
+goes above `@import "tailwindcss"`. SvelteKit and Astro need the statement in a `<style>` element of the page's head,
+before every stylesheet. When a module that uses a library is imported above that file, some hosts parse the library's
+CSS first: Next.js with Turbopack, Next.js with webpack in the pages router and, when the library's CSS is imported
+through server components only, in the App Router, a Vite application, React Router and SvelteKit in development after
+hydration, the SvelteKit build, and a React Router build whose root alone imports the library. With the import below
+that file, two builds still link the library's CSS first when it is a file of its own: SvelteKit's, once the root layout
+and a page use the same library, and that of a Vite application that puts the library into a chunk of its own. In each
+of these cases the application's layers beat that library's layers, and a trailing layer of that library loses to them,
+with no error.
 
 The browser reads in this table come from Chromium only, except these production builds, which the tests under
 `test/hosts/` read in Chromium, Firefox and WebKit: Next.js 16.5.1 and React Router 8.5.4 with eager routes, for the
 application's statement in the first stylesheet that the root layout or root route imports and for a kit imported above
-it, and SvelteKit 3.5.2, whose build loads the kits' CSS in import order.
+it, and SvelteKit 3.5.2, whose build loads the CSS of two kits that only one page imports in the order of its imports.
 
 | Host | Place | Checked |
 | --- | --- | --- |
-| Vite application | first import of the entry module (`src/main.ts`) | one Vite 8.1.6 build |
+| Vite application | first import of the entry module (`src/main.ts`); when the build puts a library into a chunk of its own, a `<style>` element with the statement in the head of `index.html` | Vite 8.4.2, in development and in a build; one Vite 8.1.6 build. With the library in a chunk of its own (`codeSplitting`), the build links that chunk's CSS before the entry's, and the statement that the entry imports loses |
 | Angular CLI application | first entry of `styles` in `angular.json`, a file that holds only the statement | Angular CLI 22.3.1 with server rendering, prerendering and `ng serve`: the styles bundle follows the order of `styles`, Beasties' inlined critical CSS keeps every statement, and component styles come after the global styles in the server HTML and in the browser. Listed after a library's CSS, the statement loses: the reset layer beat the library on every button read in a production server-rendered build |
 | Next.js App Router | first import of `app/layout.tsx` | Next.js 16.5.1, with libraries imported from server or client components: the statement stayed first in `next dev` and `next build`, Turbopack and webpack, on eager, lazy (`next/dynamic`, `await import()`) and navigated routes. It also stayed first with `experimental.cssChunking` `"strict"` (webpack), with `"graph"` (a Turbopack build) and with `inlineCss`. A module that uses a library, imported above that file, puts the library first under Turbopack. Under webpack it does so when the library's CSS is imported through server components only; webpack kept the layout's CSS first when a `"use client"` module sat before the library's CSS import. `"strict"` is webpack-only: under Turbopack, `next dev` exits with an error and `next build` fails |
+| Next.js pages router | first import of `pages/_app.tsx`; the libraries in `transpilePackages` | Next.js 16.5.1, Turbopack and webpack, in development and in a build. Without `transpilePackages` a route that uses a library answers 500 in development, and the build fails with `Unknown file extension ".css"`. A module that uses a library, imported above that file, puts the library first. webpack's development server sends a page without stylesheets, which JavaScript adds |
 | React Router framework mode | first import of `app/root.tsx`; the libraries in Vite's `ssr.noExternal` | React Router 8.5.4 and 7.18.7: dev follows module order after hydration (its first paint is right); the build follows it when only the root uses the library |
-| SvelteKit | first import of `src/routes/+layout.svelte`; the libraries in `ssr.noExternal` | SvelteKit 3.5.2: dev after hydration and the build follow import order |
-| Nuxt | first entry of `css` in `nuxt.config`; the libraries in `vite.ssr.noExternal` (set in the runs; whether Nuxt needs it was not confirmed) | Nuxt 4.7.1: the `css` option stays first in dev and build; in dev, a route that does not load a library's JavaScript keeps that library's server-rendered links ahead of the application's CSS |
+| SvelteKit | a `<style>` element with the statement, first in the head of `src/app.html`, above `%sveltekit.head%`; the libraries in `ssr.noExternal` | SvelteKit 3.5.2, in development and in a build. A statement in the file that `src/routes/+layout.svelte` imports first is right in development, which follows import order after hydration. In the build it loses once the layout and a page use the same library: the build links that library's CSS before the layout's, whatever the order of the imports |
+| Nuxt | first entry of `css` in `nuxt.config`; the libraries in `vite.ssr.noExternal` | Nuxt 4.7.1: without `noExternal` a route that uses a library answers 500, in development and in a build; the `css` option stays first in dev and build; in dev, a route that does not load a library's JavaScript keeps that library's server-rendered links ahead of the application's CSS |
+| Astro | a `<style is:inline>` element with the statement, first in the layout's `<head>`; the libraries in `vite.resolve.noExternal` | Astro 7.5.2, in development and in a static build, with `<ClientRouter />`. A statement in a file that the layout imports first is right in development and loses in the build, which orders stylesheets by how deep in the page's imports they are |
+| SolidStart | first import of `src/app.tsx`; the libraries in `ssr.noExternal` | SolidStart 2.2.5, which runs on Solid 1.9, in development and in a build. In development the server's page has none of the libraries' CSS until hydration. Without `noExternal` a route that uses a library never finishes loading in development, and no error is printed |
 | Tailwind CSS v4, in any host above | the first rule of the Tailwind entry file, above `@import "tailwindcss"`: `@layer properties, theme, base, acme, components, utilities;`; the entry file is the first import above | Tailwind 4.3.5 (`@tailwindcss/postcss`, `@tailwindcss/turbopack`, `@tailwindcss/vite`) writes `@layer properties;` above the statement when a utility in use needs one of its registered properties. It writes its own `@layer theme, base, components, utilities;` where the import was. Neither changes the order the statement sets (Next.js 16.5.1 with Turbopack and webpack, and React Router 8.5.4, dev and build). Written below the import, the statement comes after Tailwind's, and every library layer beats Tailwind's utilities (Next.js Turbopack dev, React Router 8.5.4 dev) |
 
-The docs promise no bundler's tolerance of a wrong import order. Turbopack and the Vite hosts follow import order;
-webpack follows it too for a library's CSS that the root layout reaches through server components only, and keeps the
-layout's CSS first when a `"use client"` module sits between the layout and the library's CSS import, a client header
-or a library component module with the directive. Nuxt's `css` option keeps the application first. With kits built on
-others, the statement names every kit of a chain, bases included, and Vite's server-rendering hosts list every kit of
-the chain in `ssr.noExternal`.
+The docs promise no bundler's tolerance of a wrong import order. Turbopack follows import order, and so do React Router,
+SvelteKit and a Vite application in development. Their builds follow it inside one CSS file; when the library's CSS is a
+file of its own, React Router links the root's CSS first, and SvelteKit and a Vite application link the library's first.
+webpack follows import order too for a library's CSS that the root layout reaches through server components only, and
+keeps the layout's CSS first when a `"use client"` module sits between the layout and the library's CSS import, a client
+header or a library component module with the directive. Nuxt's `css` option keeps the application first. With kits
+built on others, the statement names every kit of a chain, bases included, and Vite's server-rendering hosts list every
+kit of the chain in the setting that the table names.
 
 Naming the library's layer: name it after the library or its package scope, so the layer says whose CSS it is (`acme`,
 `acme-ui`); avoid the top-level words of applications' usual layers (Tailwind's `properties`, `theme`, `base`,
@@ -732,7 +744,7 @@ engines.
 | The same animation with a `both` fill under `prefers-reduced-motion: reduce` | with the library's `animation: none` the utility wins; with a 1 ms duration, or under an application reset that sets `animation-duration: .01ms !important` on every element, the end value holds; in all three engines | `test/browser/fit/one-layer-limit.test.ts` |
 | A layered `!important` against unlayered, later-layer, earlier-layer and inline declarations | it loses only to an earlier layer's `!important` and an inline `!important`; in all three engines | `test/browser/fit/one-layer-limit.test.ts` |
 | Hand-written layers of a library before and between application layers, around one build layer | for a library of five top-level layers with three places for application layers between them, every place holds when the statement is parsed first; one build layer plus one trailing layer loses at least one of the three places; checked in Chromium only | to come: a library with several top-level layers around the application's layers |
-| The application's statement first: Next.js (Turbopack and webpack, libraries from server and client components), React Router 7 and 8, SvelteKit, Nuxt and the Angular CLI, dev and build, eager, lazy and navigated routes | parsed before any library CSS on every route that renders the library; in Nuxt's development server, a route that does not load a library's JavaScript has that library's CSS first, as the host table says; a module that uses a library imported above it puts that library's CSS first, as the host table says; in all three engines for production builds of Next.js 16.5.1 (Turbopack and webpack, eager routes, the library imported from a server component, a `"use client"` module of its own or a client component) and of React Router 8.5.4 (one eager route); the rest is checked in Chromium only | `test/hosts/next.test.ts`, `test/hosts/react-router.test.ts`; to come: development servers, lazy and navigated routes, and the other hosts |
+| The application's statement first: Next.js (Turbopack and webpack, libraries from server and client components), React Router 7 and 8, SvelteKit, Nuxt and the Angular CLI, dev and build, eager, lazy and navigated routes | parsed before any library CSS on every route that renders the library; in Nuxt's development server, a route that does not load a library's JavaScript has that library's CSS first, as the host table says; SvelteKit has the statement in the head of the page, and in its build a statement that the layout imports comes after the CSS of a library that the layout shares with a page; a module that uses a library imported above it puts that library's CSS first, as the host table says; in all three engines for production builds of Next.js 16.5.1 (Turbopack and webpack, eager routes, the library imported from a server component, a `"use client"` module of its own or a client component) and of React Router 8.5.4 (one eager route); the rest is checked in Chromium only | `test/hosts/next.test.ts`, `test/hosts/react-router.test.ts`, `test/frameworks/statement/statement.test.ts`, `test/frameworks/angular/angular.test.ts`; to come: React Router 7 |
 | The statement in a Tailwind CSS v4 entry file, above and below `@import "tailwindcss"` | above, a `properties` layer and an order statement like Tailwind's that follow it change nothing, in all three engines on hand-written CSS; with Tailwind's own output the same holds, and below, every library layer beats Tailwind's utilities, both checked in Chromium only | `test/browser/fit/host-statements.test.ts` for the hand-written CSS; to come: the builds with Tailwind CSS |
 | A library inside Tailwind's `components`, Tailwind's CSS parsed first, no application statement | the library ranks inside `components`, above `base` and below `utilities`; checked in Chromium only | to come: the library alone beside Tailwind's own CSS |
 | A kit built on a library that sits inside Tailwind's `components` (`layer: "components.acme"`), beside a hand-written sheet with Tailwind's statement and layers, in every parse order | with `@layer theme, base, components, northwind, utilities;` parsed first, the library ranks above `base` and below the kit, and the kit below `utilities`; without a statement every parse order gives a wrong order; in all three engines | `test/browser/kits-on-kits.test.ts` |

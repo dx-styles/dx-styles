@@ -1,0 +1,15 @@
+---
+import Layout from "../Layout.astro";
+---
+
+<Layout>
+  <main></main>
+  <script>
+    document.addEventListener("astro:page-load", async () => {
+      const main = document.querySelector("main");
+      if (location.pathname !== "/lazy" || main === null) return;
+      const { classes } = await import("../classes");
+      main.innerHTML = `<div id="probe" class="${classes}">probe</div>`;
+    });
+  </script>
+</Layout>

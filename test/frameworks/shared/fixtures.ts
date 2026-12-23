@@ -4,6 +4,7 @@
 import { cpSync, readFileSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { run } from "../../kit-layouts.ts";
 import { installTarball, packPackage } from "../../packed-package.ts";
@@ -38,6 +39,13 @@ export interface Fixtures {
     consumers: readonly string[],
   ) => Promise<string>;
 }
+
+/** What a module exports in a plain run: the test imports it, with neither WyW nor an application's build. */
+export const runModule = async (
+  file: string,
+): Promise<Record<string, unknown>> => ({
+  ...((await import(pathToFileURL(file).href)) as Record<string, unknown>),
+});
 
 export async function copyFixtures(
   root: string,

@@ -1,3 +1,5 @@
+import "@acme/styles/acme.css";
+
 import { createElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 
