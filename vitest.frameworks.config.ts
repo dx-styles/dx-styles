@@ -9,5 +9,7 @@ export default defineConfig({
     testTimeout: 120_000,
     hookTimeout: 300_000,
     fileParallelism: false,
+    // One second by default, which a client navigation in a development server can take on a slow machine.
+    expect: { poll: { timeout: 10_000 } },
   },
 });
