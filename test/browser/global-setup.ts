@@ -6,6 +6,7 @@ import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import wyw from "@wyw-in-js/vite";
+import { compile } from "tailwindcss";
 import { build } from "vite";
 import type { TestProject } from "vitest/node";
 
@@ -454,6 +455,33 @@ async function buildLibraryInPackage(
   return { classes, css: await Promise.all((await cssFiles(out)).map((file) => readFile(join(out, file), "utf8"))) };
 }
 
+/**
+ * The CSS that Tailwind CSS writes for three applications of a library with the layer `acme`.
+ * `font-bold` needs a registered property, so Tailwind writes `@layer properties;` above
+ * everything; `p-4` needs none.
+ */
+async function tailwindPages(): Promise<void> {
+  const statement = "@layer properties, theme, base, acme, components, utilities;";
+  const pages: Record<string, { readonly css: string; readonly utilities: readonly string[] }> = {
+    "tailwind-properties-first": { css: `${statement}\n@import "tailwindcss";`, utilities: ["font-bold", "p-4"] },
+    "tailwind-no-properties": { css: `${statement}\n@import "tailwindcss";`, utilities: ["p-4"] },
+    "tailwind-statement-below-import": { css: `@import "tailwindcss";\n${statement}`, utilities: ["font-bold", "p-4"] },
+  };
+
+  for (const [name, { css, utilities }] of Object.entries(pages)) {
+    const compiler = await compile(css, {
+      loadStylesheet: async (id, base) => {
+        if (id !== "tailwindcss") {
+          throw new Error(`Unexpected import ${id}`);
+        }
+        const path = join(checkoutRoot, "node_modules/tailwindcss/index.css");
+        return { base, content: await readFile(path, "utf8"), path };
+      },
+    });
+    fixtures.css[name] = compiler.build([...utilities]);
+  }
+}
+
 export default async function setup(project: TestProject): Promise<void> {
   await rm(root, { force: true, recursive: true });
   await orderCases();
@@ -464,5 +492,6 @@ export default async function setup(project: TestProject): Promise<void> {
   await utilitiesCases();
   await twoInstancesCases();
   await kitResetCases();
+  await tailwindPages();
   project.provide("cascadeFixtures", fixtures);
 }

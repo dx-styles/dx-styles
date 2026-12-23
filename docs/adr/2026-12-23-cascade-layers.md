@@ -2,6 +2,8 @@
 
 Status: Proposed (2026-12-23).
 
+Amended: 2026-12-23, the diagnostics are built.
+
 ## Context
 
 A library built with dx-styles is styled further by its users with plain CSS, CSS Modules, Tailwind CSS or another
@@ -532,7 +534,7 @@ application, which knows its own layers.
 
 The diagnostics (see the record on the manifest and diagnostics) take the library's layer and the application layers
 it belongs after and before when they are called. They report a library layer that sits outside them, with the
-statement to add, and ship in the same release as the `cascade` option; they are not built yet. For a dotted layer
+statement to add, and ship in the same release as the `cascade` option (`dx-styles/diagnostics`). For a dotted layer
 they check where its outer layer sits. A downstream kit's call takes the application layers its base documents and every
 layer of its published list but its own as the layers it follows, and its bases' trailing layers as layers it precedes.
 On a Tailwind CSS v4 page the first layer declaration may be Tailwind's `properties`; the diagnostics replay the order

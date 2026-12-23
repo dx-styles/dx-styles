@@ -12,6 +12,7 @@
     "vitest.browser.config.ts",
     "vitest.pipeline.config.ts",
     "vitest.hosts.config.ts",
+    "vitest.jsdom.config.ts",
     "eslint.config.js"
   ]
 }
