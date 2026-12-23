@@ -204,7 +204,7 @@ describe("a named theme", () => {
     );
 
     expect(message).toContain(
-      'dx-styles createTheme() themes "dark" and "night" of one file both have the name "acme-dark". Give one of them another name, or write more for this class with createGlobalTheme(".acme-dark", …).',
+      'dx-styles createTheme() themes "dark" and "night" of one file both have the name "acme-dark". Give one of them another name, or write more for this class with createGlobalTheme(".acme-dark", …), under cascade with the option { sublayer: "themes" }.',
     );
   });
 });

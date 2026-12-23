@@ -40,7 +40,7 @@ function assertOwnThemeName(context: object, name: string, bindingName: string):
 
   if (other !== undefined) {
     throw new Error(
-      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name, or write more for this class with createGlobalTheme(${JSON.stringify(`.${name}`)}, …).`,
+      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name, or write more for this class with createGlobalTheme(${JSON.stringify(`.${name}`)}, …), under cascade with the option { sublayer: "themes" }.`,
     );
   }
 
