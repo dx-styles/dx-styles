@@ -340,6 +340,51 @@
         "flattenContractAssignments": null,
         "VAR_REFERENCE": null
       }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, \u00a0x\u00a0)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "\u00a0x\u00a0"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, \u00a0x\u00a0",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, x\\ )",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "x\\ "
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, x\\ ",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, x\\\\ )",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "x\\\\"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, x\\\\ ",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, \"x\\\ny\")",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, \"x\\\ny\"",
+        "VAR_REFERENCE": null
+      }
     }
   ],
   "names": [
@@ -2092,6 +2137,51 @@
       "line": "2.0",
       "default": true,
       "error": "$default of leaf \"bg\" is true"
+    },
+    {
+      "line": "2.0",
+      "default": "a\\ ",
+      "reference": "var(--acme-bg, a\\ )"
+    },
+    {
+      "line": "2.0",
+      "default": "calc(VAR( --b ) * var(--c, var(--d)))",
+      "reference": "var(--acme-bg, calc(VAR( --b ) * var(--c, var(--d))))"
+    },
+    {
+      "line": "2.0",
+      "default": "\"var(b)\" /* var(b) */ --my-var(b) \\var",
+      "reference": "var(--acme-bg, \"var(b)\" /* var(b) */ --my-var(b) \\var)"
+    },
+    {
+      "line": "2.0",
+      "default": "var(acme-fg)",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "calc(1px + Var(-b))",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b, var(c))",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "var(--b c)",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "red var()",
+      "error": "which holds a var() that is not one reference"
+    },
+    {
+      "line": "2.0",
+      "default": "(var(--b, 1px; 2px))",
+      "error": "which holds a var() that is not one reference"
     }
   ],
   "fallbacks": [
@@ -2252,6 +2342,14 @@
         "a]b"
       ],
       "error": "which is not a fallback of var()"
+    },
+    {
+      "line": "2.0",
+      "arguments": [
+        "var(--a)",
+        "var(b)"
+      ],
+      "error": "which holds a var() that is not one reference"
     }
   ]
 }

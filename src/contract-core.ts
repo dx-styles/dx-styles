@@ -55,8 +55,8 @@ const RESERVED_NAME = "--dx-styles-empty";
 
 /**
  * The empty value of a custom property: a reference to a property that nobody
- * declares, with an empty fallback. Every tool keeps it as an ordinary value,
- * where some drop `--x: ;`.
+ * declares, with an empty fallback. stylis, Lightning CSS, esbuild and cssnano
+ * keep it as an ordinary value, where some versions of stylis drop `--x: ;`.
  */
 export const emptyValue = `var(${RESERVED_NAME},)`;
 
@@ -775,9 +775,16 @@ const BLOCK_CLOSERS = new Map([
   ["{", "}"],
 ]);
 
-/** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
+/**
+ * Trims the whitespace of CSS at both ends: space, tab, line feed, carriage
+ * return and form feed. An escaped space at the end is part of the value.
+ */
 function trimWhitespace(text: string): string {
-  return text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/gu, "");
+  const start = text.replace(/^[ \t\n\r\f]+/u, "");
+  const { length } = start.replace(/[ \t\n\r\f]+$/u, "");
+  const backslashes = /\\*$/u.exec(start.slice(0, length))?.[0].length ?? 0;
+
+  return start.slice(0, backslashes % 2 === 0 ? length : length + 1);
 }
 
 /**
@@ -960,6 +967,27 @@ export function parseVarRef(
 }
 
 /**
+ * Whether every `var()` inside a fallback that the grammar reads is a reference
+ * that it reads too. CSS drops a declaration with a broken one, such as
+ * `var(acme-fg)`, even where the outer property is set. The tokens are strings,
+ * comments and names, so that `"var(x)"` and `my-var(x)` are no `var()`.
+ */
+function hasReadableReferences(fallback: string): boolean {
+  const tokens =
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/|(?:\\.|[\w-]|\P{ASCII})+\(?/gsu;
+
+  return Array.from(fallback.matchAll(tokens)).every((token) => {
+    if (token[0].toLowerCase() !== "var(") {
+      return true;
+    }
+
+    const characters = Array.from(fallback.slice(token.index));
+    const end = readFallbackEnd(characters, token[0].length);
+    return parseVarRef(characters.slice(0, end + 1).join("")) !== null;
+  });
+}
+
+/**
  * Reads a fallback that a call was given: a string that `parseVarRef` reads
  * back, trimmed and not empty, or 0. Throws an error that starts with `subject`
  * for anything else.
@@ -984,6 +1012,12 @@ function readFallback(value: unknown, subject: string): string {
   if (parseVarRef(`var(--a,${fallback})`)?.fallback !== fallback) {
     throw new Error(
       `${subject} is ${describeValue(value)}, which is not a fallback of var(): close every string, comment and bracket, and write no ";" and no "!" outside brackets.`,
+    );
+  }
+
+  if (!hasReadableReferences(fallback)) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}, which holds a var() that is not one reference. Write it as "var(--name)" or "var(--name, <fallback>)", with a name of ${NAME_ADVICE}.`,
     );
   }
 
