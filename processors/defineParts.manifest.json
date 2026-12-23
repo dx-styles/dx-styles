@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "dx-styles/defineParts",
+  "implementation": "./defineParts.js",
+  "tags": ["defineParts"],
+  "semantics": {
+    "kind": "preeval-call",
+    "module": "../preeval-runtime.js",
+    "export": "preevalDefineParts"
+  }
+}

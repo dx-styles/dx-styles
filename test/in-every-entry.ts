@@ -20,6 +20,7 @@ const names = [
   "createTokenContract",
   "createVar",
   "css",
+  "defineParts",
   "emptyValue",
   "fallbackVar",
   "keyframes",

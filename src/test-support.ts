@@ -93,6 +93,8 @@ export { cx };
 export const cxTest = cx;
 export type {
   AnyPart,
+  Block,
+  BlockMeta,
   ContractLeaf,
   ContractObject,
   ContractShape,
@@ -100,10 +102,16 @@ export type {
   CssEmptyValue,
   CssValue,
   CssVar,
+  Part,
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
+  PartSpec,
+  PartSpecs,
   Stability,
+  StateEntry,
+  StateSelectors,
+  StateVocabulary,
   ThemeAtRules,
   ThemeExtra,
   ThemeOptions,
@@ -113,7 +121,15 @@ export type {
   TokenContractOptions,
   VarAssignments,
 } from "./internal.js";
-export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
+export {
+  createVar,
+  defineParts,
+  emptyValue,
+  fallbackVar,
+  parseVarRef,
+  setVar,
+  varName,
+} from "./internal.js";
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";

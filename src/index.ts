@@ -51,6 +51,8 @@ export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js"
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {
   AnyPart,
+  Block,
+  BlockMeta,
   ContractLeaf,
   ContractObject,
   ContractShape,
@@ -62,9 +64,12 @@ export type {
   KeyframeFrame,
   KeyframesConfig,
   KeyframesName,
+  Part,
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
+  PartSpec,
+  PartSpecs,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
@@ -74,6 +79,9 @@ export type {
   SlotRecipeStyleHandles,
   SlotVariantSelection,
   Stability,
+  StateEntry,
+  StateSelectors,
+  StateVocabulary,
   StyleHandle,
   StyleObject,
   StylePart,
@@ -87,7 +95,15 @@ export type {
   VarAssignments,
   VariantSelection,
 } from "./internal.js";
-export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
+export {
+  createVar,
+  defineParts,
+  emptyValue,
+  fallbackVar,
+  parseVarRef,
+  setVar,
+  varName,
+} from "./internal.js";
 
 /**
  * Composes statically analyzable style parts into a deterministic class name.

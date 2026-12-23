@@ -46,7 +46,7 @@ export { css } from "dx-styles/test-support";
 const SAME =
   "type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;";
 
-// The types of token contracts, which a module and its replacement for tests name alike.
+// The types of token contracts and parts, which a module and its replacement for tests name alike.
 const CONTRACT_TYPES = `import type * as root from "dx-styles";
 import type * as testSupport from "dx-styles/test-support";
 
@@ -56,6 +56,13 @@ interface Shape {
   readonly gap: { readonly $default: "4px" };
 }
 type Contract = root.TokenContract<Shape>;
+interface States {
+  readonly open: true;
+  readonly side: readonly ["top", "bottom"];
+}
+interface Specs {
+  readonly root: { readonly states: readonly ["open", "side"] };
+}
 export const same: [
   Same<root.AnyPart, testSupport.AnyPart>,
   Same<root.ContractLeaf, testSupport.ContractLeaf>,
@@ -77,12 +84,22 @@ export const same: [
   Same<Contract, testSupport.TokenContract<Shape>>,
   Same<root.TokenContractOptions, testSupport.TokenContractOptions>,
   Same<root.VarAssignments, testSupport.VarAssignments>,
+  Same<root.Block<"acme", States, Specs>, testSupport.Block<"acme", States, Specs>>,
+  Same<root.BlockMeta<"acme", States, Specs>, testSupport.BlockMeta<"acme", States, Specs>>,
+  Same<root.Part<States, "open">, testSupport.Part<States, "open">>,
+  Same<root.PartSpec, testSupport.PartSpec>,
+  Same<root.PartSpecs, testSupport.PartSpecs>,
+  Same<root.StateEntry, testSupport.StateEntry>,
+  Same<root.StateSelectors<States, "side">, testSupport.StateSelectors<States, "side">>,
+  Same<root.StateVocabulary, testSupport.StateVocabulary>,
+  Same<typeof root.defineParts, typeof testSupport.defineParts>,
   Same<typeof root.createTheme, typeof testSupport.createTheme>,
   Same<typeof root.createTokenContract, typeof testSupport.createTokenContract>,
   Same<typeof root.assignVars, typeof testSupport.assignVars>,
   Same<typeof root.fallbackVar, typeof testSupport.fallbackVar>,
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
 ] = [
+  true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true,
@@ -255,7 +272,7 @@ describe("published declarations", () => {
     }
   });
 
-  it("name the types of token contracts alike in the root entry and in test-support", async () => {
+  it("name the types of token contracts and parts alike in the root entry and in test-support", async () => {
     for (const lib of [["ES2022", "DOM"], ["ES2022"]]) {
       expect(
         await typeCheckConsumer(CONTRACT_TYPES, { lib, module: "nodenext", skipLibCheck: false }),

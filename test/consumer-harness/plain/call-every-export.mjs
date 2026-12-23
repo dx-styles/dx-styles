@@ -23,6 +23,7 @@ const calls = {
   createVar: () => dxStyles.createVar(),
   css: () => dxStyles.css({ color: "red" }),
   cx: () => dxStyles.cx("a", false, "b"),
+  defineParts: () => dxStyles.defineParts("plain-box", { root: { states: ["open"] } }, { states: { open: true } }),
   dxStylesProcessors: () => dxStyles.dxStylesProcessors({ cascade: { layer: "plain" } }),
   emptyValue: () => dxStyles.emptyValue,
   fallbackVar: () => dxStyles.fallbackVar(contract.color.fg, "black"),

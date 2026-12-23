@@ -69,6 +69,7 @@ const dxStylesProcessorByTag: Record<string, string> = {
   createTheme: "createTheme",
   createTokenContract: "createTokenContract",
   createVar: "createVar",
+  defineParts: "defineParts",
 };
 
 export default defineConfig({
