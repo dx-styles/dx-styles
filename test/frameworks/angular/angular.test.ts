@@ -308,12 +308,15 @@ describe("docs: what leaves an element without the kit's styles, with no error",
   test("a stylesheet that only the package's JavaScript imports: the build writes it, no page links it", async () => {
     const sheets = filesUnder(join(app, "dist/app/browser"), ".css");
     expect(sheets.some((css) => css.includes(".note_"))).toBe(true);
-    await expectRoute("app", "mistakes", true, { "#note padding": "0px" });
+    await expectRoute("app", "mistakes", true, {
+      '#note[class*="note_"] padding': "0px",
+    });
   });
 
-  test("a class on the host of a component with the default encapsulation", async () => {
+  test("a class on the host of a component with the default encapsulation, whose template the CSS reaches", async () => {
     await expectRoute("app", "mistakes", true, {
-      "#tag-scoped padding": "0px",
+      '#tag-scoped[class*="tag_"] padding': "0px",
+      "#tag-scoped>span padding": "3px 10px",
     });
   });
 
@@ -329,6 +332,7 @@ describe("docs: what leaves an element without the kit's styles, with no error",
   test("the kit's stylesheet before the application's statement: the application's reset wins", async () => {
     fixtures.script("app", "build", ["--configuration", "kit-css-first"]);
     await expectRoute("kit-css-first", "", false, {
+      "#button background-color": "rgb(109, 40, 217)",
       "#button padding": "0px",
       "#button border-radius": "30px",
     });

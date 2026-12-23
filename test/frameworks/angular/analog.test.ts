@@ -58,7 +58,9 @@ const HOME_WITHOUT_STYLES: Styles = {
   "#card>section border-radius": "30px",
   "#button padding": "0px",
 };
-const LAZY_WITHOUT_STYLES: Styles = { "#panel padding": "0px" };
+const LAZY_WITHOUT_STYLES: Styles = {
+  '#panel[class*="panel_"] padding': "0px",
+};
 
 let browser: Browser;
 let fixtures: Fixtures;
