@@ -30,6 +30,8 @@
     "src/contract-core.d.ts",
     "src/style-handle-contract.js",
     "src/style-handle-contract.d.ts",
+    "src/theme-core.js",
+    "src/theme-core.d.ts",
     "style-primitives.js",
     "style-primitives.d.ts",
     "README.md"
@@ -151,7 +153,7 @@
     "site:build:app": "bun run --cwd apps/site build",
     "site:dev": "bun run --cwd apps/site dev",
     "site:test": "bun run --cwd apps/site test",
-    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts test/naming-vectors.test.ts test/token-contracts.test.ts test/custom-properties.test.ts test/check-cascade.test.ts test/published-package.test.ts test/test-support-parity.test.ts test/consumer-harness.test.ts test/cascade-option.test.ts test/cascade-stylis-versions.test.ts test/cascade-after.test.ts test/default-salt.test.ts test/rtl-vectors.test.ts test/layer-dx-byte-identity.test.ts test/cross-copy-types.test.ts test/contract-types.test.ts test/cross-major.test.ts && bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts && bun test test/check-cascade-happy-dom.test.ts && bun run test:jsdom",
+    "test": "bun run build:wyw && bun run build:js && bun run build:types && bun run src/__tests__/run.ts && bun run site:test && bun test test/worker.test.ts test/completions.test.ts test/compose-class-names.test.ts test/published-declarations.test.ts test/published-dependencies.test.ts test/bench-compose.test.ts test/naming-vectors.test.ts test/token-contracts.test.ts test/custom-properties.test.ts test/themes.test.ts test/check-cascade.test.ts test/published-package.test.ts test/test-support-parity.test.ts test/consumer-harness.test.ts test/cascade-option.test.ts test/cascade-stylis-versions.test.ts test/cascade-after.test.ts test/default-salt.test.ts test/rtl-vectors.test.ts test/layer-dx-byte-identity.test.ts test/cross-copy-types.test.ts test/contract-types.test.ts test/cross-major.test.ts && bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts && bun test test/check-cascade-happy-dom.test.ts && bun run test:jsdom",
     "test:browser": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.browser.config.ts",
     "test:frameworks": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.frameworks.config.ts",
     "test:hosts": "bun run build:wyw && bun run build:js && bun run build:types && vitest run --config vitest.hosts.config.ts",
@@ -182,11 +184,14 @@
       "src/contract-core.ts",
       "src/contract-core.js",
       "src/style-handle-contract.ts",
-      "src/style-handle-contract.js"
+      "src/style-handle-contract.js",
+      "src/theme-core.ts",
+      "src/theme-core.js"
     ],
     "ignoredWatchFiles": [
       "src/contract-core.js",
-      "src/style-handle-contract.js"
+      "src/style-handle-contract.js",
+      "src/theme-core.js"
     ],
     "obsoleteArtifactSuffixes": [
       ".cjs",

@@ -17,6 +17,7 @@
     "preeval-runtime.ts",
     "src/contract-core.ts",
     "src/style-handle-contract.ts",
+    "src/theme-core.ts",
     "style-primitives.ts"
   ],
   "exclude": ["**/*.d.ts"]

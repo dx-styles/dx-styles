@@ -1,6 +1,13 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
+import {
+  buildTheme,
+  buildThemeClassName,
+  checkSublayerRange,
+  readThemeOptions,
+  type ThemeDeclarations,
+} from "../src/theme-core.js";
 import { toCSS } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -11,12 +18,42 @@ import {
   createExplainArtifact,
   createImportedPreevalCallNode,
   createPreevalCallNode,
-  createRuntimeClassName,
-  flattenThemeAssignments,
   getCallExpressions,
+  readCascade,
   resolveExpressionValue,
   ruleForSelector,
 } from "./shared.js";
+
+// The bindings of the named themes of each file, by name. WyW gives every
+// processor of one transform of a file the same context object, and builds each
+// of them once.
+const themesByFile = new WeakMap<object, Map<string, string>>();
+
+/** Two themes of a file with one name would write one rule: WyW keeps the last of them. */
+function assertOwnThemeName(context: object, name: string, bindingName: string): void {
+  const themes = themesByFile.get(context) ?? new Map<string, string>();
+  themesByFile.set(context, themes);
+  const other = themes.get(name);
+
+  if (other !== undefined) {
+    throw new Error(
+      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name.`,
+    );
+  }
+
+  themes.set(name, bindingName);
+}
+
+/** The custom properties that a theme declares, always or under a condition: an empty string declares nothing. */
+function listCustomProperties(declarations: ThemeDeclarations): string[] {
+  return Object.entries(declarations).flatMap(([key, value]) =>
+    typeof value === "object"
+      ? listCustomProperties(value)
+      : key.startsWith("--") && value !== ""
+        ? [key]
+        : [],
+  );
+}
 
 export default class CreateThemeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
@@ -44,18 +81,33 @@ export default class CreateThemeProcessor extends BaseProcessor {
 
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
-    assertNotAtomShapedClassName(this.className);
-    const [contractExpression, valueExpression] = this.expressions;
+    const [contractExpression, valueExpression, optionsExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
-    const assignments = flattenThemeAssignments(contract, themeValues);
+    const rules = readThemeOptions(resolveExpressionValue(optionsExpression, values));
+    this.assertSublayer(rules.sublayer);
+    const { assignments, extra } = buildTheme(contract, themeValues, rules);
+
+    if (rules.name === undefined) {
+      assertNotAtomShapedClassName(this.className);
+    } else {
+      assertOwnThemeName(this.context, rules.name, this.displayName);
+      // WyW reads the class of its metadata from the processor after the build,
+      // and declares the field read-only.
+      Object.assign(this, { className: rules.name });
+    }
 
     this.artifacts.push(
       createCssArtifact(
         this.options,
         this.context,
-        ruleForSelector(this.className, this.displayName, toCSS(assignments), this.location),
-        "themes",
+        ruleForSelector(
+          this.className,
+          this.displayName,
+          `${toCSS(assignments)}${toCSS(extra)}`,
+          this.location,
+        ),
+        rules.sublayer ?? "themes",
       ),
     );
     this.artifacts.push(
@@ -65,8 +117,8 @@ export default class CreateThemeProcessor extends BaseProcessor {
           composeRefs: [],
           kind: "theme",
           node: "theme",
-          preevalClassName: createRuntimeClassName("dxt", assignments),
-          variables: Object.keys(assignments).sort(),
+          preevalClassName: buildThemeClassName({ assignments, extra }, rules),
+          variables: [...new Set([assignments, extra].flatMap(listCustomProperties))].sort(),
         },
       ]),
     );
@@ -81,5 +133,21 @@ export default class CreateThemeProcessor extends BaseProcessor {
 
   doRuntimeReplacement(): void {
     this.replacer(this.astService.stringLiteral(this.className), false);
+  }
+
+  private assertSublayer(sublayer: string | undefined): void {
+    if (sublayer === undefined) {
+      return;
+    }
+
+    const cascade = readCascade(this.options);
+
+    if (cascade === undefined) {
+      throw new Error(
+        "dx-styles: createTheme() has the option sublayer, which needs the plugin option cascade. Set cascade, or remove sublayer.",
+      );
+    }
+
+    checkSublayerRange("createTheme", sublayer, cascade.sublayers);
   }
 }

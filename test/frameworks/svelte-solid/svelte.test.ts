@@ -24,6 +24,7 @@ import {
 import {
   buildKit,
   CARDS,
+  DIM_THEME,
   expectPublishedNames,
   expectStyleModules,
   publishedContracts,
@@ -146,6 +147,13 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
       },
     );
   }
+
+  test("a named theme of the library sets its values and its other declarations, over the application's reset", async () => {
+    await withPage(browser, server.url + "card", true, async (page) => {
+      await expect.poll(() => readStyles(page, DIM_THEME)).toEqual(DIM_THEME);
+      expect(await page.getAttribute("#dim", "class")).toBe("acme-svelte-dim");
+    });
+  });
 
   test("client navigation loads the styles of the next route", async () => {
     await withPage(browser, server.url, true, async (page) => {

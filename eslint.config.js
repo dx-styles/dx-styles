@@ -26,6 +26,8 @@ export default defineConfig([
     "src/contract-core.js",
     "src/style-handle-contract.d.ts",
     "src/style-handle-contract.js",
+    "src/theme-core.d.ts",
+    "src/theme-core.js",
     "style-primitives.d.ts",
     "style-primitives.js",
     // Applications with their own toolchain: the pipeline suite builds them.

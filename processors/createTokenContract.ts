@@ -102,10 +102,7 @@ export default class CreateTokenContractProcessor extends BaseProcessor {
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
     const shape = resolveExpressionValue(this.expressions[0], values);
-    const options =
-      this.expressions.length < 2
-        ? undefined
-        : resolveExpressionValue(this.expressions[1], values);
+    const options = resolveExpressionValue(this.expressions[1], values);
     const definition = buildContract(shape, options);
 
     assertOwnNames(this.context, this.idx, { bindingName: this.displayName, definition });

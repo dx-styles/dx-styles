@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { dxStylesProcessors } from "dx-styles";
 import { dxStylesProcessors as testSupportProcessors } from "dx-styles/test-support";
 
-import { checkSublayerRange } from "../processors/cascade.ts";
+import { checkSublayerRange } from "../src/theme-core.ts";
 import {
   hasStatementInsideStyleRule,
   layerOfDeclaration,
@@ -307,37 +307,43 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
 describe("the range rule of the theme calls", () => {
   it("lets a global theme name any declared sublayer before components", () => {
-    expect(() => checkSublayerRange("createGlobalTheme", "tokens")).not.toThrow();
-    expect(() => checkSublayerRange("createGlobalTheme", "themes")).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "base", ["tokens", "base", "themes", "components"]),
-    ).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "first", ["first", "tokens", "themes", "components"]),
-    ).not.toThrow();
-    expect(() => checkSublayerRange("createGlobalTheme", "components")).toThrow(
-      `dx-styles: createGlobalTheme() names the sublayer "components", outside its range: a sublayer declared before "components" (here: tokens, themes).`,
-    );
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "utilities", ["tokens", "themes", "components", "utilities"]),
-    ).toThrow(/outside its range/u);
+    const list = ["first", "tokens", "base", "themes", "components", "utilities"];
+
+    for (const sublayer of ["first", "tokens", "base", "themes"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer, list)).not.toThrow();
+    }
+    for (const sublayer of ["components", "utilities", "other"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer, list)).toThrow(
+        `dx-styles: createGlobalTheme() names the sublayer "${sublayer}", outside its range: a sublayer declared before "components" (here: first, tokens, base, themes).`,
+      );
+    }
   });
 
   it("lets a theme class name themes or a declared sublayer between themes and components", () => {
-    expect(() => checkSublayerRange("createTheme", "themes")).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createTheme", "contrast", ["tokens", "themes", "contrast", "components"]),
-    ).not.toThrow();
-    expect(() => checkSublayerRange("createTheme", "tokens")).toThrow(
-      `dx-styles: createTheme() names the sublayer "tokens", outside its range: "themes", or a sublayer declared between "themes" and "components" (here: themes).`,
+    const list = ["first", "tokens", "base", "themes", "contrast", "components", "utilities"];
+
+    for (const sublayer of ["themes", "contrast"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer, list)).not.toThrow();
+    }
+    for (const sublayer of ["first", "tokens", "base", "components", "utilities", "other"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer, list)).toThrow(
+        `dx-styles: createTheme() names the sublayer "${sublayer}", outside its range: "themes", or a sublayer declared between "themes" and "components" (here: themes, contrast).`,
+      );
+    }
+  });
+
+  it("checks the roles and the form of a name where the declared list is not known", () => {
+    for (const sublayer of ["tokens", "themes", "contrast"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer)).not.toThrow();
+    }
+    expect(() => checkSublayerRange("createGlobalTheme", "components")).toThrow(
+      `dx-styles: createGlobalTheme() names the sublayer "components", outside its range: a sublayer declared before "components".`,
     );
-    expect(() =>
-      checkSublayerRange("createTheme", "base", ["tokens", "base", "themes", "components"]),
-    ).toThrow(/outside its range/u);
-    expect(() =>
-      checkSublayerRange("createTheme", "first", ["first", "tokens", "themes", "components"]),
-    ).toThrow(/outside its range/u);
-    expect(() => checkSublayerRange("createTheme", "components")).toThrow(/outside its range/u);
+    for (const sublayer of ["tokens", "components", "a.b", "inherit"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer)).toThrow(
+        `dx-styles: createTheme() names the sublayer "${sublayer}", outside its range: "themes", or a sublayer declared between "themes" and "components".`,
+      );
+    }
   });
 });
 

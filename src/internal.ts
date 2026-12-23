@@ -1,4 +1,4 @@
-import type { PropertiesFallback } from "csstype";
+import type { Properties, PropertiesFallback } from "csstype";
 
 import {
   assertDeclaration,
@@ -10,7 +10,6 @@ import {
   flattenContractAssignments,
   hashString,
   isPlainObject,
-  parseVarRef,
   readNameAlone,
   readReferenceName,
   type Stability,
@@ -27,6 +26,12 @@ import {
   normalizeStyleHandleClassName,
   type StyleHandleRegistry,
 } from "./style-handle-support.js";
+import {
+  buildTheme,
+  buildThemeClassName,
+  checkSublayerRange,
+  readThemeOptions,
+} from "./theme-core.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
 
@@ -210,13 +215,17 @@ type DefaultedKeys<TShape> = {
       : never;
 }[keyof TShape];
 
-/** The values of a theme: every leaf, except that a leaf with a default may be left out. */
+/**
+ * The values of a theme: a string or 0 for every leaf, except that a leaf with a
+ * default may be left out. Values that change at run time, where a number is
+ * allowed, are `PartialContractValues`.
+ */
 export type ContractValues<TShape> = {
   [TKey in Exclude<keyof TShape, DefaultedKeys<TShape>>]: IsGroup<TShape[TKey]> extends true
     ? ContractValues<TShape[TKey]>
-    : CssValue;
+    : 0 | string;
 } & {
-  [TKey in DefaultedKeys<TShape>]?: CssValue;
+  [TKey in DefaultedKeys<TShape>]?: 0 | string;
 };
 
 export type PartialContractValues<TShape> = {
@@ -235,8 +244,59 @@ export type PartialValuesOf<TContract> = {
 /** A value of a custom property at run time. */
 export type CssValue = number | string;
 
-/** Custom properties and their values, for `style`, `css()` and theme values. */
+/** Custom properties and their values, for `style`, `css()` and the `extra` of a theme. */
 export type VarAssignments = Record<`--${string}`, CssValue>;
+
+/** The values of a theme, typed from the contract itself: a string or 0 for every leaf. */
+export type ThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]: TContract[TKey] extends string
+    ? 0 | string
+    : ThemeValuesOf<TContract[TKey]>;
+};
+
+/** The values of a partial theme, typed from the contract itself: a string or 0 for some leaves. */
+export type PartialThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? 0 | string
+    : PartialThemeValuesOf<TContract[TKey]>;
+};
+
+/** A value that `extra` leaves out, as `css()` does: `isDark && "dark"`. */
+type Skipped = false | null | undefined;
+
+/** The CSS properties that a theme may set on its element, such as `colorScheme`. */
+export type ThemeProperties = {
+  readonly [TProperty in keyof Properties<CssValue>]?: Properties<CssValue>[TProperty] | Skipped;
+};
+
+/** The conditions under which a theme may declare more. */
+export type ThemeAtRules = {
+  readonly [TRule in `@container ${string}` | `@media ${string}` | `@supports ${string}`]?:
+    | Skipped
+    | ThemeExtra;
+};
+
+/**
+ * More declarations of a theme: custom properties, such as a result of
+ * `assignVars()` or `setVar()`, CSS properties, and `@media`, `@supports` and
+ * `@container` blocks of the same, nested to any depth.
+ */
+export type ThemeExtra = ThemeAtRules &
+  ThemeProperties & { readonly [TName in `--${string}`]?: CssValue | Skipped };
+
+export interface ThemeOptions {
+  /** More declarations of the theme's rule. They follow the values, and at-rule blocks come last. */
+  readonly extra?: ThemeExtra;
+  /** The class name of the theme, as written: applications may use it in their markup. */
+  readonly name?: string;
+  /** Lets the theme leave out any leaf. It declares only what it is given. */
+  readonly partial?: true;
+  /**
+   * The sublayer of the plugin option `cascade` that holds the theme: `"themes"`,
+   * the default, or one that the build declares between `"themes"` and `"components"`.
+   */
+  readonly sublayer?: string;
+}
 
 /** The type of `emptyValue`. */
 export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
@@ -363,17 +423,6 @@ interface PreevalCssDescriptorPayload {
 
 export interface PreevalCssValue {
   readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalCssDescriptorPayload;
-  readonly [WYW_META_KEY]: PreevalMetadata;
-}
-
-interface PreevalThemeDescriptorPayload {
-  readonly assignments: Record<string, string | number>;
-  readonly className: string;
-  readonly kind: "theme";
-}
-
-export interface PreevalThemeValue {
-  readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalThemeDescriptorPayload;
   readonly [WYW_META_KEY]: PreevalMetadata;
 }
 
@@ -770,10 +819,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
   ) as KeyframesName;
 }
 
-export function getDescriptorClassName(value: PreevalCssValue): CssClassName;
-export function getDescriptorClassName(value: PreevalThemeValue): string;
-export function getDescriptorClassName(value: PreevalCssValue | PreevalThemeValue): string {
-  return value[WYW_META_KEY].className;
+export function getDescriptorClassName(value: PreevalCssValue): CssClassName {
+  return value[WYW_META_KEY].className as CssClassName;
 }
 
 /** Checks the declarations of a style object; `call` names the call and the part of it that holds the object. */
@@ -1025,32 +1072,15 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-const invalidValue = (key: string) => `Invalid variable value for "${key}".`;
+/** The class of a theme without the build plugin. */
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  const rules = readThemeOptions(options);
 
-export function createThemeDescriptor<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
-): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, {
-    call: "createTheme()",
-    invalidValue,
-    isBuildTime: true,
-    isPartial: false,
-    readReference: parseVarRef,
-  });
-  const className = createRuntimeClassName("dxt", assignments);
+  if (rules.sublayer !== undefined) {
+    checkSublayerRange("createTheme", rules.sublayer);
+  }
 
-  return {
-    [DX_STYLES_DESCRIPTOR_KEY]: {
-      assignments,
-      className,
-      kind: "theme",
-    },
-    [WYW_META_KEY]: {
-      className,
-      extends: null,
-    },
-  };
+  return buildThemeClassName(buildTheme(contract, values, rules), rules);
 }
 
 export function createTokenContract<const TShape extends ContractShape>(
@@ -1063,9 +1093,7 @@ export function createTokenContract<const TShape extends ContractShape>(
 export function assignVars(contract: object, values: object): VarAssignments {
   return flattenContractAssignments(contract, values, {
     call: "assignVars()",
-    invalidValue,
-    isBuildTime: false,
-    isPartial: true,
+    invalidValue: (path) => `Invalid variable value for "${path[path.length - 1]}".`,
     readReference: readNameAlone,
   });
 }

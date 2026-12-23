@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 /** The test builds the application with `--mode` too, for the stylesheets that SvelteKit inlines. */
 const inlineStyleThresholds: Readonly<Record<string, number>> = {
   "inline-all": Infinity,
-  "inline-small": 500,
+  "inline-small": 800,
 };
 
 export default defineConfig(({ mode }) => ({

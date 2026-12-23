@@ -56,6 +56,12 @@ const HOME: Styles = {
 /** `/lazy`, a file route, which Analog loads lazily. */
 const LAZY: Styles = { "#panel padding": "24px" };
 
+/** A theme with a name on a card: its value for the card's contract, and its font size over the reset. */
+const ROOMY_CARD: Styles = {
+  "#roomy-card>section padding": "24px",
+  "#roomy-card font-size": "20px",
+};
+
 /** The same elements with the application's reset alone. */
 const HOME_WITHOUT_STYLES: Styles = {
   "#card>section padding": "0px",
@@ -173,6 +179,15 @@ describe.each([
       });
     },
   );
+
+  test("a named theme of the application sets its values and its other declarations, over the reset", async () => {
+    await withPage(browser, server.url, true, async (page) => {
+      await expect.poll(() => readStyles(page, ROOMY_CARD)).toEqual(ROOMY_CARD);
+      expect(await page.getAttribute("#roomy-card", "class")).toBe(
+        "app-roomy-cards",
+      );
+    });
+  });
 
   test("client navigation loads the styles of the lazy route", async () => {
     await withPage(browser, server.url, true, async (page) => {

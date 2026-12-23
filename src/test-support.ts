@@ -8,7 +8,7 @@ import {
   createRecipeStyleHandles as createRecipeStyleHandlesRuntime,
   createSlotRecipeStyleHandles as createSlotRecipeStyleHandlesRuntime,
   createStyleHandle as createStyleHandleRuntime,
-  createThemeDescriptor,
+  createTheme as createThemeRuntime,
   createTokenContract as createTokenContractRuntime,
   cx,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -26,6 +26,7 @@ import type {
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
+  PartialThemeValuesOf,
   PartialValuesOf,
   Recipe,
   RecipeConfig,
@@ -38,6 +39,8 @@ import type {
   SlotVariantSelection,
   StyleHandle,
   StylePart,
+  ThemeOptions,
+  ThemeValuesOf,
   TokenContract,
   TokenContractOptions,
   VarAssignments,
@@ -98,8 +101,14 @@ export type {
   CssValue,
   CssVar,
   PartialContractValues,
+  PartialThemeValuesOf,
   PartialValuesOf,
   Stability,
+  ThemeAtRules,
+  ThemeExtra,
+  ThemeOptions,
+  ThemeProperties,
+  ThemeValuesOf,
   TokenContract,
   TokenContractOptions,
   VarAssignments,
@@ -184,15 +193,31 @@ export function createTokenContract<const TShape extends ContractShape>(
   return createTokenContractRuntime(shape, options);
 }
 
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
+  values: ThemeValuesOf<TContract>,
+  options?: ThemeOptions,
+): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-): string {
-  return getDescriptorClassName(createThemeDescriptor(contract, values));
+  options: undefined | (ThemeOptions & { readonly partial?: undefined }),
+): string;
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
+  values: PartialThemeValuesOf<TContract>,
+  options: ThemeOptions & { readonly partial: true },
+): string;
+export function createTheme<TShape extends ContractShape>(
+  contract: TokenContract<TShape>,
+  values: ContractValues<TShape>,
+): string;
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  return createThemeRuntime(contract, values, options);
 }
 
-export function assignVars<const TContract extends ContractObject>(
-  contract: TContract,
+export function assignVars<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialValuesOf<TContract>,
 ): VarAssignments;
 export function assignVars<TShape extends ContractShape>(

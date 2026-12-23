@@ -69,7 +69,8 @@ export const emptyValue =
   "var(--dx-styles-empty,)" satisfies `var(${typeof RESERVED_NAME},)`;
 
 const CALL = "dx-styles createTokenContract()";
-const NAME_ADVICE =
+/** The characters that `isNameCharacter` accepts, for a message. */
+export const NAME_ADVICE =
   'letters, digits, "-", "_" and the non-ASCII characters that a CSS identifier allows';
 
 // The first value of each option is its default.
@@ -191,7 +192,7 @@ export function hashString(source: string): string {
 }
 
 /** A value in an error message: a string in quotes, any other primitive as text. */
-function describeValue(value: unknown): string {
+export function describeValue(value: unknown): string {
   if (typeof value === "string") {
     return JSON.stringify(value);
   }
@@ -203,7 +204,7 @@ function describeValue(value: unknown): string {
   return typeof value === "object" && value !== null ? "an object" : String(value);
 }
 
-function describePath(path: readonly string[]): string {
+export function describePath(path: readonly string[]): string {
   return JSON.stringify(path.join("."));
 }
 
@@ -662,7 +663,7 @@ export function assertDeclaredName(subject: string, name: string): void {
  * Throws for a number that has no unit on a custom property of build-time CSS:
  * 1.x added `px` to it. `subject` starts the message.
  */
-function assertHasUnit(subject: string, value: unknown): void {
+export function assertHasUnit(subject: string, value: unknown): void {
   if (typeof value === "number" && value !== 0 && Number.isFinite(value)) {
     throw new Error(
       `${subject} to the number ${value}, which 1.x wrote as ${value}px. ${adviseUnit(value)}`,
@@ -713,21 +714,16 @@ export function assertStyleDeclarations(
   }
 }
 
-/** Whether a value of a contract is a leaf with a default, which a theme may leave out. */
-function hasFallback(contractValue: unknown, read: ReferenceReader): boolean {
-  return typeof contractValue === "string" && read(contractValue)?.fallback !== undefined;
-}
-
 /** How a call assigns values to the leaves of a contract. */
 export interface AssignmentRules {
   /** The call, as messages name it: `createTheme()`. */
   readonly call: string;
-  /** The message for a value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
-  readonly invalidValue: (key: string) => string;
-  /** Whether the call writes build-time CSS, where a number needs a unit. */
-  readonly isBuildTime: boolean;
-  /** Whether every leaf may have no value; otherwise only a leaf with a default may. */
-  readonly isPartial: boolean;
+  /** Checks a leaf or a group without a value; every one may have none otherwise. */
+  readonly checkMissing?: (contractValue: unknown, path: readonly string[]) => void;
+  /** Checks a value beyond its kind; `subject` starts the message. */
+  readonly checkValue?: (subject: string, value: number | string) => void;
+  /** The message for a value whose kind does not fit its place: not an object for a group, not a string or number for a leaf. */
+  readonly invalidValue: (path: readonly string[]) => string;
   /**
    * How the call reads a leaf: with `parseVarRef`, or with `readNameAlone`, which
    * does not check the fallback. A page loads only the reader that its calls name.
@@ -737,8 +733,9 @@ export interface AssignmentRules {
 
 /**
  * Flattens values against a contract into custom property assignments. A key
- * that the contract does not have is ignored. A leaf that `readReference` of the
- * rules does not read throws where it has a value.
+ * that the contract does not have is ignored, and a contract or values that are
+ * no object assign nothing. A leaf that `readReference` of the rules does not
+ * read throws where it has a value.
  */
 export function flattenContractAssignments(
   contract: unknown,
@@ -746,20 +743,8 @@ export function flattenContractAssignments(
   rules: AssignmentRules,
   path: readonly string[] = [],
 ): Record<`--${string}`, number | string> {
-  if (!isPlainObject(contract)) {
-    if (rules.isPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme contract must be an object.");
-  }
-
-  if (!isPlainObject(values)) {
-    if (rules.isPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme values must be an object.");
+  if (!isPlainObject(contract) || !isPlainObject(values)) {
+    return {};
   }
 
   const assignments: Record<`--${string}`, number | string> = {};
@@ -770,16 +755,13 @@ export function flattenContractAssignments(
     const nextPath = [...path, key];
 
     if (value === undefined || value === null) {
-      if (!rules.isPartial && !hasFallback(contractValue, rules.readReference)) {
-        throw new Error(`Missing value for "${key}".`);
-      }
-
+      rules.checkMissing?.(contractValue, nextPath);
       continue;
     }
 
     if (isPlainObject(contractValue)) {
       if (!isPlainObject(value)) {
-        throw new Error(rules.invalidValue(key));
+        throw new Error(rules.invalidValue(nextPath));
       }
 
       Object.assign(assignments, flattenContractAssignments(contractValue, value, rules, nextPath));
@@ -794,15 +776,11 @@ export function flattenContractAssignments(
     );
 
     if (typeof value !== "number" && typeof value !== "string") {
-      throw new Error(rules.invalidValue(key));
+      throw new Error(rules.invalidValue(nextPath));
     }
 
     assertDeclaredName(`dx-styles ${rules.call} ${leaf}`, name);
-
-    if (rules.isBuildTime) {
-      assertHasUnit(`dx-styles ${rules.call} sets ${leaf}`, value);
-    }
-
+    rules.checkValue?.(`dx-styles ${rules.call} sets ${leaf}`, value);
     assignments[name] = value;
   }
 
@@ -840,7 +818,7 @@ function trimWhitespace(text: string): string {
  * or digit, `-`, `_`, or a non-ASCII ident code point of CSS Syntax Level 3
  * (https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point).
  */
-function isNameCharacter(character: string): boolean {
+export function isNameCharacter(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;
 
   return (
@@ -951,6 +929,16 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
   }
 
   return -1;
+}
+
+/**
+ * Whether a text closes every bracket, string and comment that it opens and no
+ * other, does not end in a backslash, and has no `;` and no `!` outside them. In a
+ * browser such a text takes nothing that stands after it in a stylesheet along.
+ */
+export function isClosed(text: string): boolean {
+  const characters = [...Array.from(text), ")"];
+  return readFallbackEnd(characters, 0) === characters.length - 1;
 }
 
 /**

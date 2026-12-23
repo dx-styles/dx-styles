@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
-import * as root from "../src/index";
-import * as testSupport from "../src/test-support";
+import {
+  buildExpression as build,
+  itFails,
+  runExpression as run,
+  runtimeEntries,
+} from "./in-every-entry";
 import {
   createStylisPreprocessorOn,
   type StylisCopy,
@@ -19,64 +23,6 @@ import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
  * Needs the compiled processors and `dist/`: run `bun run build:wyw` and
  * `bun run build:js` first.
  */
-
-const names = [
-  "assignVars",
-  "createTheme",
-  "createTokenContract",
-  "createVar",
-  "css",
-  "emptyValue",
-  "fallbackVar",
-  "keyframes",
-  "recipe",
-  "setVar",
-  "slotRecipe",
-] as const;
-
-const runtimeEntries = [
-  ["dx-styles", root],
-  ["dx-styles/test-support", testSupport],
-] as const;
-
-type Output = "atomic" | "semantic";
-
-let fileIndex = 0;
-
-function build(expression: string, output: Output = "semantic") {
-  fileIndex += 1;
-  const used = names.filter((name) => expression.includes(name));
-
-  return transformStyles(
-    [
-      `import { ${used.join(", ")} } from "dx-styles";`,
-      `export const value = ${expression};`,
-    ].join("\n"),
-    join(projectRoot, ".tmp", "custom-properties", `case-${fileIndex}.ts`),
-    { dxStyles: { output } },
-  );
-}
-
-function run(expression: string, entry: typeof root | typeof testSupport): unknown {
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- one source for the build and the run
-  const evaluate = new Function(...names, `return ${expression};`) as (
-    ...values: readonly unknown[]
-  ) => unknown;
-  return evaluate(...names.map((name) => entry[name]));
-}
-
-/** Declares that an expression fails with a message, in a build of each output and without the plugin. */
-function itFails(expression: string, message: string): void {
-  it(`${expression} fails`, async () => {
-    for (const output of ["semantic", "atomic"] as const) {
-      expect(await errorOf(() => build(expression, output)), output).toContain(message);
-    }
-
-    for (const [entryName, entry] of runtimeEntries) {
-      expect(() => run(expression, entry), entryName).toThrow(message);
-    }
-  });
-}
 
 const contract = '{ size: "var(--acme-size)", color: { bg: "var(--acme-color-bg)" } }';
 const advice = (value: number) =>
@@ -292,7 +238,7 @@ describe("a theme that leaves out a leaf", () => {
 
   itFails(
     `createTheme(${withDefault}, { bg: "white", color: { fg: "red" } })`,
-    'Missing value for "muted".',
+    'Missing value for "color.muted".',
   );
   itFails(`createTheme(${withDefault}, { bg: "white" })`, 'Missing value for "color".');
 });

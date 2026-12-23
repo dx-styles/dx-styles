@@ -113,6 +113,10 @@ export function setSome<T extends ContractShape>(
 setSome(nested, { color: { bg: "red" } });
 const partial: PartialValuesOf<typeof nested> = { color: { bg: "red" } };
 assignVars(nested, partial);
+// Type arguments without a call, as in 1.x.
+const flatShape = { bg: null, gap: { $default: "4px" } } as const;
+export const assignShape = assignVars<typeof flatShape>;
+export const someValues: Parameters<typeof assignVars<typeof flatShape>>[1] = { bg: "red" };
 
 // The replacement for tests exports the types that a contract names.
 export const testShape: testSupport.ContractShape = { bg: null };

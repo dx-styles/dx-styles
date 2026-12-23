@@ -6,6 +6,9 @@ Amended: 2026-12-23, with the contracts, which are now in the repository: the Ev
 inside a default must be a reference too, `varName()`, `setVar()` and `assignVars()` read the name of a reference alone,
 the rule for a path that starts with `--` covers `case` and `naming`, and WyW's `static` strategy needs a `const`.
 
+Amended: 2026-12-23, with the options of `createTheme()`: it takes the contract in two forms too, and the counts of the
+type check are measured again.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
@@ -264,11 +267,12 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
   prop, object spreads and `css()` accept it, as they accept 1.7's `Record<string, string | number>`, and so does the
   `extra` option of a theme call (see the record on themes) next to an `@media` block, where 1.7's type fails.
 - `assignVars()` and `createTheme()` take the contract in two forms. The first is typed from the contract value
-  (`assignVars<const C extends ContractObject>(contract: C, values: PartialValuesOf<C>)`), so a contract typed by
-  another version of dx-styles still type-checks, and a nested one still rejects an unknown key. The second is the
-  1.7 signature, so helpers generic over `TokenContract<T>` keep compiling. A call that the first rejects falls
-  through to the second, so across versions a contract without groups still accepts unknown keys, as in 1.7.
-  `createTheme()` gets the first form with the other theme calls (see the record on themes).
+  (`assignVars<const C extends object>(contract: C & ContractObject, values: PartialValuesOf<C>)`), so a contract typed
+  by another version of dx-styles still type-checks, and a nested one still rejects an unknown key. Its type parameter
+  is any object, so that code that gives the shape as the type argument, such as `typeof assignVars<Shape>`, compiles as
+  with 1.7. The second is the 1.7 signature, so helpers generic over `TokenContract<T>` keep compiling. A call that the
+  first rejects falls through to the second, so across versions a contract without groups still accepts unknown keys, as
+  in 1.7. `createTheme()` has the first form twice, for a full and for a partial theme (see the record on themes).
 - Every type that contracts, references and themes use is exported from the root entry, so that a library's
   declaration emit can name it. The types are structural: no `unique symbol`.
 
@@ -370,7 +374,7 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | `test/browser/empty-values.test.ts` |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71) |
 | The same 100 modules reading the contract, the contract with a default on every third leaf, and a plain object of the same references | five alternating runs on Node 24.4.1, on one machine: medians of 170, 172 and 166 ms; the CSS from the plain object is byte-identical to that from the contract | measured once, with no test |
-| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()` and the 1.7 form of `createTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.11, 2.04, 0.15 and 0.22 million instantiations against ceilings of 1.63, 2.48, 0.23 and 0.33 million | `test/type-performance/contract-cases.test.ts` |
+| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()` and `createTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 0.93, 1.45, 0.13 and 0.17 million instantiations against ceilings of 1.40, 2.17, 0.19 and 0.25 million | `test/type-performance/contract-cases.test.ts` |
 | `style={assignVars(…)}` when the result type carries a brand property, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 with @types/react 19.2 | a type error for an optional and for a required property; ``Record<`--${string}`, string \| number>`` compiles, also in spreads | `test/contract-types.test.ts` |
 | A nested contract typed by another version of dx-styles, passed to a function typed from the shape alone, and to `assignVars()` | rejected by the first; accepted by `assignVars()`, which still rejects an unknown key | `test/contract-types.test.ts`, and `test/cross-major.test.ts` for a library built with 1.7.1 |
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |

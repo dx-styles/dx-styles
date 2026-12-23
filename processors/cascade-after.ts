@@ -1,4 +1,5 @@
-import { isCssLayerName, ROLE_SUBLAYERS } from "./cascade.js";
+import { ROLE_SUBLAYERS } from "../src/theme-core.js";
+import { isCssLayerName } from "./cascade.js";
 import {
   baseLookupDir,
   describeWalkStop,

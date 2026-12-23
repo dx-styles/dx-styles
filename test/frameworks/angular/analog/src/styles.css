@@ -8,6 +8,10 @@
     padding: 0;
     border-radius: 30px;
   }
+
+  html app-card[class] {
+    font-size: 10px;
+  }
 }
 
 @layer utilities {
