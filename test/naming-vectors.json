@@ -2147,6 +2147,16 @@
     },
     {
       "line": "2.0",
+      "default": "'var(b)'",
+      "reference": "var(--acme-bg, 'var(b)')"
+    },
+    {
+      "line": "2.0",
+      "default": "\u00e9var(b)",
+      "reference": "var(--acme-bg, \u00e9var(b))"
+    },
+    {
+      "line": "2.0",
       "default": "var(acme-fg)",
       "error": "which holds a var() that is not one reference"
     },
