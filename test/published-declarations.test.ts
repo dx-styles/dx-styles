@@ -35,8 +35,54 @@ export const probe: NotAny = null as unknown as StyleHandle;
 
 const PUBLIC_ENTRIES = `${STYLE_HANDLE_PROBE}
 export { cx } from "dx-styles";
+export { checkCascade } from "dx-styles/diagnostics";
 export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
+`;
+
+// A caller of `checkCascade()` whose default branch still compiles when a later minor adds a kind.
+const CASCADE_CHECK = `import type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "dx-styles";
+import { checkCascade } from "dx-styles/diagnostics";
+import type * as diagnostics from "dx-styles/diagnostics";
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+export const same: [
+  Same<CascadeProblem, diagnostics.CascadeProblem>,
+  Same<CascadeReport, diagnostics.CascadeReport>,
+  Same<CheckCascadeOptions, diagnostics.CheckCascadeOptions>,
+] = [true, true, true];
+
+const options: CheckCascadeOptions = {
+  anchors: { after: ["theme", "base"], before: ["components", "utilities"] } as const,
+  layer: "acme",
+  output: "return",
+};
+const report: CascadeReport = checkCascade(options);
+export const statements: (string | null)[] = [];
+export const messages: string[] = [];
+
+for (const problem of report.problems) {
+  const { message } = problem;
+  switch (problem.kind) {
+    case "layer-order":
+      statements.push(problem.statement);
+      break;
+    case "layer-missing":
+    case "unlayered-reset":
+      break;
+    default:
+      messages.push(message);
+  }
+}
+
+// @ts-expect-error
+report.problems.push(report.problems[0]);
+// @ts-expect-error
+checkCascade({ layer: "acme", sublayers: ["components"] });
+// @ts-expect-error
+checkCascade({ anchors: { afer: ["base"] }, layer: "acme" });
+// @ts-expect-error
+checkCascade({ layer: "acme", output: "warn" });
 `;
 
 let consumerRoot = "";
@@ -134,6 +180,12 @@ describe("published declarations", () => {
         skipLibCheck: true,
       }),
     ).toBe("");
+  });
+
+  it("type the call of the cascade check and its report", async () => {
+    for (const options of [{ module: "nodenext" }, { module: "esnext", moduleResolution: "bundler" }]) {
+      expect(await typeCheckConsumer(CASCADE_CHECK, { ...options, skipLibCheck: false })).toBe("");
+    }
   });
 
   // WyW's own declarations may need types that a consumer does not have, such as `@types/node`.
