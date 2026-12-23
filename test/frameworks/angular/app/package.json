@@ -1,0 +1,19 @@
+{
+  "name": "app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "theme"
+  ],
+  "scripts": {
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@acme/angular": "^2.0.0",
+    "@acme/styles": "^2.0.0",
+    "@northwind/styles": "^1.0.0",
+    "app-theme": "0.0.0",
+    "dx-styles": "^2.0.0"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@northwind/styles",
+  "version": "1.0.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./northwind.css": "./dist/northwind.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && tsc --project tsconfig.json"
+  },
+  "peerDependencies": {
+    "@acme/styles": "^2.0.0"
+  },
+  "dependencies": {
+    "dx-styles": "^2.0.0"
+  },
+  "dx-styles": {
+    "layers": [
+      "acme",
+      "northwind"
+    ]
+  }
+}

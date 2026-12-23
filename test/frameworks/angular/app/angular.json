@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "cli": { "analytics": false, "cache": { "enabled": false } },
+  "projects": {
+    "app": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "server": "src/main.server.ts",
+            "ssr": { "entry": "src/server.ts" },
+            "outputMode": "server",
+            "outputPath": "dist/app",
+            "tsConfig": "tsconfig.json",
+            "security": { "allowedHosts": ["127.0.0.1"] },
+            "styles": [
+              "src/layers.css",
+              "@acme/styles/acme.css",
+              "@northwind/styles/northwind.css",
+              "app-theme/theme.css",
+              "src/styles.css"
+            ]
+          },
+          "configurations": {
+            "development": { "optimization": false, "sourceMap": true },
+            "kit-css-first": {
+              "outputPath": "dist/kit-css-first",
+              "styles": [
+                "@acme/styles/acme.css",
+                "src/layers.css",
+                "@northwind/styles/northwind.css",
+                "app-theme/theme.css",
+                "src/styles.css"
+              ]
+            },
+            "css-var-namespacing": {
+              "outputPath": "dist/css-var-namespacing",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/app.config.ts",
+                  "with": "src/app/app.config.namespacing.ts"
+                }
+              ]
+            }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "buildTarget": "app:build:development" }
+        }
+      }
+    }
+  }
+}

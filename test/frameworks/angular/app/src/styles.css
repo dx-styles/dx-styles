@@ -1,0 +1,17 @@
+/* More specific than the kit's classes: the kit wins by its layer, not by specificity. */
+@layer reset {
+  acme-button[class] {
+    padding: 0;
+    border-radius: 30px;
+  }
+}
+
+@layer app {
+  .square {
+    border-radius: 0;
+  }
+
+  .toolbar {
+    display: flex;
+  }
+}

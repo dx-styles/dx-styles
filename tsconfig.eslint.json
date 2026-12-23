@@ -32,6 +32,7 @@
     "test/hosts/apps",
     "test/hosts/node_modules",
     "test/hosts/.tmp",
+    "test/frameworks/*/*/*",
     "test/fixtures/cross-copy-types",
     "test/fixtures/salt-kits"
   ]

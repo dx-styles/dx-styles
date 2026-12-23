@@ -1,0 +1,9 @@
+@layer acme.tokens, acme.themes, acme.components;
+
+@layer acme.tokens {
+  :root {
+    --acme-color-brand: rgb(109, 40, 217);
+    --acme-color-onBrand: rgb(255, 255, 255);
+    --acme-radius-control: 6px;
+  }
+}

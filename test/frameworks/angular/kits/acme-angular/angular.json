@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cli": { "analytics": false, "cache": { "enabled": false } },
+  "projects": {
+    "acme-angular": {
+      "projectType": "library",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "options": {
+            "project": "ng-package.json",
+            "tsConfig": "tsconfig.lib.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "acme-angular:build",
+            "tsConfig": "tsconfig.spec.json"
+          },
+          "configurations": {
+            "browser": { "browsers": ["ChromiumHeadless"] }
+          }
+        }
+      }
+    }
+  }
+}
