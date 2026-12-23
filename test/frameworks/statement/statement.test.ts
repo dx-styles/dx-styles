@@ -226,17 +226,23 @@ async function expectEverywhere(
   const label = (what: string) => `${host.title}, ${mode}, ${what}`;
   const server: Record<string, Order> = {};
   const client: Record<string, Order> = {};
-  for (const route of host.onServer)
-    server[route] = await readServerPage(
-      url + route,
-      label(`${route} from the server`),
-    );
-  for (const route of host.routes)
-    client[route] = await readRoute(url + route, label(route));
-  for (const route of host.linked ?? host.routes) {
-    const what = `start to ${route}`;
-    client[what] = await readRoute(`${url}start`, label(what), click(route));
-  }
+  const reads = [
+    ...host.onServer.map((route) => async () => {
+      const what = label(`${route} from the server`);
+      server[route] = await readServerPage(url + route, what);
+    }),
+    ...host.routes.map((route) => async () => {
+      client[route] = await readRoute(url + route, label(route));
+    }),
+    ...(host.linked ?? host.routes).map((route) => async () => {
+      const what = `start to ${route}`;
+      client[what] = await readRoute(`${url}start`, label(what), click(route));
+    }),
+  ];
+  // A built server answers a page the same way whatever it has answered before. A development server
+  // compiles what the first request for a page needs, and Nuxt's then links more CSS on every page.
+  if (mode === "build") await Promise.all(reads.map((run) => run()));
+  else for (const run of reads) await run();
   if (mode === "dev")
     client["hot update"] = await readRoute(
       `${url}eager`,
