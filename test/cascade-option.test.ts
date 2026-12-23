@@ -730,7 +730,7 @@ describe(":global() keys under cascade with stylis", () => {
   const noSelector = (property: string) =>
     `dx-styles: css() "probe" sets "${property}" directly inside a ":global()" block. The block has no selector of its own, so browsers drop the rule. Write the declaration under a selector ({ ":global()": { ".acme-chip": { … } } }).`;
   const belowSelector = (key: string, parent: string) =>
-    `dx-styles: css() "probe" uses "${key}" below "${parent}". WyW reads & below a ":global() <selector>" key only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of a ":global()" block (".acme-dark .acme-chip").`;
+    `dx-styles: css() "probe" uses "${key}" below "${parent}". WyW reads & below a ":global() <selector>" key only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of a ":global()" block (".acme-dark .acme-chip"), or, if it needs & for this style's element, as a key without :global() (".acme-page .acme-dark &").`;
   const rtlBelowSelector = (key: string, parent: string) =>
     `dx-styles: css() "probe" uses "${key}" below "${parent}" in a style with $rtl. $rtl reads ":dir(rtl) &" as "&:dir(rtl)" only in a ":global()" block; here WyW drops the text before &, so the right-to-left rule also applies in left-to-right. Write "&:dir(rtl)".`;
   const ampersandInside = (key: string) =>
@@ -839,6 +839,7 @@ describe(":global() keys under cascade with stylis", () => {
     "& at the start of a key, after a comment, below :global() with a selector": [`{ ":global() .acme-chip": { "/* & */ &.acme-b": { color: "red" } } }`, "color", "red", ".acme-chip.acme-b"],
     "& in a comment of a key below :global() with a selector": [`{ ":global() .acme-chip": { "&:hover /* a & b */": { color: "red" } } }`, "color", "red", ".acme-chip:hover"],
     "a key without & below :global() with a selector": [`{ ":global() .acme-chip": { ".acme-b": { color: "red" } } }`, "color", "red", ".acme-chip .acme-b"],
+    "a key with text before & in place of one below :global() .acme-a &": [`{ ".acme-b .acme-a &": { color: "red" } }`, "color", "red", ".acme-b .acme-a .x"],
     "&:dir(rtl) below :global() with a selector": [`{ ":global() .acme-chip": { "&:dir(rtl)": { color: "red" } } }`, "color", "red", ".acme-chip:dir(rtl)"],
     "&:dir(rtl) below :global() with a selector, with $rtl": [`{ $rtl: true, ":global() .acme-chip": { "&:dir(rtl)": { color: "red" } } }`, "color", "red", ".acme-chip:dir(rtl)"],
     "& in a quoted string inside & :global()": [`{ "& :global(.acme-a[title='&'])": { color: "red" } }`, "color", "red", ".acme-a[title='&'] .x"],

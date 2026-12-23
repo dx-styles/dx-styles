@@ -288,8 +288,9 @@ wrong element or with no selector, or into CSS that breaks the rules after it:
   a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
   `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
 - below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
-  selector as a key of a `":global()"` block. Unlike in a block, `:dir(rtl) &` is an error there also
-  in a style with `$rtl`: write `&:dir(rtl)`;
+  selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
+  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
+  also in a style with `$rtl`: write `&:dir(rtl)`;
 - `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
   ancestor or `&.acme-on` for a state of the element;
 - a `:global(` whose bracket never closes: close it;

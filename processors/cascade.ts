@@ -595,7 +595,7 @@ function checkGlobalKey(
     }
 
     throw new Error(
-      `dx-styles: ${check.place} uses "${key}" below "${state.globalSelectorKey}". WyW reads & below a ":global() <selector>" key only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of a ":global()" block (".acme-dark .acme-chip").`,
+      `dx-styles: ${check.place} uses "${key}" below "${state.globalSelectorKey}". WyW reads & below a ":global() <selector>" key only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of a ":global()" block (".acme-dark .acme-chip"), or, if it needs & for this style's element, as a key without :global() (".acme-page .acme-dark &").`,
     );
   }
 
