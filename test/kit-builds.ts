@@ -16,6 +16,8 @@ export type DxStylesCopy = "1.7.1" | "branch";
 export type KitTool = "cli" | "vite";
 
 export interface KitConfig {
+  /** Takes dx-styles into the bundle of a Vite build, as an application does; a kit leaves it out. */
+  readonly bundlesDxStyles?: boolean;
   /** WyW's classNameSlug; unset leaves the default salt on. */
   readonly classNameSlug?: string;
   readonly displayName: boolean;
@@ -125,7 +127,7 @@ export default defineConfig({
     minify: false,
     cssMinify: false,
     lib: { entry: "src/index.ts", formats: ["es"], fileName: "index", cssFileName: "style" },
-    rollupOptions: { external: [/^dx-styles/] },
+    rollupOptions: { external: process.env.KIT_BUNDLES_DX_STYLES === "true" ? [] : [/^dx-styles/] },
   },
 });
 `;
@@ -152,7 +154,12 @@ export async function buildKit(dir: string, tool: KitTool, config: KitConfig, ou
             {
               cwd: dir,
               encoding: "utf8",
-              env: { ...process.env, KIT_OUT: out, KIT_WYW_CONFIG: configFile },
+              env: {
+                ...process.env,
+                KIT_BUNDLES_DX_STYLES: String(config.bundlesDxStyles ?? false),
+                KIT_OUT: out,
+                KIT_WYW_CONFIG: configFile,
+              },
               maxBuffer: 64 * 1024 * 1024,
             },
           );
