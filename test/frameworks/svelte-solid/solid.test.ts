@@ -1,7 +1,7 @@
 // A component library for Solid that publishes JSX under the `solid` condition, for the compiler of the
 // application, and a compiled build beside it. WyW's CLI rewrites its style modules after tsc. The
 // application renders on the server with Solid's Vite plugin.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -108,6 +108,13 @@ test("the application's build ranks the layers of every stylesheet as a statemen
   }
 });
 
+test("the application's build loads the card's stylesheet with the lazy component only", () => {
+  // Without the library's `sideEffects` its stylesheet would be in a chunk that the entry imports.
+  expect(readdirSync(join(app, "dist/client/assets"))).toContainEqual(
+    expect.stringMatching(/^Cards-.+\.css$/u),
+  );
+});
+
 describe.each([
   { kind: "build", title: "the server that the build wrote" },
   { kind: "dev", title: "Vite's development server" },
@@ -133,7 +140,7 @@ describe.each([
       const expected = { ...PAGE, "#click background-color": row.clicked };
       await expect.poll(() => readStyles(page, expected)).toEqual(expected);
       expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
-      await expectPublishedNames(page, app);
+      await expectPublishedNames(page);
     });
   });
 });

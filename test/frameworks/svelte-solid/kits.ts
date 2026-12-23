@@ -3,7 +3,6 @@
 import { cpSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import type { Page } from "playwright";
 import { expect } from "vitest";
@@ -79,16 +78,12 @@ export function expectStyleModules(
     expect(openingStatement(sheet)).toEqual(layers);
 }
 
-/** Elements have the names that @acme/styles publishes, so every framework's library gives the same ones. */
-export async function expectPublishedNames(
-  page: Page,
-  app: string,
-): Promise<void> {
-  const { button, tint } = (await import(
-    pathToFileURL(join(app, "node_modules/@acme/styles/dist/index.js")).href
-  )) as { readonly button: () => string; readonly tint: string };
-  expect(await page.getAttribute("#button", "class")).toBe(button());
+/** Elements have the names of @acme/styles, which are the same in every build of it and so in every framework. */
+export async function expectPublishedNames(page: Page): Promise<void> {
+  expect(await page.getAttribute("#button", "class")).toBe(
+    "button_b1hq6aze__base button_b1hq6aze__tone-primary button_b1hq6aze__size-md",
+  );
   expect(await page.getAttribute("#badge-color", "style")).toContain(
-    tint.slice("var(".length, -1),
+    "--tint_t14m11on:",
   );
 }

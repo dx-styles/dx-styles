@@ -129,7 +129,7 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
               .poll(() => readStyles(page, expected))
               .toEqual(expected);
             expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
-            if (route === "") await expectPublishedNames(page, app);
+            if (route === "") await expectPublishedNames(page);
           },
         );
       },
@@ -154,7 +154,8 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
   test("docs: a css() call in a `.svelte` file, and a createVar() in a module that emits no CSS", async () => {
     await withPage(browser, server.url + "mistakes", true, async (page) => {
       const expected: Styles = {
-        "#note padding": "0px",
+        // A class of css() at run time starts with `dxs_`, and no stylesheet has such a class.
+        '#note[class^="dxs_"] padding': "0px",
         "#stack display": "flex",
         "#stack column-gap": "normal",
       };
