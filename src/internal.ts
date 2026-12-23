@@ -11,6 +11,7 @@ import {
   hashString,
   isPlainObject,
   readReferenceName,
+  type Stability,
   stableStringify,
 } from "./contract-core.js";
 import {
@@ -98,9 +99,6 @@ export type StylePart =
   | StyleDescriptorCarrier
   | StyleObject
   | undefined;
-
-/** How far users may rely on something that a library publishes. */
-export type Stability = "experimental" | "stable";
 
 /** The handle of any part of any block, for APIs that take one. */
 export interface AnyPart {
@@ -219,11 +217,6 @@ export type PartialContractValues<TShape> = {
     ? PartialContractValues<TShape[TKey]>
     : CssValue;
 };
-
-/** A contract as a value, whichever copy of dx-styles typed it. */
-export interface ContractObject {
-  readonly [key: string]: ContractObject | string;
-}
 
 /** Values for some leaves of a contract, typed from the contract itself. */
 export type PartialValuesOf<TContract> = {
@@ -1069,7 +1062,7 @@ export function varName(ref: CssVar): `--${string}` {
   return readReferenceName("dx-styles varName() argument", ref);
 }
 
-export { parseVarRef } from "./contract-core.js";
+export { type ContractObject, parseVarRef, type Stability } from "./contract-core.js";
 
 /**
  * The empty value of a custom property, `var(--dx-styles-empty,)`: a reference

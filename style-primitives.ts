@@ -16,10 +16,10 @@ export {
   buildContract,
   compareCodePoints,
   type ContractDefinition,
+  type ContractObject,
   hashString,
   isPlainObject,
   stableStringify,
-  type TokenContractObject,
 } from "./src/contract-core.js";
 
 export {

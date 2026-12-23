@@ -13,9 +13,13 @@
  * pins them, and a change to one of them is a major release.
  */
 
-export interface TokenContractObject {
-  readonly [key: string]: string | TokenContractObject;
+/** A contract as a value, whichever copy of dx-styles typed it. */
+export interface ContractObject {
+  readonly [key: string]: ContractObject | string;
 }
+
+/** How far users may rely on something that a library publishes. */
+export type Stability = "experimental" | "stable";
 
 /** Where dx-styles rules may declare a property: theme calls, or the rules of one part. */
 export type DeclarationPlace = "themes" | { readonly block: string; readonly part: string };
@@ -43,7 +47,7 @@ export interface ContractLeafEntry extends LeafLabels {
 
 /** A contract built from a shape, with what the build reads about its leaves. */
 export interface ContractDefinition {
-  readonly contract: TokenContractObject;
+  readonly contract: ContractObject;
   /** Whether the contract is private to its library. */
   readonly internal: boolean;
   readonly leaves: readonly ContractLeafEntry[];
@@ -67,7 +71,7 @@ const NAME_ADVICE =
 // The first value of each option is its default.
 const CASES = ["as-is", "kebab"] as const;
 const NAMINGS = ["readable", "hash"] as const;
-const STABILITIES = ["stable", "experimental"] as const;
+const STABILITIES: readonly Stability[] = ["stable", "experimental"];
 const OPTION_KEYS: readonly string[] = [
   "prefix",
   "case",
@@ -109,7 +113,6 @@ const PART_FIELDS: readonly string[] = [
 
 type ContractCase = (typeof CASES)[number];
 type ContractNaming = (typeof NAMINGS)[number];
-type Stability = (typeof STABILITIES)[number];
 
 const HASH_MODULUS = 2147483647;
 const HASH_MULTIPLIER = 33;
@@ -566,8 +569,8 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
   const buildGroup = (
     group: Readonly<Record<string, unknown>>,
     path: readonly string[],
-  ): TokenContractObject => {
-    const contract: Record<string, string | TokenContractObject> = {};
+  ): ContractObject => {
+    const contract: Record<string, string | ContractObject> = {};
 
     for (const key of Object.keys(group)) {
       if (key.startsWith("$")) {

@@ -1,12 +1,12 @@
 import {
   buildContract,
   cloneStyleObject,
+  type ContractObject,
   createRuntimeClassName,
   createStyleHandleRegistry,
   DX_STYLES_DESCRIPTOR_KEY,
   flattenThemeAssignments,
   type StyleObject,
-  type TokenContractObject,
 } from "./style-primitives.js";
 
 interface PreevalMetadata {
@@ -97,6 +97,6 @@ export function preevalCreateTheme(contract: unknown, values: unknown): PreevalT
 export function preevalCreateTokenContract(
   shape: unknown,
   options: unknown,
-): TokenContractObject {
+): ContractObject {
   return buildContract(shape, options).contract;
 }
