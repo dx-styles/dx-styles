@@ -20,6 +20,7 @@
     "dist/**/*.js",
     "dist/**/*.js.map",
     "docs",
+    "!docs/adr",
     "preeval-runtime.d.ts",
     "processors/*.js",
     "processors/*.d.ts",

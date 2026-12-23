@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { installTarball, packPackage } from "./packed-package";
+import { installTarball, listPackedFiles, packPackage } from "./packed-package";
 
 /**
  * Loads the packed package the way consumers load it: every subpath of the
@@ -126,5 +126,15 @@ describe("published package", () => {
 
       expect(names.length, specifier).toBeGreaterThan(0);
     }
+  });
+
+  // `files` lists "!docs/adr" after "docs": with npm 11.19.1 the same entry
+  // placed before "docs" removes nothing. It excludes the folder rather than
+  // "!docs/adr/*.md", with which npm 11.19.1 still packs docs/adr/README.md.
+  it("carries the guides of docs/ and none of the decision records of docs/adr/", () => {
+    const files = listPackedFiles(projectRoot);
+
+    expect(files).toContain("docs/README.md");
+    expect(files.filter((file) => file.startsWith("docs/adr/"))).toEqual([]);
   });
 });
