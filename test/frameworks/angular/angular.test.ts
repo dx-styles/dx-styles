@@ -152,6 +152,12 @@ describe("the package of styles", () => {
     expect(classes(modules.join("\n"))).toEqual(all);
   });
 
+  test("publishes the names that every build of it gives", () => {
+    const entry = readFileSync(join(dist(), "index.js"), "utf8");
+    expect(entry).toContain('"button_b1hq6aze__base"');
+    expect(entry).toContain('"var(--tint_t14m11on)"');
+  });
+
   test("opens every stylesheet with the layer statement", () => {
     const sheets = filesUnder(dist(), ".css");
     expect(sheets).toHaveLength(6);
@@ -274,6 +280,8 @@ describe.each([
   // elsewhere that uses the class loses its style then; what the global stylesheet holds stays.
   test("client navigation adds the CSS of the lazy component, removes it with the component and adds it again", async () => {
     await withPage(browser, server.url, true, async (page) => {
+      const documentStart = () => page.evaluate(() => performance.timeOrigin);
+      const start = await documentStart();
       for (const [link, expected] of [
         ["#to-lazy", LAZY],
         ["#to-home", HOME],
@@ -283,6 +291,8 @@ describe.each([
         await expect.poll(() => readStyles(page, expected)).toEqual(expected);
         await expectStatements(page);
       }
+      // Without the application's client each click would load another document.
+      expect(await documentStart()).toBe(start);
     });
   });
 });
