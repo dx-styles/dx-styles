@@ -16,6 +16,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "import": "./dist/tokens.js",
+      "default": "./dist/tokens.js"
+    },
     "./button": {
       "types": "./dist/button.d.ts",
       "import": "./dist/button.js",
@@ -23,7 +28,7 @@
     }
   },
   "dependencies": {
-    "dx-styles": "*"
+    "dx-styles": "^2.0.0"
   },
   "peerDependencies": {
     "react": "*"

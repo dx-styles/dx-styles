@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { installTarball, listPackedFiles, packPackage } from "./packed-package";
+import { errorOf, transformStyles } from "./wyw-transform";
 
 /**
  * The consumer harness: a fixture library built the way UI kits ship, and
@@ -21,6 +22,11 @@ import { installTarball, listPackedFiles, packPackage } from "./packed-package";
  * - `bun-app`: the same replacement with Bun's `mock.module`.
  * - `plain`: imports the root under Node and Bun without the plugin and without
  *   a DOM and calls every value export.
+ * - `vue-kit`: a kit of Vue single-file components, built in library mode.
+ *
+ * `shared/contracts.js` declares token contracts and references. The application
+ * builds it, every other consumer loads it without the plugin, and all of them
+ * must give the same names and values.
  *
  * Every tool runs in a child process, as an application runs it. Run
  * `bun run build:wyw`, `bun run build:js` and `bun run build:types` first: the
@@ -36,10 +42,22 @@ const bin = {
   vitest: join(projectRoot, "node_modules", "vitest", "vitest.mjs"),
 };
 
+const SHARED_MODULES = ["card.js", "contract-errors.js", "contracts.js"];
+
+/** What the consumers without the plugin give for `shared/contracts.js` and `shared/contract-errors.js`. */
+interface ContractResults {
+  readonly card: unknown;
+  readonly messages: readonly string[];
+  readonly references: unknown;
+  readonly tokens: unknown;
+}
+
 let workRoot = "";
 let dxStylesTarball = "";
 let acmeTarball = "";
 let acmeRoot = "";
+/** The exports of `shared/contracts.js` in the application's build. */
+let builtContracts: Omit<ContractResults, "messages"> | null = null;
 
 function run(command: string, args: readonly string[], cwd: string): string {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -57,13 +75,16 @@ function run(command: string, args: readonly string[], cwd: string): string {
 async function setUpFixture(
   name: string,
   packages: Readonly<Record<string, string>>,
-  options: { readonly withCard?: boolean } = {},
+  /** Modules of `shared` to copy, by the folder they go to. */
+  shared: Readonly<Record<string, readonly string[]>> = {},
 ): Promise<string> {
   const target = join(workRoot, name);
   await cp(join(fixturesRoot, name), target, { recursive: true });
 
-  if (options.withCard === true) {
-    await cp(join(fixturesRoot, "shared", "card.js"), join(target, "card.js"));
+  for (const [folder, files] of Object.entries(shared)) {
+    for (const file of files) {
+      await cp(join(fixturesRoot, "shared", file), join(target, folder, file));
+    }
   }
 
   for (const [packageName, tarball] of Object.entries(packages)) {
@@ -85,6 +106,36 @@ function readCss(dir: string): string {
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
 }
+
+function readBuiltModule(file: string, expression: string, cwd: string): unknown {
+  const script = `const m = await import(${JSON.stringify(pathToFileURL(file).href)}); console.log(JSON.stringify(${expression}));`;
+  return JSON.parse(run("node", ["--input-type=module", "--eval", script], cwd)) as unknown;
+}
+
+/** Compares contracts that a consumer made without the plugin with those of the application's build. */
+function expectBuiltContracts(consumer: string, results: ContractResults): void {
+  const { messages, ...contracts } = results;
+
+  if (builtContracts === null) {
+    throw new Error("The test of the application's build runs before the ones that compare with it.");
+  }
+
+  expect(contracts, consumer).toEqual(builtContracts);
+  expect(messages, consumer).toEqual([
+    expect.stringContaining('key "a b" of leaf "a b" holds " " (U+0020)'),
+    expect.stringContaining('$default of leaf "gap" is the number 4. Write "4px" for a length'),
+    expect.stringContaining('leaf "gap" has an unknown key "$defualt"'),
+    expect.stringContaining('has an unknown option "catgory". Known options: prefix, '),
+    expect.stringContaining('option "declaredOn" holds "root", which is not a part handle'),
+    expect.stringContaining('assignVars() leaf "gap" is "var(--a b)", which is not one var() reference'),
+    expect.stringContaining('setVar() argument is "--gap", which is not one var() reference'),
+    expect.stringContaining('varName() argument is "var(--dx styles)", which is not one var() reference'),
+    expect.stringContaining("fallbackVar() argument 3 follows a fallback that is a value"),
+  ]);
+}
+
+const readContracts = (dir: string) =>
+  JSON.parse(readFileSync(join(dir, "contracts.json"), "utf8")) as ContractResults;
 
 beforeAll(async () => {
   expect(existsSync(join(projectRoot, "dist", "index.d.ts"))).toBe(true);
@@ -129,7 +180,11 @@ describe("consumer harness", () => {
   });
 
   it("builds an application that reads the library's values and type-checks against its declarations", async () => {
-    const appRoot = await setUpFixture("app", { acme: acmeTarball, "dx-styles": dxStylesTarball });
+    const appRoot = await setUpFixture(
+      "app",
+      { acme: acmeTarball, "dx-styles": dxStylesTarball },
+      { src: ["contracts.js"] },
+    );
     run(
       "node",
       [bin.vite, "build", "--config", join(appRoot, "vite.config.mjs"), appRoot],
@@ -138,18 +193,17 @@ describe("consumer harness", () => {
     run("node", [bin.tsc, "-p", join(appRoot, "tsconfig.json")], appRoot);
 
     // The names come from the values the built application exports, as a caller reads them.
-    const entry = pathToFileURL(join(appRoot, "dist", "main.js")).href;
-    const values = JSON.parse(
-      run(
-        "node",
-        [
-          "--input-type=module",
-          "--eval",
-          `const m = await import(${JSON.stringify(entry)}); console.log(JSON.stringify({ button: m.mutedButtonClassName, keyframes: m.keyframesName, panel: m.panel }));`,
-        ],
-        appRoot,
-      ),
-    ) as { button: string; keyframes: string; panel: string };
+    const values = readBuiltModule(
+      join(appRoot, "dist", "main.js"),
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, keyframes: m.keyframesName, panel: m.panel }",
+      appRoot,
+    ) as {
+      assignments: Record<string, unknown>;
+      button: string;
+      contracts: { buttonVars: unknown; internals: { ring: { width: string } }; tokens: unknown };
+      keyframes: string;
+      panel: string;
+    };
     const appCss = readCss(join(appRoot, "dist"));
     const buttonClassNames = values.button.split(" ");
 
@@ -164,44 +218,162 @@ describe("consumer harness", () => {
     const panelRule = appCss.split(`.${values.panel}{`)[1]?.split("}")[0];
     expect(panelRule).toContain("border-color:var(--acme-color-brand)");
     expect(panelRule).toContain(`animation-name:${values.keyframes}`);
+
+    // A default is in every reference, and a leaf that refers to another one keeps both.
+    const { buttonVars, internals, tokens } = values.contracts;
+    expect(tokens).toEqual({
+      color: {
+        brand: "var(--acme-color-brand)",
+        surface: "var(--acme-color-surface)",
+        text: "var(--acme-text, black)",
+      },
+      gap: "var(--acme-gap, 4px)",
+    });
+    expect(buttonVars).toEqual({
+      bg: "var(--acme-button-bg, var(--acme-color-brand))",
+      bgHover: "var(--acme-button-bg-hover, var(--acme-color-brand, gray))",
+    });
+    expect(internals.ring.width).toMatch(/^var\(--acme-internal-[a-z0-9]+, 2px\)$/u);
+    expect(appCss).toContain("background-color:var(--acme-button-bg, var(--acme-color-brand))");
+    expect(panelRule).toContain("color:var(--acme-text, black)");
+    expect(panelRule).toContain("gap:var(--acme-gap, 4px)");
+    expect(panelRule).toContain(`outline-width:${internals.ring.width}`);
+    expect(values.assignments).toEqual({
+      "--acme-button-bg": "red",
+      "--acme-gap": 8,
+      "--acme-text": "navy",
+      [internals.ring.width.slice("var(".length, internals.ring.width.indexOf(","))]: "3px",
+    });
+
+    builtContracts = readBuiltModule(
+      join(appRoot, "dist", "contracts.js"),
+      "{ card: m.card, references: m.references, tokens: m.tokens }",
+      appRoot,
+    ) as ContractResults;
+    const built = readFileSync(join(appRoot, "dist", "contracts.js"), "utf8");
+    expect(built).toContain('"var(--acme-app-gap, 4px)"');
+    expect(built).not.toMatch(/createTokenContract|declaredOn|Palette/u);
   }, 120_000);
 
   it("renders the packed library's component under Jest and replaces dx-styles with test-support", async () => {
     const jestRoot = await setUpFixture(
       "jest-app",
       { acme: acmeTarball, "dx-styles": dxStylesTarball },
-      { withCard: true },
+      { ".": SHARED_MODULES },
     );
     run("node", [bin.jest, "--ci", "--config", join(jestRoot, "jest.config.cjs")], jestRoot);
+    expectBuiltContracts("Jest", readContracts(jestRoot));
   }, 120_000);
 
   it("renders the packed library's component under Vitest and replaces dx-styles with test-support", async () => {
     const vitestRoot = await setUpFixture(
       "vitest-app",
       { acme: acmeTarball, "dx-styles": dxStylesTarball },
-      { withCard: true },
+      { ".": SHARED_MODULES },
     );
     const output = run("node", [bin.vitest, "run", "--root", vitestRoot], vitestRoot);
-    expect(output).toContain("2 passed");
+    expect(output).toContain("3 passed");
+    expectBuiltContracts("Vitest", readContracts(vitestRoot));
   }, 120_000);
 
   it("replaces dx-styles with test-support under Bun's mock.module", async () => {
     const bunRoot = await setUpFixture(
       "bun-app",
       { "dx-styles": dxStylesTarball },
-      { withCard: true },
+      { ".": SHARED_MODULES },
     );
     run(process.execPath, ["test", "./test-support.test.js"], bunRoot);
+    expectBuiltContracts("Bun", readContracts(bunRoot));
   }, 120_000);
 
   it("calls every value export of the root under Node and Bun without the plugin", async () => {
-    const plainRoot = await setUpFixture("plain", { "dx-styles": dxStylesTarball });
+    const plainRoot = await setUpFixture(
+      "plain",
+      { "dx-styles": dxStylesTarball },
+      { ".": SHARED_MODULES },
+    );
     const script = join(plainRoot, "call-every-export.mjs");
 
     for (const runtime of ["node", process.execPath]) {
       const results = JSON.parse(run(runtime, [script], plainRoot)) as Record<string, unknown>;
       expect(results.assignVars, runtime).toEqual({ "--plain-color-fg": "black" });
       expect(results.varName, runtime).toMatch(/^--/u);
+
+      expectBuiltContracts(
+        runtime,
+        JSON.parse(run(runtime, ["print-contracts.mjs"], plainRoot)) as ContractResults,
+      );
     }
+  }, 120_000);
+
+  // WyW's `static` strategy evaluates no module: it reads a published contract only as a
+  // plain object literal in a `const`.
+  it("reads the packed library's contracts without evaluation, and neither a frozen copy nor a var", async () => {
+    const staticRoot = join(workRoot, "static-app");
+    await mkdir(staticRoot, { recursive: true });
+    await installTarball(acmeTarball, join(staticRoot, "node_modules"), "acme");
+    await installTarball(dxStylesTarball, join(staticRoot, "node_modules"), "dx-styles");
+    const build = (from: string) =>
+      transformStyles(
+        [
+          'import { css } from "dx-styles";',
+          `import { buttonVars, internals } from ${JSON.stringify(from)};`,
+          "export const box = css({ color: buttonVars.bgHover, width: internals.ring.width });",
+        ].join("\n"),
+        join(staticRoot, "entry.ts"),
+        { pluginOptions: { eval: { strategy: "static" } }, root: staticRoot },
+      );
+
+    const { cssText } = await build("acme/tokens");
+    expect(cssText).toContain(
+      "color:var(--acme-button-bg-hover, var(--acme-color-brand, gray));",
+    );
+    expect(cssText).toMatch(/width:var\(--acme-internal-[a-z0-9]+, 2px\);/u);
+
+    const published = readFileSync(join(acmeRoot, "dist", "tokens.js"), "utf8")
+      .split("\n")
+      .filter((line) => !line.startsWith("import "))
+      .join("\n");
+    expect(published).toContain("const buttonVars = {");
+    const copies = {
+      "frozen.js": published.replaceAll(
+        /const (\w+) = (\{[\s\S]*?\n\});/gu,
+        "const $1 = Object.freeze($2);",
+      ),
+      "plain.js": published,
+      "var.js": published.replaceAll(/^const /gmu, "var "),
+    };
+    for (const [file, text] of Object.entries(copies)) {
+      await writeFile(join(staticRoot, file), text);
+    }
+
+    expect((await build("./plain.js")).cssText).toBe(cssText);
+    const failure = "imported value isn't statically analyzable from";
+    expect(await errorOf(() => build("./frozen.js"))).toContain(`${failure} ./frozen.js`);
+    expect(await errorOf(() => build("./var.js"))).toContain(`${failure} ./var.js`);
+  }, 60_000);
+
+  it("builds and renders a kit of Vue components, whose types take assignments as a style", async () => {
+    const vueRoot = await setUpFixture("vue-kit", { "dx-styles": dxStylesTarball });
+    run("node", [bin.vite, "build", "--config", join(vueRoot, "vite.config.mjs"), vueRoot], vueRoot);
+    run("node", [bin.tsc, "-p", join(vueRoot, "tsconfig.json")], vueRoot);
+    await writeFile(
+      join(vueRoot, "render.mjs"),
+      [
+        'import { createSSRApp, h } from "vue";',
+        'import { renderToString } from "vue/server-renderer";',
+        'import { Toolbar } from "./dist/index.js";',
+        "const render = (props) => renderToString(createSSRApp({ render: () => h(Toolbar, props) }));",
+        "console.log(JSON.stringify([await render({}), await render({ gap: 8 })]));",
+      ].join("\n"),
+    );
+    const [plain, spaced] = JSON.parse(run("node", ["render.mjs"], vueRoot)) as [string, string];
+    const className = /class="(?<name>[^"]+)"/u.exec(plain)?.groups?.name ?? "";
+
+    expect(readCss(join(vueRoot, "dist"))).toMatch(
+      new RegExp(`\\.${className}\\{[^}]*gap:var\\(--northwind-toolbar-gap, 4px\\);\\}`, "u"),
+    );
+    expect(plain).toContain('style="--northwind-toolbar-ring-color:navy;"');
+    expect(spaced).toContain('style="--northwind-toolbar-ring-color:navy;--northwind-toolbar-gap:8px;"');
   }, 120_000);
 });
