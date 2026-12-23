@@ -97,6 +97,14 @@ describe("the rows read rules, not text", () => {
     ).toEqual(["no __compound-0 rule", "no __size-sm rule"]);
   });
 
+  test("recipe order reads one recipe where another file has one of the same name", () => {
+    const block =
+      ".b_1__base{color:red}.b_1__size-sm{color:blue}.b_1__compound-0{color:green}";
+    expect(
+      recipeOrderProblems(readRules([block, ".b_2__base{color:navy}"]), "b_", recipeParts),
+    ).toEqual([]);
+  });
+
   test("the direction form tells kept, rewritten and missing apart", () => {
     expect(
       directionForm(readRules([":dir(rtl) .d_1{padding-right:4px}"]), "d_"),

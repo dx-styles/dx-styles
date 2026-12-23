@@ -3,6 +3,11 @@ import { join } from "node:path";
 
 import * as root from "../src/index";
 import * as testSupport from "../src/test-support";
+import {
+  createStylisPreprocessorOn,
+  type StylisCopy,
+  stylisVersion,
+} from "./stylis-4.3-preprocessor";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
 
 /**
@@ -181,6 +186,38 @@ describe("emptyValue", () => {
 
     const { cssText } = await build('css({ boxShadow: fallbackVar("var(--on)", emptyValue) })');
     expect(cssText).toContain("box-shadow:var(--on, var(--dx-styles-empty,));");
+  });
+
+  // stylis 4.3.0 to 4.3.2 drop a declaration whose value is only a comment, and 4.3.6 one whose
+  // value is only a space.
+  it("is written by every stylis version in WyW's range, and without stylis", async () => {
+    const filename = join(projectRoot, ".tmp", "custom-properties", "stylis.styles.ts");
+    const source = `import { createTokenContract, css, emptyValue } from "dx-styles";
+const vars = createTokenContract({ ring: { $default: emptyValue } }, { prefix: "acme" });
+export const on = css({ "--acme-on": emptyValue, boxShadow: \`\${vars.ring} 0 1px red\` });`;
+    const others: readonly StylisCopy[] = ["stylis-4.3.0", "stylis-4.3.2", "stylis-4.3"];
+
+    expect(await Promise.all(["stylis" as const, ...others].map(stylisVersion))).toEqual([
+      "4.4.0",
+      "4.3.0",
+      "4.3.2",
+      "4.3.6",
+    ]);
+
+    const preprocessors = [
+      undefined,
+      "none" as const,
+      ...(await Promise.all(others.map((copy) => createStylisPreprocessorOn(copy, filename)))),
+    ];
+    for (const preprocessor of preprocessors) {
+      const { cssText } = await transformStyles(source, filename, {
+        ...(preprocessor === undefined ? {} : { preprocessor }),
+      });
+      expect(cssText.replaceAll(/\s*([:;{}])\s*/gu, "$1")).toContain(
+        "{--acme-on:var(--dx-styles-empty,);",
+      );
+      expect(cssText).toContain("var(--acme-ring, var(--dx-styles-empty,)) 0 1px red");
+    }
   });
 
   it('leaves "" without a declaration, as in 1.x', async () => {
