@@ -638,14 +638,9 @@ describe("addresses, other origins and imports", () => {
     const importing = `@import url("${url("missing")}") layer(failed);
 @import url("${url("globex")}") layer(vendor.globex);
 @import url("${url("acme")}");
-@import url("${url("globex")}") layer(unsupported) supports(display: no-such-value);
 @import url("${url("globex")}") layer(for-print) not all;`;
     const report = await withSheets([importing], (frame) =>
-      checkFrame(
-        frame,
-        { layer: "acme" },
-        { absent: ["inner", "unsupported", "for-print"] },
-      ),
+      checkFrame(frame, { layer: "acme" }, { absent: ["inner", "for-print"] }),
     );
 
     expect(report.order).toEqual(["failed", "vendor", "acme"]);
@@ -654,6 +649,22 @@ describe("addresses, other origins and imports", () => {
     expect(report.unreadable.filter((href) => href !== url("missing"))).toEqual(
       [],
     );
+  });
+
+  test("leaves out the layer of an import whose supports() does not hold", async () => {
+    // Not compared with the engine: Firefox puts this layer in its order, although the
+    // specification declares it only under the conditions of the import.
+    const { order, problems } = await withSheets(
+      [
+        `@import url("${url("globex")}") layer(unsupported) supports(display: no-such-value);
+@import url("${url("acme")}");`,
+      ],
+      ({ document: root }) =>
+        checkCascade({ layer: "acme", output: "return", root }),
+    );
+
+    expect(order).toEqual(["acme"]);
+    expect(problems).toEqual([]);
   });
 
   test("lists an imported sheet of another origin as unreadable", async () => {
