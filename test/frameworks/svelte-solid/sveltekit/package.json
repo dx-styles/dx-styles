@@ -1,0 +1,14 @@
+{
+  "name": "sveltekit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@acme/styles": "^2.0.0",
+    "@acme/svelte": "^2.0.0",
+    "dx-styles": "^2.0.0"
+  }
+}
