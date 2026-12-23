@@ -560,7 +560,9 @@ function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place
     return;
   }
 
-  if (hasAmpersandPastStart(key)) {
+  // The second test refuses a comment before `&` as well: `$rtl` does not know
+  // `/* x */ &:dir(rtl)` as the right-to-left key and would mirror its values.
+  if (hasAmpersandPastStart(key) || splitSelectorItems(key).some((item) => hasAmpersand(item.trim().slice(1)))) {
     throw new Error(
       `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,
     );
