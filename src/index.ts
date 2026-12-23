@@ -185,8 +185,8 @@ export function createTokenContract<TShape extends ContractShape>(
 /**
  * Creates a theme class for a token contract.
  */
-export function createTheme<TContract extends ContractObject>(
-  contract: TContract,
+export function createTheme<TContract extends object>(
+  contract: TContract & ContractObject,
   values: ValuesOf<TContract>,
 ): string;
 /**
@@ -203,8 +203,8 @@ export function createTheme(contract: unknown, values: unknown): string {
 /**
  * Assigns runtime values to a token contract without generating new CSS rules.
  */
-export function assignVars<TContract extends ContractObject>(
-  contract: TContract,
+export function assignVars<TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialValuesOf<TContract>,
 ): Record<string, string | number>;
 /**

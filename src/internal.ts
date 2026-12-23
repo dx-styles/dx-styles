@@ -120,8 +120,11 @@ export type TokenContract<TShape extends ContractShape> = {
  * built with another version. The second overloads infer from the shape, for
  * helpers that are generic over `TokenContract`.
  *
- * The overloads have no `const` type parameters: a declaration file with one is a
- * syntax error before TypeScript 5.0.
+ * The first overloads ask for a `ContractObject` in the type of the parameter, not
+ * in a constraint: TypeScript checks the type argument of `assignVars<Shape>`
+ * without a call against the constraint of every overload, and a shape is no
+ * `ContractObject`. They have no `const` type parameters: a declaration file with
+ * one is a syntax error before TypeScript 5.0.
  */
 export interface ContractObject {
   readonly [key: string]: ContractObject | string;

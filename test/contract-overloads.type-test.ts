@@ -79,6 +79,22 @@ export function themeOfInTests<TShape extends ContractShape>(
 // The parameters read from the function type are those of 1.7.1.
 expectType<Parameters<typeof assignVars>[1]>({ gap: 8 });
 
+// The functions take the shape as a type argument without a call, as in 1.7.1.
+type AcmeShape = { gap: null };
+for (const { assign, theme } of [
+  { assign: assignVars<AcmeShape>, theme: createTheme<AcmeShape> },
+  { assign: assignVarsInTests<AcmeShape>, theme: createThemeInTests<AcmeShape> },
+]) {
+  assign({ gap: "var(--acme-gap)" }, { gap: 8 });
+  theme({ gap: "var(--acme-gap)" }, { gap: 8 });
+  // @ts-expect-error An unknown key.
+  assign({ gap: "var(--acme-gap)" }, { gapp: 8 });
+  // @ts-expect-error A theme gives every leaf.
+  theme({ gap: "var(--acme-gap)" }, {});
+}
+expectType<ReturnType<typeof createTheme<AcmeShape>>>("dxt_acme");
+expectType<Parameters<typeof assignVars<AcmeShape>>[1]>({ gap: 8 });
+
 // A contract typed otherwise: groups of `var()` strings, whatever type prints them.
 type Reference = string & { readonly __dxCssVar?: never };
 type LaterContract<TShape> = {
