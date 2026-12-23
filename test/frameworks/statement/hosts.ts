@@ -34,24 +34,29 @@ export interface Host {
   readonly app: string;
   /** The folder of `global.css` and of the modules that import the kits. */
   readonly css: string;
-  /** The module whose first import is `global.css`; in Nuxt, whose config names that file, the root component. */
+  /**
+   * The module of the root layout or route, which uses acme, as the routes do. It imports `global.css` above that,
+   * except in Nuxt, whose config names the file.
+   */
   readonly root: string;
+  /** The file with the statement in a `style` element of its head; without it the statement opens `global.css`. */
+  readonly head?: string;
   /** The routes that show the kits. */
   readonly routes: readonly string[];
-  /** Those that the start route, which has no kit, links to; all of them by default. */
+  /** Those that the start route, which uses no kit itself, links to; all of them by default. */
   readonly linked?: readonly string[];
   /** Those whose elements are in the server's HTML. */
   readonly onServer: readonly string[];
+  /** What a lazy import puts into the built page of the lazy route; by default it leaves the kits' CSS out of the page. */
+  readonly lazyMark?: string;
   /** Files that this host needs beside the application's sources. */
   readonly files?: Readonly<Record<string, string>>;
-  /** The application's `global.css`, when it is not the plain one with the statement. */
-  readonly stylesheet?: keyof typeof stylesheets;
   /** Whether the config runs Tailwind CSS. */
   readonly tailwind?: boolean;
   /** The server's page in development, where it is not as the statement ranks the layers. */
   readonly devServerPage?: Order;
-  /** The pages when the root imports a module that uses a kit above `global.css`. */
-  readonly importAbove: Partial<Record<Mode, Pages>>;
+  /** The pages when the root imports the kit above the statement. */
+  readonly importAbove?: Partial<Record<Mode, Pages>>;
   /** The config that names the kits, so that the server's code has them bundled and Node imports no CSS. */
   readonly config?: string;
   /**
@@ -155,7 +160,7 @@ export const TAILWIND_FIRST = order([
   "app",
   "acme-final",
 ]);
-/** The CSS of the kit that the root imports is first, and the application's reset beats that kit. */
+/** The CSS of the kit that the root uses is first, and the application's reset beats that kit. */
 export const KIT_FIRST = order([
   "acme",
   "acme-final",
@@ -252,6 +257,7 @@ const appRouter = {
   app: "next",
   css: "app",
   importAbove: { dev: both(KIT_FIRST) },
+  lazyMark: `data-precedence="dynamic"`,
   onServer: [...routes, "lazy-await"],
   root: "app/layout.jsx",
   routes: [...routes, "lazy-await"],
@@ -263,6 +269,7 @@ const pagesRouter = {
   config: "next.config.mjs",
   unnamedKits: { build: null, dev: [200, 500] },
   importAbove: { build: both(KIT_FIRST), dev: both(KIT_FIRST) },
+  lazyMark: `"dynamicIds":[`,
   onServer: routes,
   root: "pages/_app.jsx",
   routes,
@@ -326,10 +333,9 @@ export const hosts = {
     css: "src",
     config: "vite.config.js",
     unnamedKits: { build: [200, 500], dev: [200, 500] },
-    importAbove: {
-      build: both(KIT_FIRST),
-      dev: { client: KIT_FIRST, server: STATEMENT },
-    },
+    // A build links the CSS of a kit that the layout shares with a page before the layout's own.
+    head: "src/app.html",
+    importAbove: { dev: { client: KIT_FIRST, server: STATEMENT } },
     onServer: ["eager"],
     root: "src/routes/+layout.svelte",
     routes,
@@ -346,8 +352,6 @@ export const hosts = {
     css: "app",
     config: "nuxt.config.ts",
     unnamedKits: { build: [200, 500], dev: [200, 500] },
-    // The `css` option of the config is before what a component imports.
-    importAbove: { build: both(STATEMENT), dev: both(STATEMENT) },
     onServer: ["eager"],
     root: "app/app.vue",
     routes,
@@ -378,11 +382,11 @@ export const hosts = {
     css: "src",
     config: "astro.config.mjs",
     unnamedKits: { build: null, dev: [200, 500] },
-    // The statement is in the layout's head, which is before every stylesheet.
-    importAbove: { build: both(STATEMENT), dev: both(STATEMENT) },
+    head: "src/Layout.astro",
+    // Astro puts the CSS of a lazy import into the page, as it does that of a static one.
+    lazyMark: "@layer northwind.components",
     onServer: ["eager"],
     root: "src/Layout.astro",
-    stylesheet: "without the statement",
     routes,
     title: "Astro",
   },

@@ -1,4 +1,5 @@
 import "./global.css";
+import "./kit.js";
 
 const lazy = document.querySelector("#to-lazy");
 

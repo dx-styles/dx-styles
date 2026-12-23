@@ -1,4 +1,5 @@
 <script setup>
+import "./kit.js";
 import { onMounted } from "vue";
 
 onMounted(() => {

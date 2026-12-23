@@ -1,4 +1,5 @@
 import "./global.css";
+import "./kit.js";
 import { useEffect } from "react";
 import { Link, Links, Meta, Outlet, Scripts } from "react-router";
 

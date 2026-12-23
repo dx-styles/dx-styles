@@ -1,5 +1,6 @@
 <script>
   import "../global.css";
+  import "../kit.js";
   import { onMount } from "svelte";
 
   const { children } = $props();

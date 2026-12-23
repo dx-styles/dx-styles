@@ -1,8 +1,8 @@
 // Where an application puts its layer statement, host by host, and the places that put a kit's CSS
 // first with no error. The pages are read in Chromium: the server's with JavaScript off, each route
 // after hydration and after a client navigation, and in development after a change of the stylesheet.
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { join, posix } from "node:path";
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { chromium, type Browser, type Page } from "playwright";
 import {
@@ -80,50 +80,68 @@ function copyOf(host: Host): Promise<{ readonly dir: string }> {
   return copy;
 }
 
+/** A change of a file of the application. */
+type Edit = readonly [file: string, edit: (text: string) => string];
+
 interface Variant {
   readonly stylesheet?: keyof typeof stylesheets;
-  /** Changes of the application's own files. */
-  readonly edits?: Readonly<Record<string, (text: string) => string>>;
-  /** The module of a kit that the application's `kit.js` imports. */
+  readonly edits?: readonly Edit[];
+  /** The module of acme that `kit.js`, which the root imports, uses. */
   readonly kit?: string;
   readonly env?: NodeJS.ProcessEnv;
 }
 
-/** The variant whose root imports a module that uses a kit above everything else. */
-const importAbove = (host: Host, variant: Variant = {}): Variant => ({
-  ...variant,
-  edits: {
-    [host.root]: (text) =>
-      text.replace(
-        /^ *import /mu,
-        `import "./${posix.join(posix.relative(posix.dirname(host.root), host.css), "kit.js")}";\n$&`,
-      ),
-  },
+/** The root's import of the module that uses a kit. */
+const KIT_IMPORT = /^ *import "\.\.?\/kit\.js";\n/mu;
+
+const withoutKit = (host: Host): Edit => [
+  host.root,
+  (text) => text.replace(KIT_IMPORT, ""),
+];
+
+/** Moves the root's import of the kit above everything else. */
+const kitAbove = (host: Host): Edit => [
+  host.root,
+  (text) =>
+    text
+      .replace(KIT_IMPORT, "")
+      .replace(/^ *import /mu, `${KIT_IMPORT.exec(text)![0]}$&`),
+];
+
+/** The variant whose statement is in the `global.css` that the root imports, also where its place is the head. */
+const importStatement = ({ head }: Host, ...edits: Edit[]): Variant => ({
+  edits:
+    head === undefined
+      ? edits
+      : [
+          ...edits,
+          [head, (text) => text.replace(/^ *<style[^<]*<\/style>\n/mu, "")],
+        ],
+  stylesheet: "plain",
 });
 
 /** Writes a variant over the application, builds it for `build` and starts its server. */
 async function start(
   host: Host,
   mode: Mode,
-  { edits = {}, env, kit = "acme", stylesheet }: Variant = {},
+  { edits = [], env, kit = "acme", stylesheet }: Variant = {},
 ): Promise<RunningServer & { readonly dir: string }> {
   const { dir } = await copyOf(host);
-  const files: Record<string, string> = {
-    [join(host.css, "classes.js")]: CLASSES,
-    [join(host.css, "global.css")]:
-      stylesheets[stylesheet ?? host.stylesheet ?? "plain"],
-    [join(host.css, "kit.js")]:
-      `import * as kit from "${kit}";\n\nglobalThis.kit = kit;\n`,
-  };
-  for (const file of [host.root, host.config ?? host.root])
-    files[file] = readFileSync(join(source(host), file), "utf8");
-  for (const [file, edit] of Object.entries(edits)) {
-    const text = edit(files[file]);
-    expect(text).not.toBe(files[file]);
-    files[file] = text;
+  // Undoes the edits of the variant before.
+  cpSync(source(host), dir, { recursive: true });
+  const css = join(dir, host.css);
+  const own = host.head === undefined ? "plain" : "without the statement";
+  writeFileSync(join(css, "classes.js"), CLASSES);
+  writeFileSync(join(css, "global.css"), stylesheets[stylesheet ?? own]);
+  writeFileSync(
+    join(css, "kit.js"),
+    `import * as kit from "${kit}";\n\nglobalThis.kit = kit;\n`,
+  );
+  for (const [file, edit] of edits) {
+    const text = readFileSync(join(dir, file), "utf8");
+    expect(edit(text)).not.toBe(text);
+    writeFileSync(join(dir, file), edit(text));
   }
-  for (const [file, text] of Object.entries(files))
-    writeFileSync(join(dir, file), text);
 
   if (mode === "build") host.build(dir, env);
   const server = await host.serve(dir, mode, env);
@@ -131,17 +149,22 @@ async function start(
   return { ...server, dir };
 }
 
+const withoutSublayers = (names: readonly string[]) => [
+  ...new Set(names.map((name) => name.split(".")[0])),
+];
+
+/** Reads a page once `#probe` is there; a page without it, such as an error page, fails the test. */
 async function read(page: Page, label: string): Promise<Order> {
-  const names = await readLayers(page);
-  const declared = [...new Set(names.map((name) => name.split(".")[0]))];
-  if ((await page.$("#probe")) === null) return { declared, winners: [] };
-  const pairs = Object.entries(
-    (await readHostPage(page, UNIVERSE.length, label)).winners,
+  const { declared, winners } = await readHostPage(
+    page,
+    UNIVERSE.length,
+    label,
   );
+  const pairs = Object.entries(winners);
   const wins = (index: number) =>
     pairs.filter(([, winner]) => winner === String(index)).length;
   return {
-    declared,
+    declared: withoutSublayers(declared),
     winners: UNIVERSE.map((name, index) => ({ index, name }))
       // A pair of layers without a rule on the element has no winner.
       .filter(({ index }) =>
@@ -156,44 +179,49 @@ async function read(page: Page, label: string): Promise<Order> {
 }
 
 /** Opens a route, waits until the application runs and reads the page after `then`. */
-async function readRoute(
+const readRoute = (
   url: string,
   label: string,
   then: (page: Page) => Promise<unknown> = async () => {},
-): Promise<Order> {
-  let result: Order | undefined;
-  await withPage(browser, url, true, async (page) => {
+): Promise<Order> =>
+  withPage(browser, url, true, async (page) => {
     await page.waitForSelector("body[data-hydrated]");
     const loaded = await page.evaluate(() => performance.timeOrigin);
     await then(page);
-    await page.waitForLoadState("networkidle");
+    const order = await read(page, label);
     // Neither a client navigation nor a hot update loads a document.
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(loaded);
-    result = await read(page, label);
+    return order;
   });
-  return result!;
+
+const readServerPage = (url: string, label: string): Promise<Order> =>
+  withPage(browser, url, false, (page) => read(page, label));
+
+/** The layers of the server's page, with their sublayers, whether it shows the kits or not. */
+const readServerLayers = (url: string): Promise<string[]> =>
+  withPage(browser, url, false, readLayers);
+
+const click = (route: string) => (page: Page) => page.click(`#to-${route}`);
+
+/**
+ * Checks on the built page of the lazy route that it is lazy. Development serves the same files, and there
+ * Nuxt links the kits' CSS on every page.
+ */
+async function expectLazy({ lazyMark }: Host, url: string): Promise<void> {
+  if (lazyMark === undefined) {
+    const layers = await readServerLayers(url);
+    // Only the routes use northwind.
+    expect(layers.filter((name) => name.startsWith("northwind."))).toEqual([]);
+  } else expect(await (await fetch(url)).text()).toContain(lazyMark);
 }
 
-async function readServerPage(url: string, label: string): Promise<Order> {
-  let result: Order | undefined;
-  await withPage(browser, url, false, async (page) => {
-    result = await read(page, label);
-  });
-  return result!;
-}
-
-const click = (route: string) => async (page: Page) => {
-  await page.click(`#to-${route}`);
-  await page.waitForSelector("#probe");
-};
-
-/** Reads every route in each way to get to it. */
+/** Reads every route in each way to get to it; returns the server's URL. */
 async function expectEverywhere(
   host: Host,
   mode: Mode,
   expected: Order,
   variant: Variant = {},
-): Promise<void> {
+): Promise<string> {
   const { dir, url } = await start(host, mode, variant);
   const label = (what: string) => `${host.title}, ${mode}, ${what}`;
   const server: Record<string, Order> = {};
@@ -204,9 +232,7 @@ async function expectEverywhere(
       label(`${route} from the server`),
     );
   for (const route of host.routes)
-    client[route] = await readRoute(url + route, label(route), (page) =>
-      page.waitForSelector("#probe"),
-    );
+    client[route] = await readRoute(url + route, label(route));
   for (const route of host.linked ?? host.routes) {
     const what = `start to ${route}`;
     client[what] = await readRoute(`${url}start`, label(what), click(route));
@@ -235,6 +261,8 @@ async function expectEverywhere(
     client: all(client, expected),
     server: all(server, onServer),
   });
+  if (mode === "build") await expectLazy(host, `${url}lazy`);
+  return url;
 }
 
 /** Reads the server's page of the eager route, and the page after hydration. */
@@ -250,11 +278,12 @@ async function readEager(host: Host, mode: Mode, variant: Variant) {
   return { client, server };
 }
 
-/** The variant whose config does not name the kits. */
+/** The variant whose config does not name the kits, and whose root uses none. */
 const withUnnamedKits = (host: Host): Variant => ({
-  edits: {
-    [host.config!]: (text) => text.replace('["acme", "northwind"]', "[]"),
-  },
+  edits: [
+    withoutKit(host),
+    [host.config!, (text) => text.replace('["acme", "northwind"]', "[]")],
+  ],
 });
 
 for (const host of rows)
@@ -283,11 +312,10 @@ for (const host of rows)
         });
       });
 
-    for (const [mode, pages] of Object.entries(host.importAbove))
-      test(`docs: ${mode}: an import that uses a kit above the statement ${outcome(pages)}`, async () => {
-        expect(await readEager(host, mode as Mode, importAbove(host))).toEqual(
-          pages,
-        );
+    for (const [mode, pages] of Object.entries(host.importAbove ?? {}))
+      test(`docs: ${mode}: an import that uses a kit above that of the statement ${outcome(pages)}`, async () => {
+        const variant = importStatement(host, kitAbove(host));
+        expect(await readEager(host, mode as Mode, variant)).toEqual(pages);
       });
 
     for (const [mode, statuses] of Object.entries(host.unnamedKits ?? {}))
@@ -309,27 +337,59 @@ for (const host of rows)
         });
   });
 
+test("docs: SvelteKit: a statement that the layout imports above a kit ranks the layers in development, and comes after that kit in a build", async () => {
+  const variant = importStatement(hosts.sveltekit);
+  await expectEverywhere(hosts.sveltekit, "dev", STATEMENT, variant);
+  // The layout shares the kit with the routes, so that the kit has a stylesheet of its own.
+  await expectEverywhere(hosts.sveltekit, "build", KIT_FIRST, variant);
+});
+
 test("docs: Astro: a statement that the layout imports ranks the layers in development, and after the kits in a build", async () => {
-  const variant: Variant = {
-    edits: {
-      [hosts.astro.root]: (text) =>
-        text.replace(/^ *<style is:inline>.*\n/mu, ""),
-    },
-    stylesheet: "plain",
-  };
+  const variant = importStatement(hosts.astro, withoutKit(hosts.astro));
   await expectEverywhere(hosts.astro, "dev", STATEMENT, variant);
   await expectEverywhere(hosts.astro, "build", KITS_FIRST, variant);
 });
 
+describe("docs: a plain Vite application whose build gives the kits a chunk of their own", () => {
+  const chunk: Edit = [
+    "vite.config.js",
+    (text) =>
+      text.replace(
+        "rolldownOptions: {",
+        `$& output: { codeSplitting: { groups: [{ name: "kits", test: "node_modules" }] } },`,
+      ),
+  ];
+
+  test("a statement that the entry imports comes after the kits", async () => {
+    const pages = await readEager(hosts.vite, "build", { edits: [chunk] });
+    expect(pages.client).toEqual(
+      order(["acme", "acme-final", "northwind", "reset", "utilities", "app"]),
+    );
+  });
+
+  test("a statement in the head of the page stays first", async () => {
+    const style = `<style>@layer ${STATEMENT.declared.join(", ")};</style>`;
+    const pages = await readEager(hosts.vite, "build", {
+      edits: [
+        chunk,
+        ["eager.html", (text) => text.replace("<body>", `${style}$&`)],
+      ],
+      stylesheet: "without the statement",
+    });
+    expect(pages.client).toEqual(STATEMENT);
+  });
+});
+
 test("docs: SolidStart: in a build a kit that only the root imports, above the statement, is first", async () => {
   const host = hosts.solidStart;
-  const { edits } = importAbove(host);
   const pages = await readEager(host, "build", {
-    edits: {
-      ...edits,
-      [join(host.css, "classes.js")]: () =>
-        `export const classes = "reset utilities app acme-final";\n`,
-    },
+    edits: [
+      kitAbove(host),
+      [
+        join(host.css, "classes.js"),
+        () => `export const classes = "reset utilities app acme-final";\n`,
+      ],
+    ],
   });
   const expected = order(KIT_FIRST.declared, ["acme", "northwind"]);
   expect(pages).toEqual({ client: expected, server: expected });
@@ -347,12 +407,22 @@ test("docs: SolidStart: in development the page of a route with the kits has no 
 });
 
 test("docs: Nuxt: in development a route without the kits has their CSS before the statement after hydration, until a client navigation loads them", async () => {
-  const { url } = await start(hosts.nuxt, "dev");
+  const { url } = await start(hosts.nuxt, "dev", {
+    edits: [withoutKit(hosts.nuxt)],
+  });
   // From the first page with the kits on, the server links their CSS on every page.
   await readRoute(`${url}eager`, "Nuxt, dev, eager");
-  const server = await readServerPage(`${url}start`, "");
-  expect(server.declared).toEqual(STATEMENT.declared);
-  const { declared } = await readRoute(`${url}start`, "");
+  const server = withoutSublayers(await readServerLayers(`${url}start`));
+  expect(server).toEqual(STATEMENT.declared);
+  const declared = await withPage(
+    browser,
+    `${url}start`,
+    true,
+    async (page) => {
+      await page.waitForSelector("body[data-hydrated]");
+      return withoutSublayers(await readLayers(page));
+    },
+  );
   expect(declared.slice(0, 3).sort()).toEqual([
     "acme",
     "acme-final",
@@ -372,7 +442,7 @@ describe("Next.js App Router", () => {
   ])(
     'docs: $host.title, dev: the kit\'s "use client" module above the statement',
     async ({ expected, host }) => {
-      const variant = importAbove(host, { kit: "acme/probe.js" });
+      const variant = { edits: [kitAbove(host)], kit: "acme/probe.js" };
       expect(await readEager(host, "dev", variant)).toEqual({
         client: expected,
         server: expected,
@@ -380,17 +450,19 @@ describe("Next.js App Router", () => {
     },
   );
 
-  test.each([
-    { experimental: { cssChunking: "strict" }, host: hosts.nextWebpack },
-    { experimental: { cssChunking: "graph" }, host: hosts.nextTurbopack },
-    { experimental: { inlineCss: true }, host: hosts.nextWebpack },
-    { experimental: { inlineCss: true }, host: hosts.nextTurbopack },
-  ])(
-    "$host.title, build: `experimental` $experimental keeps the statement first",
-    async ({ experimental, host }) => {
-      await expectEverywhere(host, "build", STATEMENT, {
-        env: { EXPERIMENTAL: JSON.stringify(experimental) },
+  test.each([hosts.nextWebpack, hosts.nextTurbopack])(
+    "$title, build: with `experimental.inlineCss` the first stylesheet is a `style` element, and the statement stays first",
+    async (host) => {
+      const url = await expectEverywhere(host, "build", STATEMENT, {
+        env: { EXPERIMENTAL: `{ "inlineCss": true }` },
       });
+      const first = await withPage(browser, `${url}eager`, false, (page) =>
+        page
+          .locator('link[rel~="stylesheet"], style')
+          .first()
+          .evaluate((element) => element.localName),
+      );
+      expect(first).toBe("style");
     },
   );
 

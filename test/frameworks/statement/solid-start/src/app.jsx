@@ -1,4 +1,5 @@
 import "./global.css";
+import "./kit.js";
 import { Router } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { onMount, Suspense } from "solid-js";

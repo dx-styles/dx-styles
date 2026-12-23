@@ -1,4 +1,5 @@
 import "./global.css";
+import "./kit.js";
 import Hydrated from "./hydrated";
 import Nav from "./nav";
 
