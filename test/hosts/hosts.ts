@@ -246,7 +246,7 @@ export interface PageRead {
 }
 
 /** The page's stylesheet `link` and `style` elements in document order, with their sheets' first layer statements. */
-export const sheetsScript = `(() => [...document.querySelectorAll('link[rel~="stylesheet"], style')].map((node) => {
+const sheetsScript = `(() => [...document.querySelectorAll('link[rel~="stylesheet"], style')].map((node) => {
   let statement = null;
   for (const rule of node.sheet ? node.sheet.cssRules : []) {
     if (rule instanceof CSSLayerStatementRule) { statement = [...rule.nameList]; break; }

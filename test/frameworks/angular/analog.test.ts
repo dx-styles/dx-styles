@@ -17,10 +17,20 @@ import {
   outsideVitest,
   type Fixtures,
 } from "../shared/fixtures.ts";
-import { readStyles, withPage, type Styles } from "../shared/pages.ts";
+import {
+  declaredLayers,
+  openingStatement,
+  readStyles,
+  withPage,
+  type Styles,
+} from "../shared/pages.ts";
 
 const root = import.meta.dirname;
 const vite = join(root, "node_modules/vite/bin/vite.js");
+
+/** `analog/src/styles.css`, and the statement that WyW gives the CSS of every style module. */
+const APP_LAYERS = ["reset", "app", "utilities"];
+const MODULE_LAYERS = ["app.tokens", "app.themes", "app.components"];
 
 /** `/`, a route in the application's entry. */
 const HOME: Styles = {
@@ -31,9 +41,12 @@ const HOME: Styles = {
   "#card>section outline-color": "rgb(185, 28, 28)",
   // A directive that is copied into the application with its recipe.
   "#button padding": "8px 16px",
+  "#button border-radius": "6px",
   "#button background-color": "rgb(24, 24, 27)",
   "#variants padding": "4px 12px",
   "#variants background-color": "rgb(255, 255, 255)",
+  // A class of the application's last layer, over the recipe.
+  "#square border-radius": "0px",
 };
 
 /** `/lazy`, a file route, which Analog loads lazily. */
@@ -73,6 +86,16 @@ test("the place of WyW's plugin in `plugins` does not change the build", () => {
   const last = files();
   fixtures.script("analog", "build", ["--config", "vite.wyw-first.config.ts"]);
   expect(files()).toEqual(last);
+});
+
+test("every stylesheet of the build names its layers in the order of the statements", () => {
+  const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
+    declaredLayers(css),
+  );
+  // The entry's, which starts with the application's statement, and the lazy route's.
+  expect(sheets).toHaveLength(2);
+  expect(sheets).toContainEqual([...APP_LAYERS, ...MODULE_LAYERS]);
+  expect(sheets).toContainEqual(MODULE_LAYERS);
 });
 
 describe.each([
@@ -134,6 +157,9 @@ describe.each([
       await expect.poll(() => readStyles(page, LAZY)).toEqual(LAZY);
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
+      // The dev server puts the CSS of each style module into a `style` element of its own.
+      for (const css of await page.locator("style").allTextContents())
+        expect(openingStatement(css)).toEqual(MODULE_LAYERS);
     });
   });
 });

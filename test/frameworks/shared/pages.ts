@@ -1,8 +1,6 @@
 // What the tests read from a page of a framework's application.
 import type { Browser, Page } from "playwright";
 
-import { sheetsScript, type PageSheet } from "../../hosts/hosts.ts";
-
 /** Computed values by element and property: `{ "#button padding-top": "6px" }`. */
 export type Styles = Readonly<Record<string, string>>;
 
@@ -29,9 +27,21 @@ export async function readStyles(
   );
 }
 
-/** The page's `link` and `style` elements in document order, each with the names of its first layer statement. */
-export const readSheets = (page: Page): Promise<PageSheet[]> =>
-  page.evaluate(sheetsScript);
+/**
+ * The names of the layer statement that each `link` and `style` element of the page opens with, in document
+ * order; empty when something else is first.
+ */
+export const readStatements = (page: Page): Promise<string[][]> =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>(
+        'link[rel~="stylesheet"], style',
+      ),
+    ].map(({ sheet }) => {
+      const first = sheet?.cssRules[0];
+      return first instanceof CSSLayerStatementRule ? [...first.nameList] : [];
+    }),
+  );
 
 /** Opens a page in a context of its own, reads it and closes it. Without JavaScript it is the server's HTML. */
 export async function withPage(
@@ -56,6 +66,18 @@ export function openingStatement(css: string): string[] {
   const names = /^@layer ([^{;]+);/u.exec(text)?.[1];
   return names === undefined ? [] : names.split(",").map((name) => name.trim());
 }
+
+/**
+ * The layers that a stylesheet's text names, in the order it first names them. A minifier may move the
+ * rules of a layer to its name in the statement, so that the statement is not one rule any more.
+ */
+export const declaredLayers = (css: string): string[] => [
+  ...new Set(
+    [...css.matchAll(/@layer ([^{;]+)[{;]/gu)].flatMap((match) =>
+      match[1].split(",").map((name) => name.trim()),
+    ),
+  ),
+];
 
 /** The texts of the `<style>` elements of an HTML page. */
 export const inlineStyles = (html: string): string[] =>
