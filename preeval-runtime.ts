@@ -100,6 +100,11 @@ export function preevalCreateTheme(
   };
 }
 
+/** Checks nothing: the build of the module that holds the call does. */
+export function preevalCreateGlobalTheme(_selector: unknown, contract: unknown): unknown {
+  return contract;
+}
+
 export function preevalCreateTokenContract(
   shape: unknown,
   options: unknown,

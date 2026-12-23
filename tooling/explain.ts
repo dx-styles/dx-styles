@@ -168,14 +168,15 @@ export function createDxStylesExplainIndex(
     }
 
     return payload.entries.map((entry) => {
-      const resolvedRule = rulesByClassName.get(entry.className);
+      const isGlobal = "ruleKey" in entry;
+      const resolvedRule = rulesByClassName.get(isGlobal ? entry.ruleKey : entry.className);
 
       return {
         ...entry,
         compose: [],
         cssFile: manifest.cssFile,
         cssText: resolvedRule?.rule.cssText,
-        selector: resolvedRule?.selector,
+        selector: isGlobal ? entry.className : resolvedRule?.selector,
         source: manifest.source,
         start: processor.start ?? resolvedRule?.rule.start ?? null,
         symbol: processor.displayName,
@@ -324,16 +325,23 @@ function formatExplainRecord(record: DxStylesExplainRecord): string {
   return lines.join("\n");
 }
 
+/** A query is a class attribute, or the selector of a global theme as the call has it. */
+function readQueries(
+  index: ReadonlyMap<string, readonly DxStylesExplainRecord[]>,
+  queries: readonly string[],
+): string[] {
+  return queries.flatMap((query) =>
+    index.has(query) ? [query] : query.split(/\s+/u).filter((token) => token.length > 0),
+  );
+}
+
 export function formatDxStylesExplainReport(
   manifest: DxStylesExplainManifest,
   queries: readonly string[],
 ): string {
   const index = createDxStylesExplainIndex(manifest);
-  const tokens = queries.flatMap((query) =>
-    query.split(/\s+/u).filter((token) => token.length > 0),
-  );
 
-  return tokens
+  return readQueries(index, queries)
     .map((token) => {
       const records = index.get(token);
 
@@ -362,10 +370,9 @@ async function main(argv: readonly string[]): Promise<number> {
 
   const explainIndex = createDxStylesExplainIndex(manifestValue);
   const report = formatDxStylesExplainReport(manifestValue, queries);
-  const tokens = queries.flatMap((query) =>
-    query.split(/\s+/u).filter((token) => token.length > 0),
+  const hasMissingClasses = readQueries(explainIndex, queries).some(
+    (token) => !explainIndex.has(token),
   );
-  const hasMissingClasses = tokens.some((token) => !explainIndex.has(token));
 
   process.stdout.write(`${report}\n`);
   return hasMissingClasses ? 1 : 0;

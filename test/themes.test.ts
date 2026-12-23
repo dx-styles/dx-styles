@@ -204,7 +204,7 @@ describe("a named theme", () => {
     );
 
     expect(message).toContain(
-      'dx-styles createTheme() themes "dark" and "night" of one file both have the name "acme-dark". Give one of them another name.',
+      'dx-styles createTheme() themes "dark" and "night" of one file both have the name "acme-dark". Give one of them another name, or write more for this class with createGlobalTheme(".acme-dark", …).',
     );
   });
 });
@@ -287,7 +287,7 @@ describe("the options object", () => {
   ]) {
     itFails(
       theme('{ gap: "1px" }', options),
-      `dx-styles createTheme() options are ${description}. Write an object, such as { name: "acme-dark" }. ${bindAdvice}`,
+      `dx-styles createTheme() options are ${description}. Write an object, such as { extra: { colorScheme: "dark" } }. ${bindAdvice}`,
     );
   }
   itFails(
@@ -318,7 +318,7 @@ describe("the options object", () => {
       `export const dark = createTheme({ bg: "var(--acme-bg)", x: "var(--acme-x)" }, { bg: "red", x: ${call} }, ${options});`;
 
     expect(await errorOf(() => buildModule(inPlace('createVar("k")')))).toContain(
-      `dx-styles createTheme() options are "k". Write an object, such as { name: "acme-dark" }. ${bindAdvice}`,
+      `dx-styles createTheme() options are "k". Write an object, such as { extra: { colorScheme: "dark" } }. ${bindAdvice}`,
     );
     expect(
       await errorOf(() => buildModule(inPlace("keyframes({ from: { opacity: 0 } })"))),

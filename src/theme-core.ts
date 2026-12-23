@@ -51,7 +51,10 @@ export type ThemeCall = "createGlobalTheme" | "createTheme";
 /** The roles that dx-styles fixes, in ascending priority. */
 export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
 
-const OPTION_KEYS: readonly string[] = ["name", "sublayer", "partial", "extra"];
+const OPTION_KEYS: Readonly<Record<ThemeCall, readonly string[]>> = {
+  createGlobalTheme: ["sublayer", "extra"],
+  createTheme: ["name", "sublayer", "partial", "extra"],
+};
 // WyW hands out the arguments of all calls of a file from one list, so a call
 // inside the contract or the values gives its argument to the theme, in place of
 // the options.
@@ -136,6 +139,45 @@ function assertThemeName(caller: string, name: unknown): asserts name is string 
       `${subject}, which has the form of an atomic class, so cx() would drop it or another class. Write another name.`,
     );
   }
+}
+
+// Strings, comments and escapes in a selector, in which no character has a meaning of its own.
+const SELECTOR_LITERALS = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\/\*[^]*?\*\/|\\[^]/gu;
+
+/**
+ * Checks that the selector of a global theme leaves the CSS around it in place, in
+ * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
+ * character of it as anything else. Whether browsers know it is not checked: they
+ * drop the rule of a selector they do not know, and no other.
+ */
+export function assertSelector(selector: unknown): asserts selector is string {
+  const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;
+
+  if (typeof selector === "string" && selector.includes("[object Object]")) {
+    throw new Error(
+      `${subject}, which holds an object. Write the class name itself, such as ".acme-dark": the name of a theme is its option "name".`,
+    );
+  }
+
+  if (typeof selector === "string" && isClosed(selector)) {
+    const bare = selector.replace(SELECTOR_LITERALS, (literal) =>
+      literal.startsWith("/*") ? "" : "_",
+    );
+    // The list without its brackets, innermost first, since a comma in one starts no item.
+    let list = bare;
+    for (let before = ""; before !== list; ) {
+      before = list;
+      list = list.replace(/[([][^()[\]]*[)\]]/gu, "_");
+    }
+
+    if (!/[@{};&/]|:global\(/u.test(bare) && !/(?:^|,)\s*(?:,|$)/u.test(list)) {
+      return;
+    }
+  }
+
+  throw new Error(
+    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket, string, comment and escape, leave no item of the list empty, and write no "@", "{", "}", ";", "!", "&", "/" or ":global(" outside strings.`,
+  );
 }
 
 function assertFinite(subject: string, value: number | string): void {
@@ -299,15 +341,15 @@ export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules 
 
   if (!isPlainObject(record)) {
     throw new Error(
-      `${caller} options are ${describeValue(record)}. Write an object, such as { name: "acme-dark" }. ${NESTED_CALL_ADVICE}`,
+      `${caller} options are ${describeValue(record)}. Write an object, such as { extra: { colorScheme: "dark" } }. ${NESTED_CALL_ADVICE}`,
     );
   }
 
-  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS.includes(key));
+  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS[call].includes(key));
 
   if (unknownKey !== undefined) {
     throw new Error(
-      `${caller} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
+      `${caller} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS[call].join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
     );
   }
 
@@ -336,7 +378,7 @@ export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules 
   return {
     call,
     extra: readDeclarations(caller, extra),
-    isPartial: partial === true,
+    isPartial: partial === true || call === "createGlobalTheme",
     name,
     sublayer,
   };

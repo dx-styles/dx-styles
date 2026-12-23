@@ -16,6 +16,7 @@ import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } fro
 
 const names = [
   "assignVars",
+  "createGlobalTheme",
   "createTheme",
   "createTokenContract",
   "createVar",
@@ -33,6 +34,9 @@ export const runtimeEntries = [
   ["dx-styles/test-support", testSupport],
 ] as const;
 
+/** A contract that an expression may name: a build of `createGlobalTheme()` takes no other expression. */
+const contract = 'const contract = { bg: "var(--acme-bg)", space: { 2: "var(--acme-space-2)" } };';
+
 let fileIndex = 0;
 
 /** Builds a module that exports the expression as `value`. */
@@ -43,6 +47,7 @@ export function buildExpression(expression: string, options: StyleTransformOptio
   return transformStyles(
     [
       `import { ${used.join(", ")} } from "dx-styles";`,
+      contract,
       `export const value = ${expression};`,
     ].join("\n"),
     join(projectRoot, ".tmp", "in-every-entry", `case-${fileIndex}.ts`),
@@ -56,7 +61,7 @@ export function runExpression(
   entry: typeof root | typeof testSupport,
 ): unknown {
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- one source for the build and the run
-  const evaluate = new Function(...names, `return ${expression};`) as (
+  const evaluate = new Function(...names, `${contract} return ${expression};`) as (
     ...values: readonly unknown[]
   ) => unknown;
   return evaluate(...names.map((name) => entry[name]));

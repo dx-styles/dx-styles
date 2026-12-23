@@ -5,6 +5,7 @@ import {
   assertDeclaredName,
   assertStyleDeclarations,
   buildContract,
+  type ContractObject,
   emptyValue as EMPTY_VALUE,
   fallbackVar as buildFallbackVar,
   flattenContractAssignments,
@@ -27,10 +28,13 @@ import {
   type StyleHandleRegistry,
 } from "./style-handle-support.js";
 import {
+  assertSelector,
   buildTheme,
   buildThemeClassName,
   checkSublayerRange,
   readThemeOptions,
+  type ThemeCall,
+  type ThemeRules,
 } from "./theme-core.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
@@ -294,6 +298,16 @@ export interface ThemeOptions {
   /**
    * The sublayer of the plugin option `cascade` that holds the theme: `"themes"`,
    * the default, or one that the build declares between `"themes"` and `"components"`.
+   */
+  readonly sublayer?: string;
+}
+
+export interface GlobalThemeOptions {
+  /** More declarations of the rule. They follow the values, and at-rule blocks come last. */
+  readonly extra?: ThemeExtra;
+  /**
+   * The sublayer of the plugin option `cascade` that holds the rule: `"tokens"`,
+   * the default, or one that the build declares before `"components"`.
    */
   readonly sublayer?: string;
 }
@@ -1072,15 +1086,45 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-/** The class of a theme without the build plugin. */
-export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
-  const rules = readThemeOptions("createTheme", options);
+/** The options of a theme call, with the check of the sublayer that needs no build. */
+function readRuntimeThemeOptions(call: ThemeCall, options: unknown): ThemeRules {
+  const rules = readThemeOptions(call, options);
 
   if (rules.sublayer !== undefined) {
-    checkSublayerRange("createTheme", rules.sublayer);
+    checkSublayerRange(call, rules.sublayer);
   }
 
+  return rules;
+}
+
+/** The class of a theme without the build plugin. */
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  const rules = readRuntimeThemeOptions("createTheme", options);
+
   return buildThemeClassName(buildTheme(contract, values, rules), rules);
+}
+
+/**
+ * Gives values to leaves of a token contract on a selector of your own, such as
+ * `:root` for the defaults of a library or `[data-theme="dark"]` for a theme, and
+ * returns the contract.
+ *
+ * It declares only the leaves it is given. The build writes the rule and leaves
+ * the contract in place of the call, so the contract is a name, such as `tokens`
+ * or `kit.tokens`. An application has the rule only where its bundler keeps the
+ * module: list the module in `sideEffects` of the library's `package.json`.
+ */
+export function createGlobalTheme<const TContract extends object>(
+  selector: string,
+  contract: TContract & ContractObject,
+  values: PartialThemeValuesOf<TContract>,
+  options?: GlobalThemeOptions,
+): TContract {
+  const rules = readRuntimeThemeOptions("createGlobalTheme", options);
+  buildTheme(contract, values, rules);
+  assertSelector(selector);
+
+  return contract;
 }
 
 export function createTokenContract<const TShape extends ContractShape>(
