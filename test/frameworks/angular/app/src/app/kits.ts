@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { AcmeBadge, AcmeButton } from "@acme/angular";
-import { darkTheme } from "@acme/styles";
+import { badgeInternals, badgeVars, darkTheme } from "@acme/styles";
 import { northwindTheme, pill } from "@northwind/styles";
 import { appTheme } from "app-theme";
 
@@ -17,6 +17,8 @@ import { appTheme } from "app-theme";
 
     <span id="badge" acmeBadge>New</span>
     <span id="badge-color" acmeBadge strong color="rgb(220, 38, 38)">New</span>
+    <!-- The kit's contracts as this build has them. -->
+    <output id="contracts">{{ contracts }}</output>
 
     <div [class]="darkTheme">
       <acme-button id="dark">Save</acme-button>
@@ -40,6 +42,7 @@ import { appTheme } from "app-theme";
 })
 export class Kits {
   protected readonly appTheme = appTheme;
+  protected readonly contracts = JSON.stringify({ badgeInternals, badgeVars });
   protected readonly darkTheme = darkTheme;
   protected readonly northwindTheme = northwindTheme;
   protected readonly pill = pill;

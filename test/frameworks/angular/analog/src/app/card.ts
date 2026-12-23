@@ -1,10 +1,12 @@
 import { Component, computed, input } from "@angular/core";
 import { css, cx } from "dx-styles";
 
+import { cardInternals } from "./card-vars";
+
 const card = css({
   display: "grid",
-  padding: "16px",
-  borderRadius: "12px",
+  padding: cardInternals.padding,
+  borderRadius: cardInternals.radius,
 });
 
 const emphasis = css({ outline: "3px solid rgb(185, 28, 28)" });

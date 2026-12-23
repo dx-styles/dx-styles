@@ -66,6 +66,14 @@ export async function withPage(
   }
 }
 
+/** The token contracts that a page prints into `#contracts`: what they are at run time in the application's build. */
+export const readContracts = async (page: Page): Promise<unknown> =>
+  JSON.parse((await page.textContent("#contracts")) ?? "");
+
+/** The reference of every leaf of some contracts. */
+export const leavesOf = (contracts: Readonly<Record<string, unknown>>) =>
+  JSON.stringify(contracts).match(/var\([^"]+/gu) ?? [];
+
 /** The names of the layer statement that a stylesheet's text opens with; empty when something else is first. */
 export function openingStatement(css: string): string[] {
   const text = css.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*/u, "");
