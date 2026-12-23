@@ -64,7 +64,7 @@ const cases: readonly PerformanceCase[] = [
     sizes: [2600, 5200],
   },
   {
-    ceilings: { "5.8": 2_550_000, "6.0": 2_190_000, "7.0": 2_190_000, "7.1": 2_180_000 },
+    ceilings: { "5.8": 2_540_000, "6.0": 2_170_000, "7.0": 2_180_000, "7.1": 2_180_000 },
     generate: createNestedCase,
     name: "a nested contract",
     sizes: [84, 168],

@@ -202,6 +202,11 @@ export function createTokenContract<const TShape extends ContractShape>(
   return createTokenContractRuntime(shape, options);
 }
 
+// The order of the forms of createTheme(): TypeScript 7 explains an error by the
+// last form that takes the number of arguments of the call. That is the partial
+// form for a call with options, so that the message names a wrong key of a partial
+// theme, and the form of 1.x for a call without them.
+
 /**
  * Creates a theme class for a token contract: a rule that gives values to its
  * leaves, and returns the class name of the rule.
@@ -210,20 +215,24 @@ export function createTokenContract<const TShape extends ContractShape>(
  * `partial: true`. The build needs the values, so a call stands at the top of a
  * module, not in a function that takes them as parameters.
  */
-export function createTheme<const TContract extends ContractObject>(
-  contract: TContract,
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: ThemeValuesOf<TContract>,
   options?: ThemeOptions,
 ): string;
-export function createTheme<const TContract extends ContractObject>(
-  contract: TContract,
+export function createTheme<TShape extends ContractShape>(
+  contract: TokenContract<TShape>,
+  values: ContractValues<TShape>,
+  options: undefined | (ThemeOptions & { readonly partial?: undefined }),
+): string;
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialThemeValuesOf<TContract>,
   options: ThemeOptions & { readonly partial: true },
 ): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-  options?: ThemeOptions & { readonly partial?: undefined },
 ): string;
 export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
   return createThemeRuntime(contract, values, options);
@@ -232,8 +241,8 @@ export function createTheme(contract: object, values: object, options?: ThemeOpt
 /**
  * Assigns runtime values to a token contract without generating new CSS rules.
  */
-export function assignVars<const TContract extends ContractObject>(
-  contract: TContract,
+export function assignVars<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialValuesOf<TContract>,
 ): VarAssignments;
 export function assignVars<TShape extends ContractShape>(

@@ -1,5 +1,6 @@
 // The kit has another copy of dx-styles, of another version. A line that ends
-// in `// error` must fail to compile, and every other line must compile.
+// in `// error` must fail to compile, with the text after it in the message, and
+// every other line must compile.
 import { flat, nested } from "acme-kit";
 import {
   assignVars,
@@ -28,11 +29,11 @@ createTheme(flat, { bg: "red", gap: "4px" });
 createTheme(nested, { color: { bg: "red", fg: "black" }, gap: "4px" });
 createTheme(nested, { color: { fg: "white" } }, { name: "acme-dark", partial: true });
 createTheme(nested, { color: { bg: "red", fg: "black" }, gap: 4 }); // error
-createTheme(nested, { gap: 4 }, { partial: true }); // error
-createTheme(nested, { color: { bgg: "red" } }, { partial: true }); // error
+createTheme(nested, { gap: 4 }, { partial: true }); // error: Type '4' is not assignable
+createTheme(nested, { color: { bgg: "red" } }, { partial: true }); // error: 'bgg' does not exist
 createTheme(flat, { bg: "red", gap: 4 }); // error
-createTheme(flat, { gap: 4 }, { partial: true }); // error
-createTheme(flat, { bgg: "red" }, { partial: true }); // error
+createTheme(flat, { gap: 4 }, { partial: true }); // error: Type '4' is not assignable
+createTheme(flat, { bgg: "red" }, { partial: true }); // error: 'bgg' does not exist
 
 // A nested contract of another copy needs a value for each leaf, one with a default as well.
 createTheme(nested, { color: { bg: "red" }, gap: "4px" }); // error

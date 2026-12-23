@@ -22,6 +22,8 @@ export const typeScriptVersionNames = Object.keys(typeScriptVersions) as readonl
 export interface TypeScriptRun {
   /** The errors as `<file>(<line>,<column>): error TS<code>: <text>` lines. */
   readonly errors: readonly string[];
+  /** The errors with every line of their text. */
+  readonly messages: readonly string[];
   readonly output: string;
   readonly status: null | number;
 }
@@ -42,6 +44,7 @@ export function runTypeScript(
 
   return {
     errors: output.split("\n").filter((line) => /error TS\d+:/u.test(line)),
+    messages: output.split(/\n(?=\S)/u).filter((message) => /error TS\d+:/u.test(message)),
     output,
     status,
   };

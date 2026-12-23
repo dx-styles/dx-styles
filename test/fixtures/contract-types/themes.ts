@@ -1,5 +1,6 @@
 // Themes over the contracts of one copy of dx-styles. A line that ends in
-// `// error` must fail to compile, and every other line must compile.
+// `// error` must fail to compile, with the text after it in the message, and
+// every other line must compile.
 import {
   assignVars,
   type ContractShape,
@@ -30,7 +31,7 @@ createTheme(flat, { bg: "red", gap: 0, weight: "600" });
 createTheme(flat, { bg: "red", weight: "600" });
 createTheme(flat, { bg: "red", gap: "8px", weight: 600 }); // error
 createTheme(flat, { bg: "red", weight: 600 }); // error
-createTheme(flat, { weight: 600 }, { partial: true }); // error
+createTheme(flat, { weight: 600 }, { partial: true }); // error: Type '600' is not assignable
 createTheme(nested, { color: { bg: "red" }, font: { weight: "600" } });
 createTheme(nested, { color: { bg: "red" }, font: { weight: 600 } }); // error
 createTheme(nested, { font: { weight: 600 } }, { partial: true }); // error
@@ -39,20 +40,20 @@ declare const numbers: { bg: string; gap: string; weight: number };
 createTheme(flat, numbers); // error
 
 // Every leaf without a default, or some with `partial: true`.
-createTheme(flat, { bg: "red" }); // error
+createTheme(flat, { bg: "red" }); // error: Property 'weight' is missing
 createTheme(flat, { bg: "red" }, { name: "acme-dark" }); // error
 createTheme(flat, { bg: "red" }, { partial: true });
 createTheme(flat, {}, { extra: { colorScheme: "dark" }, name: "acme-dark", partial: true });
 createTheme(nested, { color: { fg: "white" } }, { partial: true });
 createTheme(nested.color, { bg: "red" }, { partial: true });
-createTheme(nested, { color: { fgg: "white" } }, { partial: true }); // error
+createTheme(nested, { color: { fgg: "white" } }, { partial: true }); // error: 'fgg' does not exist
 createTheme(nested, { colour: { fg: "white" } }, { partial: true }); // error
 createTheme(nested, { color: "white" }, { partial: true }); // error
 
 // Options.
 createTheme(flat, { bg: "red", weight: "600" }, {});
 createTheme(flat, { bg: "red", weight: "600" }, { name: "acme-dark", sublayer: "contrast" });
-createTheme(flat, { bg: "red" }, { nam: "acme-dark", partial: true }); // error
+createTheme(flat, { bg: "red" }, { nam: "acme-dark", partial: true }); // error: 'nam' does not exist
 createTheme(flat, { bg: "red", weight: "600" }, { stability: "stable" }); // error
 createTheme(flat, { bg: "red", weight: "600" }, { partial: false }); // error
 createTheme(flat, { bg: "red", weight: "600" }, "acme-dark"); // error
@@ -81,19 +82,38 @@ declare const assigned1x: Record<string, number | string>;
 createTheme(flat, {}, { ...partial, extra: { ...assigned1x, colorScheme: "dark" } });
 createTheme(flat, {}, { ...partial, extra: assigned1x }); // error
 createTheme(flat, {}, { ...partial, extra: { "@media print": assigned1x } }); // error
-createTheme(flat, {}, { ...partial, extra: { "&:hover": { color: "red" } } }); // error
+createTheme(flat, {}, { ...partial, extra: { "&:hover": { color: "red" } } }); // error: '"&:hover"' does not exist
 createTheme(flat, {}, { ...partial, extra: { $rtl: true } }); // error
 createTheme(flat, {}, { ...partial, extra: { "@layer acme": { color: "red" } } }); // error
 createTheme(flat, {}, { ...partial, extra: { "@starting-style": { color: "red" } } }); // error
 createTheme(flat, {}, { ...partial, extra: { "@MEDIA print": { color: "red" } } }); // error
+createTheme(flat, {}, { ...partial, extra: { "@media(print)": { color: "red" } } }); // error
+createTheme(flat, {}, { ...partial, extra: { "line-height": 1.5 } }); // error
 createTheme(flat, {}, { ...partial, extra: { "@media print": { "&:hover": { color: "red" } } } }); // error
 createTheme(flat, {}, { ...partial, extra: { "@media print": "red" } }); // error
 createTheme(flat, {}, { ...partial, extra: { "--acme-own": true } }); // error
 createTheme(flat, {}, { ...partial, extra: { color: ["red"] } }); // error
-createTheme(flat, {}, { ...partial, extra: { colorSchem: "dark" } }); // error
+createTheme(flat, {}, { ...partial, extra: { colorSchem: "dark" } }); // error: 'colorSchem' does not exist
 export const properties: ThemeProperties = { colorScheme: "dark" };
 export const atRules: ThemeAtRules = { "@media print": properties };
 export const extra: ThemeExtra = { ...properties, ...atRules };
+
+// `partial: true` in a constant is a boolean.
+const widenedOptions = { name: "acme-dark", partial: true };
+createTheme(flat, { bg: "red" }, widenedOptions); // error: Type 'boolean' is not assignable to type 'true'
+createTheme(flat, { bg: "red" }, { name: "acme-dark", partial: true } satisfies ThemeOptions);
+const checkedOptions = { name: "acme-dark", partial: true } satisfies ThemeOptions;
+createTheme(flat, { bg: "red" }, checkedOptions);
+
+// Type arguments without a call, as in 1.x.
+export const themeOfShape = createTheme<typeof shape>;
+export const themeValues: Parameters<typeof createTheme<typeof shape>>[1] = {
+  bg: "red",
+  weight: "600",
+};
+
+// `Parameters` reads the last form, which takes no options, as in 1.x.
+export const lastForm: Parameters<typeof createTheme>["length"] = 2;
 
 // Helpers. One that is typed as in 1.7.1 passes a full theme on, and its own options without `partial`.
 export function themeOf<T extends ContractShape>(

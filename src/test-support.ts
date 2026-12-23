@@ -193,27 +193,31 @@ export function createTokenContract<const TShape extends ContractShape>(
   return createTokenContractRuntime(shape, options);
 }
 
-export function createTheme<const TContract extends ContractObject>(
-  contract: TContract,
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: ThemeValuesOf<TContract>,
   options?: ThemeOptions,
 ): string;
-export function createTheme<const TContract extends ContractObject>(
-  contract: TContract,
+export function createTheme<TShape extends ContractShape>(
+  contract: TokenContract<TShape>,
+  values: ContractValues<TShape>,
+  options: undefined | (ThemeOptions & { readonly partial?: undefined }),
+): string;
+export function createTheme<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialThemeValuesOf<TContract>,
   options: ThemeOptions & { readonly partial: true },
 ): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
-  options?: ThemeOptions & { readonly partial?: undefined },
 ): string;
 export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
   return createThemeRuntime(contract, values, options);
 }
 
-export function assignVars<const TContract extends ContractObject>(
-  contract: TContract,
+export function assignVars<const TContract extends object>(
+  contract: TContract & ContractObject,
   values: PartialValuesOf<TContract>,
 ): VarAssignments;
 export function assignVars<TShape extends ContractShape>(
