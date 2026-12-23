@@ -32,6 +32,9 @@ jobs:
       - name: Mixed mock
         run: bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts
 
+      - name: Cascade check without a DOM and under happy-dom
+        run: bun test test/check-cascade-happy-dom.test.ts
+
   newest-wyw:
     if: github.event_name != 'pull_request' || github.head_ref == 'changeset-release/main'
     runs-on: ubuntu-latest

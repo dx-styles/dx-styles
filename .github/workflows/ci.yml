@@ -30,7 +30,8 @@ jobs:
       - name: Check
         run: bun run ci
 
-  # The minimum Bun that dx-styles states for `test-support` under `mock.module`.
+  # The minimum Bun that dx-styles states for `test-support` under `mock.module`, and
+  # `checkCascade()` in it without a DOM and under happy-dom.
   mixed-mock-minimum-bun:
     runs-on: ubuntu-latest
     steps:
@@ -50,6 +51,9 @@ jobs:
 
       - name: Mixed mock
         run: bun test test/consumer-harness/mixed-mock/mixed-mock.test.ts
+
+      - name: Cascade check without a DOM and under happy-dom
+        run: bun test test/check-cascade-happy-dom.test.ts
 
   browser:
     runs-on: ubuntu-latest

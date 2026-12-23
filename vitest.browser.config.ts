@@ -47,6 +47,23 @@ const fontBase64: BrowserCommand<[]> = () => {
   return bytes.toString("base64");
 };
 
+/**
+ * Answers the page's requests for these addresses, of any origin, with CSS and without CORS
+ * headers; `null` answers 404. The routes last until the page of the test file closes.
+ */
+const serveStylesheets: BrowserCommand<[stylesheets: Readonly<Record<string, string | null>>]> = async (
+  context,
+  stylesheets,
+) => {
+  for (const [url, css] of Object.entries(stylesheets)) {
+    await context.page.route(url, (route) =>
+      css === null
+        ? route.fulfill({ status: 404 })
+        : route.fulfill({ body: css, contentType: "text/css" }),
+    );
+  }
+};
+
 const processorByTag: Record<string, string> = {
   css: "css",
   recipe: "recipe",
@@ -95,7 +112,7 @@ export default defineConfig({
       headless: true,
       provider: playwright(),
       screenshotFailures: false,
-      commands: { engineVersion, emulateReducedMotion, fontBase64 },
+      commands: { engineVersion, emulateReducedMotion, fontBase64, serveStylesheets },
       instances: [
         { browser: "chromium" },
         { browser: "firefox" },

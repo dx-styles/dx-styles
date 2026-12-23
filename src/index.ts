@@ -40,6 +40,7 @@ import {
   createRuntimeSlotRecipe,
 } from "./runtime/index.js";
 
+export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {

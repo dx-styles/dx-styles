@@ -83,7 +83,13 @@ function runNode(args: readonly string[]): string[] {
 describe("published package", () => {
   it("gives every subpath a default condition equal to import", () => {
     const subpaths = Object.keys(exportsMap);
-    expect(subpaths).toEqual([".", "./runtime", "./preeval-runtime", "./test-support"]);
+    expect(subpaths).toEqual([
+      ".",
+      "./runtime",
+      "./preeval-runtime",
+      "./diagnostics",
+      "./test-support",
+    ]);
 
     for (const subpath of subpaths) {
       const conditions = exportsMap[subpath];
@@ -126,6 +132,25 @@ describe("published package", () => {
 
       expect(names.length, specifier).toBeGreaterThan(0);
     }
+  });
+
+  it("keeps the development checks out of the root entry, and the other way round", () => {
+    /** The files of the package that an ESM import of `specifier` loads. */
+    const loadedBy = (specifier: string) =>
+      runNode([
+        "--input-type=module",
+        "-e",
+        `import { registerHooks } from "node:module";
+const urls = [];
+registerHooks({ load: (url, context, next) => (urls.push(url), next(url, context)) });
+await import(${JSON.stringify(specifier)});
+console.log(JSON.stringify(urls));`,
+      ]).map((url) => url.slice(url.lastIndexOf("/dx-styles/") + "/dx-styles/".length));
+
+    expect(loadedBy("dx-styles/diagnostics")).toEqual(["dist/diagnostics.js"]);
+    const root = loadedBy("dx-styles");
+    expect(root).toContain("dist/index.js");
+    expect(root).not.toContain("dist/diagnostics.js");
   });
 
   // `files` lists "!docs/adr" after "docs": with npm 11.19.1 the same entry

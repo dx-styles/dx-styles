@@ -113,12 +113,15 @@ Every column is a good library; pick by constraints. Corrections welcome —
 - `createTokenContract`
 - `createTheme`
 - `assignVars`
+- `checkCascade`, from `dx-styles/diagnostics`: a [development check](./docs/diagnostics.md) of the
+  page's cascade layers
 
 ## Docs
 
 - [Docs index](./docs/README.md)
 - [Getting started](./docs/getting-started.md)
 - [WyW integration](./docs/wyw-integration.md)
+- [Diagnostics](./docs/diagnostics.md)
 - [Release process](./docs/release-process.md)
 
 Migrating from another library? Dedicated guides:

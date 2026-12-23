@@ -2,6 +2,8 @@
 
 Status: Proposed (2026-12-23).
 
+Amended: 2026-12-23, the diagnostics are built.
+
 ## Context
 
 A library built with dx-styles is styled further by its users with plain CSS, CSS Modules, Tailwind CSS or another
@@ -154,8 +156,9 @@ order statement" refuses them first; a custom preprocessor that flattens nesting
 With `cascade` and WyW's stylis preprocessor, the selector keys below, which WyW's `:global()` handling breaks, are
 build errors too. WyW keeps only the selector inside `:global(<selector>)`: it drops the text after it, the text before
 it unless that text is `& `, every selector nested under it, and the condition of a selector key above it. So the rule
-styles the wrong element, applies without its condition, or comes out as a rule that browsers drop, with no message. A
-style key at any depth is an error when any item of its selector list (split at top-level commas):
+styles the wrong element, applies without its condition, comes out as a rule that browsers drop, or breaks the rules
+after it, with no message. A style key at any depth is an error when any item of its selector list (split at top-level
+commas):
 
 - holds a non-empty `:global(<selector>)` followed by more text: a pseudo-class, a pseudo-element, a combinator, a
   trailing `&`, or a second `:global(…)`;
@@ -168,7 +171,15 @@ style key at any depth is an error when any item of its selector list (split at 
 - holds a selector list inside `& :global(…)`, or stands in a list that mixes `:global(…)` with `& :global(…)`;
 - holds `:global()` that is not the whole key: with white space in its brackets, with text before it or directly after
   it, or as one item of a list. With one selector after a space, `:global() .acme-chip` is that selector: it is allowed,
-  and is an error with a second `:global(…)` after it or in one list with `& :global(…)`.
+  and is an error with a second `:global(…)` after it or in one list with `& :global(…)`;
+- holds `&` anywhere but at its start, below a `:global() .acme-chip` key at any depth (`.acme-dark &`, `& + &`): WyW
+  drops the text before `&` and breaks a second one. That includes `:dir(rtl) &` in a style with `$rtl`, which is read
+  as `&:dir(rtl)` only in a `":global()"` block; the message says to write `&:dir(rtl)`;
+- holds `&` inside `:global(…)`, outside a quoted string: WyW leaves it there as text, and browsers read it as the root
+  element;
+- holds a `:global(` whose bracket never closes, or a quote or a round bracket without its pair in a comment inside
+  `:global(…)`. WyW and stylis read a comment there as text, so in both cases the brackets end in the wrong place: the
+  whole style is dropped, or the CSS no longer parses and the rules after it are lost.
 
 The keys of a `":global()"` block are already global selectors. Inside it, also inside its at-rule keys, these are
 errors too: `:global(` in either spelling; a declaration directly in the block; `&` in a key that stands directly in the
@@ -179,10 +190,9 @@ Allowed, with no error: one `:global(<selector>)` key with nothing after it and 
 (`@media`, `@supports`, `@container`) inside, none of them mirrored by `$rtl`; with the same limit on what is inside,
 `:global(.acme-a), :global(.acme-b)` (stylis splits the list first) and an own key next to a global one
 (`&:hover, :global(.acme-chip)`); `& :global(<selector>)` with no nested selector key and no `$rtl`;
-`:global() .acme-chip`, which is that selector (a key below it with `&` anywhere but at the start of a selector, such as
-`.acme-dark &` or `& + &`, is not checked, and comes out wrong); the `":global()"` block at the top level of a style or
-inside at-rule keys, whose nested keys are the selectors; `@keyframes :global(<name>)` keys; `:global(…)` names in
-`animation` values.
+`:global() .acme-chip`, which is that selector, with `&` only at the start of the keys below it; the `":global()"` block
+at the top level of a style or inside at-rule keys, whose nested keys are the selectors; `@keyframes :global(<name>)`
+keys; `:global(…)` names in `animation` values.
 
 The messages, the first for a key of the first three forms, the second for a key below a selector key; each other form
 has a message of its own that names the key and what to write:
@@ -524,7 +534,7 @@ application, which knows its own layers.
 
 The diagnostics (see the record on the manifest and diagnostics) take the library's layer and the application layers
 it belongs after and before when they are called. They report a library layer that sits outside them, with the
-statement to add, and ship in the same release as the `cascade` option; they are not built yet. For a dotted layer
+statement to add, and ship in the same release as the `cascade` option (`dx-styles/diagnostics`). For a dotted layer
 they check where its outer layer sits. A downstream kit's call takes the application layers its base documents and every
 layer of its published list but its own as the layers it follows, and its bases' trailing layers as layers it precedes.
 On a Tailwind CSS v4 page the first layer declaration may be Tailwind's `properties`; the diagnostics replay the order
@@ -789,10 +799,10 @@ Prior art:
   `@font-palette-values` and `@position-try` keys, which stylis moves into the layer block; a `@keyframes` key inside a
   nested key, unless its name is `:global(…)`, and any `@font-feature-values` key are build errors, and so are the
   `:global()` keys listed under "At-rule keys that stylis breaks", which WyW would compile to the wrong selector,
-  without their condition or to a rule that browsers drop; each message names the fix, for most of them a `":global()"`
-  block whose keys are whole selectors. Without stylis every other at-rule key is a build error. Rules that a style
-  cannot carry in every build go in a hand-written file inside the library's layer, and `@keyframes` at the top level,
-  or come from `keyframes()`.
+  without their condition, to a rule that browsers drop or to CSS that breaks the rules after it; each message names the
+  fix, for many of them a `":global()"` block whose keys are whole selectors. Without stylis every other at-rule key is
+  a build error. Rules that a style cannot carry in every build go in a hand-written file inside the library's layer,
+  and `@keyframes` at the top level, or come from `keyframes()`.
 - Applications that layer their own CSS write one statement as the first rule of the first stylesheet they load. Its
   place matters, and a wrong place fails silently, which the diagnostics report in development.
 - A kit built on another kit keeps its order over its base with `after`, without the application's help. A kit meant
