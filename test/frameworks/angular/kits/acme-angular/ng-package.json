@@ -1,0 +1,5 @@
+{
+  "dest": "dist",
+  "lib": { "entryFile": "src/index.ts" },
+  "allowedNonPeerDependencies": ["@acme/styles", "dx-styles"]
+}

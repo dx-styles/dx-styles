@@ -1,0 +1,31 @@
+{
+  "name": "@acme/svelte",
+  "version": "2.0.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.wyw-in-js.json"
+  ],
+  "scripts": {
+    "build": "svelte-package && npm run styles",
+    "styles": "wyw-in-js --config wyw.config.ts --source-root dist --out-dir dist --insert-css-requires dist --transform --modules esnext --no-prefixer --output-metadata \"dist/**/*.styles.js\"",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "dependencies": {
+    "@acme/styles": "^2.0.0",
+    "dx-styles": "^2.0.0"
+  }
+}

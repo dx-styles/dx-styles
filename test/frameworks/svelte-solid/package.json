@@ -1,0 +1,27 @@
+{
+  "name": "dx-styles-test-frameworks-svelte-solid",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.5",
+    "@sveltejs/kit": "3.5.3",
+    "@sveltejs/package": "3.0.3",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@vitest/browser-playwright": "5.1.2",
+    "@wyw-in-js/cli": "2.7.2",
+    "@wyw-in-js/processor-utils": "2.7.2",
+    "@wyw-in-js/shared": "2.7.2",
+    "@wyw-in-js/transform": "2.7.2",
+    "@wyw-in-js/vite": "2.7.2",
+    "csstype": "3.2.3",
+    "jsdom": "31.3.0",
+    "playwright": "1.66.0",
+    "solid-js": "2.0.5",
+    "stylis": "4.4.0",
+    "svelte": "5.61.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

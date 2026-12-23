@@ -1,0 +1,32 @@
+{
+  "name": "@acme/solid",
+  "version": "2.0.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/source/index.d.ts",
+      "solid": "./dist/source/index.js",
+      "default": "./dist/index.js"
+    },
+    "./index.css": "./dist/index.css"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.wyw-in-js.json"
+  ],
+  "scripts": {
+    "build": "tsc && npm run styles && vite build",
+    "styles": "wyw-in-js --config wyw.config.ts --source-root dist/source --out-dir dist/source --insert-css-requires dist/source --transform --modules esnext --no-prefixer --output-metadata \"dist/source/**/*.styles.js\""
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  },
+  "dependencies": {
+    "@acme/styles": "^2.0.0",
+    "dx-styles": "^2.0.0"
+  }
+}

@@ -1,0 +1,12 @@
+import { createTheme, createTokenContract } from "dx-styles";
+
+/** The kit's public tokens. `defaults.css` sets their defaults. */
+export const tokens = createTokenContract(
+  { color: { brand: null, onBrand: null }, radius: { control: null } },
+  { prefix: "acme" },
+);
+
+export const darkTheme = createTheme(tokens, {
+  color: { brand: "rgb(196, 181, 253)", onBrand: "rgb(17, 24, 39)" },
+  radius: { control: "6px" },
+});

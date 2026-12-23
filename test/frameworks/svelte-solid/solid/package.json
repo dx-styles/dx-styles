@@ -1,0 +1,13 @@
+{
+  "name": "solid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && vite build"
+  },
+  "dependencies": {
+    "@acme/solid": "^2.0.0",
+    "@acme/styles": "^2.0.0"
+  }
+}

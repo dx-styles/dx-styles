@@ -303,7 +303,7 @@ export function expectedWinners(size: number): Record<string, string> {
 }
 
 /** The layer names that the page's stylesheets declare, in the order they first declare them. */
-const declaredLayersScript = `(() => {
+export const declaredLayersScript = `(() => {
   const names = [];
   const visit = (rules, prefix) => {
     for (const rule of rules) {

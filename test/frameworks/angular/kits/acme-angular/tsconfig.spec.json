@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "vite/client"],
+    "paths": {
+      "@acme/styles": ["../acme-styles/src/index.ts"],
+      "@acme/styles/modules/*": ["../acme-styles/src/*.styles.ts"],
+      "dx-styles": ["../node_modules/dx-styles/dist/test-support"],
+      "dx-styles/test-support": ["../node_modules/dx-styles/dist/test-support"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

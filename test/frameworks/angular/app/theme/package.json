@@ -1,0 +1,23 @@
+{
+  "name": "app-theme",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css"
+  },
+  "scripts": {
+    "build": "vite build && tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@acme/styles": "^2.0.0",
+    "dx-styles": "^2.0.0"
+  }
+}

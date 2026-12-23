@@ -1,0 +1,35 @@
+{
+  "name": "@acme/styles",
+  "version": "2.0.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./acme.css": "./dist/acme.css",
+    "./modules/*.css": "./dist/modules/*.styles.wyw-in-js.css",
+    "./modules/*": {
+      "types": "./dist/types/*.styles.d.ts",
+      "default": "./dist/modules/*.styles.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.wyw-in-js.json"
+  ],
+  "scripts": {
+    "build": "vite build && vite build --config vite.modules.config.ts && tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "dx-styles": "^2.0.0"
+  },
+  "dx-styles": {
+    "layers": [
+      "acme"
+    ]
+  }
+}

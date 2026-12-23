@@ -119,3 +119,35 @@ jobs:
 
       - name: Host rows
         run: bun run test:hosts
+
+  # Kits and applications that a framework's own compiler builds, read in Chromium.
+  frameworks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Install the Angular fixtures
+        run: bun install --frozen-lockfile --ignore-scripts --cwd test/frameworks/angular
+
+      - name: Install the Svelte and Solid fixtures
+        run: bun install --frozen-lockfile --ignore-scripts --cwd test/frameworks/svelte-solid
+
+      - name: Install Playwright's Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Framework fixtures
+        run: bun run test:frameworks

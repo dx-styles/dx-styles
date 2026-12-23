@@ -1,0 +1,14 @@
+/* More specific than the kits' classes: the kits win by their layers, not by specificity. */
+@layer reset {
+  button[class],
+  section[class] {
+    padding: 0;
+    border-radius: 30px;
+  }
+}
+
+@layer app {
+  .toolbar {
+    display: flex;
+  }
+}

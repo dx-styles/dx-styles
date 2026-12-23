@@ -36,8 +36,10 @@ export default defineConfig([
     // them with the tools of each consumer setup.
     "test/consumer-harness/",
     // Sources that the cases copy into folders of their own and compile there:
-    // the applications of the host rows, the cells of the cross-copy types, and
-    // the kits of the default salt.
+    // the libraries and applications of the framework fixtures, the applications
+    // of the host rows, the cells of the cross-copy types, and the kits of the
+    // default salt.
+    "test/frameworks/*/*/",
     "test/hosts/.tmp",
     "test/hosts/apps",
     "test/hosts/node_modules",
