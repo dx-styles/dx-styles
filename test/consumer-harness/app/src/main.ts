@@ -5,6 +5,8 @@ import {
   fadeIn,
   field,
   internals,
+  menu,
+  select,
   surface,
   theme,
   tokens,
@@ -31,6 +33,20 @@ export const classNames: string = cx(
 );
 
 export const saveButton: ReactElement = Button({ label: "Save", tone: "brand" });
+
+// The library's parts: a class for the markup, and selectors for styles.
+export const popup = css({
+  opacity: 1,
+  [select.popup.is.side.top]: { color: "red" },
+  [select.popup.not.side.any]: { color: "green" },
+  [`${select.root.when.disabled} &`]: { opacity: 0.5 },
+  [`${menu.root.when.open} &`]: { opacity: 0 },
+});
+export const popupClassName: string = cx(select.popup.className, popup);
+// @ts-expect-error the part does not show this state
+export const unlisted = select.root.is.open;
+// @ts-expect-error the state has no such value
+export const misspelledSide = select.popup.is.side.left;
 
 // What the harness compares with the application's CSS, read through the
 // library's public values.

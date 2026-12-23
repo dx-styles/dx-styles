@@ -4,6 +4,7 @@
 import {
   assignVars,
   createTokenContract,
+  defineParts,
   emptyValue,
   fallbackVar,
   parseVarRef,
@@ -28,5 +29,10 @@ export const references = {
   emptyValue,
   names: [varName(tokens.gap), varName(card.bg)],
   parsed: parseVarRef(card.shadow),
+  parts: defineParts(
+    "acme-app-select",
+    { root: { className: undefined, states: ["side"] }, itemIndicator: {} },
+    { states: { open: true, side: ["top", "bottom"] } },
+  ),
   set: setVar(tokens.color.fg, "red"),
 };
