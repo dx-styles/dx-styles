@@ -7,7 +7,7 @@ import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { slugify } from "@wyw-in-js/shared";
@@ -131,7 +131,7 @@ export async function prepareHost(
 
   const kits = await buildKits(kitsRoot, specs);
   const dxStyles = await packDxStyles(tarballs);
-  cpSync(join(hostsRoot, "apps", source), dir, { recursive: true, verbatimSymlinks: true });
+  cpSync(resolve(hostsRoot, "apps", source), dir, { recursive: true, verbatimSymlinks: true });
   for (const [path, text] of Object.entries(files)) {
     await mkdir(join(dir, path, ".."), { recursive: true });
     await writeFile(join(dir, path), text);
@@ -183,6 +183,8 @@ export async function freePort(): Promise<number> {
 
 export interface RunningServer {
   readonly url: string;
+  /** What the server has written so far. */
+  readonly output: () => string;
   stop(): Promise<void>;
 }
 
@@ -213,7 +215,8 @@ export async function startServer(dir: string, bin: string, args: readonly strin
     if (child.exitCode !== null) throw new Error(`${bin} exited with ${child.exitCode}:\n${output}`);
     try {
       const response = await fetch(url);
-      if (response.status < 500) break;
+      // Nuxt's development server answers 503 until it has built the application.
+      if (response.status !== 503) break;
     } catch {
       // Not listening yet.
     }
@@ -223,7 +226,7 @@ export async function startServer(dir: string, bin: string, args: readonly strin
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return { stop, url };
+  return { output: () => output, stop, url };
 }
 
 /** A `link` or `style` element of a page, and the first layer statement of its sheet. */

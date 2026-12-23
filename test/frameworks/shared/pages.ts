@@ -50,17 +50,17 @@ export const readLayers = (page: Page): Promise<string[]> =>
   page.evaluate(declaredLayersScript);
 
 /** Opens a page in a context of its own, reads it and closes it. Without JavaScript it is the server's HTML. */
-export async function withPage(
+export async function withPage<T>(
   browser: Browser,
   url: string,
   javaScript: boolean,
-  read: (page: Page) => Promise<void>,
-): Promise<void> {
+  read: (page: Page) => Promise<T>,
+): Promise<T> {
   const context = await browser.newContext({ javaScriptEnabled: javaScript });
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "networkidle" });
-    await read(page);
+    return await read(page);
   } finally {
     await context.close();
   }
