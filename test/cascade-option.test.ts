@@ -729,6 +729,16 @@ describe(":global() keys under cascade with stylis", () => {
     `dx-styles: css() "probe" uses "${key}" inside "${parent}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`;
   const noSelector = (property: string) =>
     `dx-styles: css() "probe" sets "${property}" directly inside a ":global()" block. The block has no selector of its own, so browsers drop the rule. Write the declaration under a selector ({ ":global()": { ".acme-chip": { … } } }).`;
+  const belowSelector = (key: string, parent: string) =>
+    `dx-styles: css() "probe" uses "${key}" below "${parent}". WyW reads & below a ":global() <selector>" key only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of a ":global()" block (".acme-dark .acme-chip").`;
+  const rtlBelowSelector = (key: string, parent: string) =>
+    `dx-styles: css() "probe" uses "${key}" below "${parent}" in a style with $rtl. $rtl reads ":dir(rtl) &" as "&:dir(rtl)" only in a ":global()" block; here WyW drops the text before &, so the right-to-left rule also applies in left-to-right. Write "&:dir(rtl)".`;
+  const ampersandInside = (key: string) =>
+    `dx-styles: css() "probe" uses "${key}". WyW leaves & inside :global(…) as text, and browsers read it there as the root element, so the rule styles the wrong element. Write & outside the brackets: ".acme-dark &" for a condition on an ancestor of this style's element, "&.acme-on" for a state of it.`;
+  const unclosed = (key: string) =>
+    `dx-styles: css() "probe" uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`;
+  const signInComment = (key: string) =>
+    `dx-styles: css() "probe" uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so the CSS it writes does not parse and the rules after it are lost. Remove the comment from the brackets, or the quote or bracket from the comment.`;
   const probe = (style: string) => `export const probe = css(${style});\n`;
 
   const failing: Record<string, readonly [string, string]> = {
@@ -767,6 +777,40 @@ describe(":global() keys under cascade with stylis", () => {
     "a block key with a pseudo-class": [`{ ":global():root": { color: "red" } }`, blockKey(":global():root")],
     "a declaration directly in a block": [`{ ":global()": { color: "red" } }`, noSelector("color")],
     "a custom property in an at-rule of a block": [`{ ":global()": { "@media print": { "--acme-gap": "1px" } } }`, noSelector("--acme-gap")],
+    "text before & below :global() .acme-a": [`{ ":global() .acme-a": { ".acme-b &": { color: "red" } } }`, belowSelector(".acme-b &", ":global() .acme-a")],
+    ":not() before & below :global() .acme-a": [`{ ":global() .acme-a": { ":not(.acme-b) &": { color: "red" } } }`, belowSelector(":not(.acme-b) &", ":global() .acme-a")],
+    "text before & below &:hover below :global() .acme-a": [`{ ":global() .acme-a": { "&:hover": { ".acme-b &": { color: "red" } } } }`, belowSelector(".acme-b &", ":global() .acme-a")],
+    "text before & in an at-rule below :global() .acme-a": [`{ ":global() .acme-a": { "@media print": { ".acme-b &": { color: "red" } } } }`, belowSelector(".acme-b &", ":global() .acme-a")],
+    "text before & below a key without & below :global() .acme-a": [`{ ":global() .acme-a": { ".acme-b": { ".acme-c &": { color: "red" } } } }`, belowSelector(".acme-c &", ":global() .acme-a")],
+    "text before & below a list with :global() .acme-a": [`{ ":global() .acme-a, &:hover": { ".acme-b &": { color: "red" } } }`, belowSelector(".acme-b &", ":global() .acme-a, &:hover")],
+    "text before & in one item of a list below :global() .acme-a": [`{ ":global() .acme-a": { "&:hover, .acme-b &": { color: "red" } } }`, belowSelector("&:hover, .acme-b &", ":global() .acme-a")],
+    "text before & after a comment below :global() .acme-a": [`{ ":global() .acme-a": { "/* x */ .acme-b &": { color: "red" } } }`, belowSelector("/* x */ .acme-b &", ":global() .acme-a")],
+    "text before & below :global() .acme-a &": [`{ ":global() .acme-a &": { ".acme-b &": { color: "red" } } }`, belowSelector(".acme-b &", ":global() .acme-a &")],
+    ":dir(rtl) & below :global() .acme-a without $rtl": [`{ ":global() .acme-a": { ":dir(rtl) &": { color: "red" } } }`, belowSelector(":dir(rtl) &", ":global() .acme-a")],
+    ":dir(rtl) & below :global() .acme-a under $noflip": [`{ $rtl: true, ":global() .acme-a": { $noflip: true, ":dir(rtl) &": { color: "red" } } }`, belowSelector(":dir(rtl) &", ":global() .acme-a")],
+    "a second & below :global() .acme-a": [`{ ":global() .acme-a": { "& + &": { color: "red" } } }`, belowSelector("& + &", ":global() .acme-a")],
+    "a second & after a space below :global() .acme-a": [`{ ":global() .acme-a": { "& &": { color: "red" } } }`, belowSelector("& &", ":global() .acme-a")],
+    "a second & inside :not() below :global() .acme-a": [`{ ":global() .acme-a": { "&:not(&.acme-b)": { color: "red" } } }`, belowSelector("&:not(&.acme-b)", ":global() .acme-a")],
+    "a second & inside :is() below :global() .acme-a": [`{ ":global() .acme-a": { "&:is(.acme-b, &)": { color: "red" } } }`, belowSelector("&:is(.acme-b, &)", ":global() .acme-a")],
+    ":dir(rtl) & below :global() .acme-a with $rtl": [`{ $rtl: true, ":global() .acme-a": { ":dir(rtl) &": { color: "red" } } }`, rtlBelowSelector(":dir(rtl) &", ":global() .acme-a")],
+    ":dir(rtl) & in an at-rule below :global() .acme-a with inherited $rtl": [`{ $rtl: true, ":global() .acme-a": { "@media print": { ":dir(rtl)  &": { color: "red" } } } }`, rtlBelowSelector(":dir(rtl)  &", ":global() .acme-a")],
+    "& at the end inside :global()": [`{ ":global(.acme-a &)": { color: "red" } }`, ampersandInside(":global(.acme-a &)")],
+    "& with a class inside :global()": [`{ ":global(&.acme-a)": { color: "red" } }`, ampersandInside(":global(&.acme-a)")],
+    "& at the start inside :global()": [`{ ":global(& .acme-a)": { color: "red" } }`, ampersandInside(":global(& .acme-a)")],
+    "& alone inside :global()": [`{ ":global(&)": { color: "red" } }`, ampersandInside(":global(&)")],
+    "& inside :is() inside :global()": [`{ ":global(:is(.acme-a, &))": { color: "red" } }`, ampersandInside(":global(:is(.acme-a, &))")],
+    "& inside & :global()": [`{ "& :global(.acme-a &)": { color: "red" } }`, ampersandInside("& :global(.acme-a &)")],
+    "an unclosed :global(": [`{ ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
+    "an unclosed :global( after an own declaration": [`{ color: "blue", ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
+    "an unclosed & :global(": [`{ "& :global(.acme-a": { color: "red" } }`, unclosed("& :global(.acme-a")],
+    "an unclosed :global( with a selector list": [`{ ":global(.acme-a, .acme-b": { color: "red" } }`, unclosed(":global(.acme-a, .acme-b")],
+    "an unclosed :global( that ends in another bracket": [`{ ":global(:not(.acme-a)": { color: "red" } }`, unclosed(":global(:not(.acme-a)")],
+    "an unclosed :global( with a comment": [`{ "& :global(.acme-a /* x */": { color: "red" } }`, unclosed("& :global(.acme-a /* x */")],
+    "a single quote in a comment inside & :global()": [`{ "& :global(.acme-a /* it's */)": { color: "red" } }`, signInComment("& :global(.acme-a /* it's */)")],
+    "a double quote in a comment inside & :global()": [`{ '& :global(.acme-a /* " */)': { color: "red" } }`, signInComment(`& :global(.acme-a /* " */)`)],
+    "an opening bracket in a comment inside :global()": [`{ ":global(.acme-a /* ( */)": { color: "red" } }`, signInComment(":global(.acme-a /* ( */)")],
+    "a closing bracket in a comment inside & :global()": [`{ "& :global(.acme-a /* ) */)": { color: "red" } }`, signInComment("& :global(.acme-a /* ) */)")],
+    "a closing bracket in a comment inside :global()": [`{ ":global(.acme-a /* ) */)": { color: "red" } }`, signInComment(":global(.acme-a /* ) */)")],
     "$rtl set on an at-rule inside a :global() key": [`{ ":global(.acme-x)": { "@media print": { $rtl: true, marginLeft: 1 } } }`, first(":global(.acme-x)")],
     "a plain @keyframes name inside a :global() key": [`{ ":global(.acme-chip)": { animation: "acme-x 1s", "@keyframes acme-x": { from: { opacity: 0 } } } }`, `dx-styles: css() "probe" uses "@keyframes acme-x" inside ":global(.acme-chip)". WyW renames a @keyframes rule there but not the animations that use it, so they never run. Write the key at the top level of the style, or use keyframes().`],
   };
@@ -789,6 +833,18 @@ describe(":global() keys under cascade with stylis", () => {
     ":global() with a selector after a space, beside :global(<selector>)": [`{ ":global() .acme-a, :global(.acme-b)": { color: "red" } }`, "color", "red", ".acme-a, .acme-b"],
     "a nested key below :global() with a selector": [`{ ":global() .acme-a": { "&:hover": { color: "red" } } }`, "color", "red", ".acme-a:hover"],
     "& in a comment of a key below a key of a block": [`{ ":global()": { ".acme-a": { "&:hover /* a & b */": { color: "red" } } } }`, "color", "red", ".acme-a:hover"],
+    "& at the start of a key below :global() with a selector": [`{ ":global() .acme-chip": { "& > *": { color: "red" } } }`, "color", "red", ".acme-chip>*"],
+    "& at the start of a key, after a comment, below :global() with a selector": [`{ ":global() .acme-chip": { "/* & */ &.acme-b": { color: "red" } } }`, "color", "red", ".acme-chip.acme-b"],
+    "& at the start of a key, after a comment, below a key of a block": [`{ ":global()": { ".acme-chip": { "/* & */ &.acme-b": { color: "red" } } } }`, "color", "red", ".acme-chip.acme-b"],
+    "& in a comment of a key below :global() with a selector": [`{ ":global() .acme-chip": { "&:hover /* a & b */": { color: "red" } } }`, "color", "red", ".acme-chip:hover"],
+    "a key without & below :global() with a selector": [`{ ":global() .acme-chip": { ".acme-b": { color: "red" } } }`, "color", "red", ".acme-chip .acme-b"],
+    "&:dir(rtl) below :global() with a selector": [`{ ":global() .acme-chip": { "&:dir(rtl)": { color: "red" } } }`, "color", "red", ".acme-chip:dir(rtl)"],
+    "&:dir(rtl) below :global() with a selector, with $rtl": [`{ $rtl: true, ":global() .acme-chip": { "&:dir(rtl)": { color: "red" } } }`, "color", "red", ".acme-chip:dir(rtl)"],
+    "& in a quoted string inside & :global()": [`{ "& :global(.acme-a[title='&'])": { color: "red" } }`, "color", "red", ".acme-a[title='&'] .x"],
+    "a quote in a comment after :global() and a selector": [`{ ":global() .acme-chip /* it's */": { color: "red" } }`, "color", "red", ".acme-chip"],
+    "paired brackets in a comment inside & :global()": [`{ "& :global(.acme-a /* (b) */)": { color: "red" } }`, "color", "red", ".acme-a .x"],
+    "brackets paired across two comments inside & :global()": [`{ "& :global(.acme-a /* ( */ .acme-b /* ) */)": { color: "red" } }`, "color", "red", ".acme-a .acme-b .x"],
+    "quotes paired across two comments inside & :global()": [`{ "& :global(.acme-a /* ' */ .acme-b /* ' */)": { color: "red" } }`, "color", "red", ".acme-a .acme-b .x"],
     "a :global() block with markers and an unset declaration": [`{ ":global()": { $rtl: true, color: undefined, ":root": { color: "red" } } }`, "color", "red", ":root"],
     "& in a quoted string of a :global() block": [`{ ":global()": { "[title='a & b']": { "&[lang='&']": { color: "red" } } } }`, "color", "red", "[title='a & b'][lang='&']"],
     "a list of keys with & below a key of a block": [`{ ":global()": { ".acme-a": { "& > .acme-b, &__c": { color: "red" } } } }`, "color", "red", ".acme-a>.acme-b, .acme-a__c"],
@@ -814,18 +870,44 @@ describe(":global() keys under cascade with stylis", () => {
     });
   }
 
+  /** The failing forms that WyW drops whole, so the 1.x build has no error and no rule. */
+  const droppedWhole = [
+    "an unclosed :global(",
+    "an unclosed :global( with a selector list",
+    "an unclosed :global( that ends in another bracket",
+    "an opening bracket in a comment inside :global()",
+  ];
+
   it("keeps the failing forms building, with no error, under the 1.x layer option and without cascade", async () => {
-    for (const [style] of Object.values(failing)) {
-      for (const dxStyles of [{}, { layer: "dx" }]) {
-        expect((await build(probe(style), "global-1x", dxStyles)).cssText).not.toBe("");
+    for (const dxStyles of [{}, { layer: "dx" }]) {
+      const dropped: string[] = [];
+
+      for (const [name, [style]] of Object.entries(failing)) {
+        const { cssText } = await build(probe(style), "global-1x", dxStyles);
+
+        if (cssText.trim() === "") {
+          dropped.push(name);
+        }
       }
+
+      expect(dropped).toEqual(droppedWhole);
     }
   });
 
   it("does not check :global() keys under none", async () => {
-    for (const [style] of Object.values(failing).slice(0, 5)) {
-      const { cssText } = await buildCascade(probe(style), "global-none", { layer: "acme" }, "none");
-      expect(cssText).not.toBe("");
+    const names = [
+      ...Object.keys(failing).slice(0, 5),
+      "text before & below :global() .acme-a",
+      "a second & below :global() .acme-a",
+      ":dir(rtl) & below :global() .acme-a with $rtl",
+      "& at the end inside :global()",
+      "an unclosed :global(",
+      "a single quote in a comment inside & :global()",
+    ];
+
+    for (const name of names) {
+      const { cssText } = await buildCascade(probe(failing[name][0]), "global-none", { layer: "acme" }, "none");
+      expect(cssText).toContain("color:red;");
     }
   });
 });
