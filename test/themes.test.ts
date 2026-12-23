@@ -509,10 +509,10 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
   );
 
   const complete =
-    'Close every bracket and string, and write no comment, "//", "/ *", "* /", "{" or "}" outside strings and url()';
+    'Close every bracket and string. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
   // A build loses the block of such a condition with no message, or every rule after it.
   const open = (key: string, place = "") =>
-    `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or not complete in every build. Write one such as "@media (min-width: 40em)". ${complete}, and no ";".`;
+    `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or not complete in every build. Write one such as "@media (min-width: 40em)". ${complete}, and no ";". A condition holds an "@" only as "at-rule(@name)" or "not at-rule(@name)".`;
 
   for (const key of [
     "@media ",
@@ -535,6 +535,12 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "@media screen * / print",
     // stylis reads a comment to the end of the line.
     "@media screen // print",
+    // stylis takes the `{` into the escape, skips from `@-` to the next `-`, and reads `@\(` as an open bracket.
+    "@container \\9ED1",
+    "@media @-acme",
+    "@media @\\(",
+    // Under a colon outside brackets, stylis reads what stands in the brackets.
+    "@supports a:(b) at-rule(@page)",
   ]) {
     itFails(withExtra(`{ ${JSON.stringify(key)}: { color: "red" } }`), open(key));
   }
@@ -551,6 +557,11 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       "@supports (background: url(http://acme.test/a.png)) and (not (color: red !important))",
       "@supports (background: url(//acme.test/a.png;b))",
       "@container card style(--acme-own: 1px)",
+      "@container \\9ED1 (min-width: 1px)",
+      "@supports at-rule(@starting-style)",
+      "@supports not at-rule(@-webkit-keyframes)",
+      "@supports (font-family: \\009ED1)",
+      '@supports (content: "\\9ED1@-")',
       "@media screen and (min-width: 1px),print",
     ]) {
       const expression = withExtra(`{ ${JSON.stringify(key)}: { opacity: 0.5 } }`);
@@ -609,6 +620,17 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     // a rule,
     "{ a: b; c: d }",
     '{"a":1}',
+    // an escape that takes the character after it, be it the `;`, a bracket, a quote or a backslash,
+    "\\e900",
+    "var(--acme-other, \\9ED1)",
+    "\\9ED1'//'",
+    "\\9ED1\\/*",
+    "\\5FAE\\8F6F",
+    "\\e900!important",
+    // an `@`: with a "-" after it stylis skips to the next one, and with an escape it opens a bracket,
+    "@-x",
+    "@\\(",
+    "a@b",
     // and a string that opens in a comment.
     "[a /* ' */ b]",
     "/* ' */ a // b /* ' */",
@@ -635,6 +657,7 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       '"a;b)\\""',
       '"a // b" / "{" / "/*"',
       "\\{\\/\\/",
+      '"@-x \\9ED1"',
     ]) {
       const expression = withExtra(`{ "--x": ${JSON.stringify(value)} }`);
 
@@ -645,19 +668,27 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     }
   });
 
-  it("keep a URL without quotes, and the declaration after it", async () => {
-    for (const url of [
+  it("keep a URL without quotes and an escape that ends, and the CSS after them", async () => {
+    for (const value of [
       "url(https://acme.example/a.png)",
       "url(//acme.example/a.png)",
       "url( //acme.example/a{b}.png )",
       "image-set(url(//acme.example/a.png) 1x,url(https://acme.example/b.png) 2x)",
+      "url(//acme.example/\\9ED1@-x.png)",
+      "\\e900 ",
+      "\\00e900",
+      "\\5FAE \\8F6F ",
+      "var(--acme-other,\\9ED1 )",
+      "\\9ED1 !important",
     ]) {
       for (const property of ["--x", "backgroundImage"]) {
         const expression = withExtra(
-          `{ ${JSON.stringify(property)}: ${JSON.stringify(url)}, opacity: 0.5 }`,
+          `{ ${JSON.stringify(property)}: ${JSON.stringify(value)}, "@media print": { opacity: 0.5 } }`,
         );
 
-        expect((await buildExpression(expression)).cssText).toEndWith(`:${url};opacity:0.5;}\n`);
+        expect((await buildExpression(expression)).cssText).toEndWith(
+          `:${value};}@media print{.acme-dark{opacity:0.5;}}\n`,
+        );
         expect(runInEntries(expression)).toEqual(["acme-dark", "acme-dark"]);
       }
     }

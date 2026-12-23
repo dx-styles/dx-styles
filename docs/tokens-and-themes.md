@@ -126,10 +126,17 @@ selector is an error, and so is any other at-rule.
 Write a CSS property in camel case, `lineHeight`, and the name of a block in lower case with a space
 after it, `"@media (min-width: 40em)"`. Conditions, custom property names and strings go into the
 CSS as written, and one that can take the CSS after it along is an error. So a condition or a string
-closes its brackets and strings, has no `;` outside brackets, and outside strings and `url()` has no
-comment, `//`, `{` or `}`. A condition has no `;` in brackets either. Browsers read a value such as
-`https://acme.example` right, but stylis, which a build uses by default, reads a comment in it: write
-it in quotes or in `url()`. dx-styles does not check that browsers know a condition or a value.
+closes its brackets and strings, and has no `;` outside brackets. Outside strings and `url()` it has
+no comment, `//`, `{`, `}` or `@`, and it ends an escape such as `\e900` with a space. A condition
+has no `;` in brackets either. It holds an `@` only as `"@supports at-rule(@starting-style)"`, or
+with `not` before `at-rule()`: nest blocks to combine it with another condition. Browsers read more
+than that right, but a build uses stylis by default:
+
+- stylis reads a comment in `https://acme.example`. Write it in quotes or in `url()`.
+- stylis takes the character after an escape of fewer than six hex digits into it, even the `;`. Write
+  `"\\e900 "`: the space belongs to the escape and changes nothing in browsers.
+
+dx-styles does not check that browsers know a condition or a value.
 
 ### Calls inside a theme
 
