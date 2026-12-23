@@ -1,4 +1,4 @@
-import { createTokenContract } from "dx-styles";
+import { createTokenContract, emptyValue } from "dx-styles";
 
 import { toolbarRoot } from "./parts.js";
 
@@ -27,6 +27,10 @@ export const buttonVars = createTokenContract(
 // The list of places is once an option and once a key of a leaf, whose type the
 // declarations print.
 export const toolbarVars = createTokenContract(
-  { gap: { $declaredOn: [toolbarRoot, "themes"], $default: "4px" }, size: null },
+  {
+    gap: { $declaredOn: [toolbarRoot, "themes"], $default: "4px" },
+    ring: { $default: emptyValue },
+    size: null,
+  },
   { declaredOn: [toolbarRoot], prefix: "acme-toolbar" },
 );

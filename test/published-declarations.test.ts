@@ -314,6 +314,7 @@ describe("the declarations of a library with token contracts", () => {
 
         expect([...names].sort()).toEqual([
           "ContractShape",
+          "CssEmptyValue",
           "CssVar",
           "PartialContractValues",
           "TokenContract",
