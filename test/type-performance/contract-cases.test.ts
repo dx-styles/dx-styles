@@ -46,7 +46,10 @@ const MIN_COMPARED_SECONDS = 0.1;
 type Ceilings = Readonly<Record<TypeScriptVersion, number>>;
 
 interface PerformanceCase {
-  /** The most instantiations at `size`: 1.5 times the count of the design's own measure. */
+  /**
+   * The most instantiations at the first size: at most 1.5 times what the case
+   * takes, rounded up to 10,000. A new call in its sources needs new ceilings.
+   */
   readonly ceilings?: Ceilings;
   readonly generate: (size: number) => GeneratedCase;
   readonly name: string;
@@ -67,13 +70,13 @@ const cases: readonly PerformanceCase[] = [
     sizes: [84, 168],
   },
   {
-    ceilings: { "5.8": 390_000, "6.0": 340_000, "7.0": 390_000, "7.1": 400_000 },
+    ceilings: { "5.8": 270_000, "6.0": 230_000, "7.0": 270_000, "7.1": 270_000 },
     generate: (size) => createPackageCase(size, false),
     name: "a package of contracts",
     sizes: [85, 170],
   },
   {
-    ceilings: { "5.8": 420_000, "6.0": 380_000, "7.0": 500_000, "7.1": 500_000 },
+    ceilings: { "5.8": 370_000, "6.0": 330_000, "7.0": 470_000, "7.1": 450_000 },
     generate: (size) => createPackageCase(size, true),
     name: "a package whose defaults refer to a global contract",
     sizes: [85, 170],
