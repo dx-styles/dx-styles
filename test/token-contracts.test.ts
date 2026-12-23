@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { findDxStylesExplainPayload } from "../processors/explain-schema";
 import { buildContract, compareCodePoints, parseVarRef } from "../src/contract-core";
 import { type AnyPart, createTokenContract } from "../src/index";
+import { createDxStylesExplainManifest, formatDxStylesExplainReport } from "../tooling/explain";
 import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
 
 /**
@@ -257,6 +258,31 @@ describe("the order of keys under a hash", () => {
     const [entry] = findDxStylesExplainPayload(metadata?.processors[0]?.artifacts ?? [])?.entries ?? [];
 
     expect(entry).toMatchObject({ frames: ["100%", "50%", "TO", "from"], kind: "keyframes" });
+  });
+
+  it("sorts the axes of a compound variant in an explain report", async () => {
+    const { metadata } = await transformStyles(
+      [
+        'import { recipe } from "dx-styles";',
+        "export const button = recipe({",
+        '  variants: { size: { sm: {} }, Tone: { brand: {} } },',
+        '  compoundVariants: [{ size: "sm", Tone: "brand", css: { color: "red" } }],',
+        "});",
+      ].join("\n"),
+      fixture("compound.ts"),
+      { pluginOptions: { outputMetadata: true } },
+    );
+    const entries = findDxStylesExplainPayload(metadata?.processors[0]?.artifacts ?? [])?.entries ?? [];
+    const compound = entries.find((entry) => entry.node === "compound");
+
+    if (metadata === undefined || compound === undefined) {
+      throw new Error("Expected explain metadata with a compound variant.");
+    }
+
+    const manifest = createDxStylesExplainManifest(metadata, { source: "compound.ts" });
+    expect(formatDxStylesExplainReport(manifest, [compound.className])).toContain(
+      "matches: Tone=brand, size=sm",
+    );
   });
 
   // In a Danish locale "aa" sorts after "z", and in a Lithuanian one "y" before "k".
