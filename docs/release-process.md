@@ -60,6 +60,8 @@ The workflows and the versions they pin:
     and the pipeline matrix.
   - `frameworks` (Bun 1.4.3, Node 24.22.0) builds the kits and applications of `test/frameworks`
     with their frameworks' own compilers and reads their pages in Chromium.
+  - `type-performance` (Bun 1.4.3, Node 24.22.0) checks the type cost of generated token contracts
+    with every supported TypeScript. `bun run test:type-performance` runs the same check.
   - `mixed-mock-minimum-bun` (Bun 1.4.0) runs the mixed-mock test on the oldest Bun that
     `dx-styles/test-support` supports under `mock.module`.
 - `drift.yml`, daily, on dispatch and on the version pull request, runs on versions that change
