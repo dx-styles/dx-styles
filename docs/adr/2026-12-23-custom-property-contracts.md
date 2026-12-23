@@ -150,11 +150,13 @@ release.
   browser still accepts them. A lone surrogate is none: a stylesheet reads it as U+FFFD, while `style.setProperty()`
   keeps it, so the two would name different properties.
 - **Prefix**: trimmed, as in 1.x; not empty; made of name characters. `case` never converts it.
-- **Path names**: `--<prefix>-<key>-<key>…`. Each key is made of name characters; any other character is a build
-  error (hashed names do not contain the keys, so they take any key). With `case: "kebab"`, each key is converted by
-  `k.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase()`:
-  `bgHover` → `bg-hover`, `URLColor` → `url-color`, and digits never split (`step10` stays `step10`). As in 1.x, a
-  path that starts with `--` is the name as written.
+- **Path names**: `--<prefix>-<key>-<key>…`. Each key is made of name characters; any other character is a build error
+  (hashed names do not contain the keys, so they take any key). With `case: "kebab"`, each key is converted by
+  `k.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase()`: `bgHover` →
+  `bg-hover`, `URLColor` → `url-color`, and digits never split (`step10` stays `step10`). As in 1.x, a path that starts
+  with `--` gives a name without the prefix: `{ "--brand": { fg: null } }` gives `--brand-fg`. `case` converts its keys
+  like any others (`--brandFg` → `--brand-fg` with `"kebab"`), and with `naming: "hash"` its name is hashed like any
+  other, prefix included.
 - **Explicit names**: a string leaf or `$name`, never converted by `case`. A name that starts with `--` is used as
   written and needs at least one more name character (`--` alone is reserved by CSS); another name is made of name
   characters and becomes `--<prefix>-<name>`. An empty string means the path name.
@@ -193,8 +195,8 @@ The module, `src/contract-core.ts`, and the move of `createTokenContract` to `pr
 In built JavaScript a contract is a plain object literal of reference strings, never wrapped in `Object.freeze()`, so
 that an application's build reads it statically from the published package. The `static` strategy of WyW reads it only
 from an exported `const`, and Vite 8 writes a top-level `const` as `var` by default, so a library that supports that
-strategy builds with `output.topLevelVar: false`; the default strategy, `hybrid`, reads both. The type of a contract is
-read-only.
+strategy builds with `output.topLevelVar: false`; the default strategy, `hybrid`, reads both. dx-styles is built so too,
+for `emptyValue`. The type of a contract is read-only.
 
 ### References
 
@@ -220,9 +222,9 @@ escape    = "\", ? any character except a line break ?;
 comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 ```
 
-- The fallback is the text after the first comma, up to the closing parenthesis, trimmed; it is `""` for
-  `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback `url("a)b.png")`; `var(--a b)`,
-  `var(--a, b; c)` and ` var(--a)` read as `null`.
+- The fallback is the text after the first comma, up to the closing parenthesis, trimmed, though never of a space that a
+  backslash escapes; it is `""` for `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback
+  `url("a)b.png")`; `var(--a b)`, `var(--a, b; c)` and ` var(--a)` read as `null`.
 - The grammar follows CSS in the function name's case, whitespace around the name, an empty fallback, and strings,
   escapes, comments and nested blocks in the fallback. It rejects a comment or an escape in or around the name, a `;`
   or `!` outside blocks in the fallback, and any text around the reference.
@@ -233,6 +235,11 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
   error, or a thrown error without the build plugin, that names the leaf. `"1px !important"`, `"a)b"`, `"x; y"` and
   `""` fail. `emptyValue` is the explicit empty default. Without the check, a library could publish a leaf that fails
   only where an application reads it.
+- Every `var()` inside a default, at any depth, must be a reference that the grammar reads as well, so `"var(acme-fg)"`
+  and `"calc(var(-b) * 2)"` fail. Browsers drop a declaration that holds such a `var()` even where the outer property is
+  set, so the leaf would work nowhere, with no message. As in a leaf, a name with an escape or a comment around it fails
+  too, although CSS reads it; accepting it later breaks nobody. `parseVarRef()` itself reads the fallback of a
+  hand-written reference without this check. A malformed `url()` in a default is not reported.
 - `fallbackVar()` puts each further argument into the innermost reference: `fallbackVar(a, b, "4px")` gives
   `var(--a, var(--b, 4px))`, and `fallbackVar(buttonVars.bg, "#0b57d0")` gives
   `var(--acme-button-bg, var(--acme-color-primary, #0b57d0))`, which keeps the leaf's own default. An argument after a
@@ -254,8 +261,9 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - `emptyValue` is an exported constant for the empty value of a custom property, such as a space toggle that is on:
   `setVar(toggle, emptyValue)`. It is the string `var(--dx-styles-empty,)`, a reference to a property that nobody
   declares, with an empty fallback. It is an ordinary value to build tools: stylis 4.3.0, 4.3.2, 4.3.6 and 4.4.0 keep
-  the declaration, and a toggle set to it works in Chromium after Lightning CSS, esbuild and cssnano (see Evidence). The
-  comment form `--x: /**/;` is dropped by stylis before
+  the declaration, and a toggle set to it works in Chromium after Lightning CSS, esbuild and cssnano (see Evidence).
+  Less 4.9.1 is an exception: it drops the comma, which makes the toggle invalid, so the built CSS must not go through
+  it. The comment form `--x: /**/;` is dropped by stylis before
   [4.3.3](https://github.com/thysultan/stylis/commit/014c44613af47fa6035df1618829448ad9c8800a), and dx-styles accepts
   `stylis: ^4.3.0`. An empty fallback gives the empty value, which is valid since Chrome 99, Firefox 91 and Safari 15.4.
   The form is final: the pipeline tests named under Evidence run it through each minifier. As a default it gives
@@ -297,8 +305,10 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - **The module path or the binding name in the hash input**, so that two hashed contracts with one prefix get
   different names. A contract built from source and from a published copy, and two copies of one library, would then
   get different names; a prefix that names the contract keeps them equal.
-- **Types that accept `$` keys on groups already**, so that a later key there would not force an upgrade. The 2.0
-  types would then stop rejecting a misspelled `$` key on a leaf in an object literal.
+- **Types that accept `$` keys on groups already**, so that a later key there would not force an upgrade. The 2.0 types
+  would then stop rejecting a misspelled `$` key on a leaf whose value is no leaf itself, such as `{ $defualt: 0 }`.
+  They do not reject one with a string or `null`, which reads as a group with a leaf of that name; the build error names
+  every misspelled key.
 - **A brand on the result of `assignVars()` and `setVar()`**, to tell it from a hand-written object. React's style
   type has only optional properties, and TypeScript rejects a value that has no property in common with such a type,
   so `style={assignVars(…)}`, the documented use, would stop compiling. A library that forbids hand-written keys can
@@ -341,10 +351,13 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | `test/browser/empty-values.test.ts` |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71) |
 | The same 100 modules reading the contract, the contract with a default on every third leaf, and a plain object of the same references | five alternating runs on Node 24.4.1, on one machine: medians of 170, 172 and 166 ms; the CSS from the plain object is byte-identical to that from the contract | measured once, with no test |
-| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()` and the 1.7 form of `createTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.11, 2.04, 0.15 and 0.22 million instantiations against ceilings of 1.63, 2.48, 0.34 and 0.38 million | `test/type-performance/contract-cases.test.ts` |
+| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()` and the 1.7 form of `createTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.11, 2.04, 0.15 and 0.22 million instantiations against ceilings of 1.63, 2.48, 0.23 and 0.33 million | `test/type-performance/contract-cases.test.ts` |
 | `style={assignVars(…)}` when the result type carries a brand property, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 with @types/react 19.2 | a type error for an optional and for a required property; ``Record<`--${string}`, string \| number>`` compiles, also in spreads | `test/contract-types.test.ts` |
 | A nested contract typed by another version of dx-styles, passed to a function typed from the shape alone, and to `assignVars()` | rejected by the first; accepted by `assignVars()`, which still rejects an unknown key | `test/contract-types.test.ts`, and `test/cross-major.test.ts` for a library built with 1.7.1 |
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |
+| `emptyValue` as a declaration and as a default under `eval.strategy: "static"` with WyW 2.7.2 | read from the published dx-styles | `test/consumer-harness.test.ts` |
+| A leaf with the default `var(acme-fg)` whose own property is set, in a `color` declaration | the declaration is dropped; with the default `var(--acme-fg)` it takes the property's value; checked in Chromium only | measured once, with no test; the error that prevents it: `test/naming-vectors.test.ts` |
+| What the reading of references costs a page that calls the functions at run time, against 1.7.1: minified and gzipped with Vite 8.1.7, and timed on Node 24.4.1 | `assignVars()` 1.1 → 2.4 kB, `setVar()` 0.9 → 2.0 kB, `varName()` 0.9 → 1.9 kB, and `createTokenContract()`, which a build replaces, 1.2 → 4.6 kB; `cx()` is unchanged. `varName()` of `var(--name)` 28 → 55 ns and of a leaf with a default 660 ns, which 1.7.1 does not read; `assignVars()` of three leaves 0.3 → 0.6 µs and of 1,000 leaves 0.2 → 0.3 ms | measured once, with no test |
 
 Prior art:
 

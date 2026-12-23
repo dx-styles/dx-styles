@@ -50,7 +50,8 @@ export const darkTheme = createTheme(tokens, {
 Apply the class at any stable boundary, such as the document root or an application shell.
 
 A theme sets every leaf that has no default. A leaf with a [default](#defaults) may be left out: the
-theme then declares nothing for it.
+theme then declares nothing for it. A group may not: write `{}` for one in which the theme sets
+nothing.
 
 A key that the contract does not have is a type error in an object literal. At run time and in the
 build it is ignored.
@@ -88,12 +89,15 @@ application changes one value by setting one custom property. A default is a str
 be another leaf: its reference goes in whole, with its own default.
 
 A default must be a complete fallback of `var()`: `"1px !important"`, `"a)b"`, `"x; y"` and `""` are
-errors. For a default that is empty on purpose, use [`emptyValue`](#empty-values).
+errors. So is a default with a `var()` that is no valid reference, such as `"var(acme-fg)"`, since
+browsers then drop every declaration that reads the leaf. For a default that is empty on purpose,
+use [`emptyValue`](#empty-values).
 
 ### Names
 
 The name of a leaf is its path: `--<prefix>-<key>-<key>`. A string leaf or `$name` replaces the
-path: `"gap"` gives `--<prefix>-gap`, `"--gap"` gives `--gap`, and `""` keeps the path.
+path: `"gap"` gives `--<prefix>-gap`, `"--gap"` gives `--gap`, and `""` keeps the path. A path that
+starts with `--` gets no prefix: `{ "--brand": { fg: null } }` gives `--brand-fg`.
 
 Prefixes, keys and names hold only the characters that a CSS identifier allows without escapes:
 letters, digits, `-`, `_` and most non-ASCII letters. Any other character is an error.
@@ -101,13 +105,13 @@ letters, digits, `-`, `_` and most non-ASCII letters. Any other character is an 
 Two options change how names are made:
 
 - `case: "kebab"` writes the keys in kebab case: `bgHover` gives `--acme-button-bg-hover`,
-  `URLColor` gives `url-color`, and `step10` stays `step10`. The prefix and explicit names stay as
-  written.
-- `naming: "hash"` makes the name from a hash of the prefix and the keys, such as
-  `--acme-button-3drcdm`, for properties that only the library's own rules use. The keys may then
-  hold any character. The hash takes nothing else in, so give each hashed contract a prefix that
-  names it: `acme-button`, not the library's `acme`. Two contracts that share a prefix and a path
-  share the property.
+  `URLColor` gives `url-color`, and `step10` stays `step10`. The keys of a path that starts with
+  `--` are converted too. The prefix and explicit names stay as written.
+- `naming: "hash"` makes the name from a hash of the prefix and the keys, for properties that only
+  the library's own rules use: `bgHover` gives `--acme-button-blpjn6`. The keys may then hold any
+  character, and a path that starts with `--` is hashed like any other. The hash takes nothing else
+  in, so give each hashed contract a prefix that names it: `acme-button`, not the library's `acme`.
+  Two contracts that share a prefix and a path share the property.
 
 Two leaves of one contract that get one kebab or hashed name are a build error, and so is a hashed
 name that another contract of the same file has. Set a `$name` on one of them.
@@ -194,11 +198,13 @@ nothing.
 The build replaces `createTokenContract()` with a plain object of references, so an application
 reads a library's contract in its own build without running the library.
 
-- List dx-styles in the `dependencies` of the library. An application may have another version:
-  contracts work across the copies.
+- List dx-styles in the `dependencies` of the library. An application may have another version: its
+  styles, `assignVars()`, `setVar()` and `varName()` take a contract of any version. `createTheme()`
+  reads it too, but its types do not yet accept a contract with groups from another version.
 - An application on dx-styles 1.x needs 1.7.2 or later to read a contract that has defaults.
 - Between two versions of dx-styles, TypeScript checks the keys of a contract that has groups. A
-  contract without groups accepts an unknown key there.
+  contract without groups accepts an unknown key there, and `createTheme()` accepts a missing leaf
+  of it.
 - WyW's `eval.strategy: "static"` reads only an exported `const` that holds a plain object. Do not
   wrap the contract in `Object.freeze()`, and keep the `const` in the published file: Vite 8 writes
   a top-level `const` as `var` unless `build.rollupOptions.output.topLevelVar` is `false`. The
