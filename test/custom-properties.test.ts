@@ -13,8 +13,8 @@ import { errorOf, projectRoot, transformStyles } from "./wyw-transform";
 /**
  * What a style, a theme and keyframes may write to a custom property: numbers
  * with a unit, `emptyValue`, and any name but the reserved one. Each expression
- * runs in a build, and without the plugin in `dx-styles` and
- * `dx-styles/test-support`, and gives one message in all three.
+ * runs in a build of each output, and without the plugin in `dx-styles` and
+ * `dx-styles/test-support`, and gives one message everywhere.
  *
  * Needs the compiled processors and `dist/`: run `bun run build:wyw` and
  * `bun run build:js` first.
@@ -39,9 +39,11 @@ const runtimeEntries = [
   ["dx-styles/test-support", testSupport],
 ] as const;
 
+type Output = "atomic" | "semantic";
+
 let fileIndex = 0;
 
-function build(expression: string) {
+function build(expression: string, output: Output = "semantic") {
   fileIndex += 1;
   const used = names.filter((name) => expression.includes(name));
 
@@ -51,6 +53,7 @@ function build(expression: string) {
       `export const value = ${expression};`,
     ].join("\n"),
     join(projectRoot, ".tmp", "custom-properties", `case-${fileIndex}.ts`),
+    { dxStyles: { output } },
   );
 }
 
@@ -62,10 +65,12 @@ function run(expression: string, entry: typeof root | typeof testSupport): unkno
   return evaluate(...names.map((name) => entry[name]));
 }
 
-/** Declares that an expression fails with a message, in the build and without the plugin. */
+/** Declares that an expression fails with a message, in a build of each output and without the plugin. */
 function itFails(expression: string, message: string): void {
   it(`${expression} fails`, async () => {
-    expect(await errorOf(() => build(expression))).toContain(message);
+    for (const output of ["semantic", "atomic"] as const) {
+      expect(await errorOf(() => build(expression, output)), output).toContain(message);
+    }
 
     for (const [entryName, entry] of runtimeEntries) {
       expect(() => run(expression, entry), entryName).toThrow(message);
