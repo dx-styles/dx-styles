@@ -794,7 +794,7 @@ function testRuntimeHelpers() {
   assert.throws(() => {
     // @ts-expect-error Intentional runtime validation check.
     return createTheme(runtimeThemeContract, partialThemeValues);
-  }, /Missing value for "muted"\./u);
+  }, /Missing value for "color\.muted"\./u);
 
   assert.throws(() => {
     // @ts-expect-error Intentional runtime validation check.
@@ -4169,7 +4169,7 @@ async function testThemeTransformRejectsPartialContract() {
         `,
         "theme-invalid.js",
       ),
-    /Missing value for "muted"\./u,
+    /Missing value for "color\.muted"\./u,
   );
 }
 

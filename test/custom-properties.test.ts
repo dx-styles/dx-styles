@@ -238,7 +238,7 @@ describe("a theme that leaves out a leaf", () => {
 
   itFails(
     `createTheme(${withDefault}, { bg: "white", color: { fg: "red" } })`,
-    'Missing value for "muted".',
+    'Missing value for "color.muted".',
   );
   itFails(`createTheme(${withDefault}, { bg: "white" })`, 'Missing value for "color".');
 });

@@ -10,7 +10,6 @@ import {
   flattenContractAssignments,
   hashString,
   isPlainObject,
-  parseVarRef,
   readNameAlone,
   readReferenceName,
   type Stability,
@@ -22,6 +21,7 @@ import {
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
 import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support.js";
+import { buildTheme, buildThemeClassName } from "./theme-core.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
 
@@ -358,17 +358,6 @@ interface PreevalCssDescriptorPayload {
 
 export interface PreevalCssValue {
   readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalCssDescriptorPayload;
-  readonly [WYW_META_KEY]: PreevalMetadata;
-}
-
-interface PreevalThemeDescriptorPayload {
-  readonly assignments: Record<string, string | number>;
-  readonly className: string;
-  readonly kind: "theme";
-}
-
-export interface PreevalThemeValue {
-  readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalThemeDescriptorPayload;
   readonly [WYW_META_KEY]: PreevalMetadata;
 }
 
@@ -746,10 +735,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
   ) as KeyframesName;
 }
 
-export function getDescriptorClassName(value: PreevalCssValue): CssClassName;
-export function getDescriptorClassName(value: PreevalThemeValue): string;
-export function getDescriptorClassName(value: PreevalCssValue | PreevalThemeValue): string {
-  return value[WYW_META_KEY].className;
+export function getDescriptorClassName(value: PreevalCssValue): CssClassName {
+  return value[WYW_META_KEY].className as CssClassName;
 }
 
 /** Checks the declarations of a style object; `call` names the call and the part of it that holds the object. */
@@ -1001,32 +988,9 @@ export function createSlotRecipeStyleHandles<
   };
 }
 
-const invalidValue = (key: string) => `Invalid variable value for "${key}".`;
-
-export function createThemeDescriptor<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
-): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, {
-    call: "createTheme()",
-    invalidValue,
-    isBuildTime: true,
-    isPartial: false,
-    readReference: parseVarRef,
-  });
-  const className = createRuntimeClassName("dxt", assignments);
-
-  return {
-    [DX_STYLES_DESCRIPTOR_KEY]: {
-      assignments,
-      className,
-      kind: "theme",
-    },
-    [WYW_META_KEY]: {
-      className,
-      extends: null,
-    },
-  };
+/** The class of a theme without the build plugin. */
+export function createTheme(contract: object, values: object): string {
+  return buildThemeClassName(buildTheme(contract, values));
 }
 
 export function createTokenContract<const TShape extends ContractShape>(
@@ -1039,9 +1003,7 @@ export function createTokenContract<const TShape extends ContractShape>(
 export function assignVars(contract: object, values: object): VarAssignments {
   return flattenContractAssignments(contract, values, {
     call: "assignVars()",
-    invalidValue,
-    isBuildTime: false,
-    isPartial: true,
+    invalidValue: (path) => `Invalid variable value for "${path[path.length - 1]}".`,
     readReference: readNameAlone,
   });
 }

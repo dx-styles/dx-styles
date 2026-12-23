@@ -1,9 +1,7 @@
 import {
   assertDeclaration,
-  flattenContractAssignments as flattenContractValues,
   hashString,
   isPlainObject,
-  parseVarRef,
   stableStringify,
 } from "./src/contract-core.js";
 import {
@@ -379,23 +377,6 @@ export function createStyleHandleRegistry(): StyleHandleRegistry {
 
 export function createRuntimeClassName(prefix: string, value: unknown): string {
   return `${prefix}_${hashString(stableStringify(value))}`;
-}
-
-/**
- * Flattens the values of `createTheme()` against a contract at build time (the
- * processor and `preevalCreateTheme`).
- */
-export function flattenThemeAssignments(
-  contract: unknown,
-  values: unknown,
-): Record<string, StylePrimitive> {
-  return flattenContractValues(contract, values, {
-    call: "createTheme()",
-    invalidValue: (key) => `Invalid value for "${key}".`,
-    isBuildTime: true,
-    isPartial: false,
-    readReference: parseVarRef,
-  });
 }
 
 export type KeyframesFrames = Record<

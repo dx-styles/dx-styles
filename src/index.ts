@@ -30,11 +30,10 @@ import {
   createRecipeStyleHandles as createRecipeStyleHandlesRuntime,
   createSlotRecipeStyleHandles as createSlotRecipeStyleHandlesRuntime,
   createStyleHandle as createStyleHandleRuntime,
-  createThemeDescriptor,
+  createTheme as createThemeRuntime,
   createTokenContract as createTokenContractRuntime,
   css as cssRuntime,
   cx,
-  getDescriptorClassName,
   keyframes as keyframesRuntime,
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
@@ -201,7 +200,7 @@ export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
   values: ContractValues<TShape>,
 ): string {
-  return getDescriptorClassName(createThemeDescriptor(contract, values));
+  return createThemeRuntime(contract, values);
 }
 
 /**

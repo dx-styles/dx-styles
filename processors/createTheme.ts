@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
+import { buildTheme, buildThemeClassName } from "../src/theme-core.js";
 import { toCSS } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -11,8 +12,6 @@ import {
   createExplainArtifact,
   createImportedPreevalCallNode,
   createPreevalCallNode,
-  createRuntimeClassName,
-  flattenThemeAssignments,
   getCallExpressions,
   resolveExpressionValue,
   ruleForSelector,
@@ -48,13 +47,13 @@ export default class CreateThemeProcessor extends BaseProcessor {
     const [contractExpression, valueExpression] = this.expressions;
     const contract = resolveExpressionValue(contractExpression, values);
     const themeValues = resolveExpressionValue(valueExpression, values);
-    const assignments = flattenThemeAssignments(contract, themeValues);
+    const theme = buildTheme(contract, themeValues);
 
     this.artifacts.push(
       createCssArtifact(
         this.options,
         this.context,
-        ruleForSelector(this.className, this.displayName, toCSS(assignments), this.location),
+        ruleForSelector(this.className, this.displayName, toCSS(theme.assignments), this.location),
         "themes",
       ),
     );
@@ -65,8 +64,8 @@ export default class CreateThemeProcessor extends BaseProcessor {
           composeRefs: [],
           kind: "theme",
           node: "theme",
-          preevalClassName: createRuntimeClassName("dxt", assignments),
-          variables: Object.keys(assignments).sort(),
+          preevalClassName: buildThemeClassName(theme),
+          variables: Object.keys(theme.assignments).sort(),
         },
       ]),
     );

@@ -57,7 +57,6 @@ export {
   assertDeclaredName,
   buildContract,
   createRuntimeClassName,
-  flattenThemeAssignments,
   isPlainObject,
   mergeStyleObjects,
   stableStringify,

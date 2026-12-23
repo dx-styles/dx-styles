@@ -5,9 +5,9 @@ import {
   createRuntimeClassName,
   createStyleHandleRegistry,
   DX_STYLES_DESCRIPTOR_KEY,
-  flattenThemeAssignments,
   type StyleObject,
 } from "./style-primitives.js";
+import { buildTheme, buildThemeClassName } from "./src/theme-core.js";
 
 interface PreevalMetadata {
   readonly className: string;
@@ -78,12 +78,12 @@ export function preevalSlotRecipe(config: unknown): {
 }
 
 export function preevalCreateTheme(contract: unknown, values: unknown): PreevalThemeValue {
-  const assignments = flattenThemeAssignments(contract, values);
-  const className = createRuntimeClassName("dxt", assignments);
+  const theme = buildTheme(contract, values);
+  const className = buildThemeClassName(theme);
 
   return {
     [DX_STYLES_DESCRIPTOR_KEY]: {
-      assignments,
+      assignments: theme.assignments,
       className,
       kind: "theme",
     },
