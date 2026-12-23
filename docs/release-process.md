@@ -58,6 +58,8 @@ The workflows and the versions they pin:
     `bun run ci`: lint, typecheck, tests and build.
   - `browser` (Bun 1.4.3, Node 24.22.0) runs the browser tests in Chromium, Firefox and WebKit,
     and the pipeline matrix.
+  - `frameworks` (Bun 1.4.3, Node 24.22.0) builds the kits and applications of `test/frameworks`
+    with their frameworks' own compilers and reads their pages in Chromium.
   - `mixed-mock-minimum-bun` (Bun 1.4.0) runs the mixed-mock test on the oldest Bun that
     `dx-styles/test-support` supports under `mock.module`.
 - `drift.yml`, daily, on dispatch and on the version pull request, runs on versions that change
