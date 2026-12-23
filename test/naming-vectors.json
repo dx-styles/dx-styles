@@ -361,6 +361,15 @@
         "flattenContractAssignments": "--a, \"x\\\ny\"",
         "VAR_REFERENCE": null
       }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, 1px) var(--b, 2px)",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
     }
   ],
   "names": [

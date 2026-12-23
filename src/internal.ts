@@ -10,6 +10,8 @@ import {
   flattenContractAssignments,
   hashString,
   isPlainObject,
+  parseVarRef,
+  readNameAlone,
   readReferenceName,
   type Stability,
   stableStringify,
@@ -1010,6 +1012,7 @@ export function createThemeDescriptor<TShape extends ContractShape>(
     invalidValue,
     isBuildTime: true,
     isPartial: false,
+    readReference: parseVarRef,
   });
   const className = createRuntimeClassName("dxt", assignments);
 
@@ -1039,6 +1042,7 @@ export function assignVars(contract: object, values: object): VarAssignments {
     invalidValue,
     isBuildTime: false,
     isPartial: true,
+    readReference: readNameAlone,
   });
 }
 
@@ -1056,7 +1060,8 @@ export function createVar(): CssVar {
 
 /**
  * Reads the `--name` of a reference: a `createVar()` handle, a leaf of a token
- * contract, or a hand-written `var()`, each with or without a fallback.
+ * contract, or a hand-written `var()`, each with or without a fallback. It does
+ * not look at the text after the comma; `parseVarRef()` checks it.
  */
 export function varName(ref: CssVar): `--${string}` {
   return readReferenceName("dx-styles varName() argument", ref);

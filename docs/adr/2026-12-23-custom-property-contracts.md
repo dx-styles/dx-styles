@@ -228,8 +228,17 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - The grammar follows CSS in the function name's case, whitespace around the name, an empty fallback, and strings,
   escapes, comments and nested blocks in the fallback. It rejects a comment or an escape in or around the name, a `;`
   or `!` outside blocks in the fallback, and any text around the reference.
-- `varName()`, `setVar()`, `assignVars()` and `createTheme()` read every leaf with it. A leaf it does not read is a
-  build error, and at run time `assignVars()`, `setVar()` and `varName()` throw on it.
+- `parseVarRef()`, `createTheme()`, `$default` and `fallbackVar()` use the whole grammar. A leaf that has a value in a
+  theme and that the grammar does not read is a build error.
+- `varName()`, `setVar()` and `assignVars()` need the name alone and run on every render of a page, so one expression
+  reads it: `var(`, the name with white space around it, then `)`, or a comma and any text up to the last `)`. They do
+  not look at that text, which the build that wrote the contract has checked, and a page that only calls them loads no
+  parser. So they also give a name for three kinds of strings that the grammar rejects: a reference with a broken
+  fallback, such as `var(--a, b; c)`; one with a fallback and more text behind it, a second reference included, so that
+  `var(--a, 1px) var(--b, 2px)` gives `--a`; and one whose name holds a non-ASCII character that a contract refuses,
+  such as `×`: the exact list of characters would add about 80 bytes to a page, gzipped. They run the same code in a
+  build and in a page. Any other string, such as `var(--a b)`, `var(--a) var(--b)` or `--a`, is a build error, and at
+  run time an error that they throw.
 - Every default must be a fallback that the grammar reads, and must not be empty. `createTokenContract()` checks each
   `$default`, and `fallbackVar()` each string argument, where the contract or the call is built; a failure is a build
   error, or a thrown error without the build plugin, that names the leaf. `"1px !important"`, `"a)b"`, `"x; y"` and
@@ -317,8 +326,11 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
   covers every key, so in theme `extra` an `@media` block next to the custom properties is rejected.
 - **Typing `assignVars()` and `createTheme()` only from the contract value.** Accepts contracts across versions, but
   breaks helpers written against `TokenContract<T>` in 1.7.
-- **A regular expression for references.** It cannot balance parentheses, which every fallback with a nested
-  reference needs, and it leaves whitespace, strings and comments undefined.
+- **A regular expression for whole references.** It cannot balance parentheses, which every fallback with a nested
+  reference needs, and it leaves whitespace, strings and comments undefined. It is enough where only the name is read.
+- **The whole grammar in `varName()`, `setVar()` and `assignVars()` too.** They would repeat a check of the contract's
+  build on every render and drop what they read, for about 0.7 kB more in a page, gzipped, and several times the time
+  for a leaf with a default.
 - **`""` as the empty value.** Silently changes code such as `"--x": cond ? "red" : ""`, which today declares
   nothing.
 - **A comment, ` /**/`, as the empty value.** Browsers read it as the empty value, but stylis before 4.3.3 drops the
@@ -357,7 +369,7 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |
 | `emptyValue` as a declaration and as a default under `eval.strategy: "static"` with WyW 2.7.2 | read from the published dx-styles | `test/consumer-harness.test.ts` |
 | A leaf with the default `var(acme-fg)` whose own property is set, in a `color` declaration | the declaration is dropped; with the default `var(--acme-fg)` it takes the property's value; checked in Chromium only | measured once, with no test; the error that prevents it: `test/naming-vectors.test.ts` |
-| What the reading of references costs a page that calls the functions at run time, against 1.7.1: minified and gzipped with Vite 8.1.7, and timed on Node 24.4.1 | `assignVars()` 1.1 → 2.4 kB, `setVar()` 0.9 → 2.0 kB, `varName()` 0.9 → 1.9 kB, and `createTokenContract()`, which a build replaces, 1.2 → 4.6 kB; `cx()` is unchanged. `varName()` of `var(--name)` 28 → 55 ns and of a leaf with a default 660 ns, which 1.7.1 does not read; `assignVars()` of three leaves 0.3 → 0.6 µs and of 1,000 leaves 0.2 → 0.3 ms | measured once, with no test |
+| What the reading of references costs a page that calls the functions at run time, against 1.7.1: minified and gzipped with Vite 8.1.7, and timed on Node 24.4.1 | `assignVars()` 1.1 → 1.8 kB, `setVar()` 0.9 → 1.3 kB, `varName()` 0.9 → 1.2 kB, and `createTokenContract()`, which a build replaces, 1.2 → 4.5 kB; `cx()` is unchanged. `varName()` of `var(--name)` 26 → 31 ns and of a leaf with a default 44 ns, which 1.7.1 does not read; `setVar()` 0.13 → 0.15 µs; `assignVars()` of three leaves 0.3 → 0.5 µs and of 1,000 leaves 0.19 → 0.27 ms, with defaults 0.28 ms | measured once, on one machine; that a page with only the first three functions loads no parser: `test/published-package.test.ts` |
 
 Prior art:
 
@@ -375,12 +387,13 @@ Prior art:
 
 ## Consequences
 
-- Breaking: a leaf that `parseVarRef()` does not read, by the grammar above (`var(--a b)` and `var(--a, b !important)`
-  included), fails the build, and at run time `assignVars()`, `setVar()` and `varName()` throw on it, where
-  `assignVars()` used to skip or misread it; an object of `$` keys is a leaf, and a group key that starts with `$`
-  fails the build; a number other than `0` on a custom property in build-time CSS fails the build; a key, explicit
-  name or prefix with a code point outside CSS Syntax 3's ident code points fails the build, where 1.x wrote a name
-  that browsers drop, read as another name, or accept only outside the specification; and a declaration of
+- Breaking: `assignVars()`, `setVar()` and `varName()` fail the build, or throw at run time, for a leaf in which they
+  find no name, such as `var(--a b)`, where 1.x took `--a b` for the name and `assignVars()` skipped a leaf that it
+  could not read; `createTheme()` fails the build for every leaf that is not one reference, such as `var(--a b)` or
+  `var(--a, b !important)`, where 1.x wrote a broken declaration; an object of `$` keys is a leaf, and a group key that
+  starts with `$` fails the build; a number other than `0` on a custom property in build-time CSS fails the build; a
+  key, explicit name or prefix with a code point outside CSS Syntax 3's ident code points fails the build, where 1.x
+  wrote a name that browsers drop, read as another name, or accept only outside the specification; and a declaration of
   `--dx-styles-empty`, the name that `emptyValue` reserves, fails the build. Each message names the fix.
 - Narrower types: code that compiles and runs on 1.7 fails to type-check, and each case has a one-line fix. In the
   result of `assignVars()` or `setVar()`, reading or writing a key that does not start with `--`, and indexing with a

@@ -3,6 +3,7 @@ import {
   flattenContractAssignments as flattenContractValues,
   hashString,
   isPlainObject,
+  parseVarRef,
   stableStringify,
 } from "./src/contract-core.js";
 import {
@@ -393,6 +394,7 @@ export function flattenThemeAssignments(
     invalidValue: (key) => `Invalid value for "${key}".`,
     isBuildTime: true,
     isPartial: false,
+    readReference: parseVarRef,
   });
 }
 

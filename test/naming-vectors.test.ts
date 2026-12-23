@@ -27,8 +27,10 @@ import * as testSupport from "../src/test-support";
  * gives the recorded reference for the recorded arguments, or an error.
  *
  * Reference cases: `parseVarRef` gives the recorded name and fallback, or
- * `null`, and every helper reads a leaf as `parseVarRef` does. The `v1_7_1`
- * columns record how the helpers of the published 1.7.1 read the same leaves.
+ * `null`, and `createTheme` reads a leaf as `parseVarRef` does. `varName`,
+ * `setVar` and `assignVars` read the name alone, so they also take the strings
+ * in `namesAlone`. The `v1_7_1` columns record how the helpers of the published
+ * 1.7.1 read the same leaves.
  *
  * The processor path needs the compiled processors: run `bun run build:wyw` first.
  */
@@ -92,6 +94,26 @@ const published = createRequire(import.meta.url)("dx-styles-1x") as Pick<
 const vectors = JSON.parse(
   readFileSync(join(projectRoot, "test", "naming-vectors.json"), "utf8"),
 ) as NamingVectors;
+
+/**
+ * The strings that the grammar rejects and that still have a name for `varName`,
+ * `setVar` and `assignVars`: a reference with a broken fallback, one with a
+ * fallback and more text behind it, such as a second reference, and one with a
+ * non-ASCII character that the name of a contract cannot hold.
+ */
+const namesAlone: Readonly<Record<string, `--${string}`>> = {
+  "var(--a, (b)": "--a",
+  'var(--a, "b)': "--a",
+  "var(--a, [)])": "--a",
+  "var(--a, b; c)": "--a",
+  "var(--a, b !important)": "--a",
+  'var(--a, "x\\\ny")': "--a",
+  "var(--a, 1px) var(--b, 2px)": "--a",
+  "var(--a\u00d7b)": "--a\u00d7b",
+  "var(--a\u00a0b)": "--a\u00a0b",
+  "var(--a\u2028b)": "--a\u2028b",
+  "var(--a\ud800b)": "--a\ud800b",
+};
 
 function readLeaf(contract: unknown, path: readonly string[]): unknown {
   return path.reduce<unknown>((value, key) => {
@@ -331,6 +353,13 @@ describe("the helpers of the published 1.7.1", () => {
 });
 
 describe("references", () => {
+  it("have a name alone only where the grammar rejects them", () => {
+    for (const input of Object.keys(namesAlone)) {
+      const referenceCase = vectors.references.find((entry) => entry.input === input);
+      expect(referenceCase?.parseVarRef, JSON.stringify(input)).toBeNull();
+    }
+  });
+
   for (const [entryName, entry] of [
     ["dx-styles", root],
     ["dx-styles/test-support", testSupport],
@@ -338,12 +367,13 @@ describe("references", () => {
     const assignVars = entry.assignVars as AnyCall;
     const createTheme = entry.createTheme as AnyCall;
 
-    it(`have the name that parseVarRef reads in every helper of ${entryName}`, () => {
+    it(`give their name to varName, setVar and assignVars of ${entryName}`, () => {
       for (const { input, parseVarRef: expected } of vectors.references) {
         const label = JSON.stringify(input);
         const contract = { group: { k: input } };
+        const name = expected?.name ?? namesAlone[input];
 
-        if (expected === null) {
+        if (name === undefined) {
           const message = `is ${label}, which is not one var() reference. Write it as "var(--name)" or`;
           expect(() => entry.varName(input), label).toThrow(`dx-styles varName() argument ${message}`);
           expect(() => entry.setVar(input, "x"), label).toThrow(
@@ -352,15 +382,27 @@ describe("references", () => {
           expect(() => assignVars(contract, { group: { k: "x" } }), label).toThrow(
             `dx-styles assignVars() leaf "group.k" ${message}`,
           );
-          expect(() => createTheme(contract, { group: { k: "x" } }), label).toThrow(
-            `dx-styles createTheme() leaf "group.k" ${message}`,
-          );
         } else {
-          expect(entry.varName(input), label).toBe(expected.name);
-          expect(entry.setVar(input, "x"), label).toEqual({ [expected.name]: "x" });
-          expect(assignVars(contract, { group: { k: "x" } }), label).toEqual({
-            [expected.name]: "x",
-          });
+          expect(entry.varName(input), label).toBe(name);
+          expect(entry.setVar(input, "x"), label).toEqual({ [name]: "x" });
+          expect(assignVars(contract, { group: { k: "x" } }), label).toEqual({ [name]: "x" });
+        }
+      }
+    });
+
+    it(`are errors in createTheme and fallbackVar of ${entryName} where the grammar rejects them`, () => {
+      for (const { input, parseVarRef: expected } of vectors.references) {
+        const label = JSON.stringify(input);
+        const theme = () => createTheme({ group: { k: input } }, { group: { k: "x" } });
+        const chain = () => entry.fallbackVar(input);
+
+        if (expected === null) {
+          const message = `is ${label}, which is not one var() reference. Write it as "var(--name)" or`;
+          expect(theme, label).toThrow(`dx-styles createTheme() leaf "group.k" ${message}`);
+          expect(chain, label).toThrow(`dx-styles fallbackVar() argument 1 ${message}`);
+        } else {
+          expect(theme(), label).toMatch(/^dxt_/u);
+          expect(chain() as string, label).toBe(input);
         }
       }
     });

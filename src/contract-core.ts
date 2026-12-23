@@ -603,12 +603,38 @@ export function buildContract(shape: unknown, options: unknown): ContractDefinit
 }
 
 /**
+ * Reads the name of a leaf, and gives `null` for a string that it does not read:
+ * `parseVarRef` for every string that is not one reference, `readNameAlone` only
+ * where it finds no name.
+ */
+type ReferenceReader = typeof parseVarRef;
+
+/**
+ * A reference, read for its name alone. The text after the comma is not looked
+ * at, even where a second reference follows the first, so that a page does not
+ * load a parser and run it on each render to drop what it reads. The name may
+ * hold any non-ASCII character: the list of `isNameCharacter` would add about
+ * 80 bytes to a page, gzipped.
+ */
+const REFERENCE = /^[vV][aA][rR]\([ \t\n\r\f]*(--[-\w\u{80}-\u{10ffff}]+)[ \t\n\r\f]*(?:,[^]*)?\)$/u;
+
+/** Reads the name of a reference and leaves its fallback out. */
+export function readNameAlone(reference: string): { readonly name: `--${string}` } | null {
+  const name = REFERENCE.exec(reference)?.[1];
+  return name === undefined ? null : { name: name as `--${string}` };
+}
+
+/**
  * Reads the custom property name of a reference that a call was given: a leaf
  * of a contract, a `createVar()` handle, or a hand-written `var()`. Throws an
- * error that starts with `subject` for anything else.
+ * error that starts with `subject` for anything that `read` does not read.
  */
-export function readReferenceName(subject: string, reference: unknown): `--${string}` {
-  const name = typeof reference === "string" ? parseVarRef(reference)?.name : undefined;
+export function readReferenceName(
+  subject: string,
+  reference: unknown,
+  read: ReferenceReader = readNameAlone,
+): `--${string}` {
+  const name = typeof reference === "string" ? read(reference)?.name : undefined;
 
   if (name === undefined) {
     throw new Error(
@@ -684,8 +710,8 @@ export function assertStyleDeclarations(
 }
 
 /** Whether a value of a contract is a leaf with a default, which a theme may leave out. */
-function hasFallback(contractValue: unknown): boolean {
-  return typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
+function hasFallback(contractValue: unknown, read: ReferenceReader): boolean {
+  return typeof contractValue === "string" && read(contractValue)?.fallback !== undefined;
 }
 
 /** How a call assigns values to the leaves of a contract. */
@@ -698,12 +724,17 @@ export interface AssignmentRules {
   readonly isBuildTime: boolean;
   /** Whether every leaf may have no value; otherwise only a leaf with a default may. */
   readonly isPartial: boolean;
+  /**
+   * How the call reads a leaf: with `parseVarRef`, or with `readNameAlone`, which
+   * does not check the fallback. A page loads only the reader that its calls name.
+   */
+  readonly readReference: ReferenceReader;
 }
 
 /**
  * Flattens values against a contract into custom property assignments. A key
- * that the contract does not have is ignored. A leaf that `parseVarRef` does not
- * read throws where it has a value.
+ * that the contract does not have is ignored. A leaf that `readReference` of the
+ * rules does not read throws where it has a value.
  */
 export function flattenContractAssignments(
   contract: unknown,
@@ -735,7 +766,7 @@ export function flattenContractAssignments(
     const nextPath = [...path, key];
 
     if (value === undefined || value === null) {
-      if (!rules.isPartial && !hasFallback(contractValue)) {
+      if (!rules.isPartial && !hasFallback(contractValue, rules.readReference)) {
         throw new Error(`Missing value for "${key}".`);
       }
 
@@ -752,7 +783,11 @@ export function flattenContractAssignments(
     }
 
     const leaf = `leaf ${describePath(nextPath)}`;
-    const name = readReferenceName(`dx-styles ${rules.call} ${leaf}`, contractValue);
+    const name = readReferenceName(
+      `dx-styles ${rules.call} ${leaf}`,
+      contractValue,
+      rules.readReference,
+    );
 
     if (typeof value !== "number" && typeof value !== "string") {
       throw new Error(rules.invalidValue(key));
@@ -1051,7 +1086,7 @@ function appendFallback(reference: string, fallback: string): null | string {
  * its own default and the arguments follow it.
  */
 export function fallbackVar(first: string, ...rest: readonly (number | string)[]): string {
-  readReferenceName("dx-styles fallbackVar() argument 1", first);
+  readReferenceName("dx-styles fallbackVar() argument 1", first, parseVarRef);
 
   return rest.reduce<string>((reference, argument, index) => {
     const subject = `dx-styles fallbackVar() argument ${index + 2}`;

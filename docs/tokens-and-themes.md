@@ -161,6 +161,13 @@ fallbackVar(buttonVars.bg, "blue");
 
 A fallback that is a plain value ends the chain: another one after it is an error.
 
+`varName()`, `setVar()` and `assignVars()` read the name of a leaf and do not look at the text after
+its comma, which the build of the contract has checked. So they stay cheap on every render, and a
+page that only calls them loads no parser. They throw only where they find no name, as in
+`var(--a b)`; `var(--a, 4px) var(--b, 8px)` gives them `--a`. `createTheme()` and the first argument
+of `fallbackVar()` take exactly one complete reference, and any other string is an error there.
+`parseVarRef()` gives `null` for it.
+
 ## Numbers
 
 A custom property has no type, so dx-styles cannot know the unit of a number. A number other than

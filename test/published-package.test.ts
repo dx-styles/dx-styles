@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { build } from "esbuild";
+
 import { installTarball, listPackedFiles, packPackage } from "./packed-package";
 
 /**
@@ -151,6 +153,30 @@ console.log(JSON.stringify(urls));`,
     const root = loadedBy("dx-styles");
     expect(root).toContain("dist/index.js");
     expect(root).not.toContain("dist/diagnostics.js");
+  });
+
+  it("keeps the parser of references out of a page that only sets properties", async () => {
+    /** What a page that uses one export of the root entry loads. */
+    const pageWith = async (name: string) => {
+      const { outputFiles } = await build({
+        bundle: true,
+        format: "esm",
+        logLevel: "silent",
+        stdin: {
+          contents: `export { ${name} } from "dx-styles";`,
+          resolveDir: consumerRoot,
+        },
+        write: false,
+      });
+      return outputFiles[0].text;
+    };
+    // The brackets that the parser pairs in a fallback: the names in `dist/` are minified.
+    const parser = /\["\{",\s*"\}"\]/u;
+
+    expect(await pageWith("parseVarRef")).toMatch(parser);
+    for (const name of ["assignVars", "setVar", "varName"]) {
+      expect(await pageWith(name), name).not.toMatch(parser);
+    }
   });
 
   // `files` lists "!docs/adr" after "docs": with npm 11.19.1 the same entry
