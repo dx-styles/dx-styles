@@ -71,6 +71,10 @@ jobs:
       - name: Published package
         run: bun run test:published
 
+      # The pipeline matrix, the host rows and the last step read pages in it.
+      - name: Install Chromium
+        run: bunx playwright install --only-shell chromium
+
       - name: Pipeline matrix
         run: bun run test:pipeline
 
@@ -86,9 +90,7 @@ jobs:
           grep -E '^    "([^"]+/)?@wyw-in-js/[a-z-]+": \[' test/hosts/bun.lock
 
       - name: Host rows
-        run: |
-          bunx playwright install --only-shell chromium
-          bun run test:hosts --project chromium
+        run: bun run test:hosts --project chromium
 
       - name: Layer statements in a wrong place
         run: bun run test:host-mistakes
