@@ -106,12 +106,14 @@ export const same: [
   Same<typeof root.assignVars, typeof testSupport.assignVars>,
   Same<typeof root.fallbackVar, typeof testSupport.fallbackVar>,
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
+  Same<typeof root.recipe, typeof testSupport.recipe>,
+  Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
 ] = [
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
-  true, true, true,
+  true, true, true, true, true,
 ];
 `;
 
@@ -281,7 +283,7 @@ describe("published declarations", () => {
     }
   });
 
-  it("name the types of token contracts and parts alike in the root entry and in test-support", async () => {
+  it("name the types of token contracts, parts and recipes alike in the root entry and in test-support", async () => {
     for (const lib of [["ES2022", "DOM"], ["ES2022"]]) {
       expect(
         await typeCheckConsumer(CONTRACT_TYPES, { lib, module: "nodenext", skipLibCheck: false }),
@@ -328,11 +330,11 @@ describe("published declarations", () => {
 });
 
 /**
- * A library with token contracts and parts emits its declarations with `tsc -b`, and an
+ * A library with token contracts, parts and recipes emits its declarations with `tsc -b`, and an
  * application checks against them. The declarations of a library name types of
  * dx-styles, and a later version may not rename them.
  */
-describe("the declarations of a library with token contracts and parts", () => {
+describe("the declarations of a library with token contracts, parts and recipes", () => {
   const workRoot = join(projectRoot, ".tmp", "library-declarations");
   const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
   const appOf = (version: TypeScriptVersion) => join(workRoot, version);
@@ -402,6 +404,8 @@ describe("the declarations of a library with token contracts and parts", () => {
           "ExtensionMeta",
           "Part",
           "PartialContractValues",
+          "Recipe",
+          "SlotRecipe",
           "TokenContract",
           "VarAssignments",
         ]);
