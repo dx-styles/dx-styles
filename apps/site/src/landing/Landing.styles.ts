@@ -153,14 +153,17 @@ export const start = slotRecipe({
     title: { marginBottom: "14px", fontSize: "22px", fontStretch: "85%" },
     body: { maxWidth: "66ch", marginTop: "36px" },
     hosts: { fontWeight: 600 },
-    actions: { display: "flex", flexWrap: "wrap", gap: "12px 32px", marginTop: "24px" },
+    actions: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "12px 32px",
+      marginTop: "24px",
+      "& > a": { display: "flex", alignItems: "center", minHeight: "44px" },
+    },
   },
 });
 
 export const darkLink = css({
-  display: "inline-flex",
-  alignItems: "center",
-  minHeight: "44px",
   color: tokens.color.black,
   fontWeight: 600,
   textDecorationThickness: "2px",

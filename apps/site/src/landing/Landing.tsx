@@ -1,3 +1,4 @@
+import { cx } from "dx-styles";
 import type { ReactNode } from "react";
 
 import { CodeBlock } from "../components/CodeBlock";
@@ -6,7 +7,7 @@ import { Header } from "../components/Header";
 import { COMPARISON_URL, STARTER_NEXT_URL, STARTER_VITE_URL, WYW_URL } from "../links";
 import { PostCards, type PostSummary } from "../pages/PostCards";
 import { Separation } from "../separation/Separation";
-import { band, heading, lead, textLink, wrap } from "../styles/layout.styles";
+import { band, heading, keep, lead, textLink, wrap } from "../styles/layout.styles";
 import { darkLink, feature, features, flow, hero, news, start, toolbox } from "./Landing.styles";
 import * as samples from "./samples";
 
@@ -284,7 +285,7 @@ export const Landing = ({ posts }: LandingProps): JSX.Element => {
                 Plugins exist for Vite, webpack, Rollup, esbuild, Next.js and more.
               </span>{" "}
               They come from{" "}
-              <a className={darkLink} href={WYW_URL}>
+              <a className={cx(darkLink, keep)} href={WYW_URL}>
                 wyw-in-js
               </a>
               , the engine that Linaria uses too. Not sure dx-styles is the right library?{" "}
