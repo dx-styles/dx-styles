@@ -1,0 +1,10 @@
+/* What an application adds to the component: no layer, so it has the last word. */
+.site-application .site-select__trigger,
+.site-application .site-select__popup {
+  border: 3px solid var(--site-color-text);
+  border-radius: 0;
+}
+
+.site-application .site-select__popup {
+  margin-top: -3px;
+}
