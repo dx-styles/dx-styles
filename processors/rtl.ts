@@ -304,7 +304,9 @@ export function toCSSStyle(
   });
 }
 
-const VERTICAL_WRITING_MODE = /\b(?:vertical|sideways)-(?:lr|rl)\b|^\s*tb\b/iu;
+// The build does not know what a `var()` holds, so it counts as vertical, and as a direction.
+const VERTICAL_WRITING_MODE = /\b(?:vertical|sideways)-(?:lr|rl)\b|^\s*tb\b|\bvar\(/iu;
+const OWN_DIRECTION = /\b(?:initial|ltr|rtl)\b|\bvar\(/iu;
 const WRITING_MODE_PROPERTY = /writing-?mode$/iu;
 const FIRST_LETTER = /:first-letter(?![\w-])/iu;
 
@@ -317,17 +319,19 @@ export interface WrittenDeclaration {
 /** What decides whether `$rtl` may write the sides of a style, the first of each at any level. */
 export interface FlowFacts {
   alignment?: WrittenDeclaration;
-  /** A `direction` of `ltr` or `rtl`. */
+  /** A `direction` other than that of the parent: `rtl`. */
   direction?: string;
   /** A padding of `::first-letter`, where Chromium does not read the flow-relative names. */
   firstLetterPadding?: WrittenDeclaration;
   side?: WrittenDeclaration;
-  /** A vertical `writing-mode`: `vertical-rl`. */
+  /** A `writing-mode` that is vertical or unknown: `vertical-rl`, `var(--acme-mode)`. */
   vertical?: string;
 }
 
 const readText = (value: StyleEntry, pattern: RegExp): string | undefined =>
-  (Array.isArray(value) ? value : [value]).map(String).find((item) => pattern.test(item));
+  (Array.isArray(value) ? value : [value])
+    .map(String)
+    .find((item) => pattern.test(stripLiterals(item).trim()));
 
 function readWrittenDeclaration(key: string, value: StyleEntry): WrittenDeclaration {
   const side = LOGICAL_SIDES.get(key);
@@ -363,7 +367,7 @@ export function readFlowFacts(
         value,
         facts,
         keepsSides ? NO_RTL : rtl,
-        isFirstLetter || FIRST_LETTER.test(key),
+        isFirstLetter || FIRST_LETTER.test(stripLiterals(key)),
       );
     } else if (rtl.enabled && isWrittenByRtl(key, value)) {
       const name = key === "textAlign" ? "alignment" : "side";
@@ -375,7 +379,7 @@ export function readFlowFacts(
     } else if (WRITING_MODE_PROPERTY.test(key) && !key.startsWith("--")) {
       facts.vertical ??= readText(value, VERTICAL_WRITING_MODE);
     } else if (key === "direction") {
-      facts.direction ??= readText(value, /\b(?:ltr|rtl)\b/iu);
+      facts.direction ??= readText(value, OWN_DIRECTION);
     }
   }
 

@@ -264,9 +264,17 @@ describe("$rtl and the flow of the text", () => {
       `{ $rtl: true, textAlign: "right", "&.number": { direction: "ltr !important" } }`,
       directionMessage("ltr !important", "textAlign: right", "textAlign: end"),
     ],
-    "as the fallback of a variable": [
-      `{ $rtl: true, writingMode: "var(--acme-mode, vertical-lr)", marginLeft: 4 }`,
-      message('css() "root"', "var(--acme-mode, vertical-lr)", '"marginLeft"', "marginInlineStart"),
+    "as a variable, whose value the build does not know": [
+      `{ $rtl: true, writingMode: "var(--acme-mode)", marginLeft: 4 }`,
+      message('css() "root"', "var(--acme-mode)", '"marginLeft"', "marginInlineStart"),
+    ],
+    "as a variable for the direction": [
+      `{ $rtl: true, direction: "var(--acme-flow)", paddingLeft: 24 }`,
+      directionMessage("var(--acme-flow)", "paddingLeft", "paddingInlineStart"),
+    ],
+    "as the initial direction, which is left-to-right": [
+      `{ $rtl: true, direction: "initial", paddingLeft: 24 }`,
+      directionMessage("initial", "paddingLeft", "paddingInlineStart"),
     ],
   };
 
@@ -290,6 +298,7 @@ describe("$rtl and the flow of the text", () => {
     "no $rtl": `{ writingMode: "vertical-rl", paddingLeft: 4 }`,
     "a direction and no $rtl": `{ writingMode: "horizontal-tb", direction: "rtl", paddingLeft: 4 }`,
     "a direction and $noflip": `{ $rtl: true, writingMode: "horizontal-tb", direction: "rtl", "&.path": { $noflip: true, textAlign: "left" } }`,
+    "a comment that names a vertical mode": `{ $rtl: true, writingMode: "horizontal-tb /* not vertical-rl */", direction: "inherit /* rtl */", paddingLeft: 4 }`,
     "an inherited direction": `{ $rtl: true, writingMode: "horizontal-tb", direction: "inherit", flexDirection: "row", paddingLeft: 4 }`,
   };
 
@@ -298,6 +307,25 @@ describe("$rtl and the flow of the text", () => {
       expect(await buildStyle(style)).toContain("writing-mode");
     });
   }
+
+  it("fails for the token of a contract, also with a default, whatever its name says", async () => {
+    const errorOfToken = (declaration: string) =>
+      errorOf(() =>
+        transformStyles(
+          `import { createTokenContract, css } from "dx-styles";
+export const tokens = createTokenContract({ flow: null, mode: { $default: "horizontal-tb" } }, { prefix: "acme" });
+export const root = css({ $rtl: true, ${declaration}, paddingLeft: 4 });`,
+          filename,
+        ),
+      );
+
+    expect(await errorOfToken("writingMode: tokens.mode")).toContain(
+      message('css() "root"', "var(--acme-mode, horizontal-tb)", '"paddingLeft"', "paddingInlineStart"),
+    );
+    expect(await errorOfToken("direction: tokens.flow")).toContain(
+      directionMessage("var(--acme-flow)", "paddingLeft", "paddingInlineStart"),
+    );
+  });
 
   it("fails for a padding of ::first-letter, which browsers do not read under its logical name", async () => {
     const expected = `${file}: css() "root" sets "paddingRight" for ::first-letter, and $rtl writes it as "paddingInlineEnd", which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`;
