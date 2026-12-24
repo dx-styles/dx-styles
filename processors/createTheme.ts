@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
+import type { ManifestDeclaration } from "../src/parts-core.js";
 import {
   buildTheme,
   buildThemeClassName,
@@ -20,11 +21,13 @@ import {
   createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   getCallExpressions,
   readCascade,
   resolveExpressionValue,
   ruleForSelector,
+  writesMetadata,
 } from "./shared.js";
 
 // The bindings of the named themes of each file, by name. WyW gives every
@@ -101,6 +104,24 @@ export function readTheme(
   };
 }
 
+/** What a theme declares on its target. A sublayer and its place are there under `cascade` only. */
+export function describeTheme(
+  target: { readonly className: string } | { readonly selector: string },
+  { assignments, extra }: ThemeDefinition,
+  sublayer: string,
+  pluginOptions: unknown,
+): ManifestDeclaration {
+  const place = readCascade(pluginOptions)?.sublayers.indexOf(sublayer);
+
+  return {
+    kind: "theme",
+    ...target,
+    ...(place === undefined ? {} : { place, sublayer }),
+    assignments,
+    extra,
+  };
+}
+
 export default class CreateThemeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
 
@@ -143,12 +164,13 @@ export default class CreateThemeProcessor extends BaseProcessor {
       Object.assign(this, { className: rules.name });
     }
 
+    const { sublayer = "themes" } = rules;
     this.artifacts.push(
       createCssArtifact(
         this.options,
         this.context,
         ruleForSelector(this.className, this.displayName, cssText, this.location),
-        rules.sublayer ?? "themes",
+        sublayer,
       ),
     );
     this.artifacts.push(
@@ -163,6 +185,13 @@ export default class CreateThemeProcessor extends BaseProcessor {
         },
       ]),
     );
+
+    if (writesMetadata(this.options)) {
+      const { className } = this;
+      this.artifacts.push(
+        createManifestArtifact(describeTheme({ className }, definition, sublayer, this.options)),
+      );
+    }
   }
 
   doEvaltimeReplacement(): void {

@@ -180,3 +180,18 @@ export const cssOf = (files: Readonly<Record<string, string>>) =>
     .filter(([file]) => file.endsWith(".css"))
     .map(([, text]) => text)
     .join("\n");
+
+/** Takes the declarations for the styling manifest, which 1.7.1 does not write, out of a metadata file. */
+export function withoutDeclarations(file: string, text: string): string {
+  return file.endsWith(".wyw-in-js.json")
+    ? `${JSON.stringify(
+        JSON.parse(text, (key, value: unknown) =>
+          key === "artifacts"
+            ? (value as [string, unknown][]).filter(([name]) => name !== "dx-styles:manifest")
+            : value,
+        ),
+        null,
+        2,
+      )}\n`
+    : text;
+}

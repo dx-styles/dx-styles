@@ -26,7 +26,7 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { readFields } from "../src/parts-core.js";
+import { type ManifestArtifact, type ManifestDeclaration, readFields } from "../src/parts-core.js";
 import {
   ATOM_CLASS_NAME_PATTERN,
   composeAtomicClassNames,
@@ -1602,6 +1602,16 @@ export function createExplainArtifact(
       version: 1,
     },
   ];
+}
+
+/** Whether the build writes metadata files. WyW passes the option on, and its type leaves it out. */
+export function writesMetadata(options: object): boolean {
+  return Boolean((options as { readonly outputMetadata?: unknown }).outputMetadata);
+}
+
+/** What a call declares, for the metadata files. A build that writes none makes no such artifact. */
+export function createManifestArtifact(declaration: ManifestDeclaration): [...ManifestArtifact] {
+  return ["dx-styles:manifest", { version: 1, ...declaration }];
 }
 
 export function collectStringMatches(

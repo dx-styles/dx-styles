@@ -2,7 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { buildKit, type DxStylesCopy, explicitSlug, type KitConfig, type KitTool, prepareKit } from "./kit-builds.ts";
+import {
+  buildKit,
+  type DxStylesCopy,
+  explicitSlug,
+  type KitConfig,
+  type KitTool,
+  prepareKit,
+  withoutDeclarations,
+} from "./kit-builds.ts";
 import { projectRoot } from "./wyw-transform.ts";
 
 /**
@@ -45,7 +53,13 @@ async function buildBoth(
     // One folder for both copies, so that the paths in the metadata agree.
     const dir = join(workRoot, name, tool, "kit");
     await prepareKit(source, dir, copy, workRoot);
-    builds[copy] = await buildKit(dir, tool, config, join(workRoot, name, tool, `out-${copy}`));
+    const files = await buildKit(dir, tool, config, join(workRoot, name, tool, `out-${copy}`));
+    builds[copy] =
+      copy === "branch"
+        ? Object.fromEntries(
+            Object.entries(files).map(([file, text]) => [file, withoutDeclarations(file, text)]),
+          )
+        : files;
   }
 
   return builds;

@@ -8,9 +8,11 @@ import {
   BaseProcessor,
   collectDependencies,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   getCallExpressions,
   resolveExpressionValue,
+  writesMetadata,
 } from "./shared.js";
 
 /**
@@ -58,6 +60,11 @@ export default class DefinePartsProcessor extends BaseProcessor {
     );
 
     this.block = this.buildValue(first, parts, options);
+
+    if (writesMetadata(this.options)) {
+      const { $block: base } = Object(first) as { readonly $block?: BlockData };
+      this.artifacts.push(createManifestArtifact({ base, kind: "parts", value: this.block }));
+    }
   }
 
   doEvaltimeReplacement(): void {

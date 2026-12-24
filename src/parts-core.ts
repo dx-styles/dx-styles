@@ -1,6 +1,7 @@
 import {
   assertPartHandle,
   assertReadable,
+  type ContractLeafEntry,
   createUnreadableError,
   describeValue,
   isNameCharacter,
@@ -8,7 +9,7 @@ import {
   PART_KIND,
   toKebabCase,
 } from "./contract-core.js";
-import { assertClassName } from "./theme-core.js";
+import { assertClassName, type ThemeDeclarations } from "./theme-core.js";
 
 /**
  * The module of `defineParts()` and `extendParts()`: the checks of a component's
@@ -62,6 +63,36 @@ const STATE_SELECTOR = new RegExp(`^(?:\\.${NAME}|:(?:${PSEUDO_CLASSES})|[&{])+$
 export interface BlockData {
   readonly [key: string]: BlockData | number | string | true | readonly string[];
 }
+
+/** What a call declares, as a processor writes it into the metadata and `dx-styles/manifest` reads it. */
+export type ManifestDeclaration =
+  | {
+      readonly kind: "contract";
+      readonly contract: string;
+      readonly internal: boolean;
+      readonly leaves: readonly ContractLeafEntry[];
+    }
+  | {
+      readonly kind: "parts";
+      /** The declaration of the block that an extension adds to: the block may be another library's. */
+      readonly base?: BlockData;
+      readonly value: BlockData;
+    }
+  | {
+      readonly kind: "theme";
+      readonly assignments: ThemeDeclarations;
+      readonly className?: string;
+      readonly extra: ThemeDeclarations;
+      /** The place of the sublayer in the order of the build. */
+      readonly place?: number;
+      readonly selector?: string;
+      readonly sublayer?: string;
+    };
+
+export type ManifestArtifact = readonly [
+  name: "dx-styles:manifest",
+  data: ManifestDeclaration & { readonly version: number },
+];
 
 /** An entry of the vocabulary, read. */
 interface State {
