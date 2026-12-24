@@ -1932,7 +1932,7 @@
           ]
         }
       },
-      "error": "$declaredOn of leaf \"bg\" holds a part handle with version 2, which this version of dx-styles does not know"
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with version 2, which this version of dx-styles does not know. Another version built it: update dx-styles, or build both packages with one version."
     },
     {
       "line": "2.0",
