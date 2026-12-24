@@ -46,6 +46,11 @@ return (
 
 Slot recipes keep class selection explicit and avoid runtime style object allocation.
 
+To give the elements public classes that an application can use, declare them with `defineParts()`
+and pass the block: `slotRecipe({ parts: select, slots: ["inner"], … })`. The parts are slots of the
+recipe, and `slots` lists those that stay private. See
+[recipes over parts](./parts.md#recipes-over-parts).
+
 Components that expose slot recipe variants as props can use `RecipeVariantProps<typeof field>`
 for their variant type and `splitSlotRecipeProps(field, props)` to separate those variants from the
 props forwarded to the root element. The result has the same `{ variantProps, otherProps }` shape as

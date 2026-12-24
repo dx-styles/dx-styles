@@ -130,6 +130,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 /**
  * Defines a variant-driven runtime selector over statically compiled class groups.
+ * With `part`, the class of that part of a component stands before them.
  */
 export function recipe<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
@@ -139,6 +140,7 @@ export function recipe<TVariants extends VariantDefinitions>(
 
 /**
  * Defines a slot-based variant selector over statically compiled class groups.
+ * With `parts`, each part of a block is a slot, and its class stands before them.
  */
 // The default of `TVariants` checks the variants of `slotRecipe<"root">(…)`. TypeScript takes it
 // only with `SlotVariantDefinitions<never>`, since `TParts` may add slots to the constraint.

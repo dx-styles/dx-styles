@@ -25,8 +25,8 @@ export const select = defineParts(
 );
 ```
 
-The library puts the class of a part on its element with `cx()`, and uses the states as keys of a
-style:
+The library puts the class of a part on its element with a [recipe](#recipes-over-parts) or with
+`cx()`, and uses the states as keys of a style:
 
 ```tsx
 const popup = css({
@@ -40,8 +40,8 @@ const popup = css({
 ```
 
 `defineParts()` writes no CSS and no attribute: the component renders the attributes itself. `css()`
-and recipes do not take the class of a part, so join it with `cx()`. Call `defineParts()` at the top
-of a module: in a function that takes the name or the parts as parameters the build fails.
+takes neither a part nor its class, so join the class with `cx()`. Call `defineParts()` at the top of
+a module: in a function that takes the name or the parts as parameters the build fails.
 
 An application imports the parts from the library:
 
@@ -221,6 +221,53 @@ export { acmeStates, select } from "./parts.js";
 
 The classes, the names of states and their attributes are part of what the library publishes. An
 application breaks when one of them changes.
+
+## Recipes over parts
+
+`slotRecipe({ parts })` has a slot for each part of a block and puts the class of the part first:
+
+```ts
+import { slotRecipe } from "dx-styles";
+import { select } from "./parts";
+
+export const selectStyles = slotRecipe({
+  parts: select,
+  slots: ["scrollFade"],
+  base: {
+    root: { display: "inline-grid" },
+    popup: {
+      opacity: 0,
+      [select.popup.is.open]: { opacity: 1 },
+      [select.popup.is.side.top]: { marginBottom: "4px" },
+    },
+    scrollFade: { height: "16px" },
+  },
+  variants: {
+    size: {
+      sm: { popup: { padding: "4px" } },
+      md: { popup: { padding: "8px" } },
+    },
+  },
+  defaultVariants: { size: "md" },
+});
+```
+
+```ts
+const { itemIndicator, root, scrollFade } = selectStyles({ size: "sm" });
+// root: "acme-select selectStyles_1x2y3z__root"
+// itemIndicator: "acme-select__item-indicator"
+// scrollFade: "selectStyles_1x2y3z__scrollFade"
+```
+
+- A part without styles, as `itemIndicator` here, has its class too, so an application finds every
+  part. The class is written whole, also with `minifyClassNames` and in the
+  [atomic output](./atomic-output.md).
+- `slots` lists elements of the component's own. They have generated classes only, so an application
+  has no name for them. A slot cannot have the name of a part.
+- `recipe({ part: select.popup, base: { … } })` styles one part in the same way. It also takes a part
+  that an [extension](#add-to-a-block-of-another-module) adds. `parts` takes a block, not an extension.
+- A default or a compound variant with a value that `variants` does not have is an error in a recipe
+  over parts. Other recipes pass it and add no class.
 
 ## Add to a block of another module
 
