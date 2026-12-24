@@ -24,6 +24,9 @@ const readRules = (cssText: string) =>
 const buildStyle = async (style: string, options?: StyleTransformOptions) =>
   readRules((await build(`export const root = css(${style});`, options)).cssText);
 
+const errorOfStyle = (style: string, options?: StyleTransformOptions) =>
+  errorOf(() => build(`export const root = css(${style});`, options));
+
 /** A style with `$rtl: true` and its CSS. A second text is the one of the atomic output. */
 const vectors: Readonly<Record<string, readonly [style: string, semantic: string, atomic?: string]>> = {
   "every side and textAlign": [
@@ -165,6 +168,73 @@ describe("$rtl adds no rule and moves none", () => {
     }
 
     expect(built).toBeGreaterThan(60);
+  });
+});
+
+describe("$rtl and vertical writing", () => {
+  const message = (place: string, mode: string, side: string, logical: string) =>
+    `test/fixtures/rtl-vectors/styles.ts: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself.`;
+
+  const refused: Readonly<Record<string, readonly [string, string]>> = {
+    "on one level": [
+      `{ $rtl: true, writingMode: "vertical-rl", paddingLeft: 4 }`,
+      message('css() "root"', "vertical-rl", '"paddingLeft"', "paddingInlineStart"),
+    ],
+    "in two keys, with the hyphenated name": [
+      `{ $rtl: true, "&:hover": { right: 4 }, "@media print": { "writing-mode": "sideways-lr" } }`,
+      message('css() "root"', "sideways-lr", '"right"', "insetInlineEnd"),
+    ],
+    "as one of a list of fallback values": [
+      `{ $rtl: true, writingMode: ["tb-rl", "vertical-rl"], marginLeft: 4 }`,
+      message('css() "root"', "tb-rl", '"marginLeft"', "marginInlineStart"),
+    ],
+    "as the fallback of a variable": [
+      `{ $rtl: true, writingMode: "var(--acme-mode, vertical-lr)", marginLeft: 4 }`,
+      message('css() "root"', "var(--acme-mode, vertical-lr)", '"marginLeft"', "marginInlineStart"),
+    ],
+  };
+
+  for (const [name, [style, expected]] of Object.entries(refused)) {
+    for (const [output, options] of [["semantic", {}], ["atomic", atomic]] as const) {
+      it(`fails when a style sets both ${name}, ${output}`, async () => {
+        expect(await errorOfStyle(style, options)).toContain(expected);
+      });
+    }
+  }
+
+  const allowed: Readonly<Record<string, string>> = {
+    "$noflip beside the side": `{ $rtl: true, $noflip: true, writingMode: "vertical-rl", paddingLeft: 4 }`,
+    "$noflip in the key of the side": `{ $rtl: true, writingMode: "vertical-rl", "&:hover": { $noflip: true, paddingLeft: 4 } }`,
+    "the flow-relative property": `{ $rtl: true, writingMode: "vertical-rl", paddingInlineStart: 4 }`,
+    "horizontal writing": `{ $rtl: true, writingMode: "horizontal-tb", paddingLeft: 4 }`,
+    "textAlign, which is start and end in both": `{ $rtl: true, writingMode: "vertical-rl", textAlign: "left" }`,
+    "a side of an authored right-to-left key": `{ $rtl: true, writingMode: "vertical-rl", "&:dir(rtl)": { left: 4 } }`,
+    "no $rtl": `{ writingMode: "vertical-rl", paddingLeft: 4 }`,
+  };
+
+  for (const [name, style] of Object.entries(allowed)) {
+    it(`builds with ${name}`, async () => {
+      expect(await buildStyle(style)).toContain("writing-mode");
+    });
+  }
+
+  it("fails for the parts of a recipe that can meet, and only for them", async () => {
+    const vertical = `{ writingMode: "vertical-rl" }`;
+    const side = `{ $rtl: true, left: 4 }`;
+    const errorOfRecipe = (call: string) => errorOf(() => build(`export const root = ${call};`));
+
+    expect(await errorOfRecipe(`recipe({ base: ${side}, variants: { flow: { down: ${vertical} } } })`)).toContain(
+      message('recipe() "root" variant "flow.down"', "vertical-rl", '"left" of recipe() "root" base', "insetInlineStart"),
+    );
+    expect(
+      await errorOfRecipe(`recipe({ variants: { flow: { down: {}, up: ${side} } }, compoundVariants: [{ flow: "up", css: ${vertical} }] })`),
+    ).toContain('recipe() "root" compound variant #0 sets "writing-mode: vertical-rl"');
+    expect(
+      await errorOfRecipe(`slotRecipe({ slots: ["a", "b"], base: { a: ${side} }, variants: { flow: { down: { a: ${vertical} } } } })`),
+    ).toContain('slotRecipe() "root" variant "flow.down" slot "a" sets "writing-mode: vertical-rl"');
+
+    await build(`export const root = recipe({ variants: { flow: { down: ${vertical}, across: ${side} } } });`);
+    await build(`export const root = slotRecipe({ slots: ["a", "b"], base: { a: ${side}, b: ${vertical} } });`);
   });
 });
 

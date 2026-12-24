@@ -247,3 +247,41 @@ export function toCSSStyle(
     rtl: { disabled: false, enabled: false },
   });
 }
+
+const VERTICAL_WRITING_MODE = /\b(?:vertical|sideways)-(?:lr|rl)\b|^\s*tb\b/iu;
+
+/** What decides whether `$rtl` may write the sides of a style. */
+export interface WritingModeFacts {
+  /** The first side that `$rtl` writes, at any level of the style: `paddingLeft`. */
+  readonly side?: string;
+  /** The first vertical `writing-mode` that the style sets, at any level: `vertical-rl`. */
+  readonly vertical?: string;
+}
+
+/**
+ * In vertical writing the inline start is the top or the bottom, in left-to-right
+ * too, so the build has to know both facts of a style.
+ */
+export function readWritingModeFacts(
+  style: StyleObject,
+  inherited: RtlState = { disabled: false, enabled: false },
+): WritingModeFacts {
+  const rtl = nextRtlState(style, inherited);
+
+  return Object.entries(style).reduce<WritingModeFacts>((facts, [key, value]) => {
+    if (isStyleObject(value)) {
+      const keepsSides = isAuthoredRtlKey(key) || isNonElementAtRule(key);
+      return { ...readWritingModeFacts(value, keepsSides ? NO_RTL : rtl), ...facts };
+    }
+
+    if (rtl.enabled && key !== "textAlign" && isWrittenByRtl(key, value)) {
+      return { side: key, ...facts };
+    }
+
+    const isWritingMode = /^(?:-(?:ms|webkit)-)?writing-mode$/u.test(hyphenateCssProperty(key));
+    const vertical = isWritingMode
+      ? [value].flat().find((item) => VERTICAL_WRITING_MODE.test(String(item)))
+      : undefined;
+    return vertical === undefined ? facts : { vertical: String(vertical), ...facts };
+  }, {});
+}

@@ -7,6 +7,7 @@ import {
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
+  checkRecipeWritingMode,
   checkStylePart,
   collectComposeRefs,
   collectDependencies,
@@ -77,6 +78,8 @@ export default class RecipeProcessor extends BaseProcessor {
         assertNotAtomShapedClassName(className);
       }
     });
+
+    checkRecipeWritingMode(this.context, `recipe() "${this.displayName}"`, config);
 
     if (readOutputModel(this.options) === "atomic") {
       this.buildAtomic(config, localRuntimeDefinition);

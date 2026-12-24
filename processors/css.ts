@@ -7,6 +7,7 @@ import {
   BaseProcessor,
   checkAtomicStyleOrder,
   checkStylePart,
+  checkWritingMode,
   collectComposeRefs,
   collectDependencies,
   collectStyleHandleClassNames,
@@ -68,6 +69,10 @@ export default class CssProcessor extends BaseProcessor {
       checkStylePart(this, part, "css()");
     });
     const composeRefs = collectComposeRefs(resolvedParts);
+
+    checkWritingMode(this.context, [
+      { place: `css() "${this.displayName}"`, style: normalizeStyleParts(resolvedParts) },
+    ]);
 
     if (readOutputModel(this.options) === "atomic") {
       this.buildAtomic(resolvedParts, composeRefs);

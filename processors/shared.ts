@@ -54,6 +54,7 @@ import {
   LOGICAL_SIDES,
   markRtlSide,
   nextRtlState,
+  readWritingModeFacts,
   toCSSStyle,
 } from "./rtl.js";
 
@@ -1297,6 +1298,67 @@ function canRecipeNodesMeet(
   return Object.entries(leftSelection).every(
     ([axis, value]) => !Object.hasOwn(rightSelection, axis) || rightSelection[axis] === value,
   );
+}
+
+interface PlacedStyle extends Pick<AtomicRecipeNode, "matches" | "variant"> {
+  readonly place: string;
+  readonly style: unknown;
+}
+
+/**
+ * Throws when styles that can be on one element set vertical writing and let
+ * `$rtl` write a side: there the side would become the top or the bottom one,
+ * in left-to-right too.
+ */
+export function checkWritingMode(
+  context: ProcessorFileContext,
+  styles: readonly PlacedStyle[],
+): void {
+  const placed = styles
+    .filter(({ style }) => hasDefinedStylePart(style))
+    .map((node) => ({ ...node, ...readWritingModeFacts(normalizeStyleParts([node.style])) }));
+
+  placed.forEach((node) => {
+    const sided = placed.find(
+      (other) =>
+        node.vertical !== undefined && other.side !== undefined && canRecipeNodesMeet(node, other),
+    );
+
+    if (sided?.side !== undefined) {
+      const owner = sided === node ? "" : ` of ${sided.place}`;
+      throw new Error(
+        `dx-styles: ${readModuleFile(context)}: ${node.place} sets "writing-mode: ${node.vertical}", and $rtl writes "${sided.side}"${owner} as "${LOGICAL_SIDES.get(sided.side)}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${LOGICAL_SIDES.get(sided.side)}" yourself.`,
+      );
+    }
+  });
+}
+
+/** `checkWritingMode` for the parts of a recipe, or of one slot of a slot recipe, that can meet. */
+export function checkRecipeWritingMode(
+  context: ProcessorFileContext,
+  name: string,
+  { base, compoundVariants = [], variants = {} }: LooseRecipeConfig,
+  slot?: string,
+): void {
+  const at = slot === undefined ? "" : ` slot "${slot}"`;
+  const read = (styles: unknown) =>
+    slot === undefined ? styles : (styles as Record<string, unknown> | undefined)?.[slot];
+
+  checkWritingMode(context, [
+    { place: `${name} base${at}`, style: read(base) },
+    ...Object.entries(variants).flatMap(([axis, values]) =>
+      Object.entries(values).map(([value, styles]) => ({
+        place: `${name} variant "${axis}.${value}"${at}`,
+        style: read(styles),
+        variant: { axis, value },
+      })),
+    ),
+    ...compoundVariants.map((entry, index) => ({
+      matches: collectStringMatches(entry),
+      place: `${name} compound variant #${index}${at}`,
+      style: read(entry.css),
+    })),
+  ]);
 }
 
 /**
