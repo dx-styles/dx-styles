@@ -20,6 +20,11 @@ import {
  * running the package. The call emits no CSS of its own.
  */
 export default class DefinePartsProcessor extends BaseProcessor {
+  protected readonly buildValue: typeof buildParts = buildParts;
+
+  /** The function that WyW evaluates in place of the call. */
+  protected readonly preevalName: string = "preevalDefineParts";
+
   private readonly expressions: readonly ExpressionValue[];
 
   private block: BlockData | null;
@@ -41,23 +46,23 @@ export default class DefinePartsProcessor extends BaseProcessor {
   get value(): ReturnType<BaseProcessor["astService"]["callExpression"]> {
     return createPreevalCallNode(
       this.astService,
-      this.astService.identifier("preevalDefineParts"),
+      this.astService.identifier(this.preevalName),
       this.expressions,
     );
   }
 
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
-    const [block, parts, options] = this.expressions.map((expression) =>
+    const [first, parts, options] = this.expressions.map((expression) =>
       resolveExpressionValue(expression, values),
     );
 
-    this.block = buildParts(block, parts, options);
+    this.block = this.buildValue(first, parts, options);
   }
 
   doEvaltimeReplacement(): void {
     this.replacer(
-      () => createImportedPreevalCallNode(this.astService, "preevalDefineParts", this.expressions),
+      () => createImportedPreevalCallNode(this.astService, this.preevalName, this.expressions),
       false,
     );
   }

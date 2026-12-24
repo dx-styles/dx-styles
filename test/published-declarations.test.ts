@@ -93,7 +93,13 @@ export const same: [
   Same<root.StateEntry, testSupport.StateEntry>,
   Same<root.StateSelectors<States, "side">, testSupport.StateSelectors<States, "side">>,
   Same<root.StateVocabulary, testSupport.StateVocabulary>,
+  Same<
+    root.Extension<root.Block<"acme", States, Specs>, Specs, States>,
+    testSupport.Extension<testSupport.Block<"acme", States, Specs>, Specs, States>
+  >,
+  Same<root.ExtensionMeta<"acme">, testSupport.ExtensionMeta<"acme">>,
   Same<typeof root.defineParts, typeof testSupport.defineParts>,
+  Same<typeof root.extendParts, typeof testSupport.extendParts>,
   Same<typeof root.createGlobalTheme, typeof testSupport.createGlobalTheme>,
   Same<typeof root.createTheme, typeof testSupport.createTheme>,
   Same<typeof root.createTokenContract, typeof testSupport.createTokenContract>,
@@ -105,6 +111,7 @@ export const same: [
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
+  true, true, true,
 ];
 `;
 

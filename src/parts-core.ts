@@ -1,9 +1,18 @@
-import { describeValue, isNameCharacter, isPlainObject, toKebabCase } from "./contract-core.js";
+import {
+  assertPartHandle,
+  assertReadable,
+  createUnreadableError,
+  describeValue,
+  isNameCharacter,
+  isPlainObject,
+  PART_KIND,
+  toKebabCase,
+} from "./contract-core.js";
 import { assertClassName } from "./theme-core.js";
 
 /**
- * The module of `defineParts()`: the checks of a component's parts and states,
- * and the value that the call gives.
+ * The module of `defineParts()` and `extendParts()`: the checks of a component's
+ * parts and states, the values that the calls give, and the reader of a published one.
  *
  * The build of the processors (`tsconfig.wyw.json`) and the build of `dist/`
  * both compile this one file, so a build and a page without the plugin get one
@@ -13,10 +22,14 @@ import { assertClassName } from "./theme-core.js";
  * form of its strings stay as they are for all of 2.x.
  */
 
-const CALL = "dx-styles defineParts()";
+const DEFINE = "dx-styles defineParts()";
+const EXTEND = "dx-styles extendParts()";
 const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
 const PART_KEYS: readonly string[] = ["className", "states", "localStates"];
 const STATE_KEYS: readonly string[] = ["attribute", "value", "values", "selector"];
+// Nothing writes `internal` yet. It will mark a block that a library does not document, which
+// packages on this version may extend too.
+const BLOCK_KEYS: readonly string[] = ["version", "name", "states", "parts", "internal"];
 
 // What a build changes in a string: stylis replaces an `&`, WyW's loader for Turbopack ends a
 // selector at a `{`, and stylis, WyW and Autoprefixer read a pseudo-class after a `:`.
@@ -67,7 +80,7 @@ function isPartKey(key: string): boolean {
 
 function readObject(subject: string, value: unknown): Readonly<Record<string, unknown>> {
   if (!isPlainObject(value)) {
-    throw new Error(`${CALL} ${subject} is ${describeValue(value)}. Write an object.`);
+    throw new Error(`${subject} is ${describeValue(value)}. Write an object.`);
   }
 
   return value;
@@ -123,9 +136,13 @@ function isStateSelector(text: string): boolean {
   return STATE_SELECTOR.test(rest);
 }
 
-/** `owner` starts the messages: the call, or the part that has a local state. */
-function readState(owner: string, name: string, entry: unknown): State {
-  if (!isPartKey(name) && !LOWERCASE_NAME.test(name)) {
+/**
+ * `owner` starts the messages: the call, or the part that has a local state. Of a
+ * published state only the form is checked. The version that built it has checked its
+ * texts, by rules that may since have become looser or stricter.
+ */
+function readState(owner: string, name: string, entry: unknown, isPublished = false): State {
+  if (!isPublished && !isPartKey(name) && !LOWERCASE_NAME.test(name)) {
     throw new Error(
       `${owner} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
     );
@@ -146,7 +163,11 @@ function readState(owner: string, name: string, entry: unknown): State {
   if (fields.selector !== undefined) {
     const { selector } = fields;
 
-    if (typeof selector === "string" && /\[object |\.undefined(?![-\w])/u.test(selector)) {
+    if (
+      !isPublished &&
+      typeof selector === "string" &&
+      /\[object |\.undefined(?![-\w])/u.test(selector)
+    ) {
       throw new Error(
         `${subject} has the selector ${describeValue(selector)}, which holds an object or undefined. Write each class as text, not as the result of css() or a class of a CSS module, and after a state with a list of values write one of them or "any".`,
       );
@@ -155,7 +176,7 @@ function readState(owner: string, name: string, entry: unknown): State {
     if (
       typeof selector !== "string" ||
       Object.keys(fields).length > 1 ||
-      !isStateSelector(selector)
+      !(isPublished || isStateSelector(selector))
     ) {
       throw new Error(
         `${subject} has the selector ${describeValue(selector)}. Write only classes, attribute selectors and pseudo-classes, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'; a string holds no "\\", "&", "{", control character, or ":" before a letter, "-" or ":". The pseudo-classes are :${PSEUDO_CLASSES.replaceAll("|", ", :")}, and with brackets :is(), :where(), :not(), :has(), :nth-child(), :nth-last-child(), :nth-of-type(), :nth-last-of-type() and :state(). ":placeholder-shown" stands before ":is()" and ":where()", not in them.`,
@@ -170,7 +191,7 @@ function readState(owner: string, name: string, entry: unknown): State {
   if (
     Object.keys(fields).length === 0 ||
     typeof attribute !== "string" ||
-    !LOWERCASE_NAME.test(attribute) ||
+    !(isPublished || LOWERCASE_NAME.test(attribute)) ||
     (value !== undefined && fields.values !== undefined) ||
     (values !== null && (!Array.isArray(values) || values.length === 0))
   ) {
@@ -179,14 +200,17 @@ function readState(owner: string, name: string, entry: unknown): State {
     );
   }
 
-  if (values === null && attribute.startsWith("aria-")) {
+  if (!isPublished && values === null && attribute.startsWith("aria-")) {
     throw new Error(
       `${subject} is the presence of ${attribute}, which may be there with the value "false". Give it a value, or write { selector: "[${attribute}]" }.`,
     );
   }
 
   for (const item of (values ?? []) as readonly unknown[]) {
-    if (typeof item !== "string" || WRONG_VALUE.test(item) || UNSAFE.test(item)) {
+    if (
+      typeof item !== "string" ||
+      (!isPublished && (WRONG_VALUE.test(item) || UNSAFE.test(item)))
+    ) {
       throw new Error(
         `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", control character, line separator, or ":" before a letter, "-" or ":".`,
       );
@@ -205,9 +229,9 @@ function readState(owner: string, name: string, entry: unknown): State {
 }
 
 /** Reads the option `states`, or the local states of a part. */
-function readStates(owner: string, subject: string, states: unknown): ReadonlyMap<string, State> {
+function readStates(owner: string, noun: string, states: unknown): ReadonlyMap<string, State> {
   return new Map(
-    Object.entries(readObject(subject, states)).map(([name, entry]) => [
+    Object.entries(readObject(`${owner} ${noun}`, states)).map(([name, entry]) => [
       name,
       readState(owner, name, entry),
     ]),
@@ -217,6 +241,14 @@ function readStates(owner: string, subject: string, states: unknown): ReadonlyMa
 /** The states as a block publishes them. */
 function publishStates(states: ReadonlyMap<string, State>): BlockData {
   return Object.fromEntries(Array.from(states, ([name, { entry }]) => [name, entry]));
+}
+
+/** Whether two states give the same selectors, whatever the forms of their entries. */
+function isSameState(state: State, other: State): boolean {
+  return (
+    state.isChoice === other.isChoice &&
+    JSON.stringify(state.conditions) === JSON.stringify(other.conditions)
+  );
 }
 
 /** Whether one value of an attribute can match both states. */
@@ -230,15 +262,24 @@ function canOverlap(state: State, other: State): boolean {
   );
 }
 
+/** Where the parts of a call find the states that they list. */
+interface StateSource {
+  readonly find: (name: string) => State | undefined;
+  /** Ends the message about a state that `find` does not know. */
+  readonly missing: string;
+}
+
 /**
- * Reads the states that a part lists, and puts its local ones after them. Two states
- * that can match one value of an attribute are an error.
+ * Reads the states that a call gives to a part: those that it lists, then its local
+ * ones. `present` holds the states that the part has already, which are left out. Two
+ * states that can match one value of an attribute are an error.
  */
 function readPartStates(
   subject: string,
   names: unknown,
-  vocabulary: ReadonlyMap<unknown, State>,
+  source: StateSource,
   localStates: ReadonlyMap<string, State>,
+  present: ReadonlyMap<string, State>,
 ): ReadonlyMap<string, State> {
   if (!Array.isArray(names)) {
     throw new Error(
@@ -248,7 +289,19 @@ function readPartStates(
 
   const found = new Map<string, State>();
   const add = (state: State, name: string) => {
-    for (const [otherName, other] of found) {
+    const presentState = present.get(name);
+
+    if (presentState !== undefined) {
+      if (isSameState(state, presentState)) {
+        return;
+      }
+
+      throw new Error(
+        `${subject} gets the state ${JSON.stringify(name)}, but the block has another state of that name on it. Rename yours, or leave it out.`,
+      );
+    }
+
+    for (const [otherName, other] of [...present, ...found]) {
       if (otherName !== name && canOverlap(state, other)) {
         throw new Error(
           `${subject} has the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or remove one of them.`,
@@ -260,11 +313,11 @@ function readPartStates(
   };
 
   for (const name of names as readonly string[]) {
-    const state = vocabulary.get(name);
+    const state = source.find(name);
 
     if (state === undefined) {
       throw new Error(
-        `${subject} lists the state ${describeValue(name)}, which the option states does not have.`,
+        `${subject} lists the state ${describeValue(name)}, which ${source.missing}.`,
       );
     }
 
@@ -299,6 +352,141 @@ function buildSelectors(
   );
 }
 
+/** A part handle that this version knows. */
+interface PartHandle extends BlockData {
+  readonly is: BlockData;
+  readonly not: BlockData;
+  readonly selector: string;
+  readonly when: BlockData;
+}
+
+/** A part to put states on: its handle, and the states that it has. */
+interface PartBase {
+  readonly handle: PartHandle;
+  readonly states: ReadonlyMap<string, State>;
+}
+
+/** What a call declares its parts for. */
+interface PartsTarget {
+  readonly block: string;
+  /** Starts the messages. */
+  readonly call: string;
+  /** The part that the block has under a key; undefined for one that the call adds. */
+  readonly findPart: (key: string) => PartBase | undefined;
+  /** The keys of the parts of the block, by class in lower case. The call adds its own. */
+  readonly keyByClassName: Map<string, string>;
+  readonly states: StateSource;
+}
+
+/** A page in quirks mode does not tell the case of ASCII letters apart in a class. */
+function toLowerAscii(className: string): string {
+  return className.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Reads the parts of a call and builds the handle of each. `added` and `placed` are
+ * the declarations: of the parts that the call adds, and of those that the block has.
+ */
+function buildHandles(
+  declaredParts: Readonly<Record<string, unknown>>,
+  { block, call, findPart, keyByClassName, states: source }: PartsTarget,
+): Readonly<Record<"added" | "handles" | "placed", BlockData>> {
+  const added: [string, BlockData][] = [];
+  const handles: [string, BlockData][] = [];
+  const placed: [string, BlockData][] = [];
+
+  for (const [key, declared] of Object.entries(declaredParts)) {
+    if (!isPartKey(key)) {
+      throw new Error(
+        `${call} has the part key ${JSON.stringify(key)}. Write letters and digits, with a lowercase letter first and no two capitals before a lowercase letter, as in linkUrlText.`,
+      );
+    }
+
+    const subject = `${call} part ${JSON.stringify(key)}`;
+    const spec = readFields(subject, readObject(subject, declared), PART_KEYS);
+    const {
+      className = key === "root" ? block : `${block}__${toKebabCase(key)}`,
+      states: names = [],
+      localStates = {},
+    } = spec;
+    let part = findPart(key);
+    const specs = part === undefined ? added : placed;
+
+    if (part === undefined) {
+      assertClassName(`${subject} has the class ${describeValue(className)}`, className);
+      const lowercaseClassName = toLowerAscii(className);
+      const otherKey = keyByClassName.get(lowercaseClassName);
+
+      if (otherKey !== undefined) {
+        throw new Error(
+          `${call} parts ${JSON.stringify(otherKey)} and ${JSON.stringify(key)} both have the class ${className}. Rename one, or give it a className.`,
+        );
+      }
+
+      keyByClassName.set(lowercaseClassName, key);
+      part = {
+        handle: {
+          kind: PART_KIND,
+          version: 1,
+          block,
+          key,
+          className,
+          selector: `.${className}`,
+          is: {},
+          not: {},
+          when: {},
+        },
+        states: new Map(),
+      };
+    } else if (spec.className !== undefined) {
+      throw new Error(
+        `${subject} has a className, but the block ${JSON.stringify(block)} has that part already. Remove the className, or rename your part.`,
+      );
+    }
+
+    const { handle } = part;
+    const local = readStates(subject, 'key "localStates"', localStates);
+    const states = readPartStates(subject, names, source, local, part.states);
+
+    specs.push([
+      key,
+      (spec.localStates === undefined
+        ? spec
+        : { ...spec, localStates: publishStates(local) }) as BlockData,
+    ]);
+    handles.push([
+      key,
+      {
+        ...handle,
+        is: { ...handle.is, ...buildSelectors(states, (condition) => `&${condition}`) },
+        not: { ...handle.not, ...buildSelectors(states, (condition) => `&:not(${condition})`) },
+        when: {
+          ...handle.when,
+          ...buildSelectors(states, (condition) => `${handle.selector}${condition}`),
+        },
+      },
+    ]);
+  }
+
+  return {
+    added: Object.fromEntries(added),
+    handles: Object.fromEntries(handles),
+    placed: Object.fromEntries(placed),
+  };
+}
+
+/** Reads the option `states`, the only one that both calls have. */
+function readVocabulary(call: string, options: unknown): ReadonlyMap<string, State> {
+  const { states = {} } = readFields(
+    call,
+    readObject(`${call} argument 3`, options),
+    ["states"],
+    "option",
+  );
+
+  return readStates(call, 'option "states"', states);
+}
+
 /**
  * Builds the value of `defineParts()`: the handle of each part, and under `$block`
  * the declaration, which other calls read. It is plain data and a pure function of
@@ -311,79 +499,181 @@ export function buildParts(
 ): BlockData {
   if (typeof block !== "string" || !LOWERCASE_NAME.test(block)) {
     throw new Error(
-      `${CALL} got the block name ${describeValue(block)}. Write lowercase letters, digits and "-", with a letter first.`,
+      `${DEFINE} got the block name ${describeValue(block)}. Write lowercase letters, digits and "-", with a letter first.`,
     );
   }
 
-  const declaredParts = readObject("argument 2", parts);
-  const { states = {} } = readFields(CALL, readObject("argument 3", options), ["states"], "option");
-  const vocabulary = readStates(CALL, 'option "states"', states);
-  const keyByClassName = new Map<string, string>();
-  const handles: [string, BlockData][] = [];
-  const specs: [string, BlockData][] = [];
-
-  for (const [key, declared] of Object.entries(declaredParts)) {
-    if (!isPartKey(key)) {
-      throw new Error(
-        `${CALL} has the part key ${JSON.stringify(key)}. Write letters and digits, with a lowercase letter first and no two capitals before a lowercase letter, as in linkUrlText.`,
-      );
-    }
-
-    const name = `part ${JSON.stringify(key)}`;
-    const subject = `${CALL} ${name}`;
-    const spec = readFields(subject, readObject(name, declared), PART_KEYS);
-    const {
-      className = key === "root" ? block : `${block}__${toKebabCase(key)}`,
-      states: names = [],
-      localStates = {},
-    } = spec;
-    assertClassName(`${subject} has the class ${describeValue(className)}`, className);
-
-    // A page in quirks mode does not tell the case of ASCII letters apart in a class.
-    const lowercaseClassName = className.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
-    const otherKey = keyByClassName.get(lowercaseClassName);
-
-    if (otherKey !== undefined) {
-      throw new Error(
-        `${CALL} parts ${JSON.stringify(otherKey)} and ${JSON.stringify(key)} both have the class ${className}. Rename one, or give it a className.`,
-      );
-    }
-
-    keyByClassName.set(lowercaseClassName, key);
-
-    const local = readStates(subject, `${name} key "localStates"`, localStates);
-    const partStates = readPartStates(subject, names, vocabulary, local);
-    const selector = `.${className}`;
-
-    specs.push([
-      key,
-      (spec.localStates === undefined
-        ? spec
-        : { ...spec, localStates: publishStates(local) }) as BlockData,
-    ]);
-    handles.push([
-      key,
-      {
-        kind: "dx-styles/part",
-        version: 1,
-        block,
-        key,
-        className,
-        selector,
-        is: buildSelectors(partStates, (condition) => `&${condition}`),
-        not: buildSelectors(partStates, (condition) => `&:not(${condition})`),
-        when: buildSelectors(partStates, (condition) => `${selector}${condition}`),
-      },
-    ]);
-  }
+  const declaredParts = readObject(`${DEFINE} argument 2`, parts);
+  const vocabulary = readVocabulary(DEFINE, options);
+  const { added, handles } = buildHandles(declaredParts, {
+    block,
+    call: DEFINE,
+    findPart: () => undefined,
+    keyByClassName: new Map(),
+    states: {
+      find: (name) => vocabulary.get(name),
+      missing: "the option states does not have",
+    },
+  });
 
   return {
     $block: {
       version: 1,
       name: block,
       states: publishStates(vocabulary),
-      parts: Object.fromEntries(specs),
+      parts: added,
     },
-    ...Object.fromEntries(handles),
+    ...handles,
+  };
+}
+
+/**
+ * A published block. The handles, the declarations of the parts and the states are not
+ * read yet, since a later version may have built them: a caller reads those that it uses.
+ */
+interface PublishedBlock {
+  readonly handles: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly name: string;
+  readonly parts: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly states: Readonly<Record<string, unknown>>;
+}
+
+/** The states of a part, as a block publishes them. */
+interface PartDeclaration {
+  readonly localStates?: Readonly<Record<string, unknown>>;
+  readonly states?: readonly string[];
+}
+
+/** Reads the value of `defineParts()`. `advice` ends the message about an extension. */
+export function readPublishedBlock(
+  subject: string,
+  value: unknown,
+  advice: string,
+): PublishedBlock {
+  if (isPlainObject(value) && value.$extension !== undefined) {
+    throw new Error(
+      `${subject} holds an extension. Pass the block alone, the result of defineParts(). ${advice}`,
+    );
+  }
+
+  if (!isPlainObject(value) || !isPlainObject(value.$block)) {
+    throw new Error(
+      `${subject} is ${describeValue(value)}. Pass a block, the result of defineParts().`,
+    );
+  }
+
+  const { $block: declaration, ...handles } = value as Record<string, Record<string, unknown>>;
+  assertReadable(subject, "a block", declaration, BLOCK_KEYS);
+  const { name, parts, states } = declaration as unknown as PublishedBlock;
+  const wrongKey = Object.keys({ ...parts, ...handles }).find((key) => {
+    const handle = handles[key];
+
+    return (
+      !Object.hasOwn(parts, key) ||
+      !isPlainObject(handle) ||
+      (handle.kind === PART_KIND && (handle.block !== name || handle.key !== key))
+    );
+  });
+
+  if (wrongKey !== undefined) {
+    throw new Error(
+      `${subject} differs from the block ${JSON.stringify(name)} at ${JSON.stringify(wrongKey)}. Pass the result of defineParts() as it is.`,
+    );
+  }
+
+  return { handles, name, parts, states };
+}
+
+/**
+ * Builds the value of `extendParts()`: the handle of each part that it lists, and
+ * under `$extension` the declaration. The strings of the block are copied, and those
+ * of the states that the extension puts on a part are added to them.
+ */
+export function buildExtension(base: unknown, parts: unknown, options: unknown = {}): BlockData {
+  const subject = `${EXTEND} argument 1`;
+  const block = readPublishedBlock(
+    subject,
+    base,
+    "For a state of a part that an extension has added, write its selector in the style.",
+  );
+  const declaredParts = readObject(`${EXTEND} argument 2`, parts);
+  const vocabulary = readVocabulary(EXTEND, options);
+  const readBlockState = (name: string, entry: unknown): State => {
+    try {
+      return readState(EXTEND, name, entry, true);
+    } catch (cause) {
+      throw createUnreadableError(
+        subject,
+        `the state ${JSON.stringify(name)}`,
+        `the form ${JSON.stringify(entry)}`,
+        { cause },
+      );
+    }
+  };
+  const blockStates = new Map(Object.entries(block.states));
+  const findBlockState = (name: string) =>
+    blockStates.has(name) ? readBlockState(name, blockStates.get(name)) : undefined;
+
+  for (const [name, state] of vocabulary) {
+    const blockState = findBlockState(name);
+
+    if (blockState !== undefined && !isSameState(state, blockState)) {
+      throw new Error(
+        `${EXTEND} defines the state ${JSON.stringify(name)}, which the block ${JSON.stringify(block.name)} defines in another way. Give your state another name.`,
+      );
+    }
+  }
+
+  const findPart = (key: string): PartBase | undefined => {
+    if (!Object.hasOwn(block.handles, key)) {
+      if (key === "root") {
+        throw new Error(
+          `${EXTEND} adds the part "root", but only defineParts() declares it. Give your part another key.`,
+        );
+      }
+
+      return undefined;
+    }
+
+    const noun = `the part ${JSON.stringify(key)}`;
+    const handle = block.handles[key];
+    const spec = block.parts[key];
+    assertPartHandle(subject, noun, handle);
+    assertReadable(subject, noun, spec, PART_KEYS, handle.version);
+    const { localStates = {}, states = [] } = spec as PartDeclaration;
+    const entries = [
+      ...states.map((name) => [name, blockStates.get(name)] as const),
+      ...Object.entries(localStates),
+    ];
+
+    return {
+      handle: handle as PartHandle,
+      states: new Map(entries.map(([name, entry]) => [name, readBlockState(name, entry)])),
+    };
+  };
+  const { added, handles, placed } = buildHandles(declaredParts, {
+    block: block.name,
+    call: EXTEND,
+    findPart,
+    keyByClassName: new Map(
+      Object.entries(block.handles).flatMap(([key, { className }]) =>
+        typeof className === "string" ? [[toLowerAscii(className), key]] : [],
+      ),
+    ),
+    states: {
+      find: (name) => findBlockState(name) ?? vocabulary.get(name),
+      missing: "neither the option states nor the block has",
+    },
+  });
+
+  return {
+    $extension: {
+      version: 1,
+      block: block.name,
+      states: publishStates(new Map([...vocabulary].filter(([name]) => !blockStates.has(name)))),
+      parts: added,
+      blockParts: placed,
+    },
+    ...handles,
   };
 }

@@ -24,6 +24,7 @@ const names = [
   "css",
   "defineParts",
   "emptyValue",
+  "extendParts",
   "fallbackVar",
   "keyframes",
   "recipe",
@@ -38,6 +39,19 @@ export const runtimeEntries = [
 
 /** Constants that an expression may name: a build of some calls takes no other expression in their place. */
 const constants = {
+  acmeSelect: `defineParts("acme-select", {
+    root: {},
+    trigger: { states: ["open"], localStates: { size: ["small", "large"] } },
+    note: { localStates: { side: ["start", "end"] } },
+    label: { className: "AcmeLabel" },
+  }, {
+    states: {
+      busy: { attribute: "aria-busy", value: "true" },
+      constructor: true,
+      open: { attribute: "data-state", value: "open" },
+      side: ["top", "bottom"],
+    },
+  })`,
   contract: '{ bg: "var(--acme-bg)", space: { 2: "var(--acme-space-2)" } }',
 };
 
