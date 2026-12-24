@@ -176,5 +176,54 @@
       }
     }
   ],
-  "recipes": []
+  "recipes": [
+    {
+      "block": "acme-select",
+      "parts": [
+        {
+          "key": "root",
+          "className": "acme-select"
+        },
+        {
+          "key": "popup",
+          "className": "acme-select__popup",
+          "variantAttributes": true
+        },
+        {
+          "key": "itemIndicator",
+          "className": "acme-select__item-indicator"
+        }
+      ],
+      "variants": [
+        {
+          "axis": "size",
+          "default": "md",
+          "values": [
+            {
+              "value": "sm",
+              "selector": "[data-size=\"sm\"]"
+            },
+            {
+              "value": "md",
+              "selector": "[data-size=\"md\"]"
+            }
+          ]
+        },
+        {
+          "axis": "modal",
+          "default": "false",
+          "values": [
+            {
+              "value": "true",
+              "selector": "[data-modal]"
+            },
+            {
+              "value": "false",
+              "selector": ":not([data-modal])"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

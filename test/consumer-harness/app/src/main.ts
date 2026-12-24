@@ -7,12 +7,21 @@ import {
   internals,
   menu,
   select,
+  selectStyles,
   surface,
   theme,
   tokens,
 } from "acme";
 import { dark, defaults } from "acme/theme";
-import { assignVars, css, type CssVar, cx, type VarAssignments, varName } from "dx-styles";
+import {
+  assignVars,
+  css,
+  type CssVar,
+  cx,
+  type VarAssignments,
+  variantAttributes,
+  varName,
+} from "dx-styles";
 import type { ReactElement } from "react";
 
 // The application's own styles read the library's published values.
@@ -44,6 +53,13 @@ export const popup = css({
   [`${menu.root.when.open} &`]: { opacity: 0 },
 });
 export const popupClassName: string = cx(select.popup.className, popup);
+// The chosen variants of the library's recipe, as the attributes of its popup.
+export const popupAttributes = [
+  variantAttributes(selectStyles),
+  variantAttributes(selectStyles, { modal: true, size: "sm" }),
+];
+// @ts-expect-error the axis has no such value
+variantAttributes(selectStyles, { size: "xl" });
 // @ts-expect-error the part does not show this state
 export const unlisted = select.root.is.open;
 // @ts-expect-error the state has no such value
