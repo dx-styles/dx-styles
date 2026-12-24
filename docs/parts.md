@@ -349,9 +349,9 @@ An attribute is public API: each part in the list is a promise that later versio
 an axis are then breaking:
 
 - another name for the axis or for one of its values;
-- a first value beside `true` and `false`, such as `mixed`, or the last such value taken away. With it
-  `false` writes `data-checked="false"`, and `[data-checked]`, which applications have copied for `true`,
-  matches that too;
+- a first value other than `true` and `false`, such as `mixed`, or the last such value taken away. With
+  it each value is written as text, `data-checked="false"` too, and `[data-checked]`, which applications
+  have copied for `true`, matches every value;
 - the default of an axis of `true` and `false` taken away. Its `false` then has no selector in the
   manifest.
 

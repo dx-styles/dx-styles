@@ -534,9 +534,9 @@ variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" },
   in its `package.json`, and lists those kits as peer dependencies (the record on cascade layers). A kit meant to be
   extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute
   clashes across packages are not checked.
-- An attribute is public API: each part that carries it is a promise. A first value beside `true` and `false` changes
-  the attribute and the selectors of an axis, so it breaks applications as a new name does. The guide says so, and that
-  a style of the library itself is a variant and needs no attribute.
+- An attribute is public API: each part that carries it is a promise. A first value other than `true` and `false`
+  changes the attribute and the selectors of an axis, so it breaks applications as a new name does. The guide says so,
+  and that a style of the library itself is a variant and needs no attribute.
 
 ### Published values
 
