@@ -85,8 +85,8 @@ In every other key, such as `&:hover:dir(rtl)` or `[dir="rtl"] &`, `$rtl` writes
 
 ## Where the sides need your help
 
-**Classes that meet on one element.** `$rtl` changes the style that has it and no other. Over a
-class without `$rtl`, right-to-left gets both sides:
+**Classes that meet on one element.** `$rtl` changes the style that has it and no other. With a class
+without `$rtl` on the element, before or after it, right-to-left gets both sides:
 
 ```ts
 const base = css({ paddingLeft: "4px" });

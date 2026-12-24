@@ -71,10 +71,13 @@ describe("$rtl in a default Vite 8 production build", () => {
   });
 
   // Limits that the guide names.
-  test("docs: over a class without $rtl right-to-left has both sides", async () => {
-    const body = `<div id="e" class="${cls("plain")} ${cls("over")}">a</div>`;
-    expect(await read(body, (frame) => paddings(frame, "#e"))).toEqual(["8px", "0px"]);
-    expect(await read(body, (frame) => paddings(frame, "#e"), ' dir="rtl"')).toEqual(["2px", "8px"]);
+  test.each([
+    { first: "plain", second: "over", ltr: ["8px", "0px"], rtl: ["2px", "8px"] },
+    { first: "start", second: "plain", ltr: ["2px", "0px"], rtl: ["2px", "4px"] },
+  ])("docs: right-to-left has both sides of $first and $second, where one has no marker", async ({ first, second, ltr, rtl }) => {
+    const body = `<div id="e" class="${cls(first)} ${cls(second)}">a</div>`;
+    expect(await read(body, (frame) => paddings(frame, "#e"))).toEqual(ltr);
+    expect(await read(body, (frame) => paddings(frame, "#e"), ' dir="rtl"')).toEqual(rtl);
   });
 
   test("docs: in vertical writing set by an ancestor the side is the top", async () => {
