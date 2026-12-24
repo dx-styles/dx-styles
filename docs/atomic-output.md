@@ -281,7 +281,8 @@ It proves exactly four forms:
    are resolved (`"\6f pen"` is `"open"`), and without regard to case, because HTML matches the
    values of attributes such as `type` case-insensitively. Only `data-*` attributes and the `s`
    flag compare case-sensitively;
-2. `:x` and `:not(:x)` on the styled element: `&:checked` and `&:not(:checked)`;
+2. `:x` and `:not(:x)` on the styled element: `&:checked` and `&:not(:checked)`, also where `:x` is
+   one of a list, `&:not(:checked, :disabled)` or `&:not(:is(:checked, :disabled))`;
 3. different tags on the subject of the selector: `button&` and `a&`;
 4. `@media` width ranges in one unit (`px`, `rem` or `em`) that do not intersect, from
    `min-width`, `max-width` or the range syntax, with exact bounds: `(width < 40rem)` and
