@@ -5,8 +5,9 @@ Status: Proposed (2026-12-23).
 Amended: 2026-12-24, with `defineParts()` and states on attributes, which are now in the repository. The Evidence names
 their tests. `internal`, `stability`, `deprecated` and `description` wait for the styling manifest that reads them, and
 the types check states and values and leave the other rules to the build. Two states on one attribute conflict only on
-one part, and a state value holds no `&` and no `:global(`. Selector states, `localStates`, `extendParts()`,
-`composeParts()`, recipes with parts and `PartClassNames` are not built yet.
+one part, a state may be the presence of any attribute but an ARIA one, and a state value holds no `&` and no
+`:global(`. Selector states, `localStates`, `extendParts()`, `composeParts()`, recipes with parts and `PartClassNames`
+are not built yet.
 
 ## Context
 
@@ -124,12 +125,12 @@ export const select = defineParts(
   An empty object is an error, and so is an unknown key; both messages name the known forms or keys. A vocabulary is
   plain data, so a package can hold it without depending on dx-styles (then without `satisfies StateVocabulary`);
   `defineParts` checks it, also the states that no part of the block lists.
-- Presence is for `data-*` attributes, for the attributes that the HTML Standard marks as boolean (`disabled`, `open`,
-  `inert`, `checked`, `selected` and the rest of its list), and for `hidden`; for all of these, absence means false. The
-  list is written out in the code, and a minor may add to it. An ARIA attribute is present when it is false
-  (`aria-selected="false"` is what tabs and options render), so `{ attribute: "aria-expanded" }` without a value is an
-  error that asks for a value. A component renders `data-x="false"` for a false value in common frameworks, which
-  `[data-x]` matches too: the documentation says to leave the attribute out, or to give the state a value.
+- Presence is for any attribute but an ARIA one, which is present when it is false (`aria-selected="false"` is what tabs
+  and options render): `{ attribute: "aria-expanded" }` without a value is an error that asks for a value. This record
+  first allowed only `data-*` attributes and the boolean attributes of HTML, from a list in the code. That list refused
+  what a custom element reflects, such as `opened`, and needed an update with each new HTML attribute. A component
+  renders `data-x="false"` for a false value in common frameworks, which `[data-x]` matches too, and `draggable` and
+  `contenteditable` take `"false"`: the documentation says to leave the attribute out, or to give the state a value.
 - A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
   type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. A `&`, a backslash, a comment
   and `:global(` are errors in a quoted string too: stylis 4.3 also drops the space after a comment, and the rule for
@@ -140,9 +141,9 @@ export const select = defineParts(
   rejected selector states, which the implementing pull request adds with the strings each accepted one gives, binds the
   build, the functions without the plugin, the test helpers and every reader of published values; TypeScript may accept
   a string that the build rejects, never the reverse. A selector state's class tokens need no escaping and equal no part
-  class and no theme name, and no two states of one block use one class outside `:not()`; as with attributes, a part's
-  local states are compared only with the states its declaration sees and with that part's other local states. A valued
-  attribute whose absence means one value is a selector state too:
+  class and no theme name, and no two states of one block use one class outside `:not()`; a part's local states are
+  compared only with the states its declaration sees and with that part's other local states. A valued attribute whose
+  absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
 - A state value is a non-empty string with no double quote, backslash, `&`, `:global(`, control character or line
   terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an object literal
@@ -250,8 +251,9 @@ export const northwindSelect = extendParts(
   of its block places states and local states there, and sets no `className`, `description`, `stability` or `deprecated`
   on it.
 - The rules run within each call, with and without the build plugin; between extensions in `composeParts`; and across
-  files in the manifest collector. TypeScript checks the forms of entries and the states that a part may use, local ones
-  included; the other rules are build errors.
+  files in the manifest collector. TypeScript reports an entry of a wrong type, an unknown key that stands alone in an
+  entry, and a state that a part may not use, local ones included; the other rules are build errors, an empty entry or
+  list and `value` beside `values` among them.
 - The manifest records which files declare each block and part and which place each state on a part, as lists. A
   library that wants one writer per state turns on the collector's `exclusiveStates` option.
 - An extension sees the block's vocabulary and its own states, and its `parts` holds the parts it lists, seen with
@@ -508,8 +510,7 @@ part, and leaves out the `$` metadata keys.
 - **A factory that closes over the vocabulary, or a tag for the vocabulary.** A factory's function is not a WyW tag,
   so published values would stay calls that an application's build can only evaluate by running the library; a
   vocabulary is static data and needs no tag.
-- **Presence for any attribute.** Silently wrong for ARIA attributes, which components render as `"false"`, and for
-  `data-*` attributes that a component renders from a boolean.
+- **Presence for ARIA attributes too.** Silently wrong, since components render them as `"false"`.
 - **A class entry form for states** (`{ class: "is-open" }`). Classes in selector states give the same strings
   (`&.is-open`, `&:not(.is-open)`) and the same specificity with no new form. A shorthand may come later, published as
   a selector state.
@@ -547,7 +548,7 @@ no run.
 | One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come: the implementing pull request adds it |
 | Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
 | Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, listed states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
-| What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list, a value that a state does not have, a wrong form of an entry, an unknown option in a literal, and an unknown key that stands alone; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
 | An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
 | The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |

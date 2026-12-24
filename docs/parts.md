@@ -40,7 +40,8 @@ const popup = css({
 ```
 
 `defineParts()` writes no CSS and no attribute: the component renders the attributes itself. `css()`
-and recipes do not take the class of a part, so join it with `cx()`.
+and recipes do not take the class of a part, so join it with `cx()`. Call `defineParts()` at the top
+of a module: in a function that takes the name or the parts as parameters the build fails.
 
 An application imports the parts from the library:
 
@@ -65,9 +66,11 @@ export const hint = css({
 
 `is` and `not` are keys for a style of the part itself. `when` is for a style of another element. A
 state with a list of values has a selector for each value, and `any` for all of them:
-`select.popup.is.side.any` is `&:is([data-side="top"], [data-side="bottom"])`.
+`select.popup.is.side.any` is `&:is([data-side="top"], [data-side="bottom"])`. The state itself,
+`select.popup.when.side`, is an object and no selector. TypeScript does not report it in a template
+string; the build does.
 
-Each of them is one string without a comma or a pseudo-element, so they combine:
+Each selector is one compound without a pseudo-element, so they combine:
 
 ```ts
 css({
@@ -93,9 +96,10 @@ defineParts("acme-select", { root: { className: "AcmeSelect" }, item: { classNam
 ```
 
 The class is written as it is, also with `minifyClassNames`. It is one class that needs no escapes
-and does not have the form of an [atomic class](./atomic-output.md). Two parts of a block may not
-have one class, not even in another case, which a page in quirks mode does not tell apart. dx-styles
-does not compare the classes of two blocks, so give each block a name of its own.
+and does not have the form of an [atomic class](./atomic-output.md). Write it as
+text, not as the result of `css()` or `createTheme()`, which `cx()` joins to it. Two parts of a block
+may not have one class, not even in another case, which a page in quirks mode does not tell apart.
+dx-styles does not compare the classes of two blocks, so give each block a name of its own.
 
 ## States
 
@@ -108,15 +112,16 @@ does not compare the classes of two blocks, so give each block a name of its own
 | `side: ["top", "bottom"]` | `[data-side="top"]`, `[data-side="bottom"]` |
 | `sort: { attribute: "aria-sort", values: ["ascending", "descending"] }` | `[aria-sort="ascending"]`, `[aria-sort="descending"]` |
 
-A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. A vocabulary is
-plain data, so a package can hold one without depending on dx-styles. Keep `as const`: without it
-the types do not know the values.
+A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. An entry that
+names no attribute has `data-` and the name in kebab case: `focusRing: true` is
+`[data-focus-ring]`. A vocabulary is plain data, so a package can hold one without depending on
+dx-styles. Keep `as const`: without it the types do not know the values.
 
 - **Presence.** An attribute that is there with the value `"false"` still matches `[data-open]`.
   React renders `data-open={false}` that way. Leave the attribute out,
-  `data-open={open || undefined}`, or give the state a value. Attributes such as `aria-expanded`
-  often have the value `"false"`, so a state on the presence of one is an error. Only `data-*`
-  attributes and the boolean attributes of HTML, such as `disabled` and `open`, take it.
+  `data-open={open || undefined}`, or give the state a value. `aria-*` attributes often have the
+  value `"false"`, so a state on the presence of one is an error. `draggable` and `contenteditable`
+  take `"false"` too, with no error: give a state on one of them a value.
 - **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
   space at either end, and holds no double quote, `\`, `&`, `:global(` or control character.
 - **One attribute.** One part may have two states on one attribute if each has values and they share
@@ -125,9 +130,11 @@ the types do not know the values.
 ## Publish parts
 
 In a build the call becomes a plain object. An application reads it from the published module
-without running the library. WyW's `eval.strategy: "static"` reads only a `const` that is exported
-by its name. It does not follow `export *` or read a frozen object, and a bundler may write `const`
-as `var`: see [tokens and themes](./tokens-and-themes.md#publish-a-contract).
+without running the library. WyW's CLI replaces the call only in a module that also emits CSS, so
+keep the parts in such a module if the CLI builds the library. WyW's `eval.strategy: "static"` reads
+only a `const` that is exported by its name. It does not follow `export *` or read a frozen object,
+and a bundler may write `const` as `var`: see
+[tokens and themes](./tokens-and-themes.md#publish-a-contract), which holds for parts too.
 
 ```ts
 export { acmeStates, select } from "./parts.js";
