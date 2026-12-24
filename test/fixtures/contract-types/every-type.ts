@@ -1,6 +1,7 @@
 // What an application does with a kit that names every type of dx-styles. A line that ends in
 // `// error` must fail to compile, with the text after it in the message, and every other
-// line must compile, in every 2.x.
+// line must compile, in every 2.x. A minor may take what an `// error` line has: it changes
+// that line then.
 import * as kit from "acme-kit";
 import {
   assignVars,
@@ -70,6 +71,19 @@ createGlobalTheme(":root", kit.tokenContract, kit.partialThemeValuesOf, kit.glob
 assignVars(kit.tokenContract, { bg: 1 });
 assignVars(kit.tokenContract, kit.partialValuesOf);
 extendParts(kit.block, { root: { states: ["open"] } }).root.is.open;
+
+// The types that the kit names without their parameters: a default that changes gives them
+// another meaning.
+createRecipeStyleHandles(kit.anyRecipe).variants.any.value;
+createSlotRecipeStyleHandles(kit.anySlotRecipe).slots.any;
+createSlotRecipeStyleHandles(kit.anySlotRecipe).variants.any.value.any;
+createSlotRecipeStyleHandles(kit.slotRecipeOfSlots).variants.any.value.root;
+css(kit.anyRecipeConfig.variants?.any.value, kit.anySlotRecipeConfig.variants?.any.value.any);
+css(kit.slotRecipeConfigOfSlots.variants?.any.value.root);
+export const noStates: Same<typeof kit.extensionWithoutStates, typeof kit.extensionWithNoStates> =
+  true;
+kit.anyPartSpec.states?.includes("open");
+kit.anyPartSpecs.root.states?.includes("open");
 
 kit.recipe({ size: "xl" }); // error TS2322: Type '"xl"' is not assignable
 kit.recipe({ size: null }); // error TS2322: Type 'null' is not assignable

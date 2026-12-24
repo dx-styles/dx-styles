@@ -93,6 +93,7 @@ export declare const block: Block<"acme", States, Specs>;
 export declare const blockMeta: BlockMeta<"acme", States, Specs>;
 export declare const extension: Extension<typeof block, Specs, { readonly busy: true }>;
 export declare const extensionWithoutStates: Extension<typeof block, Specs>;
+export declare const extensionWithNoStates: Extension<typeof block, Specs, {}>;
 export declare const extensionMeta: ExtensionMeta<"acme">;
 export declare const part: Part<States, "open">;
 export declare const partSpec: PartSpec<"open">;
@@ -136,7 +137,8 @@ export declare const variantDefinitions: VariantDefinitions;
 export declare const variantSelection: VariantSelection<Variants>;
 
 // Variants of a form that this version does not write. The types that a library's declarations
-// print take any, so that an application on an older 2.x reads the declarations of a newer one.
+// print take any value in an axis, so that an application on an older 2.x reads the declarations
+// of a newer one.
 export declare const laterRecipe: Recipe<{ size: { sm: 1 } }>;
 export declare const laterSelection: VariantSelection<{ size: { sm: 1 } }>;
 export declare const laterSlotRecipe: SlotRecipe<"root", { size: { sm: 1 } }>;

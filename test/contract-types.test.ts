@@ -22,8 +22,8 @@ import { projectRoot } from "./wyw-transform.ts";
  *
  * The declarations of a published library name these types, and an application installs any
  * later 2.x beside it. So a line that compiles goes on compiling in 2.x: add lines, and
- * change none. `every-type.d.ts` names each exported type with its parameters, and the other
- * files use the members.
+ * change none of these. What fails today, a minor may take. `every-type.d.ts` names each
+ * exported type with its parameters, and the other files use the members.
  *
  * Run `bun run build:wyw`, `bun run build:js` and `bun run build:types` first.
  */
