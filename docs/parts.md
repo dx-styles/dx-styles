@@ -240,7 +240,7 @@ export const northwindSelect = extendParts(
 
 export const popup = css({
   [northwindSelect.popup.is.open]: { opacity: 1 }, // &[data-state="open"], which acme declares
-  [northwindSelect.popup.is.northwindLoading]: { opacity: 0.5 }, // &[aria-busy="true"]
+  [northwindSelect.popup.is.northwindLoading]: { cursor: "progress" }, // &[aria-busy="true"]
 });
 ```
 
@@ -258,11 +258,25 @@ which is published in the same way.
   If it takes yours, your next build stops, except for a part without a `className`: then two
   elements have one class, and nothing reports it.
 - For an `aria-*` attribute of a part that is not yours, write a state with a `selector`, as above. A
-  state with an `attribute` is an error as soon as the block has a state on the same value.
+  state with an `attribute` is an error as soon as the block has a state on the same value. With a
+  `selector` both states are then one key, so use only one of them in a style: the last of two equal
+  keys replaces the other.
+- Let TypeScript infer the type of the result. An annotation with `typeof select` changes with the
+  version of `acme` that an application installs, and promises states that your published object does
+  not have. Under `isolatedDeclarations` take the annotation that the quick fix of the editor writes:
+  it spells the block out.
 
-`{ ...select, ...northwindSelect }` is one object with the parts of both. It joins a block with one
-extension: dx-styles does not compare two, and if both list one part, the last one wins and the
-states of the other are not there. An extension of an extension is an error.
+The result holds a copy of the block's parts, as they were when your package was built. If an
+application then updates only `acme`, `northwindSelect.popup` does not have the new states, and its
+`any` does not have a new value of `side`: `not.side.any` holds for that value, and nothing reports
+it. So an application takes the states of the block from `select.popup`, and yours from
+`northwindSelect.popup`.
+
+An application that wants one object with the parts of both writes `{ ...select, ...northwindSelect }`.
+Its `popup` is the copy. The spread joins a block with one extension: dx-styles does not compare two,
+and if both list one part, the last one wins and the states of the other are not there. Publish the
+extension, not the spread: another package can extend neither, and the declarations of the spread
+repeat the vocabulary for each part.
 
 ## Errors
 

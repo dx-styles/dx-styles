@@ -233,6 +233,9 @@ export interface ExtensionMeta<TBlock extends string> {
 /**
  * The value of `extendParts()`: a handle for each part that the call lists, with the
  * states of the block and its own, and the declaration under `$extension`.
+ *
+ * Let TypeScript infer it. An annotation with `typeof` a block of another package changes
+ * with the version that an application installs, and the published value does not.
  */
 export type Extension<
   TBase extends { readonly $block: BlockMeta<string, unknown, unknown> },
@@ -1276,6 +1279,7 @@ export function defineParts<
  * Adds parts to a block that another module or package declares, and states to the
  * parts that it has. Returns a handle for each part that the call lists.
  *
+ * The result holds a copy of the parts of the block that it lists. In an application
  * `{ ...select, ...northwindSelect }` joins the block and the extension. As with
  * `defineParts()`, the call writes no CSS, and the build leaves a plain object in its
  * place.

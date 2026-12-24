@@ -269,7 +269,8 @@ export const northwindSelect = extendParts(
 
 - `extendParts(base, parts, options)` adds parts to a block and places states on its parts. Its option is `states`, the
   states it defines; an unknown one is an error. Its base is a block as `defineParts()` gives it, whole: an extension,
-  also one spread into the block, and a block without one of its parts are errors.
+  also one spread into the block, a block without one of its parts, and a listed part whose handle has other states than
+  the block declares, as one taken from an extension, are errors.
 - The rules hold for any library. One declaration per part key, and `root` only in `defineParts`. One definition per
   state name in a block: a repeat that gives the same selectors merges, and descriptive fields conflict only when both
   are given and differ. Two states of one part on one attribute are an error unless both give explicit values and their
@@ -518,7 +519,8 @@ tags by their import.
   the runtime and the test helpers do, so a part key, state name or value such as `constructor` or `toString` reads
   right.
 - A reader looks at the fields of the block, and of a part or a state only when the call uses it. There it stops at a
-  `kind`, a field, a form of a state or a `version` that it does not know. The message names the value and says that
+  `kind`, a field, a form of a state or of a part's declaration, or a `version` that it does not know. A `$` key beside
+  `$block` counts as a field of the block, since only dx-styles writes one. The message names the value and says that
   another version of dx-styles built it, and the ways out: update dx-styles, or build both packages with one version. It
   passes over `internal`, which a later minor writes.
 - Of a state that is published, a reader checks the form: the keys of the entry and their types. It takes the texts, a
@@ -537,7 +539,9 @@ tags by their import.
   `PartSpecs`, `StateEntry` and `StateVocabulary` serve annotations and inputs. Their names, type parameters and meaning
   are frozen for 2.x; a minor may add only a trailing parameter with a default. An application whose copy of dx-styles
   has another version accepts the library's blocks and extensions. A package whose declarations name these types depends
-  on dx-styles; one that only re-exports with `export { … } from` does not.
+  on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
+  an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
+  the base that an application has, and the published object holds those of the version it was built with.
 
 `type PartClassNames<P>` types a `classNames` prop from a block's parts, for components that take one class per
 part, and leaves out the `$` metadata keys.
@@ -605,6 +609,7 @@ no run.
 | What TypeScript reports in a call of `defineParts()` or `extendParts()` and in a handle | a state that a part does not list and does not have as a local one, a base that is no block, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
 | An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
+| The styles of a library that reads its own extension, with the block, the extension and the style in one module and in three files, under `eval.strategy` `static` and `hybrid` | the same CSS in each | `test/extend-parts.test.ts` |
 | An application style reading the extension that a second kit, built against the packed library, publishes, alone and spread with the block | the same; the kit's published module has no import left | `test/consumer-harness.test.ts` |
 | The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |
 | A library that exports an inferred, an annotated and a spread block, the same of an extension, and contracts with a part of each in `declaredOn`, built with declaration emit; an application that type-checks against the declarations | the declarations name `Block`, `BlockMeta`, `Extension`, `ExtensionMeta` and `Part`; the application reads states, values, names and declared classes with their types, and the negative cases fail | `test/published-declarations.test.ts` |
@@ -692,22 +697,27 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   left-to-right too; and it weighs one class more than its key. The changelog lists the other cases.
 - Readable classes, states and their attributes become part of a library's semver contract; the manifest shows a
   rename.
-- Adding a part key, or a state name with another definition, to a published block is an error in every extension that
-  already declares it; the error names both declarations. A kit that extends another package's block finds such a clash
-  at its next build, so it names the part keys and the state names it adds apart from the base's, with a prefix of its
-  own (`northwindBadge`, `northwindLoading`), as well as its parts' classes and its attributes. Without a prefix, the
-  downstream's entry for a part key that a base adds in a minor becomes a placement on the base's part, where
-  `className` is an error. The downstream can then fix it only by renaming a published handle (`badge` becomes
-  `northwindBadge`), a break for its own users. If its part has no `className`, there is no error: both elements then
-  have one class. An application that spreads the base and the downstream's published extension gets the downstream's
-  part under that key, also without an error. A build stops too when a base's minor puts a state on a part whose
-  attribute and value an extension's state on that part already uses: an error at the downstream's next build. ARIA and
-  HTML attributes have standard names that cannot be named apart, so for an attribute of a base part a downstream uses
-  the base's own state when it has one, and otherwise writes a selector state under a prefixed name
-  (`northwindLoading: { selector: '[aria-busy="true"]' }`), which gives the same handle strings and does not meet the
-  attribute rule. A base's changelog names the part keys and state names it adds to blocks that others extend.
+- Adding a state name with another definition to a published block is an error in every extension that already declares
+  it, and adding a part key is one in every extension that gives its part of that key a `className`; the error names
+  both declarations. A kit that extends another package's block finds such a clash at its next build, so it names the
+  part keys and the state names it adds apart from the base's, with a prefix of its own (`northwindBadge`,
+  `northwindLoading`), as well as its parts' classes and its attributes. Without a prefix, the downstream's entry for a
+  part key that a base adds in a minor becomes a placement on the base's part, where `className` is an error. The
+  downstream can then fix it only by renaming a published handle (`badge` becomes `northwindBadge`), a break for its own
+  users. If its part has no `className`, there is no error: both elements then have one class. An application that
+  spreads the base and the downstream's published extension gets the downstream's part under that key, also without an
+  error. A build stops too when a base's minor puts a state on a part whose attribute and value an extension's state on
+  that part already uses: an error at the downstream's next build. ARIA and HTML attributes have standard names that
+  cannot be named apart, so for an attribute of a base part a downstream uses the base's own state when it has one, and
+  otherwise writes a selector state under a prefixed name (`northwindLoading: { selector: '[aria-busy="true"]' }`),
+  which gives the same handle strings and does not meet the attribute rule. A base's changelog names the part keys and
+  state names it adds to blocks that others extend.
 - An extension's literal holds the parts it lists, so a module's export styles that module's parts; the block's other
-  parts come from the block's export.
+  parts come from the block's export. Its handles of the block's parts are copies from the version of the block that it
+  was built with. An application that updates only the base finds a new state or value in the block's handles and not in
+  the extension's, also in a spread of both. TypeScript reports the missing key where the extension has an inferred
+  type, and nothing reports that `any` lacks a new value. The guide says to take each owner's states from its own
+  export.
 - The shape of published parts values and the exported parts types become part of dx-styles' 2.x contract: fields and
   types are only added within 2.x. A library that publishes a field or form added in a later 2.x needs that version in
   applications that extend its parts or style them with recipes.
