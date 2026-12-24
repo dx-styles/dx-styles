@@ -68,7 +68,8 @@ export const hint = css({
 state with a list of values has a selector for each value, and `any` for all of them:
 `select.popup.is.side.any` is `&:is([data-side="top"], [data-side="bottom"])`. The state itself,
 `select.popup.when.side`, is an object and no selector. TypeScript does not report it in a template
-string; the build does.
+string; the build does. Under WyW's `eval.strategy: "static"` it says that the value could not be
+resolved.
 
 Each selector is one compound without a pseudo-element, so they combine:
 
