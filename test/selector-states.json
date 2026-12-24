@@ -188,28 +188,10 @@
       "when": ".acme-select.before:is(.host, .after)"
     },
     {
-      "selector": ":not(:placeholder-shown)",
-      "is": "&:not(:placeholder-shown)",
-      "not": "&:not(:not(:placeholder-shown))",
-      "when": ".acme-select:not(:placeholder-shown)"
-    },
-    {
-      "selector": ":placeholder-shown:is(.a, .b)",
-      "is": "&:placeholder-shown:is(.a, .b)",
-      "not": "&:not(:placeholder-shown:is(.a, .b))",
-      "when": ".acme-select:placeholder-shown:is(.a, .b)"
-    },
-    {
-      "selector": ":not(:not(:placeholder-shown):not(.is-empty))",
-      "is": "&:not(:not(:placeholder-shown):not(.is-empty))",
-      "not": "&:not(:not(:not(:placeholder-shown):not(.is-empty)))",
-      "when": ".acme-select:not(:not(:placeholder-shown):not(.is-empty))"
-    },
-    {
-      "selector": ":not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
-      "is": "&:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
-      "not": "&:not(:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited))",
-      "when": ".acme-select:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)"
+      "selector": ":not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "is": "&:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "not": "&:not(:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited))",
+      "when": ".acme-select:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)"
     },
     {
       "selector": ".is-open:not(:hover):active",
@@ -248,10 +230,28 @@
       "when": ".acme-select:where(:link, :visited)"
     },
     {
-      "selector": "[data-x=\"a: b, /* a */ b}; it's\"]",
-      "is": "&[data-x=\"a: b, /* a */ b}; it's\"]",
-      "not": "&:not([data-x=\"a: b, /* a */ b}; it's\"])",
-      "when": ".acme-select[data-x=\"a: b, /* a */ b}; it's\"]"
+      "selector": "[data-x=\"a: b, a */ b}; it's\"]",
+      "is": "&[data-x=\"a: b, a */ b}; it's\"]",
+      "not": "&:not([data-x=\"a: b, a */ b}; it's\"])",
+      "when": ".acme-select[data-x=\"a: b, a */ b}; it's\"]"
+    },
+    {
+      "selector": ":not(:has(> .a), :is(:has(+ .b), .c)):has(.d)",
+      "is": "&:not(:has(> .a), :is(:has(+ .b), .c)):has(.d)",
+      "not": "&:not(:not(:has(> .a), :is(:has(+ .b), .c)):has(.d))",
+      "when": ".acme-select:not(:has(> .a), :is(:has(+ .b), .c)):has(.d)"
+    },
+    {
+      "selector": "[href$=\"@2x.png\"]",
+      "is": "&[href$=\"@2x.png\"]",
+      "not": "&:not([href$=\"@2x.png\"])",
+      "when": ".acme-select[href$=\"@2x.png\"]"
+    },
+    {
+      "selector": "[data-x=\"a @ b // < /d >\"]",
+      "is": "&[data-x=\"a @ b // < /d >\"]",
+      "not": "&:not([data-x=\"a @ b // < /d >\"])",
+      "when": ".acme-select[data-x=\"a @ b // < /d >\"]"
     }
   ],
   "refused": [
@@ -302,7 +302,7 @@
     "[x=':read-only']",
     ".a\n",
     ":is(.a\n.b)",
-    "[x=\"a\u2028b\"]",
+    "[x=\"a b\"]",
     ":is(.a]",
     ":is(.a",
     ".a)",
@@ -334,7 +334,7 @@
     ":1a",
     ":not(1a)",
     ":is(#1)",
-    ".a\u00a0",
+    ".a ",
     ".a×b",
     ":not()",
     ":is( )",
@@ -384,7 +384,6 @@
     ":dir(ltr)",
     ":any-link",
     ":fullscreen",
-    ":open",
     ":nth-child(2)a",
     ":has(> 2n)",
     ":not(2)",
@@ -394,6 +393,19 @@
     "[x=&]",
     "[x=\"a:b\"]",
     "[x=\"a:-b\"]",
-    ":--checked"
+    ":--checked",
+    ":placeholder-shown",
+    ":not(:placeholder-shown)",
+    ":has(:has(> .a))",
+    ":has(> :has(> .a), + .c)",
+    ":not(:has(~ :has(> .a)))",
+    ":has(:is(.a, :not(:has(.b))))",
+    ":is({, .a)",
+    "{",
+    "[x=\"@charset\"]",
+    "[x='@import url(a);']",
+    "[x=\"@-a\"]",
+    "[x=\"a/*\"]",
+    "[x=\"</style>\"]"
   ]
 }

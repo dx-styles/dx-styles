@@ -31,20 +31,24 @@ const STATE_KEYS: readonly string[] = ["attribute", "value", "values", "selector
 // packages on this version may extend too.
 const BLOCK_KEYS: readonly string[] = ["version", "name", "states", "parts", "internal"];
 
-// What a build changes in a string: stylis replaces an `&`, WyW's loader for Turbopack ends a
-// selector at a `{`, and stylis, WyW and Autoprefixer read a pseudo-class after a `:`.
-const UNSAFE = /[\\&{\p{Cc}\u2028\u2029]|:[-:a-z]/iu;
+// What a build reads in a string too: stylis replaces an `&`, WyW's loader for Turbopack ends a
+// selector at a `{`, stylis, WyW and Autoprefixer take a pseudo-class after a `:`, Vite takes
+// `@charset`, `@import` and comments, and a style element in a page ends at a `</`.
+const UNSAFE = /[\\&{\p{Cc}\u2028\u2029]|[:@][-:a-z]|\/\*|<\//iu;
+const UNSAFE_TEXT =
+  '"\\", "&", "{", "/*", "</", control character, line separator, or ":" or "@" before a letter, "-" or ":"';
 // A selector holds the value between double quotes. `any` is a key beside the values.
 const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|"/u;
 
 // Later versions accept what this one does, so a pseudo-class is here only when Chromium, Firefox
-// and WebKit know it and no build is known to change it. One more is a change that breaks nobody.
+// and WebKit know it and no build is known to change what its rules match. One more breaks nobody.
 const PSEUDO_CLASSES =
-  "active|autofill|checked|default|defined|disabled|empty|enabled|first-child|first-of-type|focus|focus-visible|focus-within|hover|in-range|indeterminate|invalid|last-child|last-of-type|link|modal|only-child|only-of-type|optional|out-of-range|placeholder-shown|popover-open|required|root|target|user-invalid|user-valid|valid|visited";
-// The grammar of a state on a selector. `""` stands for a string, and `&` for what is read already.
+  "active|autofill|checked|default|defined|disabled|empty|enabled|first-child|first-of-type|focus|focus-visible|focus-within|hover|in-range|indeterminate|invalid|last-child|last-of-type|link|modal|only-child|only-of-type|open|optional|out-of-range|popover-open|required|root|target|user-invalid|user-valid|valid|visited";
+// The grammar of a state on a selector. `""` stands for a string, `&` for what is read already, and
+// `{` for the same with a `:has()` in it, which another `:has()` may not hold.
 // Names hold no code point that a class may not have.
 const NAME = "-?[a-zA-Z_\\u{80}-\\u{10ffff}][-\\w\\u{80}-\\u{10ffff}]*";
-const SIMPLE = `(?:[.#]${NAME}|:(?:${PSEUDO_CLASSES})|&)`;
+const SIMPLE = `(?:[.#]${NAME}|:(?:${PSEUDO_CLASSES})|[&{])`;
 const COMPOUND = `(?:(?:${NAME}|\\*)${SIMPLE}*|${SIMPLE}+)`;
 const COMPLEX = `${COMPOUND}(?:(?: *[>+~] *| +)${COMPOUND})*`;
 const ATTRIBUTE = new RegExp(`\\[${NAME}(?:[~|^$*]?=(?:${NAME}|"")(?: ?i)?)?\\]`, "gu");
@@ -52,7 +56,7 @@ const BRACKETS = new RegExp(
   `:(?:(?:is|not|where)\\( *${COMPLEX}(?: *, *${COMPLEX})* *\\)|has\\( *(?:[>+~] *)?${COMPLEX}(?: *, *(?:[>+~] *)?${COMPLEX})* *\\)|nth-(?:last-)?(?:child|of-type)\\( *(?:odd|even|[+-]?(?:\\d*n(?: *[+-] *\\d+)?|\\d+)) *\\)|state\\(-{0,2}${NAME}\\))`,
   "gu",
 );
-const STATE_SELECTOR = new RegExp(`^(?:\\.${NAME}|:(?:${PSEUDO_CLASSES})|&)+$`, "u");
+const STATE_SELECTOR = new RegExp(`^(?:\\.${NAME}|:(?:${PSEUDO_CLASSES})|[&{])+$`, "u");
 
 /** The value of the call and all it holds: plain data, which a build writes as a literal. */
 export interface BlockData {
@@ -114,15 +118,10 @@ function readFields(
  * the inside out, each pseudo-class with its brackets.
  */
 function isStateSelector(text: string): boolean {
-  // The grammar has no `\`, so it stands for an `&` or a string that is not safe.
-  let rest = text.replace(/"[^"]*"|'[^']*'|&/gu, (found) => (UNSAFE.test(found) ? "\\" : '""'));
+  // The grammar has no `\`, so it stands for what is wrong at any place.
+  let rest = text.replace(/"[^"]*"|'[^']*'|[&{]/gu, (found) => (UNSAFE.test(found) ? "\\" : '""'));
 
-  // Autoprefixer copies the rule with `:-moz-placeholder`, which `:is()` skips in other browsers.
-  // `:not(:is(:placeholder-shown, .a))` then matches an empty field.
-  if (
-    /:(?:is|where)\(.*:placeholder-shown/u.test(rest) ||
-    !Array.from(rest).every((character) => character < "\x80" || isNameCharacter(character))
-  ) {
+  if (!Array.from(rest).every((character) => character < "\x80" || isNameCharacter(character))) {
     return false;
   }
 
@@ -130,7 +129,15 @@ function isStateSelector(text: string): boolean {
 
   for (let before = ""; before !== rest; ) {
     before = rest;
-    rest = rest.replace(BRACKETS, "&");
+    rest = rest.replace(BRACKETS, (found) => {
+      const isHas = found.startsWith(":has(");
+
+      if (found.includes("{")) {
+        return isHas ? "\\" : "{";
+      }
+
+      return isHas ? "{" : "&";
+    });
   }
 
   return STATE_SELECTOR.test(rest);
@@ -179,7 +186,7 @@ function readState(owner: string, name: string, entry: unknown, isPublished = fa
       !(isPublished || isStateSelector(selector))
     ) {
       throw new Error(
-        `${subject} has the selector ${describeValue(selector)}. Write only classes, attribute selectors and pseudo-classes, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'; a string holds no "\\", "&", "{", control character, or ":" before a letter, "-" or ":". The pseudo-classes are :${PSEUDO_CLASSES.replaceAll("|", ", :")}, and with brackets :is(), :where(), :not(), :has(), :nth-child(), :nth-last-child(), :nth-of-type(), :nth-last-of-type() and :state(). ":placeholder-shown" stands before ":is()" and ":where()", not in them.`,
+        `${subject} has the selector ${describeValue(selector)}. Write one compound of classes, attribute selectors and pseudo-classes on one line, such as ".is-open:not(:hover)", and no other key in the entry. A comma, a space, a tag or an id goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Nowhere stands an "&", a pseudo-element, a comment, a ":has()" in another one, or a class that needs a "\\". An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'; a string holds no ${UNSAFE_TEXT}. The pseudo-classes are, in lower case, :${PSEUDO_CLASSES.replaceAll("|", ", :")}, and with brackets :is(), :where(), :not(), :has(), :nth-child(), :nth-last-child(), :nth-of-type(), :nth-last-of-type() and :state().`,
       );
     }
 
@@ -212,7 +219,7 @@ function readState(owner: string, name: string, entry: unknown, isPublished = fa
       (!isPublished && (WRONG_VALUE.test(item) || UNSAFE.test(item)))
     ) {
       throw new Error(
-        `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", control character, line separator, or ":" before a letter, "-" or ":".`,
+        `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, ${UNSAFE_TEXT}.`,
       );
     }
   }

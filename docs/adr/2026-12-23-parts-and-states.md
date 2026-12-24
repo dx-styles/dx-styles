@@ -146,19 +146,22 @@ export const select = defineParts(
   error: Chromium does not know it, and Lightning CSS joins its rule with others, which Chromium then drops too. The
   brackets of `:is()`, `:where()`, `:not()` and `:has()` hold a list of whole selectors with their combinators, so
   compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. Only an item of
-  `:has()` starts with a combinator. This record first left the brackets free; then `:not(.a >)` passes, a browser drops
-  its rule and Lightning CSS stops at it.
+  `:has()` starts with a combinator, and no `:has()` stands in another, which CSS forbids. This record first left the
+  brackets free; then `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops at it.
 - The grammar takes the pseudo-classes of a list in the code. They describe the state or the place of an element,
-  Chromium, Firefox and WebKit know them, and no build is known to change them. The alternative was to take every name
-  and to refuse those that are wrong after a build. Such a list has to be complete before the first release that has it,
-  since refusing one more name later breaks libraries, and a misspelled name passes. One more name in the list of those
-  that are taken breaks nobody. So a new pseudo-class of CSS needs a new version of dx-styles before a block can publish
-  it; a key of `css()` takes it at once. Not in the list:
+  Chromium, Firefox and WebKit know them, and no build is known to change what their rules match. The alternative was to
+  take every name and to refuse those that are wrong after a build. Such a list has to be complete before the first
+  release that has it, since refusing one more name later breaks libraries, and a misspelled name passes. One more name
+  in the list of those that are taken breaks nobody. So a new pseudo-class of CSS needs a new version of dx-styles before
+  a block can publish it; a key of `css()` takes it at once. Not in the list:
   - `:read-only` and `:read-write`. The prefixer of WyW, which is on by default, copies the rule with a `-moz-` name and
     moves both to the end of the style, where they win over a state that is written after them.
-  - `:any-link` and `:fullscreen`, which Autoprefixer copies with a vendor prefix. `:placeholder-shown` is taken but in
-    `:is()` and `:where()`: a browser skips an unknown name there, so the copy of `:not(:is(:placeholder-shown, .x))`
-    matches an empty field. The other brackets do not skip it, and the copy is dropped.
+  - `:placeholder-shown`, which Autoprefixer copies as `:-moz-placeholder`. Firefox before 156 knows that name and
+    matches nothing with it, so the copy of `:not(:placeholder-shown)` matches an empty field.
+  - `:any-link` and `:fullscreen`, which Autoprefixer copies with a vendor prefix. In `:is()` and `:where()` a browser
+    skips a name that it does not know, so the copy of `:not(:is(:fullscreen, .x))` matches an element in fullscreen. On
+    their own both are right, so a later version can take them there. The copy of `:autofill` matches what `:autofill`
+    does.
   - A name with a vendor prefix. Autoprefixer takes a rule for outdated if a rule with the standard name follows it: a
     Next.js build with webpack drops `is` of `:is(:autofill, :-webkit-autofill)`.
   - `:dir()`, which a default Vite 8 production build turns into a list of languages, in the application, where the
@@ -175,13 +178,15 @@ export const select = defineParts(
   its declaration sees and with that part's other local states. A call of `defineParts()` checks none of this.
 - A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
-- A state value is a non-empty string with no double quote, backslash, `&`, `{`, control character or line terminator,
-  and no `:` before a letter, `-` or `:`; it has no space at either end and no leading `$`, and is never `any` or
-  `__proto__`, which an object literal cannot hold as a key of its own. Also in a string, stylis 4.3 replaces an `&`
-  inside `:not()`, stylis copies and moves a rule with `::placeholder` or `:read-only`, Autoprefixer copies one with
-  `:placeholder-shown`, WyW drops a rule with `:global(`, and its loader for Turbopack ends a selector at a `{`. A value
-  keeps its case and is always written double-quoted, so it never needs escaping in a selector (`aria-level="2"`,
-  `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values, part keys and state names.
+- A state value is a non-empty string with no double quote, backslash, `&`, `{`, `/*`, `</`, control character or line
+  terminator, and no `:` or `@` before a letter, `-` or `:`; it has no space at either end and no leading `$`, and is
+  never `any` or `__proto__`, which an object literal cannot hold as a key of its own. Also in a string, stylis 4.3
+  replaces an `&` inside `:not()`, stylis copies and moves a rule with `::placeholder` or `:read-only`, Autoprefixer
+  copies one with `:placeholder-shown`, WyW drops a rule with `:global(`, and its loader for Turbopack ends a selector at
+  a `{`. Vite 8 writes an empty style sheet for an `@charset` in a string and stops at an `@import` or an open comment
+  there, and a style sheet that Astro writes into the page ends at a `</style>`. A value keeps its case and is always
+  written double-quoted, so it never needs escaping in a selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such
+  as `constructor` and `toString` are ordinary values, part keys and state names.
 - The class of a part is derived by default, and declarable per part. Without `className`, the root's class is the
   block name and another part's is `<block>__<kebab key>` (`itemIndicator` → `acme-select__item-indicator`, by the
   kebab rule of the record on custom property contracts). With `className`, the part takes that class:
