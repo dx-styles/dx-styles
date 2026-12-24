@@ -7,7 +7,7 @@
 | Refused | Write |
 | --- | --- |
 | An open bracket, string or comment, or one that closes too much: `"calc(1px + 2px"`, `"&:is(.a"`, `"@media (min-width: 1px"`, `"red }"` | The missing character, or without the extra one. A string ends in the line where it opens |
-| An address in `url()` without quotes that holds a quote or a bracket: `"url(data:image/svg+xml,<svg fill='red'/>)"`. Browsers drop it, and the CSS after it may go too. `createTheme()` and `createGlobalTheme()` refuse it as well | The address in quotes: `` `url("data:image/svg+xml,<svg fill='red'/>")` ``. `"url(var(--image))"` never worked in browsers: put the whole `url("…")` into the custom property and write `"var(--image)"` |
+| An address in `url()` without quotes that holds a quote or a `(`: `"url(data:image/svg+xml,<svg fill='red'/>)"`. Browsers drop it, and the CSS after it may go too. `createTheme()` and `createGlobalTheme()` refuse it as well | The address in quotes: `` `url("data:image/svg+xml,<svg fill='red'/>")` ``. `"url(var(--image))"` never worked in browsers: put the whole `url("…")` into the custom property and write `"var(--image)"` |
 | `//` outside strings and `url()`, which stylis reads as a comment: `"red // brand"`, `"https://acme.example"` | `/* brand */`, or the address in quotes or in `url()` |
 | `;` between `{` and `}` in a custom property: `"{ a: b; c: d }"` | A string, or a property for each declaration |
 | `/ *`, from which stylis drops the space | `/` or `*` |

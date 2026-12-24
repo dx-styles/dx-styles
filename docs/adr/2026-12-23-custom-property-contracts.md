@@ -11,6 +11,9 @@ type check are measured again.
 
 Amended: 2026-12-23, with `createGlobalTheme()`: the counts of the type check include its calls.
 
+Amended: 2026-12-24, with one reader for styles, themes and references: the grammar of a fallback has the address in
+`url()`, and an escape of hex digits takes one white space after it, a line break included.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
@@ -220,23 +223,30 @@ name-char = ? an ASCII letter or digit ? | "-" | "_" | ? a non-ASCII ident code 
 ws        = ws-char, {ws-char};
 ws-char   = " " | ? tab ? | ? line feed ? | ? carriage return ? | ? form feed ?;
 fallback  = {top-item};                                  (* may be empty *)
-top-item  = string | comment | escape | block
+top-item  = string | comment | escape | address | block
           | ? any character except ( ) [ ] { } " ' \ ; ! and a "/" that starts a comment ?;
 block     = "(", {item}, ")" | "[", {item}, "]" | "{", {item}, "}";
-item      = string | comment | escape | block
+item      = string | comment | escape | address | block
           | ? any character except ( ) [ ] { } " ' \ and a "/" that starts a comment ?;
 string    = '"', {? any character except " \ and a line break ? | escape}, '"'
           | "'", {? any character except ' \ and a line break ? | escape}, "'";
-escape    = "\", ? any character except a line break ?;
+address   = ("u" | "U"), ("r" | "R"), "l(", {? any character except ( ) " ' and \ ? | escape}, ")";
+escape    = "\", hex, {hex}, [ws-char | ? carriage return, line feed ?]          (* one to six digits *)
+          | "\", ? any character except a hex digit and a line break ?;
+hex       = ? an ASCII hex digit ?;
 comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 ```
 
 - The fallback is the text after the first comma, up to the closing parenthesis, trimmed; it is `""` for
   `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback `url("a)b.png")`; `var(--a b)`,
   `var(--a, b; c)` and ` var(--a)` read as `null`.
+- An `address` is read before a `block`, where `url` is a whole name: no letter, digit, `-`, `_`, `@`, `#`, escape or
+  character outside ASCII stands before it. So `var(--a, url(/a/*.png))` reads as `--a` with the fallback
+  `url(/a/*.png)`, and `var(--a, url(/*)*/))` as `null`. The bracket of any other `url(`, such as `url("a.png")` or
+  `URL(a.png)`, starts a `block`.
 - The grammar follows CSS in the function name's case, whitespace around the name, an empty fallback, and strings,
-  escapes, comments and nested blocks in the fallback. It rejects a comment or an escape in or around the name, a `;`
-  or `!` outside blocks in the fallback, and any text around the reference.
+  escapes, comments, addresses and nested blocks in the fallback. It rejects a comment or an escape in or around the
+  name, a `;` or `!` outside blocks in the fallback, and any text around the reference.
 - `parseVarRef()`, `createTheme()`, `$default` and `fallbackVar()` use the whole grammar. A leaf that has a value in a
   theme and that the grammar does not read is a build error.
 - `varName()`, `setVar()` and `assignVars()` need the name alone and run on every render of a page, so one expression

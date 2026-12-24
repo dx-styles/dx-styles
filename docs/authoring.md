@@ -40,10 +40,10 @@ key (`` [`.${parent} &`] ``) or nesting one as a style value fails the build: cl
 be interpolated into selectors. Group coordinated elements with a
 [slot recipe](./slot-recipes.md), or target a literal class or `[data-*]` attribute you own.
 
-Keys and values go into the stylesheet as written. One that could take the CSS after it along, such
-as `"calc(1px"`, fails the build. Outside strings and `url()` this includes `//`, which stylis reads
-as a comment, and with `preprocessor: "none"` too, since the calls do not know the preprocessor.
-dx-styles does not check that browsers know a value.
+Keys and values go into the stylesheet as written. An open bracket, string or comment, as in
+`"calc(1px"`, could take the CSS after it along, so it fails the build. So does `//` outside strings
+and `url()`, which stylis reads as a comment, and with `preprocessor: "none"` too, since the calls do
+not know the preprocessor. dx-styles does not check that browsers know a value.
 
 Use `cx(...)` to join class names at runtime:
 
