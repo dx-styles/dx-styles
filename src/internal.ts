@@ -16,10 +16,12 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
-import { buildParts } from "./parts-core.js";
+import { buildParts, readFields } from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
+  readConfig,
+  RECIPE_KEYS,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
 import {
@@ -922,7 +924,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
   ) as KeyframesName;
 }
 
-export function getDescriptorClassName(value: PreevalCssValue): CssClassName {
+function getDescriptorClassName(value: PreevalCssValue): CssClassName {
   return value[WYW_META_KEY].className as CssClassName;
 }
 
@@ -1311,13 +1313,8 @@ export function css(...parts: StylePart[]): CssClassName {
   return toCssClassName(cx(...styleHandleClassNames, ownStyleClassName));
 }
 
-export type StylePartClassNameFactory = (part: StylePart) => string;
-
-function toOptionalClassNameWithFactory(
-  part: false | null | StylePart | undefined,
-  classNameFactory: StylePartClassNameFactory,
-): string | undefined {
-  return part === undefined || part === null || part === false ? undefined : classNameFactory(part);
+function toOptionalClassName(part: false | null | StylePart | undefined): string | undefined {
+  return part === undefined || part === null || part === false ? undefined : css(part);
 }
 
 function expectSlotStylePart(value: unknown): StylePart | undefined {
@@ -1374,7 +1371,6 @@ function createSlotClassRecord<TSlot extends string>(
   slots: readonly TSlot[],
   styles: unknown,
   place: string,
-  classNameFactory: StylePartClassNameFactory,
   context = place,
 ): Record<TSlot, string> {
   const slotStyles = expectSlotStyleMap(styles, slots, context);
@@ -1383,7 +1379,7 @@ function createSlotClassRecord<TSlot extends string>(
   slots.forEach((slot) => {
     const slotStyle = slotStyles[slot];
     checkStylePart(`slotRecipe() ${place} slot "${slot}"`, slotStyle);
-    setRecordEntry(result, slot, toOptionalClassNameWithFactory(slotStyle, classNameFactory) ?? "");
+    setRecordEntry(result, slot, toOptionalClassName(slotStyle) ?? "");
   });
 
   if (!hasAllSlots(slots, result)) {
@@ -1449,16 +1445,17 @@ function expectCompoundVariantEntry<TCss>(
   };
 }
 
-export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
+export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
-  classNameFactory: StylePartClassNameFactory,
 ): RuntimeRecipeDefinition {
+  readFields("dx-styles recipe()", readConfig(config), RECIPE_KEYS);
+
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
   checkStylePart("recipe() base", config.base);
 
   return {
-    baseClassName: toOptionalClassNameWithFactory(config.base, classNameFactory),
+    baseClassName: toOptionalClassName(config.base),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: style, matches } = expectCompoundVariantEntry(
         entry,
@@ -1469,7 +1466,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       checkStylePart(`recipe() compound variant #${index}`, style);
 
       return {
-        className: classNameFactory(style),
+        className: css(style),
         matches,
       };
     }),
@@ -1483,7 +1480,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       const nextAxisValues = recordEntries(axisValues).reduce<Record<string, string>>(
         (axisAcc, [value, style]) => {
           checkStylePart(`recipe() variant "${axis}.${value}"`, style);
-          setRecordEntry(axisAcc, value, classNameFactory(style));
+          setRecordEntry(axisAcc, value, css(style));
           return axisAcc;
         },
         {},
@@ -1495,25 +1492,18 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
   };
 }
 
-export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
-  config: RecipeConfig<TVariants>,
-): RuntimeRecipeDefinition {
-  return compileRecipeDefinition(config, css);
-}
-
-export function compileSlotRecipeDefinition<
+export function compileRuntimeSlotRecipeDefinition<
   TSlot extends string,
   TVariants extends SlotVariantDefinitions<TSlot>,
->(
-  config: SlotRecipeConfig<TSlot, TVariants>,
-  classNameFactory: StylePartClassNameFactory,
-): RuntimeSlotRecipeDefinition<TSlot> {
+>(config: SlotRecipeConfig<TSlot, TVariants>): RuntimeSlotRecipeDefinition<TSlot> {
+  readFields("dx-styles slotRecipe()", readConfig(config), ["slots", ...RECIPE_KEYS]);
+
   const variants: SlotVariantDefinitions<TSlot> =
     config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
 
   return {
-    baseClassNames: createSlotClassRecord(config.slots, config.base, "base", classNameFactory),
+    baseClassNames: createSlotClassRecord(config.slots, config.base, "base"),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: styles, matches } = expectCompoundVariantEntry(
         entry,
@@ -1527,7 +1517,6 @@ export function compileSlotRecipeDefinition<
           config.slots,
           styles,
           `compound variant #${index}`,
-          classNameFactory,
           `compound variant #${index} css`,
         ),
         matches,
@@ -1548,12 +1537,7 @@ export function compileSlotRecipeDefinition<
           setRecordEntry(
             axisAcc,
             value,
-            createSlotClassRecord(
-              config.slots,
-              styles,
-              `variant "${axis}.${value}"`,
-              classNameFactory,
-            ),
+            createSlotClassRecord(config.slots, styles, `variant "${axis}.${value}"`),
           );
           return axisAcc;
         }, {});
@@ -1564,11 +1548,4 @@ export function compileSlotRecipeDefinition<
       {},
     ),
   };
-}
-
-export function compileRuntimeSlotRecipeDefinition<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(config: SlotRecipeConfig<TSlot, TVariants>): RuntimeSlotRecipeDefinition<TSlot> {
-  return compileSlotRecipeDefinition(config, css);
 }

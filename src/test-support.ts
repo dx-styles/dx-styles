@@ -2,17 +2,17 @@ import {
   assignVars as assignVarsRuntime,
   attachRuntimeRecipeDefinition,
   attachRuntimeSlotRecipeDefinition,
-  compileRecipeDefinition,
-  compileSlotRecipeDefinition,
+  compileRuntimeRecipeDefinition,
+  compileRuntimeSlotRecipeDefinition,
   createCssDescriptor,
   createRecipeStyleHandles as createRecipeStyleHandlesRuntime,
   createSlotRecipeStyleHandles as createSlotRecipeStyleHandlesRuntime,
   createStyleHandle as createStyleHandleRuntime,
   createTheme as createThemeRuntime,
   createTokenContract as createTokenContractRuntime,
+  css as cssRuntime,
   cx,
   DX_STYLES_DESCRIPTOR_KEY,
-  getDescriptorClassName,
   keyframes as keyframesRuntime,
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
@@ -77,12 +77,8 @@ function readDescriptorStyle(value: unknown): null | Record<string, unknown> {
   return isPlainObject(style) ? style : null;
 }
 
-function compileClassName(part: StylePart): string {
-  return getDescriptorClassName(createCssDescriptor(part));
-}
-
 export function css(...parts: StylePart[]): CssClassName {
-  return getDescriptorClassName(createCssDescriptor(...parts));
+  return cssRuntime(...parts);
 }
 
 export function keyframes(frames: KeyframesConfig): KeyframesName {
@@ -139,7 +135,7 @@ export { dxStylesProcessors } from "./wyw-options.js";
 export function recipe<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
 ): Recipe<TVariants> {
-  const definition = compileRecipeDefinition(config, compileClassName);
+  const definition = compileRuntimeRecipeDefinition(config);
   const runtimeRecipe = createRuntimeRecipe(definition);
 
   const testRecipe = (selection?: VariantSelection<TVariants>) => {
@@ -156,7 +152,7 @@ export function slotRecipe<
   TSlot extends string,
   TVariants extends SlotVariantDefinitions<TSlot> = SlotVariantDefinitions<TSlot>,
 >(config: SlotRecipeConfig<TSlot, TVariants>): SlotRecipe<TSlot, TVariants> {
-  const definition = compileSlotRecipeDefinition(config, compileClassName);
+  const definition = compileRuntimeSlotRecipeDefinition(config);
   const runtimeSlotRecipe = createRuntimeSlotRecipe(definition);
 
   const testSlotRecipe = (selection?: SlotVariantSelection<TVariants>) => {

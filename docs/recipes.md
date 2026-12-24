@@ -45,6 +45,8 @@ At runtime, the recipe only selects already extracted classes:
 ```
 
 Variant names and values are inferred from the recipe config, so invalid selections fail typecheck.
+An unknown key in the config of `recipe()` or `slotRecipe()`, such as `defaultVariant`, is an error,
+in the build and without the plugin.
 
 ## Exposing variants as component props
 
