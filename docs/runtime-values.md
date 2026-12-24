@@ -49,3 +49,22 @@ To switch a [space toggle](./tokens-and-themes.md#empty-values) at run time, set
 
 Use `assignVars(...)` for values that are intentionally dynamic. Use `css(...)`, `recipe(...)`, and
 `slotRecipe(...)` for static classes that should be extracted by the build.
+
+## A variable of one component
+
+`createVar()` makes a single variable for a value that only one component uses. A style reads it, and
+`setVar()` sets it:
+
+```tsx
+import { createVar, css, setVar } from "dx-styles";
+
+const progress = createVar();
+const bar = css({ width: progress });
+
+export function ProgressBar({ percent }: { percent: number }) {
+  return <div className={bar} style={setVar(progress, `${percent}%`)} />;
+}
+```
+
+The name of the variable is hashed. If others may set it, declare it in a
+[token contract](./tokens-and-themes.md) instead.

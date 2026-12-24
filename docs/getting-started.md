@@ -3,12 +3,11 @@
 If you only use a library built with dx-styles, install that library and nothing from this page: see
 [the application's statement](./wyw-integration.md#the-applications-statement).
 
-To write styles, install dx-styles and the plugin that extracts them, `@wyw-in-js/vite` for Vite or
-`@wyw-in-js/nextjs` for Next.js:
+To write styles, install dx-styles. Then set up the plugin that extracts them, with [Vite](#vite) or
+[Next.js](#nextjs).
 
 ```sh
 bun add dx-styles
-bun add -d @wyw-in-js/vite
 ```
 
 ```ts
@@ -23,6 +22,10 @@ export const root = css({
 ```
 
 ## Vite
+
+```sh
+bun add -d @wyw-in-js/vite
+```
 
 ```ts
 // vite.config.ts
@@ -50,6 +53,10 @@ export default defineConfig({
 - `processors.dxStyles` holds the [options of dx-styles](./wyw-integration.md).
 
 ## Next.js
+
+```sh
+bun add -d @wyw-in-js/nextjs
+```
 
 Pass one object to both loaders, that of Turbopack and that of webpack:
 

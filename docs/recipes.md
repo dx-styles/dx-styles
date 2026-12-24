@@ -65,7 +65,7 @@ export const link = recipe({
 });
 ```
 
-`base: css(focusRing, { … })` inside the recipe fails the build, though its types are right.
+A `css()` call written inside the recipe fails the build, though its types are right.
 
 ## A part of a component
 

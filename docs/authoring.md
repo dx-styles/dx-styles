@@ -41,10 +41,13 @@ export const panel = css({
 A key may be computed from a string, such as a constant or a [state of a part](./parts.md#handles):
 
 ```ts
-import { select } from "./parts";
+import { css } from "dx-styles";
 
-export const hint = css({
-  [`${select.root.when.disabled} &`]: { opacity: 0.5 },
+const wide = "@media (min-width: 40em)";
+
+export const form = css({
+  display: "grid",
+  [wide]: { gridTemplateColumns: "1fr 1fr" },
 });
 ```
 

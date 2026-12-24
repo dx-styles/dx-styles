@@ -43,21 +43,24 @@ const popup = css({
 takes neither a part nor its class, so join the class with `cx()`. Call `defineParts()` at the top of
 a module: in a function that takes the name or the parts as parameters the build fails.
 
-An application imports the parts from the library:
+## Style a part from an application
+
+A rule of plain CSS names the class of the part and the attribute of the state:
+
+```css
+.acme-select__popup[data-state="open"] {
+  padding: 16px;
+}
+```
+
+To write it in `css()`, install [dx-styles and its plugin](./getting-started.md) and import the parts
+from the library. Most components put the `className` that they are given on their root, and `when`
+reaches another part inside the root:
 
 ```ts
 import { select } from "acme";
+import { css } from "dx-styles";
 
-export const hint = css({
-  [`${select.root.when.disabled} &`]: { opacity: 0.5 },
-});
-// .acme-select[disabled] .hint_4d5e6f { opacity: 0.5; }
-```
-
-Most components put the `className` that they are given on their root. A style reaches another part
-inside the root with `when`:
-
-```ts
 export const wide = css({
   [`& ${select.popup.when.open}`]: { padding: "16px" },
 });
@@ -66,6 +69,15 @@ export const wide = css({
 
 `[select.popup.is.open]` does nothing in such a style: it asks for a root with the state of the
 popup.
+
+An element of your own can follow the state of a component around it:
+
+```ts
+export const hint = css({
+  [`${select.root.when.disabled} &`]: { opacity: 0.5 },
+});
+// .acme-select[disabled] .hint_4d5e6f { opacity: 0.5; }
+```
 
 ## Handles
 

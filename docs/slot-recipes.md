@@ -46,8 +46,8 @@ return (
 
 Slot recipes keep class selection explicit and avoid runtime style object allocation.
 
-A slot takes the result of `css()` too, for a style that slots or components share. Bind
-`css(shared, { … })` to a constant first: inside the recipe it fails the build. See
+A slot takes the result of `css()` too, for a style that slots or components share. Bind the result
+to a constant first: a `css()` call written inside the recipe fails the build. See
 [shared styles](./recipes.md#shared-styles).
 
 To give the elements public classes that an application can use, declare them with `defineParts()`

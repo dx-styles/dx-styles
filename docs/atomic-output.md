@@ -489,7 +489,8 @@ semantic name plus one byte per style (for recipes, per base and variant value).
 transformed module is 1 163 bytes with labels and 1 008 bytes with `minifyClassNames: true`,
 155 bytes for 8 labels. Use `minifyClassNames: true` for production builds.
 
-[Explain](../tooling/README.md) records of the atomic model are keyed by the label and list the atoms:
+[Explain](https://github.com/dx-styles/dx-styles/blob/main/tooling/README.md) records of the atomic
+model are keyed by the label and list the atoms:
 
 ```text
 button_bhhycyd__tone-accent

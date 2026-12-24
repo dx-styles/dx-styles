@@ -133,7 +133,7 @@ Every column is a good library; pick by constraints. Corrections welcome —
 
 - **Use a library built with dx-styles.** The library is all you install.
   [Put its CSS and yours in order](./docs/wyw-integration.md#the-applications-statement) and
-  [restyle its components](./docs/parts.md).
+  [restyle its components](./docs/parts.md#style-a-part-from-an-application).
 - **Write styles.** [Getting started](./docs/getting-started.md) ·
   [Authoring](./docs/authoring.md) ·
   [Recipes](./docs/recipes.md) ·

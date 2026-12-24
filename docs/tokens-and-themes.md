@@ -47,8 +47,8 @@ export const darkTheme = createTheme(tokens, {
 });
 ```
 
-Apply the class at any stable boundary, such as the document root or an application shell. A popup in
-a portal is outside that boundary: give it the class of the theme too.
+Put the class on `<html>`, and the whole page has the theme. On an element inside the page, it does
+not reach a popup that a portal puts outside that element: give the popup the class too.
 
 A theme sets every leaf that has no default. A leaf with a [default](#defaults) may be left out: the
 theme then declares nothing for it. A group may not: write `{}` for one in which the theme sets

@@ -88,7 +88,7 @@ When the anchors are out of order themselves, such as `utilities` before `base`,
 `statement` is `null`. The message names two layers that are the wrong way round. One statement has
 to put all the layers that the message lists in the order that the library documents.
 
-The statement moves this library alone, and the check is silent about layers that no anchor names:
+The check is silent about layers that no anchor names:
 [the application's statement](./wyw-integration.md#the-applications-statement) orders them all.
 
 On a Tailwind CSS v4 page, the first layer declaration may be Tailwind's own `@layer properties;`,

@@ -8,7 +8,8 @@ The library is all you install.
 
 - [The application's statement](./wyw-integration.md#the-applications-statement): the `@layer` line
   that puts its CSS and yours in order
-- [Parts and states](./parts.md): the classes and attributes by which you restyle its components
+- [Style a part](./parts.md#style-a-part-from-an-application): CSS for the elements of its components,
+  by class and state
 
 ## Write styles
 
@@ -17,14 +18,15 @@ The library is all you install.
 - [Recipes](./recipes.md): `recipe()` and `splitRecipeProps()`, the variants of one element
 - [Slot recipes](./slot-recipes.md): `slotRecipe()`, the variants of several elements
 - [Keyframes](./keyframes.md): `keyframes()`
-- [Runtime values](./runtime-values.md): `assignVars()` and `setVar()`
+- [Runtime values](./runtime-values.md): `assignVars()`, `setVar()`, and `createVar()` for a single
+  variable
 - [RTL authoring](./rtl.md): right-to-left styles
 - [Atomic output](./atomic-output.md): one class for each declaration
 
 ## Publish a library
 
-- [Tokens and themes](./tokens-and-themes.md): `createTokenContract()`, `createTheme()`,
-  `createGlobalTheme()`, and `createVar()` for a single CSS variable
+- [Tokens and themes](./tokens-and-themes.md): `createTokenContract()`, `createTheme()` and
+  `createGlobalTheme()`
 - [Parts and states](./parts.md): `defineParts()`, `extendParts()` and `variantAttributes()`
 - [WyW integration](./wyw-integration.md): the options of the build, cascade layers, and tests
   without the plugin
