@@ -485,13 +485,13 @@ export type SlotRecipeArgument<
   TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>>,
   TParts extends { readonly $block: object },
 > = Omit<SlotRecipeConfig<NoInfer<TSlot | PartKey<TParts>>, TVariants>, "slots"> &
-  (
-    | {
-        readonly parts: TParts;
-        readonly slots?: readonly TSlot[];
-        // The default of `TVariants` cannot name the parts, and an editor would not offer them.
-        readonly variants?: SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
-      }
+  {
+    // The default of `TVariants` cannot name the parts, and an editor would not offer them.
+    readonly variants?: [PartKey<TParts>] extends [never]
+      ? unknown
+      : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
+  } & (
+    | { readonly parts: TParts; readonly slots?: readonly TSlot[] }
     | { readonly parts?: undefined; readonly slots: readonly TSlot[] }
   );
 
