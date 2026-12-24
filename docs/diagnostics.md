@@ -78,7 +78,7 @@ const report = checkCascade({ layer: "acme", anchors, output: "return" });
 
 The library's layer is not after its `after` anchors and before its `before` anchors. `statement` is
 the statement to write as the first rule of the first stylesheet that the application loads. It
-keeps every other layer of the page where it is:
+keeps every other layer of the page where it is, so check their places too:
 
 ```css
 @layer properties, theme, base, acme, components, utilities;

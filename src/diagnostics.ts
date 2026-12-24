@@ -503,7 +503,7 @@ function orderProblem(
 
   return {
     kind: "layer-order",
-    message: `${problem} Write this statement as the first rule of the first stylesheet the application loads: ${statement}`,
+    message: `${problem} Write this statement as the first rule of the first stylesheet the application loads: ${statement} It moves only "${own}"; check the place of every other layer in it.`,
     statement,
   };
 }
