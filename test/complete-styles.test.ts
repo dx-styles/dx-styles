@@ -21,7 +21,7 @@ import { errorOf } from "./wyw-transform";
 
 const text = (value: string) => JSON.stringify(value);
 const incomplete =
-  'which is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+  'which is not complete, so it can take the CSS after it along. Close every bracket and comment, and every string in the line where it opens. Put an address with a quote or a bracket in quotes. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
 const lost =
   'which holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.';
 
@@ -33,7 +33,17 @@ describe("a value that takes the CSS after it along", () => {
     '"a',
     "'a\\'",
     '"a\nb"',
+    '"a\n}',
+    'url("https://acme.example/\n a.png")',
+    "'a /* b\nc */ d'",
     "url(a.png",
+    // an address without quotes, which browsers read to the first `)`,
+    "url(data:image/svg+xml,<svg xmlns='a'><path transform='rotate(45)'/></svg>)",
+    'image-set(URL(a"b(c)"d) 1x)',
+    "red url(a'b'),url(c)",
+    "url(a),url(b'c')",
+    "{a:url(b'c')}",
+    "url(var(--y))",
     "red /* x",
     "{ red",
     "red \\",
@@ -48,6 +58,7 @@ describe("a value that takes the CSS after it along", () => {
     "https://acme.example",
     "URL(//acme.example/a.png)",
     'red // "x"',
+    "red //* x */",
     // a comment that opens where stylis drops the space,
     "1 / * 2",
     // and a declaration that ends inside the braces.
@@ -96,6 +107,7 @@ describe("a key that takes the CSS after it along", () => {
     "@media (min-width: 1px",
     "@media print }",
     "@media (min-width: 1px) // x",
+    "&:hover //* x */",
     "&:is(.a // x)",
     "--x{",
   ]) {
@@ -136,10 +148,10 @@ describe("a style of another module that only a composition reads", () => {
         );
 
       expect(await build('css(base, { color: "red" })')).toContain(
-        `dx-styles css() sets "width" to "calc(1px", ${incomplete}`,
+        `dx-styles css() composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
       );
       expect(await build("recipe({ base })")).toContain(
-        `dx-styles recipe() base sets "width" to "calc(1px", ${incomplete}`,
+        `dx-styles recipe() base composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
       );
     });
   }
@@ -165,11 +177,13 @@ describe("what an interpolation leaves of an object or of undefined", () => {
 
   for (const key of [
     "undefined",
-    ".undefined &",
-    "&.undefined:hover",
-    "& .undefined, & .a",
-    "& .a undefined",
-    "& > undefined",
+    "undefined &",
+    "& .a undefined, & .b",
+    "& .b,undefined",
+    "&>undefined.a",
+    "&+undefined:hover",
+    "&~undefined[title]",
+    "&:not(.a) undefined",
   ]) {
     itFails(
       `css({ ${text(key)}: { color: "red" } })`,
@@ -200,16 +214,23 @@ describe("a complete style", () => {
     '"(["',
     "'{};'",
     '"\\"("',
+    "\"it's (\" '\"'",
     '"a // b" / "/*"',
     '"\\201C"',
     '"a\\\nb"',
+    '"a\\\r\nb"',
+    '"\\31\nb"',
     "url(a.png)",
     "url(https://acme.example/a.png), url( //acme.example/b.png )",
     "Url(https://acme.example/a.png)",
     'url("https://acme.example/a(b.png")',
+    "url( 'https://acme.example/a(b.png' )",
     "url(data:image/gif;base64,R0lGODlhAQABAAAAACw//w==)",
     "url(data:image/svg+xml,%3Csvg%3E{a;b}%3C/svg%3E)",
     "url(a\\)b.png)",
+    "none, url(a\\(b\\'c.png)",
+    // Functions of an author, whose names only end like that of `url()`.
+    '--acme-url(var(--y), "(")',
     "red !important",
     "red ! important",
     "var(--y) !important",
@@ -275,8 +296,14 @@ describe("a complete style", () => {
       '& [href^="https://"]',
       '& [data-x="undefined"]',
       "& [data-x=undefined]",
-      "& .undefined-state",
-      "& .is-undefined",
+      "& [data-x= undefined]",
+      "&:not(undefined)",
+      "&::part(a undefined)",
+      "& .undefined",
+      "& .a\\ undefined",
+      "& undefined-a",
+      "& undefined\\31-a",
+      "& undefined\u00e9-a",
       "& .\\[a\\]",
       "& .a\\{",
       "& .w-1\\/2",
@@ -290,6 +317,7 @@ describe("a complete style", () => {
 
     for (const key of [
       "@media (min-width: 1px)",
+      "@media undefined",
       "@container undefined (min-width: 1px)",
       "@container style(--x: {a})",
       "@supports (--css: variables)",
@@ -308,6 +336,7 @@ describe("a complete style", () => {
     for (const key of [
       "& .a /* x */",
       "& /* it's */ .a",
+      "& /* undefined */ .a",
       "& .a, // it's the first (of two\n & .b",
       "@media screen /* x */",
     ]) {

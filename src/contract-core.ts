@@ -730,9 +730,9 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 /**
  * Checks a key of a style, or a value with the `property` that it is for. Both go into
  * the CSS as written, so one that takes the CSS after it along is an error, and so is
- * one that holds what an interpolation leaves of an object, or in a selector the class
- * or the tag `undefined`. In a value, `undefined` is a name that browsers take, such as
- * that of an animation or a grid area. `subject` starts the message.
+ * one that holds what an interpolation leaves of an object, or a selector for the tag
+ * `undefined`, which no page has. As a class or a value, such as the name of an animation,
+ * `undefined` may be meant. `subject` starts the message.
  */
 export function assertStyleText(subject: string, text: string, property?: string): void {
   // Any other text is right: most leave here.
@@ -740,11 +740,13 @@ export function assertStyleText(subject: string, text: string, property?: string
     return;
   }
 
-  // `[data-x=undefined]` and `@container undefined` are right: the class or the tag stands before any bracket.
+  // `[data-x= undefined]` and `@container undefined` are right: the tag stands outside brackets.
   const isLost =
     text.includes("[object Object]") ||
     (property === undefined &&
-      /^[^@([/]*(?:^|[\s.>+~,])undefined(?![-\w\\]|\P{ASCII})/u.test(text));
+      /^(?:[^@]*[\s>+~,])?undefined(?![-\w\\]|\P{ASCII}|[^([]*[)\]])/u.test(
+        withoutLiterals(text, true),
+      ));
 
   if (!isLost && isComplete(text, true)) {
     return;
@@ -753,7 +755,7 @@ export function assertStyleText(subject: string, text: string, property?: string
   const holder = property === undefined ? "has the key" : `sets "${property}" to`;
   const problem = isLost
     ? 'holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.'
-    : 'is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+    : 'is not complete, so it can take the CSS after it along. Close every bracket and comment, and every string in the line where it opens. Put an address with a quote or a bracket in quotes. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
   throw new Error(`${subject} ${holder} ${JSON.stringify(text)}, which ${problem}`);
 }
 
@@ -1019,20 +1021,30 @@ export function isClosed(text: string): boolean {
 }
 
 // Strings, `url()` without quotes and escapes, in which no character has a meaning of its own, comments,
-// and `//` with the end of its line. An escape of hex digits counts only when white space or its sixth
-// digit ends it.
+// and `//` with the rest of its line. An escape of hex digits counts only when white space or its sixth
+// digit ends it. The last group is what stays open: a string, and a `url()` without quotes that holds a
+// quote or a bracket without an escape. Browsers read that one to its first `)`, stylis to the one that
+// closes it.
 const LITERALS =
-  /"(?:\\[^]|[^"\\\n\r\f])*"|'(?:\\[^]|[^'\\\n\r\f])*'|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])|\/\*[^]*?\*\/|\/\/[^\n]*\n/gu;
+  /(["'])(?:\\(?:[\da-fA-F]{0,6}(?:\r?\n|[\r\f])|[^\n\r\f])|(?!\1)[^\\\n\r\f])*\1|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])|\/\*[^]*?\*\/|\/\/(?:[^\n]*\n)?|((?:["']|(?:^|[\s,:(])[uU][rR][lL]\((?!\s*["'])(?:\\[^]|[^"'()\\])*["'(])[^]*)/gu;
 // Brackets that stylis writes as they are: `[]`, the `()` of a name that ends in "l", such as `url()`,
 // and any `()` without `//`.
 const RAW_BRACKETS = /\[[^[\]]*\]|l\([^()]*\)|\((?:(?!\/\/)[^()[\]])*\)/u;
 
 /**
  * The text with an underscore for each literal, so that what stands around one does
- * not meet. Only a style may hold comments: elsewhere they stay, for the caller to refuse.
+ * not meet. Only a style may hold comments: elsewhere they stay, for the caller to
+ * refuse, as `//` without the end of its line does. From an open literal on, the text
+ * is a `{`, which every caller refuses.
  */
 export function withoutLiterals(text: string, isStyle = false): string {
-  return text.replace(LITERALS, (literal) => (!isStyle && literal.startsWith("/") ? literal : "_"));
+  return text.replace(LITERALS, (literal, _quote: unknown, open: unknown) => {
+    if (open !== undefined) {
+      return "{";
+    }
+
+    return literal === "//" || (!isStyle && literal.startsWith("/")) ? literal : "_";
+  });
 }
 
 /**

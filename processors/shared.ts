@@ -415,7 +415,7 @@ export function checkStylePart(
 
   // The style of another module may have no build of its own: WyW removes an import that only styles read.
   if (composedStyle !== null) {
-    assertStyleDeclarations(context, composedStyle);
+    assertStyleDeclarations(`${context} composes a css() style that`, composedStyle);
     return;
   }
 

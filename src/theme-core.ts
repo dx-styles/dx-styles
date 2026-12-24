@@ -151,7 +151,7 @@ function assertFinite(subject: string, value: number | string): void {
 }
 
 const COMPLETE_ADVICE =
-  'Close every bracket and string. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
+  'Close every bracket and string. Put an address with a quote or a bracket in quotes. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
 // The condition that holds an `@`. Beside other tests stylis may read the `@` as the start of a rule.
 const AT_RULE_CONDITION = /^(?:not )?at-rule\(@[\w-]+\)$/u;
 
