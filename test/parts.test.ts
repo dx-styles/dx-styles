@@ -726,6 +726,22 @@ describe("a wrong selector of a state", () => {
   );
 });
 
+describe("a part handle in the place of a style", () => {
+  for (const expression of [
+    "css(acmeSelect.trigger, { gap: 1 })",
+    'css({ color: "red" }, acmeSelect.trigger)',
+    "recipe({ base: acmeSelect.trigger })",
+    "recipe({ variants: { size: { sm: acmeSelect.trigger } } })",
+    'recipe({ variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: acmeSelect.trigger }] })',
+    'slotRecipe({ slots: ["trigger"], base: { trigger: acmeSelect.trigger } })',
+  ]) {
+    itFails(
+      expression,
+      "dx-styles css() supports only style objects and previously declared css() results.",
+    );
+  }
+});
+
 describe("a state with a list of values in place of one of its selectors", () => {
   itFails(
     `css({ [\`\${${withState('["a"]')}.root.when.on} &\`]: { color: "red" } })`,
