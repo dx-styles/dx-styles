@@ -220,9 +220,54 @@ export { acmeStates, select } from "./parts.js";
 The classes, the names of states and their attributes are part of what the library publishes. An
 application breaks when one of them changes.
 
+## Add to a block of another module
+
+`extendParts()` adds parts to a block that another module or package declares, and states to the
+parts that the block has:
+
+```ts
+import { select } from "acme";
+import { css, extendParts } from "dx-styles";
+
+export const northwindSelect = extendParts(
+  select,
+  {
+    popup: { states: ["disabled", "northwindLoading"] },
+    northwindBadge: { className: "northwind-select__badge", states: ["open"] },
+  },
+  { states: { northwindLoading: { selector: '[aria-busy="true"]' } } },
+);
+
+export const popup = css({
+  [northwindSelect.popup.is.open]: { opacity: 1 }, // &[data-state="open"], which acme declares
+  [northwindSelect.popup.is.northwindLoading]: { opacity: 0.5 }, // &[aria-busy="true"]
+});
+```
+
+The result has a handle for each part that the call lists. A part of the block has its class and its
+states there, and those that the call adds. As with `defineParts()`, the build leaves a plain object,
+which is published in the same way.
+
+- Pass a block that is imported or stands in a `const`. A `defineParts()` call in the place of the
+  argument stops the build.
+- List a state that the block has, as `disabled` above, and do not define it again. A definition with
+  other selectors is an error. One with the same selectors becomes an error when the block changes its
+  own.
+- Begin the keys of your parts and the names of your states with the name of your package, and give
+  each new part a `className`. A later version of the block may add a part or a state of any name.
+  If it takes yours, your next build stops, except for a part without a `className`: then two
+  elements have one class, and nothing reports it.
+- For an `aria-*` attribute of a part that is not yours, write a state with a `selector`, as above. A
+  state with an `attribute` is an error as soon as the block has a state on the same value.
+
+`{ ...select, ...northwindSelect }` is one object with the parts of both. It joins a block with one
+extension: dx-styles does not compare two, and if both list one part, the last one wins and the
+states of the other are not there. An extension of an extension is an error.
+
 ## Errors
 
 The types know the states of a part and the values of a state, so a misspelled one does not compile.
 Everything else is an error of the call: a name, a value or an attribute outside the rules above, or
-an option that dx-styles does not know. The message is the same in the build, without the plugin and
-in `dx-styles/test-support`.
+an option that dx-styles does not know. `extendParts()` also stops at a part or a state that it uses
+and that another version of dx-styles has published in an unknown form. The message is the same in
+the build, without the plugin and in `dx-styles/test-support`.

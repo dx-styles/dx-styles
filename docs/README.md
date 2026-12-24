@@ -13,7 +13,8 @@ The authoring API is small:
   CSS variable contracts.
 - `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
   `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
-- `defineParts(...)` for the public classes and the states of a component.
+- `defineParts(...)` for the public classes and the states of a component, and `extendParts(...)` to
+  add to those of another module.
 - `cx(...)` for runtime class name joining without creating CSS.
 
 ## Guides
