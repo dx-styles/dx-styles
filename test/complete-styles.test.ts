@@ -1,0 +1,290 @@
+import { describe, expect, it } from "bun:test";
+
+import {
+  buildExpression,
+  buildModule,
+  itFails,
+  runExpression,
+  runtimeEntries,
+} from "./in-every-entry";
+import { errorOf } from "./wyw-transform";
+
+/**
+ * The keys and the values of a style go into the stylesheet as written. One that
+ * takes the CSS after it along is an error, and any other builds as it stands. Each
+ * expression runs in a build of each output, and without the plugin in `dx-styles`
+ * and `dx-styles/test-support`.
+ *
+ * Needs the compiled processors and `dist/`: run `bun run build:wyw` and
+ * `bun run build:js` first.
+ */
+
+const text = (value: string) => JSON.stringify(value);
+const incomplete =
+  'which is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+
+describe("a value that takes the CSS after it along", () => {
+  for (const value of [
+    // open at its end, for browsers and stylis alike,
+    "calc(1px + 2px",
+    "[a",
+    '"a',
+    "'a\\'",
+    '"a\nb"',
+    "url(a.png",
+    "red /* x",
+    "{ red",
+    "red \\",
+    // closed too early,
+    "red}",
+    "1px)",
+    "(1px])",
+    // a comment of stylis to the end of its line,
+    "red // x",
+    "calc(1px // 2)",
+    "([a] // b)",
+    "https://acme.example",
+    "URL(//acme.example/a.png)",
+    'red // "x"',
+    // a comment that opens where stylis drops the space,
+    "1 / * 2",
+    // and a declaration that ends inside the braces.
+    "{ a: b; c: d }",
+    "{ a: calc(1px); b: calc(2px) }",
+  ]) {
+    itFails(
+      `css({ "--x": ${text(value)} })`,
+      `dx-styles css() sets "--x" to ${text(value)}, ${incomplete}`,
+    );
+  }
+
+  for (const [style, call] of [
+    ["css({ color: STYLE })", "css()"],
+    ['css({ "@media print": { "&:hover": { color: STYLE } } })', 'css() at "@media print &:hover"'],
+    ['css({ color: ["red", STYLE] })', "css()"],
+    ["recipe({ base: { color: STYLE } })", "recipe() base"],
+    ["recipe({ variants: { size: { sm: { color: STYLE } } } })", 'recipe() variant "size.sm"'],
+    [
+      'slotRecipe({ slots: ["root"], base: { root: { color: STYLE } } })',
+      'slotRecipe() base slot "root"',
+    ],
+    ["keyframes({ to: { color: STYLE } })", 'keyframes() frame "to"'],
+  ]) {
+    itFails(
+      style.replace("STYLE", '"rgb(0 0 0"'),
+      `dx-styles ${call} sets "color" to "rgb(0 0 0", ${incomplete}`,
+    );
+  }
+});
+
+describe("a key that takes the CSS after it along", () => {
+  for (const key of [
+    "&:is(.a",
+    "& [data-x",
+    '& [data-x="a]',
+    "& .a /* x",
+    "& .a {",
+    "& .a\\",
+    ".a}",
+    "& .a)",
+    "& .a // x",
+    ":global(.a",
+    "& :global(:not(.a)",
+    "& :global(.a /* ( */ ) .b)",
+    "@media (min-width: 1px",
+    "@media print }",
+    "@media (min-width: 1px) // x",
+    "&:is(.a // x)",
+    "--x{",
+  ]) {
+    itFails(
+      `css({ ${text(key)}: ${key.startsWith("--") ? '"a"' : '{ color: "red" }'} })`,
+      `dx-styles css() has the key ${text(key)}, ${incomplete}`,
+    );
+  }
+
+  itFails(
+    'css({ "@media print": { "&:is(.a": { color: "red" } } })',
+    `dx-styles css() at "@media print" has the key "&:is(.a", ${incomplete}`,
+  );
+  itFails(
+    'keyframes({ "to }": { color: "red" } })',
+    `dx-styles keyframes() has the key "to }", ${incomplete}`,
+  );
+  itFails(
+    'keyframes({ to: { "color(": "red" } })',
+    `dx-styles keyframes() frame "to" has the key "color(", ${incomplete}`,
+  );
+});
+
+describe("a style of another module that only a composition reads", () => {
+  // The build removes the import, so no build of the other module reports the style.
+  for (const strategy of ["hybrid", "static"] as const) {
+    it(`fails in the module that composes it, with ${strategy} evaluation`, async () => {
+      const build = (call: string) =>
+        errorOf(() =>
+          buildModule(
+            `import { css, recipe } from "dx-styles";\nimport { base } from "./base";\nexport const value = ${call};`,
+            strategy,
+            {
+              "../base.ts":
+                'import { css } from "dx-styles";\nexport const base = css({ width: "calc(1px" });',
+            },
+          ),
+        );
+
+      expect(await build('css(base, { color: "red" })')).toContain(
+        `dx-styles css() sets "width" to "calc(1px", ${incomplete}`,
+      );
+      expect(await build("recipe({ base })")).toContain(
+        `dx-styles recipe() base sets "width" to "calc(1px", ${incomplete}`,
+      );
+    });
+  }
+});
+
+describe("a complete style", () => {
+  /** Builds a style that holds the key or the value, and one after it; runs it without the plugin too. */
+  async function buildStyle(style: string, preprocessor: "none" | "stylis"): Promise<string> {
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(runExpression(`css(${style})`, entry), entryName).toMatch(/^dxs_\w+$/u);
+    }
+
+    const { cssText } = await buildExpression(`[css(${style}), css({ zIndex: 1 })]`, {
+      preprocessor,
+    });
+    return cssText
+      .replace(/\.[\w-]+ ?\{z-index:1;\}\s*$/u, "{next}")
+      .replaceAll(/\.value_\w+(?: (?=\{))?/gu, ".v");
+  }
+
+  // Each of these holds a character that is refused elsewhere, or that a theme refuses.
+  const values = [
+    "calc((1px + 2px) * 3 / 4)",
+    "[full-start] 1fr [full-end]",
+    '"(["',
+    "'{};'",
+    '"\\"("',
+    '"a // b" / "/*"',
+    '"\\201C"',
+    '"a\\\nb"',
+    "url(a.png)",
+    "url(https://acme.example/a.png), url( //acme.example/b.png )",
+    "Url(https://acme.example/a.png)",
+    'url("https://acme.example/a(b.png")',
+    "url(data:image/gif;base64,R0lGODlhAQABAAAAACw//w==)",
+    "url(data:image/svg+xml,%3Csvg%3E{a;b}%3C/svg%3E)",
+    "url(a\\)b.png)",
+    "red !important",
+    "red ! important",
+    "var(--y) !important",
+    "red;",
+    "rgb(0 0 0);",
+    "rgb(0 0 0); top: 1px",
+    "rgb(0 0 0) !ie",
+    "(a;b)",
+    "a@b",
+    "@media",
+    "a / b",
+    "a * / b",
+    "\\9ED1",
+    "\\5FAE\\8F6F, Arial",
+    "\\{\\/\\/\\(",
+    "undefined",
+    "1px solid undefined",
+    "var(--undefined)",
+    "{a:b}",
+    '{"a":{"b":[1]}}',
+    "{}",
+    "a {b}",
+    // stylis writes what stands in brackets as it is.
+    "[a // b] [c / * d]",
+    "(a / * b)",
+    "({a:b;c:d}) [{a;b}]",
+    "[(a // b)]",
+    // So does it in the brackets of a name that ends in "l".
+    "local(//acme.example/a.woff2)",
+    "image-set(Url(//acme.example/a.png) 1x)",
+    "",
+  ];
+
+  it("keeps its values as they are", async () => {
+    for (const value of values) {
+      const css = await buildStyle(`{ "--x": ${text(value)}, top: 0 }`, "none");
+      expect(css, value).toBe(`.v{${value === "" ? "" : `--x:${value};`}top:0;}\n\n{next}`);
+    }
+  });
+
+  it("keeps the CSS after a value under stylis", async () => {
+    for (const value of [
+      ...values,
+      "red /* x */",
+      "/* it's */ red",
+      "calc(1px /* ) */ + 2px)",
+      "red /* https://acme.example */",
+      "opacity 1s, // it's a fade (slow\r\n color 1s",
+    ]) {
+      const css = await buildStyle(`{ "--x": ${text(value)}, top: 0 }`, "stylis");
+      expect(css, value).toMatch(/^\.v\{[^]*top:0;\}\n\{next\}$/u);
+    }
+  });
+
+  const rule = "{color:red;}";
+
+  it("keeps its keys as they are", async () => {
+    for (const key of [
+      "& .a, & .b",
+      "&:not(:hover):is(.a,.b)",
+      '& [data-x="{"]',
+      '& [data-x="("] .a',
+      '& [href^="https://"]',
+      '& [data-x="undefined"]',
+      "& [data-x=undefined]",
+      "& .undefined-state",
+      "& .is-undefined",
+      "& .\\[a\\]",
+      "& .a\\{",
+      "& .w-1\\/2",
+      "& .a\\@b",
+      "& .\\31 23",
+    ]) {
+      expect(await buildStyle(`{ ${text(key)}: { color: "red" } }`, "stylis"), key).toBe(
+        `${key.replaceAll("&", ".v").replaceAll(", ", ",")}${rule}\n{next}`,
+      );
+    }
+
+    for (const key of [
+      "@media (min-width: 1px)",
+      "@container undefined (min-width: 1px)",
+      "@container style(--x: {a})",
+      "@supports (--css: variables)",
+      "@supports (--x: {a:b;c:d})",
+      "@supports (--x: a // b)",
+      "@supports (background: url(//acme.example/a.png))",
+      '@supports (content: "a{b}")',
+    ]) {
+      expect(await buildStyle(`{ ${text(key)}: { color: "red" } }`, "stylis"), key).toBe(
+        `${key}{.v${rule}}\n{next}`,
+      );
+    }
+  });
+
+  it("may hold comments in its keys", async () => {
+    for (const key of [
+      "& .a /* x */",
+      "& /* it's */ .a",
+      "& .a, // it's the first (of two\n & .b",
+      "@media screen /* x */",
+    ]) {
+      expect(await buildStyle(`{ ${text(key)}: { color: "red" } }`, "stylis"), key).toContain(rule);
+    }
+  });
+
+  it("may give no value to a key that is not complete", async () => {
+    for (const value of ["undefined", "false", "null"]) {
+      expect(await buildStyle(`{ "& .a}": ${value}, top: 0 }`, "stylis")).toBe(
+        ".v{top:0;}\n{next}",
+      );
+    }
+  });
+});

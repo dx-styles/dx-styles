@@ -1,9 +1,9 @@
 import type { Properties, PropertiesFallback } from "csstype";
 
 import {
-  assertDeclaration,
   assertDeclaredName,
   assertStyleDeclarations,
+  assertStyleText,
   buildContract,
   type ContractObject,
   emptyValue as EMPTY_VALUE,
@@ -891,6 +891,7 @@ function expectKeyframesFrames(
   return recordEntries(value).reduce<Record<string, Record<string, StyleLeafValue>>>(
     (frames, [frame, frameValue]) => {
       assertValidKeyframeKey(frame);
+      assertStyleText("dx-styles keyframes()", frame);
 
       if (!isPlainObject(frameValue) || hasDxStylesDescriptorKey(frameValue)) {
         throw new Error(
@@ -927,7 +928,7 @@ function expectKeyframesFrames(
           }
 
           assertFiniteKeyframeValue(frame, property, propertyValue);
-          assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
+          assertStyleDeclarations(`keyframes() frame "${frame}"`, { [property]: propertyValue });
 
           return {
             ...acc,

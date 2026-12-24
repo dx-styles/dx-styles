@@ -1,5 +1,6 @@
 import {
-  assertDeclaration,
+  assertStyleDeclarations,
+  assertStyleText,
   hashString,
   isPlainObject,
   stableStringify,
@@ -423,6 +424,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
 
   return Object.entries(value).reduce((acc, [frame, frameValue]) => {
     assertValidKeyframeKey(frame);
+    assertStyleText("dx-styles keyframes()", frame);
 
     if (!isPlainObject(frameValue) || hasDxStylesDescriptorKey(frameValue)) {
       throw new Error(
@@ -458,7 +460,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
       }
 
       assertFiniteKeyframeValue(frame, property, propertyValue);
-      assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
+      assertStyleDeclarations(`keyframes() frame "${frame}"`, { [property]: propertyValue });
 
       setRecordEntry(
         declarations,

@@ -728,21 +728,52 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 }
 
 /**
- * Checks the declarations of a style object with `assertDeclaration`, nested
- * keys included. `call` names the call and the part of it that holds the style,
- * such as `recipe() base`.
+ * Checks a key of a style, or a value with the `property` that it is for. Both go into
+ * the CSS as written, so one that takes the CSS after it along is an error. `subject`
+ * starts the message.
+ */
+export function assertStyleText(subject: string, text: string, property?: string): void {
+  // Any other text is right: most leave here.
+  if (!/["'()[\]{}\\/]/u.test(text) || isComplete(text, true)) {
+    return;
+  }
+
+  const holder = property === undefined ? "has the key" : `sets "${property}" to`;
+  throw new Error(
+    `${subject} ${holder} ${JSON.stringify(text)}, which is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".`,
+  );
+}
+
+/**
+ * Checks the keys and the declarations of a style object with `assertStyleText`
+ * and `assertDeclaration`, nested ones included. `call` names the call and the part
+ * of it that holds the style, such as `recipe() base`.
  */
 export function assertStyleDeclarations(
   call: string,
   style: Readonly<Record<string, unknown>>,
   path: readonly string[] = [],
 ): void {
+  const subject = `dx-styles ${call}${path.length === 0 ? "" : ` at "${path.join(" ")}"`}`;
+
   for (const [key, value] of Object.entries(style)) {
+    if (value === undefined || value === null || value === false) {
+      continue;
+    }
+
+    assertStyleText(subject, key);
+
     if (isPlainObject(value)) {
       assertStyleDeclarations(call, value, [...path, key]);
-    } else if (value !== undefined && value !== null && value !== false) {
-      const place = path.length === 0 ? "" : ` at "${path.join(" ")}"`;
-      assertDeclaration(`dx-styles ${call}${place}`, key, value);
+      continue;
+    }
+
+    assertDeclaration(subject, key, value);
+
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (typeof entry === "string") {
+        assertStyleText(subject, entry, key);
+      }
     }
   }
 }
@@ -974,14 +1005,21 @@ export function isClosed(text: string): boolean {
   return readFallbackEnd(characters, 0) === characters.length - 1;
 }
 
-// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own.
-// An escape of hex digits counts only when white space or its sixth digit ends it.
+// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own, comments,
+// and `//` with the end of its line. An escape of hex digits counts only when white space or its sixth
+// digit ends it.
 const LITERALS =
-  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])/gu;
+  /"(?:\\[^]|[^"\\\n\r\f])*"|'(?:\\[^]|[^'\\\n\r\f])*'|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])|\/\*[^]*?\*\/|\/\/[^\n]*\n/gu;
+// Brackets that stylis writes as they are: `[]`, the `()` of a name that ends in "l", such as `url()`,
+// and any `()` without `//`.
+const RAW_BRACKETS = /\[[^[\]]*\]|l\([^()]*\)|\((?:(?!\/\/)[^()[\]])*\)/u;
 
-/** The text with an underscore for each literal, so that what stands around one does not meet. */
-export function withoutLiterals(text: string): string {
-  return text.replace(LITERALS, "_");
+/**
+ * The text with an underscore for each literal, so that what stands around one does
+ * not meet. Only a style may hold comments: elsewhere they stay, for the caller to refuse.
+ */
+export function withoutLiterals(text: string, isStyle = false): string {
+  return text.replace(LITERALS, (literal) => (!isStyle && literal.startsWith("/") ? literal : "_"));
 }
 
 /**
@@ -993,8 +1031,24 @@ export function withoutLiterals(text: string): string {
  * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
  * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
  * as the start of a string.
+ *
+ * `isStyle` is for a key or a value of a style object. Users have styles with a comment,
+ * `;`, `!`, `@`, `{}` or an escape at the end that a build writes right, so there only a
+ * text that takes CSS along is not complete.
  */
-export function isComplete(text: string): boolean {
+export function isComplete(text: string, isStyle = false): boolean {
+  if (isStyle) {
+    const rest = withoutLiterals(text, true);
+    // In an at-rule stylis writes any `()` as it is, as it does after an "l".
+    let outside = rest.startsWith("@") ? rest.replaceAll("(", "l(") : rest;
+
+    while (RAW_BRACKETS.test(outside)) {
+      outside = outside.replace(RAW_BRACKETS, "_");
+    }
+
+    return isClosed(rest.replace(/[;!]/gu, "_")) && !/\/\/|\/\s*\*|\{[^}]*;/u.test(outside);
+  }
+
   return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
 }
 
