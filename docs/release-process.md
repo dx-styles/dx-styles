@@ -57,7 +57,8 @@ The workflows and the versions they pin:
   - `ci` (Bun 1.4.3, Node 24.22.0) installs with `bun install --frozen-lockfile` and runs
     `bun run ci`: lint, typecheck, tests and build.
   - `browser` (Bun 1.4.3, Node 24.22.0) runs the browser tests in Chromium, Firefox and WebKit,
-    and the pipeline matrix.
+    and the pipeline matrix. It runs in Playwright's image, which has the three engines; the tag of
+    the image is the version of `playwright` in the lockfile, and both move together.
   - `frameworks` (Bun 1.4.3, Node 24.22.0) builds the kits and applications of `test/frameworks`
     with their frameworks' own compilers and reads their pages in Chromium.
   - `type-performance` (Bun 1.4.3, Node 24.22.0) checks the type cost of generated token contracts

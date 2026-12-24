@@ -80,19 +80,26 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    # Playwright's image has the three engines and the 187 Ubuntu packages that WebKit and Firefox
+    # need. Installed on the runner, those came from a mirror that at times gave 60 to 350 kB/s, and
+    # the job waited up to 38 minutes for them. The tag is the version of `playwright` in bun.lock:
+    # when that moves, the tests fail with the tag to write here. The user is the runner's own, so
+    # that the checkout and the home folder belong to it, which Firefox asks for.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      options: --user 1001
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.3
 
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
           node-version: 24.22.0
+
+      # oven-sh/setup-bun needs unzip, which the image does not have.
+      - name: Setup Bun
+        run: npm install --global bun@1.4.3
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -101,9 +108,6 @@ jobs:
       # browser cases read the CSS of builds that resolve dx-styles from dist/.
       - name: Build dx-styles
         run: bun run build:wyw && bun run build:js && bun run build:types
-
-      - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium firefox webkit
 
       # One step per engine, each writing its JSON report, so that a red engine does not stop
       # the others.
