@@ -5,7 +5,7 @@ import { chromium, firefox, webkit, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import type { KitSpec } from "../kits.ts";
-import { firstStatement, freePort, prepareHost, readHostPage, runIn, startServer } from "./hosts.ts";
+import { buildHost, firstStatement, freePort, readHostPage, runIn, startServer } from "./hosts.ts";
 
 const engines = { chromium, firefox, webkit } as const;
 
@@ -53,9 +53,11 @@ for (const { route, kits, statement, top, winner } of [
       browser = await engines[inject("hostEngine")].launch();
       const files: Record<string, string> = { [`src/routes/${route}/+page.svelte`]: page(kits) };
       if (statement) files["src/app.html"] = STATEMENT_HTML;
-      const { dir } = await prepareHost(`sveltekit-final-${route}${statement ? "-statement" : ""}`, files, finalKits, "sveltekit");
-      await rm(join(dir, "src/routes", route === "base-first" ? "dependent-first" : "base-first"), { force: true, recursive: true });
-      runIn(dir, "vite", ["build"]);
+      const build = async (copy: string) => {
+        await rm(join(copy, "src/routes", route === "base-first" ? "dependent-first" : "base-first"), { force: true, recursive: true });
+        runIn(copy, "vite", ["build"]);
+      };
+      const dir = await buildHost(`sveltekit-final-${route}${statement ? "-statement" : ""}`, build, files, finalKits, "sveltekit");
       const port = await freePort();
       server = await startServer(dir, "vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], port);
     });

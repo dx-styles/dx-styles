@@ -9,12 +9,12 @@ import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 import { chainKits, type KitSpec } from "../kits.ts";
 import {
   CHAIN_UNIVERSE,
+  buildHost,
   chainExpectations,
   chainWinners,
   firstRules,
   firstStatement,
   freePort,
-  prepareHost,
   readHostPage,
   type PageRead,
   type RunningServer,
@@ -75,12 +75,14 @@ function describeOneRouteBuild(
 
     beforeAll(async () => {
       browser = await engines[inject("hostEngine")].launch();
-      const { dir } = await prepareHost(folder, {}, kits, host.app);
-      await rm(join(dir, host.route(otherRoute(route))), {
-        force: true,
-        recursive: true,
-      });
-      host.build(dir);
+      const build = async (dir: string) => {
+        await rm(join(dir, host.route(otherRoute(route))), {
+          force: true,
+          recursive: true,
+        });
+        host.build(dir);
+      };
+      const dir = await buildHost(folder, build, {}, kits, host.app);
       server = await host.start(dir, "production", await freePort());
     });
 
@@ -99,8 +101,7 @@ export function describeChainHost(host: ChainHost): void {
     let dir: string;
 
     beforeAll(async () => {
-      ({ dir } = await prepareHost(host.app, {}, chainKits));
-      host.build(dir);
+      dir = await buildHost(host.app, (copy) => host.build(copy), {}, chainKits);
       browser = await engines[inject("hostEngine")].launch();
     });
 
