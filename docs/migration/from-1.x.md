@@ -19,7 +19,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 A library can move before its application or after it. An application that stays on 1.x needs 1.7.2
 for a library on 2.0. With 1.7.1, TypeScript also reports TS2345 for the library's tokens.
 
-If npm stops with `ERESOLVE`, the library has dx-styles in its `peerDependencies`:
+If npm stops with `ERESOLVE` or warns of it, the library has dx-styles in its `peerDependencies`:
 
 - **Application on 2.0, library on 1.x.** Add an override to the application's `package.json`:
 
@@ -43,10 +43,10 @@ If you publish the library, list dx-styles in its `dependencies`. npm then insta
 | TS2339 | `style.color`, where `style` is the result of `assignVars()` or `setVar()` | `{ ...assignVars(tokens, values), color: "red" }` |
 | TS7053 | `style[name]`, where `name` is a `string` | `const style: Record<string, string \| number> = …` |
 | TS2540 | A write into a contract | A new object: a contract is read only |
-| TS2339, TS2551 | A variant, value or slot that the recipe does not have, in its handles or in `variantProps` | The right name. Nothing, if the recipe has no variants |
-| TS7053 | `handles.variants.size[name]`, where `name` is a `string` | [Handles of any recipe](#handles-of-any-recipe) |
+| TS2339, TS2551 | A variant, value or slot that the recipe does not have, in its handles or in `variantProps` | The right name. If the recipe has no variants, remove that code |
+| TS7053 | `handles.variants.size[name]`, where `name` is a `string`. Also `handles.variants.columns[2]` of a library on 1.x | [Handles of any recipe](#handles-of-any-recipe) |
 | TS2322, TS2339, TS2345 | `typeof buttonHandles` for another recipe, `ReturnType<typeof createRecipeStyleHandles>`, a function over `Recipe<V>` | [Handles of any recipe](#handles-of-any-recipe) |
-| TS2339 | Variants of `slotRecipe<"root">({ … })` | `slotRecipe({ … })` |
+| TS2322, TS2339, TS2353 | Variants of `slotRecipe<"root">({ … })`, also as props of a component | `slotRecipe({ … })` |
 | TS2322, TS2345, TS2558 | `splitRecipeProps<…>()`, `createRecipeStyleHandles<…>()`, and the same for slots | No type arguments |
 | TS2344 | `T extends Recipe<infer V> ? RecipeConfig<V> : never` | `infer V extends VariantDefinitions`. For a `SlotRecipe`, `infer V extends SlotVariantDefinitions<string>` |
 | TS2339 | `splitRecipeProps(value, props).variantProps.size`, where `value` is `any` | `value as typeof button` |
@@ -67,19 +67,16 @@ in 1.x.
 
 ## Build
 
-The build shows one message at a time.
-
 | Message | Code | Write |
 | --- | --- | --- |
 | `which 1.x wrote as 4px` | A number in a theme, or on a custom property in `css()` or `keyframes()` | `"4px"`, or `"4"` where the property is read as a number, such as a font weight |
 | `is not one complete value` | In a theme: `"calc(1px"`, `"https://acme.example"`, `"4px /* gap */"` | The missing bracket. Quotes or `url()` around the address. The value without the comment |
 | `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
-| `holds an object or undefined` | `` `url(${image})` `` | `` `url(${image.src})` `` |
+| `is not complete` | In a style: `"url(var(--image))"` | `"var(--image)"`, with the whole `url("…")` in `--image` |
+| `holds an object or undefined` | `` `url(${image})` ``, `` `& ${missing}` `` | `` `url(${image.src})` ``. A selector that exists |
 | `has an unknown key`, `has an unknown option` | `defaultVariant` in a recipe | `defaultVariants`: the message lists the known names |
-| `holds "."` | `{ "0.5": null }` in a contract | `{ "0.5": { $name: "half" } }`, or another key |
+| `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
-| `must be a CSS layer name` | `layer: "revert-rule"` | Another name |
-| `a name that dx-styles reserves` | `"--dx-styles-empty"` | Another name |
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
 | `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object | `cx(css(red), "is-open")` |
 | `is not a function` | `recipe(config)()` | `const button = recipe(config)`, and `button()` in the component |
@@ -90,7 +87,8 @@ The build shows one message at a time.
   contract that you wrote by hand. The build does not see it. Take the leaf out.
 - Without the plugin, as in many tests, the calls throw the messages of the build.
 - Snapshots change once: the hashed names, and some classes that start with `dxs_`, `dxt_` or `dxk_`.
-  In `dx-styles/test-support`, `css(handle)` now keeps the class of the handle.
+- In `dx-styles/test-support`, `css(handle)` keeps the class of the handle, and `resolveStyle()`
+  returns its styles too.
 
 ## New options
 

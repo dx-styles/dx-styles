@@ -195,12 +195,17 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
       before: `css({ backgroundImage: "url(data:image/svg+xml,<svg fill='red'/>)" })`,
       after: `css({ backgroundImage: "url(\\"data:image/svg+xml,<svg fill='red'/>\\")" })`,
     },
+    {
+      before: 'css({ backgroundImage: "url(var(--acme-image))" })',
+      after: `css({ "--acme-image": 'url("a.png")', backgroundImage: "var(--acme-image)" })`,
+    },
   ],
   "holds an object or undefined": [
     {
       before: "css({ backgroundImage: `url(${image})` })",
       after: "css({ backgroundImage: `url(${image.src})` })",
     },
+    { before: "css({ [`& ${missing}`]: red })", after: 'css({ "& b": red })' },
   ],
   "has an unknown key": [
     {
@@ -216,8 +221,9 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
   ],
   'holds "."': [
     {
-      before: 'createTokenContract({ "0.5": null }, { prefix: "acme" })',
-      after: 'createTokenContract({ "0.5": { $name: "half" } }, { prefix: "acme" })',
+      before: 'createTokenContract({ space: { "0.5": null } }, { prefix: "acme" })',
+      after:
+        'createTokenContract({ space: { "0.5": { $name: "space-half" } } }, { prefix: "acme" })',
     },
   ],
   'Keys that start with "$"': [
@@ -225,9 +231,6 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
       before: 'createTokenContract({ $gap: null, size: null }, { prefix: "acme" })',
       after: 'createTokenContract({ gap: null, size: null }, { prefix: "acme" })',
     },
-  ],
-  "a name that dx-styles reserves": [
-    { before: 'css({ "--dx-styles-empty": "1px" })', after: 'css({ "--acme-empty": "1px" })' },
   ],
   "is not one var() reference": [
     {
@@ -248,6 +251,7 @@ const HEADER = `import {
 
 const tokens = createTokenContract({ gap: null }, { prefix: "acme" });
 const image = { src: "a.png" };
+const missing = undefined;
 const options = { prefix: "acme", prefx: "acme" };
 const red = { color: "red" };
 const sizes = { variants: { size: { sm: { gap: 1 } } } };
