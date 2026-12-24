@@ -123,8 +123,9 @@ targets, which a default Vite 8 or Next.js 16 build has, bundlers keep the names
 For older targets Lightning CSS writes the sides as `left` and `right` under a list of languages
 (`.badge:not(:is(:lang(ar), …)) { left: 0 }`). Such a rule has two faults: it follows the language of
 the page and not its direction, and it is more specific, so a later class without `$rtl` no longer
-wins over it, in left-to-right too. **Next.js 15 with Turbopack has such targets by default.** Raise
-them in the application, whose build also reads the CSS of its kits:
+wins over it, in left-to-right too. Below Chrome 69 and Safari 12.1 a page whose language and direction
+disagree can even get both sides. **Next.js 15 with Turbopack has such targets by default.** Raise them
+in the application, whose build also reads the CSS of its kits:
 
 ```json
 { "browserslist": ["chrome 87", "edge 87", "firefox 78", "safari 14.1"] }
