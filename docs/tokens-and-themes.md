@@ -53,6 +53,10 @@ A theme sets every leaf that has no default. A leaf with a [default](#defaults) 
 theme then declares nothing for it. A group may not: write `{}` for one in which the theme sets
 nothing. With [`partial: true`](#theme-options) a theme may leave out any leaf and any group.
 
+A value goes into the CSS as written, and one that can take the CSS after it along is an error, such
+as `"calc(1px"` or `"https://acme.example"`. The rules are those of a string in
+[`extra`](#extra-declarations).
+
 A key that the contract does not have is a type error in an object literal. At run time and in the
 build it is ignored.
 
@@ -211,9 +215,7 @@ into the CSS and removes the import. A library needs more: see
   expression is a build error: bind it to a constant first.
 - **Values.** Any leaf may be left out, as with `partial: true`. For a check that a theme gives every
   leaf, end the values with `satisfies ThemeValuesOf<typeof tokens>`. A call that declares nothing is
-  an error. So is a string that can take the CSS after it along, such as `"calc(1px"` or
-  `"https://acme.example"`, as in [`extra`](#extra-declarations). `createTheme()` looks for that in
-  `extra` alone.
+  an error.
 - **Options.** [`extra`](#extra-declarations) is that of `createTheme()`. `sublayer` names the
   [sublayer](./wyw-integration.md#extra-sublayers) in a library built with `cascade`: `"tokens"`, the
   default, or any other that is declared before `"components"`. Any other option is an error.

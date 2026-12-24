@@ -163,7 +163,7 @@ function withoutLiterals(text: string): string {
 }
 
 /**
- * Whether a condition or a value of `extra`, or a value of a global theme, leaves the
+ * Whether a condition or a value of `extra`, or a value of a leaf, leaves the
  * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
  * checked. stylis reads `//` as a comment to the end of the line, drops the space of
  * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
@@ -413,11 +413,7 @@ export function buildTheme(
     checkValue(subject, value) {
       assertFinite(subject, value);
       assertHasUnit(subject, value);
-
-      // `createTheme()` builds such a value as 1.x did.
-      if (call === "createGlobalTheme") {
-        assertComplete(subject, value);
-      }
+      assertComplete(subject, value);
     },
     invalidValue: (path) =>
       `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
