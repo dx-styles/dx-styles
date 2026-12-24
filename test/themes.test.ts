@@ -608,6 +608,7 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "1px !x",
     // an address without quotes, which browsers read to the first `)`,
     "url(data:image/svg+xml,<svg xmlns='a'><path transform='rotate(45)'/></svg>)",
+    "linear-gradient(red, blue)url(a'b')",
     // CSS that browsers read right, and stylis does not: a comment to the end of the line,
     "a // b",
     "https://acme.example/docs",
@@ -659,6 +660,8 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       "\\{\\/\\/",
       '"@-x \\9ED1"',
       '--acme-url(var(--y), "(")',
+      "--acme-url(//acme.example, 1px)",
+      '"\\31\nb"',
     ]) {
       const expression = withExtra(`{ "--x": ${JSON.stringify(value)} }`);
 
@@ -676,6 +679,8 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       "url( //acme.example/a{b}.png )",
       "image-set(url(//acme.example/a.png) 1x,url(https://acme.example/b.png) 2x)",
       "url(//acme.example/\\9ED1@-x.png)",
+      "url(/a/*.png)",
+      "url(a[b{c.png)",
       "\\e900 ",
       "\\00e900",
       "\\5FAE \\8F6F ",

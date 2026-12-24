@@ -740,15 +740,14 @@ export function assertStyleText(subject: string, text: string, property?: string
     return;
   }
 
+  const outline = readText(text, true);
   // `[data-x= undefined]` and `@container undefined` are right: the tag stands outside brackets.
   const isLost =
     text.includes("[object Object]") ||
     (property === undefined &&
-      /^(?:[^@]*[\s>+~,])?undefined(?![-\w\\]|\P{ASCII}|[^([]*[)\]])/u.test(
-        withoutLiterals(text, true),
-      ));
+      /^(?:[^@]*[\s>+~,])?undefined(?![-\w\\]|\P{ASCII}|[^([]*[)\]])/u.test(outline));
 
-  if (!isLost && isComplete(text, true)) {
+  if (!isLost && outline.length === text.length && !/\/\/|\/\s*\*|\{[^}]*;/u.test(outline)) {
     return;
   }
 
@@ -869,7 +868,7 @@ export function flattenContractAssignments(
 // No `Set` or `Map` here: webpack keeps a `new` call at the top level in every
 // page that loads this module.
 const WHITESPACE: readonly string[] = [" ", "\t", "\n", "\r", "\f"];
-const LINE_BREAKS: readonly string[] = ["\n", "\r", "\f"];
+const LINE_BREAKS = "\n\r\f";
 const BLOCK_CLOSERS: Readonly<Partial<Record<string, string>>> = {
   "(": ")",
   "[": "]",
@@ -1010,71 +1009,140 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
   return -1;
 }
 
-/**
- * Whether a text closes every bracket, string and comment that it opens and no
- * other, does not end in a backslash, and has no `;` and no `!` outside them. In a
- * browser such a text takes nothing that stands after it in a stylesheet along.
- */
-export function isClosed(text: string): boolean {
-  const characters = [...Array.from(text), ")"];
-  return readFallbackEnd(characters, 0) === characters.length - 1;
-}
-
-// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own, comments,
-// and `//` with the rest of its line. An escape of hex digits counts only when white space or its sixth
-// digit ends it. The last group is what stays open: a string, and a `url()` without quotes that holds a
-// quote or a bracket without an escape. Browsers read that one to its first `)`, stylis to the one that
-// closes it.
-const LITERALS =
-  /(["'])(?:\\(?:[\da-fA-F]{0,6}(?:\r?\n|[\r\f])|[^\n\r\f])|(?!\1)[^\\\n\r\f])*\1|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])|\/\*[^]*?\*\/|\/\/(?:[^\n]*\n)?|((?:["']|(?:^|[\s,:(])[uU][rR][lL]\((?!\s*["'])(?:\\[^]|[^"'()\\])*["'(])[^]*)/gu;
-// Brackets that stylis writes as they are: `[]`, the `()` of a name that ends in "l", such as `url()`,
-// and any `()` without `//`.
-const RAW_BRACKETS = /\[[^[\]]*\]|l\([^()]*\)|\((?:(?!\/\/)[^()[\]])*\)/u;
+// An escape. One of hex digits takes the white space after it.
+const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
 
 /**
- * The text with an underscore for each literal, so that what stands around one does
- * not meet. Only a style may hold comments: elsewhere they stay, for the caller to
- * refuse, as `//` without the end of its line does. From an open literal on, the text
- * is a `{`, which every caller refuses.
- */
-export function withoutLiterals(text: string, isStyle = false): string {
-  return text.replace(LITERALS, (literal, _quote: unknown, open: unknown) => {
-    if (open !== undefined) {
-      return "{";
-    }
-
-    return literal === "//" || (!isStyle && literal.startsWith("/")) ? literal : "_";
-  });
-}
-
-/**
- * Whether a condition or a value of `extra`, or a value of a leaf, leaves the
- * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
- * checked. stylis reads `//` as a comment to the end of the line, drops the space of
- * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
- * character after an escape such as `\e900` into the escape, even a `;`. In a CSS
- * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
- * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
- * as the start of a string.
+ * Reads a text once, from left to right, as browsers and stylis read it. Returns it with
+ * another character in the place of each that means nothing there: in a string, an
+ * address in `url()` without quotes, an escape or a comment, and in brackets that stylis
+ * writes as they are.
  *
- * `isStyle` is for a key or a value of a style object. Users have styles with a comment,
- * `;`, `!`, `@`, `{}` or an escape at the end that a build writes right, so there only a
- * text that takes CSS along is not complete.
+ * The result is shorter than the text where the text ends early: at a closing bracket that
+ * nothing opened or, outside a style, at a `;` or a `!` outside brackets. It is longer where
+ * a bracket, a string or a comment stays open; a line break leaves a string open.
+ *
+ * Browsers read an address without quotes that holds a quote or a bracket to its first `)`,
+ * stylis to the one that closes it. In a style it counts as open, elsewhere it leaves a `{`.
+ *
+ * `isStyle` is for a key or a value of a style object. Users have styles with a comment, `;`,
+ * `!`, `@`, `{}` or an escape at the end that a build writes right, so there only what takes
+ * CSS along counts, as `//` does, which stylis reads as a comment to the end of the line.
  */
-export function isComplete(text: string, isStyle = false): boolean {
-  if (isStyle) {
-    const rest = withoutLiterals(text, true);
-    // In an at-rule stylis writes any `()` as it is, as it does after an "l".
-    let outside = rest.startsWith("@") ? rest.replaceAll("(", "l(") : rest;
+function readText(text: string, isStyle = false): string {
+  const marks: string[] = [];
+  const closers: string[] = [];
+  // For each number of open brackets: 1 where `{}@;/\` mean nothing, and 2 where that is so
+  // because stylis writes the brackets as they are.
+  const modes = [0];
+  const open = text.length + 1;
+  let end = 0;
 
-    while (RAW_BRACKETS.test(outside)) {
-      outside = outside.replace(RAW_BRACKETS, "_");
-    }
-
-    return isClosed(rest.replace(/[;!]/gu, "_")) && !/\/\/|\/\s*\*|\{[^}]*;/u.test(outside);
+  function readEscape(): void {
+    ESCAPE.lastIndex = end;
+    end =
+      ESCAPE.test(text) && (isStyle || !LINE_BREAKS.includes(text[end + 1]))
+        ? ESCAPE.lastIndex
+        : open;
   }
 
-  return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
+  function readLiteral(closer: string, stops: string): void {
+    while (end < text.length && text[end] !== closer) {
+      if (text[end] === "\\") {
+        readEscape();
+      } else {
+        end = stops.includes(text[end]) ? open : end + 1;
+      }
+    }
+
+    end += end < open ? 1 : 0;
+  }
+
+  while (end < text.length) {
+    const index = end;
+    const character = text[index];
+    const blockCloser = BLOCK_CLOSERS[character];
+    const mode = modes[closers.length];
+    let mark = mode > 0 && "{}@;/\\".includes(character) ? "&" : character;
+
+    if (
+      ")]}".includes(character)
+        ? closers.pop() !== character
+        : !isStyle && closers.length === 0 && ";!".includes(character)
+    ) {
+      break;
+    }
+
+    if (character === "\\") {
+      readEscape();
+      // stylis takes the character after a short escape such as `\e900` into it, even a `;`.
+      mark = /^\\[\da-f]{1,5}$/iu.test(text.slice(index, end)) ? mark : "_";
+    } else if (
+      character === "/" &&
+      (text[end + 1] === "*" || (text[end + 1] === "/" && isStyle && mode < 2))
+    ) {
+      const closer = text[end + 1] === "*" ? "*/" : "\n";
+      const last = text.indexOf(closer, index + 2);
+      end = last < 0 ? open : last + closer.length;
+      // In brackets that stylis writes as they are, it reads a quote or a bracket in a comment.
+      // A style may hold such a comment, which is right without stylis, but not after a `/`.
+      const isRefused =
+        mode < 2
+          ? !isStyle
+          : (!isStyle || text[index - 1] === "/") && /["'()\]\\]/u.test(text.slice(index, end));
+      mark = isRefused ? character : "&";
+    } else {
+      end += 1;
+
+      if ("\"'".includes(character)) {
+        readLiteral(character, LINE_BREAKS);
+      } else if (blockCloser !== undefined) {
+        const name = marks.slice(-4).join("") + character;
+        const isAddress = /url\($/u.test(name);
+        const start = end;
+
+        // `my-url(` is a function.
+        if (
+          /(?:^|[^-\w\\@#\u{80}-\u{10ffff}])url\($/iu.test(name) &&
+          !/^\s*["']/u.test(text.slice(end))
+        ) {
+          readLiteral(")", "\"'(");
+        }
+
+        const isBroken = end === open;
+
+        // After `URL(` stylis reads an address as any other text, so it has to pass as one too.
+        if (isBroken ? isStyle : isAddress && end > start) {
+          mark = '"';
+        } else {
+          // stylis writes these as they are: `[]`, the `()` of a name that ends in "l", such as
+          // `url()`, and any `()` of an at-rule.
+          const isRaw = isStyle
+            ? /l\($|\[$/u.test(name) || (character === "(" && text.startsWith("@"))
+            : isAddress;
+          mark = isBroken ? "{" : mark;
+          end = start;
+          closers.push(blockCloser);
+          modes[closers.length] = isRaw ? 2 : mode || Number(isStyle && character !== "{");
+        }
+      }
+    }
+
+    marks.push(mark.padEnd(end - index, mark));
+  }
+
+  return marks.join("").padEnd(closers.length > 0 ? open : 0);
+}
+
+/**
+ * Whether a text closes every bracket, string and comment that it opens and no
+ * other, does not end in a backslash, has no `;` and no `!` outside them, and holds
+ * nothing of `refused` where it means something. In a browser such a text takes
+ * nothing that stands after it in a stylesheet along.
+ */
+export function isComplete(text: string, refused?: RegExp): boolean {
+  const outline = readText(text);
+  return outline.length === text.length && refused?.test(outline) !== true;
 }
 
 /**

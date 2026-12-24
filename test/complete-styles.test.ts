@@ -43,7 +43,14 @@ describe("a value that takes the CSS after it along", () => {
     "red url(a'b'),url(c)",
     "url(a),url(b'c')",
     "{a:url(b'c')}",
+    "linear-gradient(red, blue)url(a'b')",
+    "url(a)url(b'c')",
+    "/* x */url(a'b')",
+    "\"a\"url(b'c')",
     "url(var(--y))",
+    // a function whose name only ends like `url()`, so that its brackets and comments count,
+    "--acme-url({)",
+    "--acme-url(/a/*.png)",
     "red /* x",
     "{ red",
     "red \\",
@@ -183,6 +190,7 @@ describe("what an interpolation leaves of an object or of undefined", () => {
     "&>undefined.a",
     "&+undefined:hover",
     "&~undefined[title]",
+    "& undefined/* x */",
     "&:not(.a) undefined",
   ]) {
     itFails(
@@ -221,6 +229,7 @@ describe("a complete style", () => {
     '"a\\\r\nb"',
     '"\\31\nb"',
     "url(a.png)",
+    "url(/a/*.png), url(a{b[c.png)",
     "url(https://acme.example/a.png), url( //acme.example/b.png )",
     "Url(https://acme.example/a.png)",
     'url("https://acme.example/a(b.png")',
@@ -258,6 +267,7 @@ describe("a complete style", () => {
     "(a / * b)",
     "({a:b;c:d}) [{a;b}]",
     "[(a // b)]",
+    "[a // b]\n1px",
     // So does it in the brackets of a name that ends in "l".
     "local(//acme.example/a.woff2)",
     "image-set(Url(//acme.example/a.png) 1x)",
