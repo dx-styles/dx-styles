@@ -77,7 +77,7 @@ const unitlessCssProperties = new Set([
   "strokeWidth",
 ]);
 
-function hyphenateCssProperty(property: string): string {
+export function hyphenateCssProperty(property: string): string {
   if (property.startsWith("--")) {
     return property;
   }

@@ -748,8 +748,6 @@ describe(":global() keys under cascade with stylis", () => {
     ":global(.acme-dark) &": [`{ ":global(.acme-dark) &": { color: "red" } }`, first(":global(.acme-dark) &")],
     ".acme-page :global(.acme-chip)": [`{ ".acme-page :global(.acme-chip)": { color: "red" } }`, first(".acme-page :global(.acme-chip)")],
     "one item of a selector list": [`{ "&:hover, :global(.acme-x)::after": { color: "red" } }`, first("&:hover, :global(.acme-x)::after")],
-    "$rtl set on a :global() key": [`{ ":global(.acme-chip)": { $rtl: true, paddingLeft: 4 } }`, first(":global(.acme-chip)")],
-    "$rtl inherited into a :global() key": [`{ $rtl: true, ":global(.acme-chip)": { paddingLeft: 4 } }`, first(":global(.acme-chip)")],
     ":global() below &:hover": [`{ "&:hover": { ":global(.acme-chip)": { color: "red" } } }`, second(":global(.acme-chip)", "&:hover")],
     "a :global() block below &:hover": [`{ "&:hover": { ":global()": { ".acme-chip": { color: "red" } } } }`, second(":global()", "&:hover")],
     ":global() below an at-rule below &:hover, naming &:hover": [`{ "&:hover": { "@media print": { ":global(.acme-chip)": { color: "red" } } } }`, second(":global(.acme-chip)", "&:hover")],
@@ -817,7 +815,6 @@ describe(":global() keys under cascade with stylis", () => {
     "quotes in comments around a quoted bracket inside :global()": [`{ ":global(.acme-a /* ' */ [title='x)'] /* ' */)": { color: "red" } }`, signInComment(":global(.acme-a /* ' */ [title='x)'] /* ' */)")],
     "a closing bracket in a comment inside & :global()": [`{ "& :global(.acme-a /* ) */)": { color: "red" } }`, signInComment("& :global(.acme-a /* ) */)")],
     "a closing bracket in a comment inside :global()": [`{ ":global(.acme-a /* ) */)": { color: "red" } }`, signInComment(":global(.acme-a /* ) */)")],
-    "$rtl set on an at-rule inside a :global() key": [`{ ":global(.acme-x)": { "@media print": { $rtl: true, marginLeft: 1 } } }`, first(":global(.acme-x)")],
     "a plain @keyframes name inside a :global() key": [`{ ":global(.acme-chip)": { animation: "acme-x 1s", "@keyframes acme-x": { from: { opacity: 0 } } } }`, `dx-styles: css() "probe" uses "@keyframes acme-x" inside ":global(.acme-chip)". WyW renames a @keyframes rule there but not the animations that use it, so they never run. Write the key at the top level of the style, or use keyframes().`],
   };
 
@@ -856,7 +853,10 @@ describe(":global() keys under cascade with stylis", () => {
     "a list of keys with & below a key of a block": [`{ ":global()": { ".acme-a": { "& > .acme-b, &__c": { color: "red" } } } }`, "color", "red", ".acme-a>.acme-b, .acme-a__c"],
     ":dir(rtl) & below a key of a block with $rtl": [`{ $rtl: true, ":global()": { ".acme-a": { "@media print": { ":dir(rtl)  &": { color: "red" } } } } }`, "color", "red", ".acme-a:dir(rtl)"],
     "a :global() keyframes name": [`{ "@keyframes :global(acme-wave)": { from: { opacity: 0 } }, animation: ":global(acme-wave) 1s" }`, "animation", "acme-wave 1s", ".x"],
-    "$rtl inside a :global() block": [`{ $rtl: true, ":global()": { ".acme-chip": { paddingLeft: 4 } } }`, "padding-right", "4px", ".acme-chip:dir(rtl)"],
+    "$rtl inside a :global() block": [`{ $rtl: true, ":global()": { ".acme-chip": { paddingLeft: 4 } } }`, "padding-inline-start", "4px", ".acme-chip"],
+    "$rtl set on a :global() key": [`{ ":global(.acme-chip)": { $rtl: true, paddingLeft: 4 } }`, "padding-inline-start", "4px", ".acme-chip"],
+    "$rtl inherited into a & :global() key": [`{ $rtl: true, "& :global(.acme-dark)": { paddingLeft: 4 } }`, "padding-inline-start", "4px", ".acme-dark .x"],
+    "$rtl set on an at-rule inside a :global() key": [`{ ":global(.acme-x)": { "@media print": { $rtl: true, marginLeft: 1 } } }`, "margin-inline-start", "1px", ".acme-x"],
     "$noflip on an at-rule inside a :global() key below $rtl": [`{ $rtl: true, ":global(.acme-x)": { "@media print": { $noflip: true, marginLeft: 1 } } }`, "margin-left", "1px", ".acme-x"],
     "$rtl on a :global() key below $noflip": [`{ $noflip: true, ":global(.acme-x)": { $rtl: true, marginLeft: 0 } }`, "margin-left", "0", ".acme-x"],
     "$rtl on an at-rule below $noflip, above a :global() key": [`{ $noflip: true, "@media print": { $rtl: true, ":global(.acme-x)": { marginLeft: 1 } } }`, "margin-left", "1px", ".acme-x"],

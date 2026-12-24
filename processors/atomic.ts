@@ -29,6 +29,7 @@ import {
   readSelectorSpecificity,
 } from "./atomic-cascade.js";
 import { readPropertyCode } from "./atomic-properties.js";
+import { readMarkedSide } from "./rtl.js";
 import {
   findClassTokens,
   isOnlyInsideIsOrWhere,
@@ -219,21 +220,6 @@ function readConditionKeyCode(atRules: readonly string[], selectors: readonly st
   return code;
 }
 
-/**
- * The selector an atom key is made of. `:dir(rtl)` at the end of the selector,
- * or right before a pseudo-element or a pseudo-class with no space or
- * combinator in it, counts as `:dir(rtl)` on an ancestor, the form
- * 1.x gave an override of `$rtl`: of an override and an authored
- * `:dir(rtl) &`, `cx` keeps the later one, as in 1.x. The value code holds the
- * selector as it is written.
- */
-function toKeySelector(selector: string): string {
-  const match =
-    /^(.*[^\s>+~]):dir\(rtl\)(|:[^\s>+~]*)$/su.exec(selector) ??
-    /^(.* ):dir\(rtl\) (.*&.*)$/su.exec(selector);
-  return match === null ? selector : `:dir(rtl) ${match[1]}${match[2]}`;
-}
-
 function registerAtom(name: string, atom: RegisteredAtom, place: string): void {
   const existing = atomRegistry.get(name);
 
@@ -275,6 +261,8 @@ function readDeclaration(name: string, value: string): readonly [string, string]
 
 interface DeclarationGroup {
   readonly atRules: readonly string[];
+  /** The physical side that `$rtl` wrote as `property`, whose code the atom key takes. */
+  readonly rtlSide?: string;
   readonly property: string;
   readonly selectors: readonly string[];
   readonly values: string[];
@@ -286,8 +274,36 @@ interface PassthroughRule {
   readonly element: Element;
 }
 
+/**
+ * Gives the sides that `$rtl` wrote (`$rtl-left`) their flow-relative names, and
+ * returns the physical name of each.
+ */
+function readRtlSides(
+  elements: readonly Element[],
+  sides = new Map<Element, string>(),
+): ReadonlyMap<Element, string> {
+  elements.forEach((element) => {
+    if (typeof element.children !== "string") {
+      readRtlSides(element.children, sides);
+      return;
+    }
+
+    const marked = readMarkedSide(String(element.props));
+
+    if (marked !== null) {
+      element.props = marked.property;
+      element.value = `${marked.property}:${element.children};`;
+      element.length = marked.property.length;
+      sides.set(element, marked.side);
+    }
+  });
+
+  return sides;
+}
+
 interface CollectedStyle {
   readonly className: string;
+  readonly rtlSides: ReadonlyMap<Element, string>;
   /** Rules whose :global() selector leaves the element of the style out. */
   readonly globalRules: string[];
   readonly groups: DeclarationGroup[];
@@ -337,8 +353,9 @@ function collectDeclarationGroups(
         }
 
         const [property, value] = readDeclaration(String(child.props), child.children);
+        const rtlSide = style.rtlSides.get(child);
 
-        if (current?.property === property) {
+        if (current?.property === property && current.rtlSide === rtlSide) {
           current.values.push(value);
           return;
         }
@@ -346,6 +363,7 @@ function collectDeclarationGroups(
         current = {
           atRules,
           property,
+          rtlSide,
           selectors,
           values: [value],
         };
@@ -482,6 +500,7 @@ function wrapInAtRules(atRules: readonly string[], cssText: string): string {
 export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
   const elements = compile(`.${input.className}{${input.cssText}}`);
   const collected: CollectedStyle = {
+    rtlSides: readRtlSides(elements),
     className: input.className,
     globalRules: [],
     groups: [],
@@ -510,13 +529,12 @@ export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
     const relativeUrlScope = values.some(hasRelativeUrl)
       ? input.moduleDirectory
       : "";
-    const keySelectors = relativeSelectors.map(toKeySelector);
-    const isWrittenAsKey = keySelectors.every((selector, index) => selector === relativeSelectors[index]);
+    const keyProperty = group.rtlSide ?? group.property;
     const valueCode = hashToBase36(
-      `value\u0000${JSON.stringify([values, relativeUrlScope, ...(isWrittenAsKey ? [] : [relativeSelectors])])}`,
+      `value\u0000${JSON.stringify([values, relativeUrlScope, ...(group.rtlSide === undefined ? [] : [group.property])])}`,
       VALUE_CODE_WIDTH,
     );
-    const key = `${readPropertyKeyCode(group.property)}${readConditionKeyCode(group.atRules, keySelectors)}`;
+    const key = `${readPropertyKeyCode(keyProperty)}${readConditionKeyCode(group.atRules, relativeSelectors)}`;
     const name = `dx-${key}_${valueCode}`;
     const declarationText = values.map((value) => `${group.property}:${value};`).join("");
     const properties = readEmittedProperties(declarationText);
@@ -539,9 +557,10 @@ export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
     const atomDeclarations = relativeSelectors.map((selector, index) => ({
       atRules: group.atRules,
       atomicSpecificity: readSelectorSpecificity(selector, [0, repeatCounts[index], 0]),
-      key: JSON.stringify([group.property, group.atRules, relativeSelectors]),
+      key,
       properties,
       property: group.property,
+      rtlSide: group.rtlSide,
       selector,
       semanticSpecificity: readSelectorSpecificity(selector, [0, 1, 0]),
       values: cascadeValues,

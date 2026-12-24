@@ -1,0 +1,249 @@
+/**
+ * `$rtl`: writes the physical sides of a style under their flow-relative names.
+ *
+ * In horizontal left-to-right text `left` and `inset-inline-start` are one side,
+ * so nothing changes there; in right-to-left the browser puts that side on the
+ * right. The declaration stays in its rule and at its place, and no other rule
+ * is written, so what wins in left-to-right wins in right-to-left too.
+ */
+import {
+  isStyleHandle,
+  isStyleLeafArray,
+  isStyleObject,
+  isStylePrimitive,
+  type StyleEntry,
+  type StyleObject,
+  type StylePrimitive,
+} from "../style-primitives.js";
+import { isNonElementAtRule, readGlobalItem, type RtlState, splitSelectorItems } from "./cascade.js";
+import { hyphenateCssProperty, toCSS } from "./serialization.js";
+
+const RTL_MARKER = "$rtl";
+const NOFLIP_MARKER = "$noflip";
+const GLOBAL_BLOCK_KEY = ":global()";
+const RTL_ANCESTOR_KEY = ":dir(rtl) &";
+const RTL_ELEMENT_KEY = "&:dir(rtl)";
+
+/** The sides that `$rtl` writes, and their flow-relative names. */
+export const LOGICAL_SIDES: ReadonlyMap<string, string> = new Map([
+  ["left", "insetInlineStart"],
+  ["right", "insetInlineEnd"],
+  ["marginLeft", "marginInlineStart"],
+  ["marginRight", "marginInlineEnd"],
+  ["paddingLeft", "paddingInlineStart"],
+  ["paddingRight", "paddingInlineEnd"],
+]);
+
+/** The values of `textAlign` that `$rtl` writes. */
+export const LOGICAL_ALIGNMENTS: ReadonlyMap<string, string> = new Map([
+  ["left", "start"],
+  ["right", "end"],
+]);
+
+const NO_RTL: RtlState = { disabled: true, enabled: false };
+
+export function isRtlMarkerKey(key: string): boolean {
+  return key === RTL_MARKER || key === NOFLIP_MARKER;
+}
+
+/** The `$rtl` state of a style object below a parent of the given state. */
+export function nextRtlState(style: StyleObject, inherited: RtlState): RtlState {
+  const disabled = inherited.disabled || style[NOFLIP_MARKER] === true;
+
+  return {
+    disabled,
+    enabled: !disabled && (inherited.enabled || style[RTL_MARKER] === true),
+  };
+}
+
+const ALIGNMENT = /^(left|right)(?=\s*(?:!\s*important)?$)/u;
+
+function toLogicalAlignment(value: StylePrimitive): StylePrimitive {
+  return typeof value === "string"
+    ? value.replace(ALIGNMENT, (side) => LOGICAL_ALIGNMENTS.get(side) ?? side)
+    : value;
+}
+
+/** Whether `$rtl` writes this declaration under another name or with another value. */
+export function isWrittenByRtl(key: string, value: StyleEntry): boolean {
+  const values = isStylePrimitive(value) ? [value] : isStyleLeafArray(value) ? value : [];
+
+  return key === "textAlign"
+    ? values.some((item) => toLogicalAlignment(item) !== item)
+    : values.length > 0 && LOGICAL_SIDES.has(key);
+}
+
+const normalizeSelector = (selector: string) => selector.trim().replace(/\s+/gu, " ");
+
+/**
+ * Whether a key holds what the author wrote for right-to-left, which keeps its
+ * sides: `:dir(rtl) &`, or `&:dir(rtl)`, also right before a pseudo-element.
+ */
+function isAuthoredRtlKey(key: string): boolean {
+  return splitSelectorItems(key).every((item) => {
+    const selector = normalizeSelector(item);
+    return (
+      selector === RTL_ANCESTOR_KEY ||
+      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(selector)
+    );
+  });
+}
+
+/** Whether every item of a key ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
+function dropsNestedKeys(key: string): boolean {
+  return splitSelectorItems(key).every((item) => {
+    const global = readGlobalItem(item);
+    return (
+      global !== null && global.inner !== "" && global.after === "" && /&\s+$/u.test(global.before)
+    );
+  });
+}
+
+interface StylePart {
+  /** Whether the part stands in a `&:dir(rtl)` key. */
+  readonly isAuthoredRtl: boolean;
+  readonly style: StyleObject;
+}
+
+/** Cuts a style at its `&:dir(rtl)` keys, also inside at-rule keys, and keeps the order of its entries. */
+function cutAuthoredRtl(style: StyleObject, inherited: RtlState): StylePart[] {
+  const rtl = nextRtlState(style, inherited);
+  const markers = Object.entries(style).filter(([key]) => isRtlMarkerKey(key));
+  const parts = Object.entries(style).flatMap(([key, value]): StylePart[] => {
+    if (!rtl.enabled || !isStyleObject(value)) {
+      return [{ isAuthoredRtl: false, style: { [key]: value } }];
+    }
+
+    if (normalizeSelector(key) === RTL_ELEMENT_KEY) {
+      return [{ isAuthoredRtl: true, style: value }];
+    }
+
+    return key.trim().startsWith("@") && !isNonElementAtRule(key)
+      ? cutAuthoredRtl(value, rtl).map((part) => ({ ...part, style: { [key]: part.style } }))
+      : [{ isAuthoredRtl: false, style: { [key]: value } }];
+  });
+
+  return parts.reduce<StylePart[]>((merged, part) => {
+    const last = merged.at(-1);
+
+    if (part.isAuthoredRtl) {
+      return [...merged, part];
+    }
+
+    return last === undefined || last.isAuthoredRtl
+      ? [...merged, { ...part, style: { ...Object.fromEntries(markers), ...part.style } }]
+      : [...merged.slice(0, -1), { ...last, style: { ...last.style, ...part.style } }];
+  }, []);
+}
+
+const capitalize = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+/**
+ * The name of a side in the text for the atomizer, which has to tell a side that
+ * `$rtl` writes from one that the author wrote: `$rtlLeft`, in CSS `$rtl-left`.
+ */
+export function markRtlSide(side: string): string {
+  return `${RTL_MARKER}${capitalize(side)}`;
+}
+
+interface MarkedSide {
+  /** The property to write: `inset-inline-start`. */
+  readonly property: string;
+  /** The side that the author wrote: `left`. */
+  readonly side: string;
+}
+
+const MARKED_SIDES: ReadonlyMap<string, MarkedSide> = new Map(
+  [...LOGICAL_SIDES].map(([side, property]) => [
+    hyphenateCssProperty(markRtlSide(side)),
+    { property: hyphenateCssProperty(property), side: hyphenateCssProperty(side) },
+  ]),
+);
+
+/** What a CSS property that `markRtlSide` named stands for, or null for any other. */
+export function readMarkedSide(property: string): MarkedSide | null {
+  return MARKED_SIDES.get(property) ?? null;
+}
+
+interface Level {
+  /** Whether a `":global()"` block is above, where WyW drops what stands before `&`. */
+  readonly inGlobalBlock: boolean;
+  readonly nameSide: (side: string) => string;
+  readonly rtl: RtlState;
+}
+
+function levelToCSS(style: StyleObject, level: Level): string {
+  const rtl = nextRtlState(style, level.rtl);
+
+  return Object.entries(style)
+    .map(([key, value]) => {
+      if (isRtlMarkerKey(key) || value === undefined || value === null || value === false) {
+        return "";
+      }
+
+      if (value === true) {
+        throw new Error(
+          `dx-styles style property "${key}" cannot be true; only ${RTL_MARKER} and ${NOFLIP_MARKER} use boolean markers.`,
+        );
+      }
+
+      if (isStyleHandle(value)) {
+        throw new Error(
+          `dx-styles style property "${key}" cannot reference a style handle; compose handles with css(handle, { ... }) instead.`,
+        );
+      }
+
+      if (Array.isArray(value) && !isStyleLeafArray(value)) {
+        throw new Error(`dx-styles style property "${key}" cannot use non-primitive array values.`);
+      }
+
+      if (isStyleObject(value)) {
+        const nested = {
+          ...level,
+          inGlobalBlock: level.inGlobalBlock || key.trim() === GLOBAL_BLOCK_KEY,
+          rtl: isAuthoredRtlKey(key) || isNonElementAtRule(key) ? NO_RTL : rtl,
+        };
+
+        if (nextRtlState(value, rtl).enabled && dropsNestedKeys(key)) {
+          return cutAuthoredRtl(value, rtl)
+            .map(({ isAuthoredRtl, style: part }) =>
+              isAuthoredRtl
+                ? `${RTL_ELEMENT_KEY}{${key}{${levelToCSS(part, { ...nested, rtl: NO_RTL })}}}`
+                : `${key}{${levelToCSS(part, nested)}}`,
+            )
+            .join("");
+        }
+
+        const isLostCondition =
+          rtl.enabled && level.inGlobalBlock && normalizeSelector(key) === RTL_ANCESTOR_KEY;
+        return `${isLostCondition ? RTL_ELEMENT_KEY : key}{${levelToCSS(value, nested)}}`;
+      }
+
+      if (!isStylePrimitive(value) && !isStyleLeafArray(value)) {
+        throw new Error(
+          `dx-styles style property "${key}" must be a primitive, primitive array, or nested style object.`,
+        );
+      }
+
+      if (!rtl.enabled || !isWrittenByRtl(key, value)) {
+        return toCSS({ [key]: value });
+      }
+
+      return key === "textAlign"
+        ? toCSS({ [key]: isStylePrimitive(value) ? toLogicalAlignment(value) : value.map(toLogicalAlignment) })
+        : toCSS({ [level.nameSide(key)]: value });
+    })
+    .join("");
+}
+
+/** The CSS text of a style; `nameSide` gives the property of a side that `$rtl` writes. */
+export function toCSSStyle(
+  style: StyleObject,
+  nameSide: (side: string) => string = (side) => LOGICAL_SIDES.get(side) ?? side,
+): string {
+  return levelToCSS(style, {
+    inGlobalBlock: false,
+    nameSide,
+    rtl: { disabled: false, enabled: false },
+  });
+}

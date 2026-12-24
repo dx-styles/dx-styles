@@ -274,8 +274,6 @@ export interface RtlState {
 
 export interface StyleKeyCheck {
   readonly cascade: Pick<CascadeConfig, "layer" | "preprocessor">;
-  /** Whether `$rtl` would mirror a declaration of this style object (its override is a nested key). */
-  readonly mirrorsUnderRtl: (style: StyleObject) => boolean;
   /** The `$rtl` state of a style object below a parent of the given state, by the transform's rule. */
   readonly nextRtlState: (style: StyleObject, inherited: RtlState) => RtlState;
   /** The call and its node, as the errors name it: `css() "button"`. */
@@ -455,22 +453,6 @@ function hasNestedSelectorKey(style: StyleObject): boolean {
 
     return readAtRuleKey(key)?.name !== "keyframes" && hasNestedSelectorKey(value);
   });
-}
-
-/** Whether the transform mirrors a declaration of this style object or of an at-rule key below it. */
-function mirrorsAtAnyAtRuleDepth(style: StyleObject, inherited: RtlState, check: StyleKeyCheck): boolean {
-  const state = check.nextRtlState(style, inherited);
-
-  return (
-    (state.enabled && check.mirrorsUnderRtl(style)) ||
-    Object.entries(style).some(
-      ([key, value]) =>
-        key.trim().startsWith("@") &&
-        !isNonElementAtRule(key) &&
-        isNestedStyle(value) &&
-        mirrorsAtAnyAtRuleDepth(value, state, check),
-    )
-  );
 }
 
 interface WalkState {
@@ -663,7 +645,7 @@ function checkGlobalKey(
       );
     }
 
-    if (!isBlockSelector && (hasNestedSelectorKey(value) || mirrorsAtAnyAtRuleDepth(value, rtl, check))) {
+    if (!isBlockSelector && hasNestedSelectorKey(value)) {
       throw new Error(globalKeyMessage(check.place, key));
     }
   }

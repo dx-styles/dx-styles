@@ -590,8 +590,11 @@ function isResetByAll(property: string): boolean {
   return !property.startsWith("--") && !notResetByAll.has(property);
 }
 
-/** Whether two declarations can set the same longhand of one element in one writing mode. */
-export function propertiesOverlap(left: string, right: string): boolean {
+/**
+ * Whether two declarations can set the same longhand of one element in one
+ * writing mode, or in one of the horizontal ones.
+ */
+export function propertiesOverlap(left: string, right: string, isHorizontalText = false): boolean {
   if (left === right) {
     return true;
   }
@@ -602,8 +605,10 @@ export function propertiesOverlap(left: string, right: string): boolean {
 
   const leftModes = collectAffectedLonghands(left);
   const rightModes = collectAffectedLonghands(right);
-  return leftModes.some((leftLonghands, mode) =>
-    [...rightModes[mode]].some((longhand) => leftLonghands.has(longhand)),
+  return leftModes.some(
+    (leftLonghands, mode) =>
+      (!isHorizontalText || isHorizontal(writingModes[mode])) &&
+      [...rightModes[mode]].some((longhand) => leftLonghands.has(longhand)),
   );
 }
 
