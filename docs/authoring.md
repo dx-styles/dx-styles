@@ -80,10 +80,10 @@ export const toolbarButton = css(buttonHandles.variants.size.sm, { margin: 0 });
 ```
 
 TypeScript knows the axes, the values and the slots of the recipe: `buttonHandles.variants.sizze` is
-an error, and an editor lists the right names. The annotation is optional. It names what the recipe
-takes and does not repeat the styles. The type for a slot recipe is
-`SlotRecipeStyleHandles<"root" | "title", RecipeVariantProps<typeof card>>`. The handle of a slot may
-be `undefined`, which `css(...)` takes.
+an error, and an editor lists the right names. The annotation is optional. Its argument is what the
+recipe takes, `RecipeVariantProps<typeof button>`, and not `typeof button`. The type for a slot
+recipe is `SlotRecipeStyleHandles<"root" | "title", RecipeVariantProps<typeof card>>`, and a slot that
+the recipe does not have is an error. The handle of a slot may be `undefined`, which `css(...)` takes.
 
 `css(...)` reads the handles of a recipe from a built library. In the package that makes them, the
 build stops with "requires a dx-styles recipe".
