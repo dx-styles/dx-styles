@@ -122,6 +122,11 @@ names.
   `createTheme(tokens, values, { sublayer: "contrast" })` writes there. Its range is `themes` and the
   sublayers between `themes` and `components`; any other name is a build error. The range of
   `createGlobalTheme()` is every sublayer before `components`.
+- CSS that a library writes by hand and that ranks below its components goes in a sublayer before
+  `components`, such as `base` in `["tokens", "base", "themes", "components"]`, as
+  `@layer acme.base { … }` in a file that opens with the library's statement (below). It then keeps
+  its place whatever loads first, applications write nothing for it, and a kit built on the library
+  with `cascade.after` ranks above it.
 - Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
   writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
   CSS reorders under an application statement that names the bare layer.
@@ -194,8 +199,11 @@ publishes in its `package.json`:
 
 The `"dx-styles"` field lists the layers the kit's CSS declares, base first, each a full
 `cascade.layer` name with its dots, ending with the kit's own. When the field is present, the build
-checks that it equals what the build declares, and its message gives the value to write. A kit that
-no one builds on needs no field. contoso, built on northwind, writes `after: ["northwind"]` and gets
+checks that it equals what the build declares, and its message gives the value to write. So the
+field cannot name a top-level layer that the kit only writes by hand (`acme-base`, `acme-final`),
+and `after` gives no order between that layer and the kits built on this one (see
+[One top-level layer per build](#one-top-level-layer-per-build)). A kit that no one builds on needs
+no field. contoso, built on northwind, writes `after: ["northwind"]` and gets
 `@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }`: the build reads acme
 from northwind's field, and acme's own list from acme's folder.
 
@@ -329,6 +337,23 @@ wins. Applications override a library from their own layers or from unlayered CS
 into the library's sublayers. For a trailing layer of the library (`acme-final`), hand-written CSS
 in its own top-level layer, ordered by the application's statement.
 
+Hand-written CSS below the components belongs in [a sublayer](#extra-sublayers). It needs a lower
+top-level layer, such as `acme-base`, only when an application's layer must rank between it and the
+components. Such an application writes a statement that names all three,
+`@layer acme-base, app-base, acme;`: a layer that its statement leaves out ranks above those it
+names.
+
+The build's CSS does not name `acme-base`: when a component's CSS loads first, `acme-base` ranks
+above the components. In an application without layers of its own, one of these keeps the order:
+
+- One stylesheet for the whole library, which opens with `acme-base`: the library's entry imports
+  the hand-written file before everything else. When a kit built on the library loads before that
+  stylesheet, `acme-base` ranks above the components of both.
+- A package of its own for that CSS, which publishes `"dx-styles": { "layers": ["acme-base"] }`. The
+  library depends on it and builds with `after: ["acme-base"]`. Kits built on the library then keep
+  the order too.
+- A documented statement that the application writes, `@layer acme-base, acme;`.
+
 Name the top-level layer after whose CSS it is (`acme`, `acme-ui`), avoid the usual layer words of
 applications (`properties`, `theme`, `base`, `components`, `utilities`, `reset`, `app`), and dot it
 to sit inside a vendor layer (`vendor.acme`). It need not equal the class prefix.
@@ -354,11 +379,13 @@ default targets for the stylesheets it imports, rewrite `:dir(rtl)` to `:is(:lan
 
 The library documents, and applications write, one statement that orders the application's layers
 and the library's, as the first rule of the first stylesheet the application loads (the first import
-of its root layout or root route):
+of its root layout or root route). SvelteKit and Astro need it in the page's head instead, above
+every stylesheet: in a `<style>` element of `src/app.html`, above `%sveltekit.head%`, and in a
+`<style is:inline>` element of the layout.
 
 | Setup | Statement |
 | --- | --- |
-| No layers of its own | none while no kit has a trailing layer and every kit built on another builds with `cascade.after` |
+| No layers of its own | none while every kit built on another builds with `cascade.after` and no kit has a top-level layer that it writes by hand; with such layers `@layer acme-base, acme, acme-final;`, unless [the kit keeps their order itself](#one-top-level-layer-per-build) |
 | Tailwind CSS v4 | `@layer properties, theme, base, acme, components, utilities;` above `@import "tailwindcss"` |
 | A library inside Tailwind's `components` (`cascade.layer: "components.acme"`) | none when Tailwind's CSS is parsed first; otherwise `@layer properties, theme, base, components, utilities;` |
 | A library with a trailing layer (`acme-final`) | `@layer properties, theme, base, acme, components, utilities, acme-final;` |
@@ -419,7 +446,11 @@ Notes:
   part in the cascade of element styles, and WyW scopes the keyframes of a style, and the references
   to them, only at its top level. Other at-rules inside a style go into the layer with it:
   `@keyframes` nested in `@media`, `@supports` or `@container`, and `@font-face`, `@property` or
-  `@counter-style`. For a name defined in the layer and outside it, the unlayered definition wins.
+  `@counter-style`. For a name defined in the layer and outside it, the unlayered definition wins,
+  with two exceptions. An `@font-face` rule replaces another of its family only when `font-weight`,
+  `font-style` and `font-stretch` are equal: beside a library's rule for `400`, an unlayered one for
+  `100 900` does not change text at 400. Of `@font-palette-values` rules with one name and family,
+  the last in the document wins.
 - A `@layer` rule inside a style becomes a sublayer of the option's one: `@layer overrides` emits
   `dx.overrides`, which ranks below the rules of `dx` itself, not with the `overrides` layer of the
   application.
