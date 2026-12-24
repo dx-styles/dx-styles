@@ -16,7 +16,7 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
-import { buildParts, readFields } from "./parts-core.js";
+import { buildExtension, buildParts, readFields } from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -219,6 +219,35 @@ export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
 export type Block<TBlock extends string, TVocab, TSpecs> = {
   readonly [TKey in keyof TSpecs & string]: PartOf<TVocab, TSpecs[TKey]>;
 } & { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> };
+
+/** The declaration of an extension, as other calls of dx-styles read it. */
+export interface ExtensionMeta<TBlock extends string> {
+  readonly block: TBlock;
+  /** The declarations of the parts of the block that the extension lists. */
+  readonly blockParts: object;
+  /** The declarations of the parts that it adds. */
+  readonly parts: object;
+  /** The states that the block does not have. */
+  readonly states: object;
+  readonly version: 1;
+}
+
+/**
+ * The value of `extendParts()`: a handle for each part that the call lists, with the
+ * states of the block and its own, and the declaration under `$extension`.
+ *
+ * Let TypeScript infer it. An annotation with `typeof` a block of another package changes
+ * with the version that an application installs, and the published value does not.
+ */
+export type Extension<
+  TBase extends { readonly $block: BlockMeta<string, unknown, unknown> },
+  TSpecs,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
+  TStates = {},
+> = {
+  readonly [TKey in keyof TSpecs & string]: (TKey extends keyof TBase ? TBase[TKey] : unknown) &
+    PartOf<TBase["$block"]["states"] & TStates, TSpecs[TKey]>;
+} & { readonly $extension: ExtensionMeta<TBase["$block"]["name"]> };
 
 /**
  * A leaf of a contract shape: `null` takes its name from its keys, a string is
@@ -1246,6 +1275,34 @@ export function defineParts<
   options?: { readonly states?: TVocab },
 ): Block<TBlock, TVocab, TSpecs> {
   return buildParts(block, parts, options) as unknown as Block<TBlock, TVocab, TSpecs>;
+}
+
+/**
+ * Adds parts to a block that another module or package declares, and states to the
+ * parts that it has. Returns a handle for each part that the call lists.
+ *
+ * The result holds a copy of the parts of the block that it lists. In an application
+ * `{ ...select, ...northwindSelect }` joins the block and the extension. As with
+ * `defineParts()`, the call writes no CSS, and the build leaves a plain object in its
+ * place.
+ */
+export function extendParts<
+  const TBlock extends string,
+  TVocab,
+  TSpecs,
+  const TMore extends PartSpecs<(keyof TStates | keyof TVocab) & string>,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
+  const TStates extends StateVocabulary = {},
+>(
+  block: { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> },
+  parts: TMore,
+  options?: { readonly states?: TStates },
+): Extension<
+  Block<TBlock, TVocab, { readonly [TKey in keyof TMore & keyof TSpecs]: TSpecs[TKey] }>,
+  TMore,
+  TStates
+> {
+  return buildExtension(block, parts, options) as never;
 }
 
 export function assignVars(contract: object, values: object): VarAssignments {

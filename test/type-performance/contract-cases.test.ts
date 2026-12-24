@@ -16,6 +16,7 @@ import {
 import { projectRoot } from "../wyw-transform.ts";
 import {
   createBlocksCase,
+  createExtensionsCase,
   createFlatCase,
   createNestedCase,
   createPackageCase,
@@ -94,6 +95,12 @@ const cases: readonly PerformanceCase[] = [
     ceilings: { "5.8": 40_000, "6.0": 40_000, "7.0": 50_000, "7.1": 50_000 },
     generate: createBlocksCase,
     name: "a package of blocks",
+    sizes: [90, 180],
+  },
+  {
+    ceilings: { "5.8": 110_000, "6.0": 90_000, "7.0": 110_000, "7.1": 110_000 },
+    generate: createExtensionsCase,
+    name: "a package of blocks that are extended once",
     sizes: [90, 180],
   },
   { generate: createFlatCase, name: "10,000 leaves without groups", sizes: [10_000] },

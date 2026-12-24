@@ -222,9 +222,68 @@ export { acmeStates, select } from "./parts.js";
 The classes, the names of states and their attributes are part of what the library publishes. An
 application breaks when one of them changes.
 
+## Add to a block of another module
+
+`extendParts()` adds parts to a block that another module or package declares, and states to the
+parts that the block has:
+
+```ts
+import { select } from "acme";
+import { css, extendParts } from "dx-styles";
+
+export const northwindSelect = extendParts(
+  select,
+  {
+    popup: { states: ["disabled", "northwindLoading"] },
+    northwindBadge: { className: "northwind-select__badge", states: ["open"] },
+  },
+  { states: { northwindLoading: { selector: '[aria-busy="true"]' } } },
+);
+
+export const popup = css({
+  [northwindSelect.popup.is.open]: { opacity: 1 }, // &[data-state="open"], which acme declares
+  [northwindSelect.popup.is.northwindLoading]: { cursor: "progress" }, // &[aria-busy="true"]
+});
+```
+
+The result has a handle for each part that the call lists. A part of the block has its class and its
+states there, and those that the call adds. As with `defineParts()`, the build leaves a plain object,
+which is published in the same way.
+
+- Pass a block that is imported or stands in a `const`. A `defineParts()` call in the place of the
+  argument stops the build.
+- List a state that the block has, as `disabled` above, and do not define it again. A definition with
+  other selectors is an error. One with the same selectors becomes an error when the block changes its
+  own.
+- Begin the keys of your parts and the names of your states with the name of your package, and give
+  each new part a `className`. A later version of the block may add a part or a state of any name.
+  If it takes yours, your next build stops, except for a part without a `className`: then two
+  elements have one class, and nothing reports it.
+- For an `aria-*` attribute of a part that is not yours, write a state with a `selector`, as above. A
+  state with an `attribute` is an error as soon as the block has a state on the same value. With a
+  `selector` both states are then one key, so use only one of them in a style: the last of two equal
+  keys replaces the other.
+- Let TypeScript infer the type of the result. An annotation with `typeof select` changes with the
+  version of `acme` that an application installs, and promises states that your published object does
+  not have. Under `isolatedDeclarations` take the annotation that the quick fix of the editor writes:
+  it spells the block out.
+
+The result holds a copy of the block's parts, as they were when your package was built. If an
+application then updates only `acme`, `northwindSelect.popup` does not have the new states, and its
+`any` does not have a new value of `side`: `not.side.any` holds for that value, and nothing reports
+it. So an application takes the states of the block from `select.popup`, and yours from
+`northwindSelect.popup`.
+
+An application that wants one object with the parts of both writes `{ ...select, ...northwindSelect }`.
+Its `popup` is the copy. The spread joins a block with one extension: dx-styles does not compare two,
+and if both list one part, the last one wins and the states of the other are not there. Publish the
+extension, not the spread: another package can extend neither, and the declarations of the spread
+repeat the vocabulary for each part.
+
 ## Errors
 
 The types know the states of a part and the values of a state, so a misspelled one does not compile.
 Everything else is an error of the call: a name, a value or an attribute outside the rules above, or
-an option that dx-styles does not know. The message is the same in the build, without the plugin and
-in `dx-styles/test-support`.
+an option that dx-styles does not know. `extendParts()` also stops at a part or a state that it uses
+and that another version of dx-styles has published in an unknown form. The message is the same in
+the build, without the plugin and in `dx-styles/test-support`.
