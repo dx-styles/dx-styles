@@ -34,7 +34,7 @@ const withClass = (className: string) =>
 
 /** The value of the `export const value` that the build wrote. */
 function readLiteral(code: string): unknown {
-  const literal = /^export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
+  const literal = /(?:^|\n)export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
   expect(literal, code).toBeDefined();
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
   return (new Function(`return ${literal};`) as () => unknown)();
