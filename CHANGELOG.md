@@ -1,5 +1,17 @@
 # dx-styles
 
+## 1.7.2
+
+### Patch Changes
+
+- [#82](https://github.com/dx-styles/dx-styles/pull/82) [`36b9571`](https://github.com/dx-styles/dx-styles/commit/36b95717bdd0a555e147f22ee2c3cf5056d84c47) Thanks [@Anber](https://github.com/Anber)! - `assignVars()` and `createTheme()` accept a token contract with groups that another version of dx-styles typed, such as the contract of a library built with a newer one, and check its values. Before, TypeScript rejected the call. Both functions have two signatures now, and TypeScript asks for a type in three rare places where it did not before: for the parameters of a function declared as `typeof assignVars`; for an exported constant such as `export const setAcme = assignVars<AcmeShape>` in a project that emits declarations; and for `assignVars` passed to a generic wrapper and then called with a contract that has groups, where `wrap(assignVars<AcmeShape>)` works. The same holds for `createTheme`.
+
+- [#64](https://github.com/dx-styles/dx-styles/pull/64) [`9a8fb83`](https://github.com/dx-styles/dx-styles/commit/9a8fb83e081872e8508b6c5284be6a5387cc9a33) Thanks [@Anber](https://github.com/Anber)! - Document build settings and limits that 1.7 users can hit. Builds that target browsers without `:dir()` (Vite 8's default build, Next.js with Turbopack, Rsbuild, Parcel with some browserslists) rewrite `$rtl`'s selector into `:lang()`, so it follows the page's language instead of its direction: the RTL guide now gives the setting that keeps `:dir()` for each tool, and how to write right-to-left values in rules inside `:global()`, where `$rtl` does not work. The WyW integration guide now explains how to salt the hashed names of a library so that two libraries with the same file layout do not share names, where the application's layer statement goes, and how two libraries in a chain are ordered. The keyframes guide now says where an inline `@keyframes` block works. No code or output changes.
+
+- [#82](https://github.com/dx-styles/dx-styles/pull/82) [`c77c8af`](https://github.com/dx-styles/dx-styles/commit/c77c8af473bdab100dac2f2392a1b9ad1a9c431b) Thanks [@Anber](https://github.com/Anber)! - `assignVars()`, `createTheme()`, `setVar()` and `varName()` read a token contract whose leaves carry a fallback, such as `var(--acme-radius, 4px)` or `var(--acme-button-bg, var(--acme-color-primary))`: the contract of a library built with a newer dx-styles. They take the property name from the leaf and do not check its fallback, which the build of the library has checked. Before, `assignVars()` skipped such a leaf without an error or set a property with a broken name, `createTheme()` failed or wrote the broken name, and `setVar()` and `varName()` failed. Plain `var(--name)` leaves give the same output as before. A name that ends in whitespace, as in `var(--acme-gap )`, is now read without it.
+
+- [#82](https://github.com/dx-styles/dx-styles/pull/82) [`facd2d5`](https://github.com/dx-styles/dx-styles/commit/facd2d54954819f3610d8b11e3ffd36e0e10809b) Thanks [@Anber](https://github.com/Anber)! - `dx-styles/runtime` has a `default` condition next to `import`, so Node's `require` and Jest in CommonJS mode resolve it from the published modules of a kit built with recipes.
+
 ## 1.7.1
 
 ### Patch Changes
