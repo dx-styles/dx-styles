@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { buildExpression, itFails, runExpression, runtimeEntries } from "./in-every-entry";
+import { buildExpression, buildModule, itFails, readLiteral, valueOf } from "./in-every-entry";
 import { createStylisPreprocessorOn } from "./stylis-4.3-preprocessor";
-import { projectRoot, type StyleTransformOptions, transformStyles } from "./wyw-transform";
+import { projectRoot, transformStyles } from "./wyw-transform";
 
 /**
  * The parts and the states of `defineParts()`: the value that the build writes
@@ -44,30 +44,6 @@ const selectorStates = JSON.parse(
   readonly refused: readonly string[];
 };
 
-/** The value of the `export const value` that the build wrote. */
-function readLiteral(code: string): unknown {
-  const literal = /(?:^|\n)export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
-  expect(literal, code).toBeDefined();
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
-  return (new Function(`return ${literal};`) as () => unknown)();
-}
-
-/** The value of an expression, which is the same in a build and in every entry. */
-async function valueOf(expression: string): Promise<unknown> {
-  const { code, cssText } = await buildExpression(expression);
-  const value = readLiteral(code);
-
-  expect(cssText).toBe("");
-  // A build under `eval.strategy: "static"` reads neither.
-  expect(code).not.toMatch(/undefined|Object\./u);
-
-  for (const [entryName, entry] of runtimeEntries) {
-    expect(runExpression(expression, entry), entryName).toStrictEqual(value);
-  }
-
-  return value;
-}
-
 type Handles = Readonly<
   Record<
     string,
@@ -89,36 +65,6 @@ const matching = (condition: string) => [
   `&:not(${condition})`,
   `.acme-select${condition}`,
 ];
-
-let packageIndex = 0;
-
-/**
- * Builds the modules of an application in a folder of its own. `files` holds the
- * packages that it imports, by their paths in `node_modules`.
- */
-function buildModule(
-  source: string,
-  strategy: "hybrid" | "static",
-  files: Readonly<Record<string, string>> = {},
-  options: StyleTransformOptions = {},
-) {
-  packageIndex += 1;
-  const root = join(projectRoot, ".tmp", "parts", `case-${packageIndex}`);
-  // An evaluation in Node starts in this folder.
-  mkdirSync(root, { recursive: true });
-
-  for (const [path, text] of Object.entries(files)) {
-    const file = join(root, "node_modules", path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
-
-  return transformStyles(source, join(root, "module.ts"), {
-    ...options,
-    pluginOptions: { eval: { strategy } },
-    root,
-  });
-}
 
 describe("a block", () => {
   it("is a literal of its declaration and a handle for each part", async () => {

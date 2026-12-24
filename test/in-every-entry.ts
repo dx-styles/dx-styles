@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import * as root from "../src/index";
 import * as testSupport from "../src/test-support";
@@ -35,22 +36,28 @@ export const runtimeEntries = [
   ["dx-styles/test-support", testSupport],
 ] as const;
 
-/** A contract that an expression may name: a build of `createGlobalTheme()` takes no other expression. */
-const contract = 'const contract = { bg: "var(--acme-bg)", space: { 2: "var(--acme-space-2)" } };';
+/** Constants that an expression may name: a build of some calls takes no other expression in their place. */
+const constants = {
+  contract: '{ bg: "var(--acme-bg)", space: { 2: "var(--acme-space-2)" } }',
+};
+
+/** The declarations of the constants that an expression names. */
+const declareConstants = (expression: string) =>
+  Object.entries(constants)
+    .filter(([name]) => new RegExp(`\\b${name}\\b`, "u").test(expression))
+    .map(([name, constant]) => `const ${name} = ${constant};\n`)
+    .join("");
 
 let fileIndex = 0;
 
 /** Builds a module that exports the expression as `value`. */
 export function buildExpression(expression: string, options: StyleTransformOptions = {}) {
   fileIndex += 1;
-  const used = names.filter((name) => expression.includes(name));
+  const body = `${declareConstants(expression)}export const value = ${expression};`;
+  const used = names.filter((name) => body.includes(name));
 
   return transformStyles(
-    [
-      `import { ${used.join(", ")} } from "dx-styles";`,
-      ...(/\bcontract\b/u.test(expression) ? [contract] : []),
-      `export const value = ${expression};`,
-    ].join("\n"),
+    `import { ${used.join(", ")} } from "dx-styles";\n${body}`,
     join(projectRoot, ".tmp", "in-every-entry", `case-${fileIndex}.ts`),
     options,
   );
@@ -62,10 +69,65 @@ export function runExpression(
   entry: typeof root | typeof testSupport,
 ): unknown {
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- one source for the build and the run
-  const evaluate = new Function(...names, `${contract} return ${expression};`) as (
-    ...values: readonly unknown[]
-  ) => unknown;
+  const evaluate = new Function(
+    ...names,
+    `${declareConstants(expression)}return ${expression};`,
+  ) as (...values: readonly unknown[]) => unknown;
   return evaluate(...names.map((name) => entry[name]));
+}
+
+/** The value of the `export const value` that the build wrote. */
+export function readLiteral(code: string): unknown {
+  const literal = /(?:^|\n)export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
+  expect(literal, code).toBeDefined();
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
+  return (new Function(`return ${literal};`) as () => unknown)();
+}
+
+/** The value of an expression of parts, which is the same literal in a build and in every entry. */
+export async function valueOf(expression: string): Promise<unknown> {
+  const { code, cssText } = await buildExpression(expression);
+  const value = readLiteral(code);
+
+  expect(cssText).toBe("");
+  // A build under `eval.strategy: "static"` reads neither.
+  expect(code).not.toMatch(/undefined|Object\./u);
+
+  for (const [entryName, entry] of runtimeEntries) {
+    expect(runExpression(expression, entry), entryName).toStrictEqual(value);
+  }
+
+  return value;
+}
+
+let packageIndex = 0;
+
+/**
+ * Builds the modules of an application in a folder of its own. `files` holds the
+ * packages that it imports, by their paths in `node_modules`.
+ */
+export function buildModule(
+  source: string,
+  strategy: "hybrid" | "static",
+  files: Readonly<Record<string, string>> = {},
+  options: StyleTransformOptions = {},
+) {
+  packageIndex += 1;
+  const root = join(projectRoot, ".tmp", "modules", `case-${packageIndex}`);
+  // An evaluation in Node starts in this folder.
+  mkdirSync(root, { recursive: true });
+
+  for (const [path, text] of Object.entries(files)) {
+    const file = join(root, "node_modules", path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+
+  return transformStyles(source, join(root, "module.ts"), {
+    ...options,
+    pluginOptions: { eval: { strategy } },
+    root,
+  });
 }
 
 /** Declares that an expression fails with a message, in a build of each output and without the plugin. */
