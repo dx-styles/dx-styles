@@ -267,7 +267,9 @@ describe("a state", () => {
   it("is the presence of an attribute", async () => {
     expect(await stateOf(withState("true"))).toEqual(matching("[data-on]"));
     expect(await stateOf(withState('{ attribute: "data-hover" }'))).toEqual(matching("[data-hover]"));
-    expect(await stateOf(withState('{ attribute: "readonly" }'))).toEqual(matching("[readonly]"));
+    expect(await stateOf(withState('{ attribute: "disabled" }'))).toEqual(matching("[disabled]"));
+    // An attribute that a custom element reflects.
+    expect(await stateOf(withState('{ attribute: "has-value" }'))).toEqual(matching("[has-value]"));
   });
 
   it("is one value of an attribute", async () => {
@@ -318,7 +320,15 @@ describe("a state", () => {
 
     expect(
       (await handlesOf(withStates(vocabulary, '["open", "closed", "moving"]'))).root.is,
-    ).toMatchObject({ closed: '&[data-state="closed"]', open: '&[data-state="open"]' });
+    ).toEqual({
+      closed: '&[data-state="closed"]',
+      moving: {
+        any: '&:is([data-state="opening"], [data-state="closing"])',
+        closing: '&[data-state="closing"]',
+        opening: '&[data-state="opening"]',
+      },
+      open: '&[data-state="open"]',
+    });
   });
 
   it("may stand twice in the list of a part", async () => {
@@ -389,6 +399,29 @@ describe("a block under each strategy of evaluation", () => {
       );
     });
   }
+});
+
+describe("a property under two conditions of one state", () => {
+  it("builds in the atomic output, where the conditions never meet", async () => {
+    const { cssText } = await buildModule(
+      [
+        'import { css, defineParts } from "dx-styles";',
+        `const select = ${select};`,
+        "export const card = css({",
+        '  [select.popup.is.side.any]: { color: "red" },',
+        '  [select.popup.is.side.top]: { zIndex: "1" },',
+        '  [select.popup.not.side.any]: { color: "green", zIndex: "2" },',
+        "});",
+      ].join("\n"),
+      "static",
+      {},
+      { dxStyles: { output: "atomic" } },
+    );
+
+    for (const declaration of ["color:red", "color:green", "z-index:1", "z-index:2"]) {
+      expect(cssText).toContain(`{${declaration};}`);
+    }
+  });
 });
 
 describe("a value that CSS reads as text", () => {
@@ -499,6 +532,10 @@ describe("a wrong list of states", () => {
     'dx-styles defineParts() part "root" has the states "open". Write a list of names from the option states.',
   );
   itFails(
+    withStates("{ open: true }", "null"),
+    'dx-styles defineParts() part "root" has the states null. Write a list of names from the option states.',
+  );
+  itFails(
     withStates("{ open: true }", '["opne"]'),
     'dx-styles defineParts() part "root" lists the state "opne", which the option states does not have.',
   );
@@ -513,8 +550,11 @@ describe("a wrong list of states", () => {
     ['["yes", "half"]', '{ attribute: "data-open", values: ["no", "half"] }'],
   ]) {
     itFails(
-      withStates(`{ open: ${open}, closed: ${closed} }`, '["open", "closed"]'),
-      'dx-styles defineParts() part "root" lists the states "open" and "closed", which one value of data-open may both match. Give both a value, and no value to both, or list one of them.',
+      withStates(
+        `{ open: ${open}, busy: true, closed: ${closed} }`,
+        '["open", "busy", "closed"]',
+      ),
+      'dx-styles defineParts() part "root" lists the states "open" and "closed", which one value of data-open may both match. Give each values that the other does not have, or list one of them.',
     );
   }
 });
@@ -554,12 +594,17 @@ describe("a wrong state", () => {
     itFails(withState(entry), forms);
   }
 
-  for (const attribute of ["aria-expanded", "contenteditable", "value"]) {
-    itFails(
-      withState(`{ attribute: "${attribute}" }`),
-      `dx-styles defineParts() state "on" is the presence of ${attribute}, which may be there with the value "false". Give it a value.`,
-    );
-  }
+  itFails(
+    withState('{ attribute: "aria-expanded" }'),
+    'dx-styles defineParts() state "on" is the presence of aria-expanded, which may be there with the value "false". Give it a value.',
+  );
+});
+
+describe("a state with a list of values in place of one of its selectors", () => {
+  itFails(
+    `css({ [\`\${${withState('["a"]')}.root.when.on} &\`]: { color: "red" } })`,
+    'dx-styles style key "[object Object] &" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.',
+  );
 });
 
 describe("a wrong value of a state", () => {

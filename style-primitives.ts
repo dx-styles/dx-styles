@@ -103,7 +103,7 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
   if (key.includes("[object Object]")) {
     throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration.`,
+      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.`,
     );
   }
 

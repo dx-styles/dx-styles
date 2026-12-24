@@ -127,9 +127,10 @@ export interface AnyPart {
 }
 
 /**
- * How an element shows a state. `true` is the presence of `data-<state name>`, and
- * a list is one of the values of that attribute. An object names another attribute,
- * one value, or both, or an attribute with a list of values.
+ * How an element shows a state. `true` is the presence of an attribute named `data-`
+ * and the state in kebab case, `data-focus-ring` for `focusRing`, and a list is one of
+ * the values of that attribute. An object names another attribute, one value, or both,
+ * or an attribute with a list of values.
  */
 export type StateEntry =
   | true
@@ -570,7 +571,7 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
   if (key.includes("[object Object]")) {
     throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration.`,
+      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.`,
     );
   }
 

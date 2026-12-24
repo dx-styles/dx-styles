@@ -18,11 +18,6 @@ const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
 const PART_KEYS: readonly string[] = ["className", "states"];
 const STATE_KEYS: readonly string[] = ["attribute", "value", "values"];
 
-// The boolean attributes of HTML, which hold with every value: `disabled="false"`
-// disables too.
-const BOOLEAN_ATTRIBUTE =
-  /^(?:allowfullscreen|alpha|async|autofocus|autoplay|checked|controls|default|defer|disabled|formnovalidate|hidden|inert|ismap|itemscope|loop|multiple|muted|nomodule|novalidate|open|playsinline|readonly|required|reversed|selected|shadowrootclonable|shadowrootdelegatesfocus|shadowrootserializable)$/u;
-
 // A selector holds the value as written, between double quotes, where stylis still
 // replaces an `&` and WyW still reads `:global(`. `any` is a key beside the values.
 const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|["\\&\p{Cc}\u2028\u2029]|:global\(/u;
@@ -111,7 +106,7 @@ function readState(name: string, entry: unknown): State {
     );
   }
 
-  if (values === null && !attribute.startsWith("data-") && !BOOLEAN_ATTRIBUTE.test(attribute)) {
+  if (values === null && attribute.startsWith("aria-")) {
     throw new Error(
       `${subject} is the presence of ${attribute}, which may be there with the value "false". Give it a value.`,
     );
@@ -169,7 +164,7 @@ function readListedStates(
     for (const [otherName, other] of listed) {
       if (otherName !== name && canOverlap(state, other)) {
         throw new Error(
-          `${subject} lists the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give both a value, and no value to both, or list one of them.`,
+          `${subject} lists the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or list one of them.`,
         );
       }
     }
@@ -240,7 +235,8 @@ export function buildParts(
     const name = `part ${JSON.stringify(key)}`;
     const subject = `${CALL} ${name}`;
     const spec = readFields(subject, readObject(name, declared), PART_KEYS);
-    const { className = key === "root" ? block : `${block}__${toKebabCase(key)}` } = spec;
+    const { className = key === "root" ? block : `${block}__${toKebabCase(key)}`, states: names = [] } =
+      spec;
     assertClassName(`${subject} has the class ${describeValue(className)}`, className);
 
     // A page in quirks mode does not tell the case of ASCII letters apart in a class.
@@ -255,7 +251,7 @@ export function buildParts(
 
     keyByClassName.set(lowercaseClassName, key);
 
-    const listed = readListedStates(subject, spec.states ?? [], vocabulary);
+    const listed = readListedStates(subject, names, vocabulary);
     const selector = `.${className}`;
 
     specs.push([key, spec as BlockData]);
