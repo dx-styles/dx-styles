@@ -41,8 +41,8 @@ metadata out:
 
 The text depends on what the library declares, and not on the order of the files, the machine or the
 tool. So the file can be committed, and a review shows each change of a public name. Some names hold
-a hash of the path of their module and the place of their call in it, and change with them: the class
-of a theme without a [`name`](./tokens-and-themes.md#theme-options), and the names of `keyframes()`
+the name of their constant and a hash of the path of their module and the place of their call in it,
+and change with each of these: the class of a theme without a [`name`](./tokens-and-themes.md#theme-options), and the names of `keyframes()`
 and `createVar()` in themes and defaults.
 
 Give the contract of a component the name of its block as `prefix`, or list the parts in
@@ -58,7 +58,7 @@ calls of `extendParts()` add to it.
 | Field | Value |
 | --- | --- |
 | `name` | The name of the block. |
-| `extension` | `true` where another library declares the block. The entry has only what this library adds. |
+| `extension` | `true` where another library declares the block. The entry has only what this library adds. Without it, the block is this library's own; the same holds for a part. |
 | `parts` | A list of `{ key, className, states }`. A part with `extension: true` is the other library's, and only the states are new. |
 
 A state of a part has these fields:

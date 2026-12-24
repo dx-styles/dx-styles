@@ -111,8 +111,9 @@ property, and an empty list does not mean "set by applications". Nothing checks 
   come. Blocks are sorted by name, contracts by prefix and first property, themes by the sublayers of the build and then
   by target, and ties by the JSON text of the declaration, all in code-point order: the locale's collation would sort
   differently on another machine, and a committed file would change with it. Inside a declaration the declared order
-  stays. The file names no module and no binding. A name that holds a hash of its place in a module changes with that
-  place: the class of a theme without a `name`, and the names of `keyframes()` and `createVar()` in values.
+  stays. The file has no field for a module or a binding. A generated name holds the name of its constant and a hash
+  of the path of its module and of its place there, and changes with each of them: the class of a theme without a
+  `name`, and the names of `keyframes()` and `createVar()` in values.
 - **Selectors are copied.** A state's `selector` is what its handle appends after `&`: for a state with a list of
   values, the condition that matches any of them. Readers copy these strings and never build a selector from an
   attribute and its values, so a later form of state whose strings differ reads right in every reader. The values are a
