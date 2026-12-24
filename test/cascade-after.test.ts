@@ -29,8 +29,8 @@ import { errorOf, projectRoot, transformStyles } from "./wyw-transform.ts";
 
 const workRoot = join(projectRoot, ".tmp/cascade-after");
 const tarballs = join(workRoot, "tarballs");
-const ROLES = (layer: string) => ["tokens", "themes", "components"].map((role) => `${layer}.${role}`);
-const statementOf = (chain: readonly string[], layer: string) => `@layer ${[...chain, ...ROLES(layer)].join(", ")};`;
+const statementOf = (chain: readonly string[], layer: string) =>
+  `${chain.length > 0 ? `@layer ${chain.join(", ")}; ` : ""}@layer ${layer} { @layer tokens, themes, components; }`;
 
 const KITS: readonly KitDefinition[] = [
   { field: { layers: ["acme"] }, short: "acme" },
@@ -249,7 +249,7 @@ function expectedOf(testCase: Case, dir: string): { error?: string; statement?: 
   return testCase.expected;
 }
 
-const firstStatement = (css: string) => /^@layer [^{]*?;/mu.exec(css)?.[0] ?? "(no statement)";
+const firstLine = (css: string) => css.split("\n", 1)[0];
 
 for (const layout of ["npm", "pnpm"] as const) {
   describe(`cascade.after under the ${layout} layout`, () => {
@@ -261,10 +261,10 @@ for (const layout of ["npm", "pnpm"] as const) {
           transformStyles(STYLE, file, { dxStyles: { cascade: testCase.cascade }, root: dir, salted: true });
 
         if (expected.statement !== undefined) {
-          expect(firstStatement((await build()).cssText)).toBe(expected.statement);
+          expect(firstLine((await build()).cssText)).toBe(expected.statement);
           const cli = runWywCli(dir, root);
           expect(cli.error).toBeUndefined();
-          expect(firstStatement(cli.css ?? "")).toBe(expected.statement);
+          expect(firstLine(cli.css ?? "")).toBe(expected.statement);
         } else {
           expect(await errorOf(build)).toBe(expected.error ?? "");
           expect(runWywCli(dir, root)).toEqual({ error: expected.error });
@@ -298,8 +298,8 @@ describe("one resolution per package", () => {
     );
     const second = await transformStyles(STYLE, join(dir, "src/second.ts"), { dxStyles: { cascade }, root: dir });
 
-    expect(firstStatement(first.cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
-    expect(firstStatement(second.cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
+    expect(firstLine(first.cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
+    expect(firstLine(second.cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
   }, 60_000);
 });
 
@@ -340,7 +340,7 @@ describe("the package.json files that cascade.after reads", () => {
     const cascade = { after: ["northwind"], layer: "contoso" };
     const { cssText } = await transformStyles(STYLE, join(dir, "src/index.ts"), { dxStyles: { cascade }, root: dir });
 
-    expect(firstStatement(cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
+    expect(firstLine(cssText)).toBe(statementOf(["acme", "northwind"], "contoso"));
   }, 60_000);
 
   it("says to install a listed base whose package.json is not in node_modules", async () => {
@@ -438,8 +438,8 @@ describe("a kit two levels below a base that changed its chain", () => {
             dxStyles: { cascade: { after: variant.after, layer: "contoso" } },
             root: dir,
           });
-          expect(firstStatement(built.cssText)).toBe(current);
-          expect(firstStatement(runWywCli(dir).css ?? "")).toBe(current);
+          expect(firstLine(built.cssText)).toBe(current);
+          expect(firstLine(runWywCli(dir).css ?? "")).toBe(current);
         }, 60_000);
 
         if (name === "lists the whole chain") {

@@ -18,9 +18,7 @@ const contract =
   '{ color: { bg: "var(--acme-bg)", fg: "var(--acme-fg, black)" }, gap: "var(--acme-gap)" }';
 const sublayers = ["tokens", "themes", "contrast", "components"];
 const cascade = { layer: "acme", sublayers };
-const statement = "@layer acme.tokens, acme.themes, acme.contrast, acme.components;";
-/** The statement as stylis writes it before each layer block. */
-const carrier = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
+const statement = "@layer acme { @layer tokens, themes, contrast, components; }";
 /** `color-scheme: dark` as stylis writes it. */
 const darkScheme = "-webkit-print-color-scheme:dark;color-scheme:dark;";
 const bindAdvice =
@@ -63,7 +61,7 @@ describe("a theme without options", () => {
     });
 
     expect(cssText).toBe(
-      `${statement}\n${carrier}@layer acme.themes{.value{--acme-bg:white;--acme-gap:0;}}\n`,
+      `${statement}\n@layer acme.themes{.value{--acme-bg:white;--acme-gap:0;}}\n`,
     );
     expect(code).toContain('export const value = "value";');
   });
@@ -133,7 +131,7 @@ describe("a named theme", () => {
       );
 
       expect(cssText).toBe(
-        `${statement}\n${carrier}@layer acme.themes{.acme-dark{--acme-bg:black;${darkScheme}}}\n`,
+        `${statement}\n@layer acme.themes{.acme-dark{--acme-bg:black;${darkScheme}}}\n`,
       );
       expect(code).toContain('export const dark = "acme-dark";');
 

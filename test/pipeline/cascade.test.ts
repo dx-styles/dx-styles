@@ -2,8 +2,10 @@ import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
+import wywRollup from "@wyw-in-js/rollup";
 import { transform as lightningcssLatestTransform } from "lightningcss-latest";
 import { parse } from "postcss";
+import { rollup } from "rollup";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -11,6 +13,7 @@ import {
   hasStatementInsideStyleRule,
   layerOfDeclaration,
 } from "../cascade-css";
+import { runWywCli } from "../kit-layouts";
 import { buildKits, chainKits, tailwindKits, vendorKits, type BuiltKit } from "../kits";
 import { buildError, buildStyles as buildStylesIn, module } from "../style-builds";
 import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
@@ -59,10 +62,10 @@ describe("builds without stylis", () => {
     expect(layerOfDeclaration(css, "margin", "0")).toBe("acme.components.reset");
   });
 
-  test("WyW's none with cascade.preprocessor left at stylis fails under Lightning CSS", async () => {
-    expect(
-      await buildErrorOf("none-mismatched", files, { cascade: { layer: "acme" }, wywPreprocessor: "none" }),
-    ).toMatch(/Unexpected token Semicolon/u);
+  test("WyW's none with cascade.preprocessor left at stylis builds the same CSS, where no key needs the setting", async () => {
+    const css = async (name: string, preprocessor: "none" | "stylis") =>
+      buildStyles(name, files, { cascade: { layer: "acme", preprocessor }, wywPreprocessor: "none" });
+    expect(await css("none-mismatched", "stylis")).toEqual(await css("none-mismatched", "none"));
   });
 
   test("WyW's none with cascade.preprocessor left at stylis passes esbuild", async () => {
@@ -72,6 +75,87 @@ describe("builds without stylis", () => {
       wywPreprocessor: "none",
     });
     expect(css).toContain("@layer");
+  });
+});
+
+describe("a library in an application that runs cssnano on each file and joins the files, as Nuxt does", () => {
+  // Every module ends with two rules of one sublayer. cssnano moves the second into the block of the first, so what a
+  // library's file has between the two then ends it, and PostCSS prints a statement there without its semicolon.
+  const twoStyles = (name: string) =>
+    `export const ${name}Box = css({ color: "rgb(1, 2, 3)" });\nexport const ${name}Link = css({ color: "rgb(4, 5, 6)" });`;
+  const files = {
+    "index.ts": `export * from "./card.ts";\nexport * from "./list.ts";\nexport * from "./page.ts";\n`,
+    "card.ts": module(`export const fade = keyframes({ from: { opacity: 0 } });
+const tokens = createTokenContract({ bg: null }, { prefix: "acme" });
+export const chip = recipe({ base: { color: "rgb(7, 8, 9)" } });
+export const dark = createTheme(tokens, { bg: "black" });
+createGlobalTheme(":root", tokens, { bg: "white" });
+${twoStyles("card")}`),
+    "list.ts": module(`import { fade } from "./card.ts";\nexport const moving = css({ animation: \`\${fade} 1s\` });\n${twoStyles("list")}`),
+    "page.ts": module(twoStyles("page")),
+  };
+  const cascade = { layer: "acme" };
+  const statement = "@layer acme { @layer tokens, themes, components; }";
+  const statementsIn = (css: string) => css.split(statement).length - 1;
+
+  const rollupStyles = async (): Promise<string[]> => {
+    await buildStyles("cssnano-rollup", files, { cascade });
+    const css: string[] = [];
+    const bundle = await rollup({
+      external: [/^dx-styles/u],
+      input: join(root, "cssnano-rollup/src/index.ts"),
+      plugins: [
+        wywRollup({ configFile: false, processors: { dxStyles: { cascade } } }),
+        {
+          name: "collect-css",
+          transform(code: string, id: string) {
+            if (!id.endsWith(".css")) return null;
+            css.push(code);
+            return { code: "export default undefined;\n", map: null };
+          },
+        },
+      ],
+    });
+    await bundle.close();
+    return css;
+  };
+  const cliStyles = async (): Promise<string> => {
+    await buildStyles("cssnano-cli", files, { cascade });
+    const dir = join(root, "cssnano-cli");
+    await writeFile(join(dir, "wyw.config.cjs"), `module.exports = { processors: { dxStyles: { cascade: ${JSON.stringify(cascade)} } } };\n`);
+    const { css, error } = runWywCli(dir);
+    expect(error).toBeUndefined();
+    return css ?? "";
+  };
+
+  test("each module opens with the statement and holds it once, from Vite, Rollup and WyW's CLI", async () => {
+    const vite = await buildStyles("cssnano-modules", files, { cascade, cssMinify: false, modules: true });
+    for (const sheets of [vite, await rollupStyles()]) {
+      expect(sheets.map(statementsIn)).toEqual([1, 1, 1]);
+      for (const css of sheets) expect(css.startsWith(statement)).toBe(true);
+    }
+    const cli = await cliStyles();
+    expect(cli.startsWith(statement)).toBe(true);
+    expect(statementsIn(cli)).toBe(3);
+  });
+
+  const libraries: Readonly<Record<string, () => Promise<string[]>>> = {
+    "Vite, one file minified by Lightning CSS": () => buildStyles("cssnano-lightningcss", files, { cascade }),
+    "Vite, one file minified by esbuild": () => buildStyles("cssnano-esbuild", files, { cascade, cssMinify: "esbuild" }),
+    "Vite, one file, not minified": () => buildStyles("cssnano-unminified", files, { cascade, cssMinify: false }),
+    "Vite, a file per module, not minified": () => buildStyles("cssnano-modules", files, { cascade, cssMinify: false, modules: true }),
+    "Rollup, the modules joined": async () => [(await rollupStyles()).join("\n")],
+    "WyW's CLI": async () => [await cliStyles()],
+  };
+
+  test.each(Object.keys(libraries))("%s: the application builds and keeps the order", async (name) => {
+    const sheets = await libraries[name]();
+    for (const css of sheets) expect(orderOf([css], roles("acme"))).toEqual(roles("acme"));
+
+    const minified = await Promise.all(sheets.map((css) => minify("cssnano", css, viteTarget)));
+    const page = await minify("lightningcss-vite", [...minified, ".app{color:red}"].join(""), viteTarget);
+    expect(orderOf([page], roles("acme"))).toEqual(roles("acme"));
+    expect(page).toContain(".app{color:red}");
   });
 });
 
@@ -289,7 +373,8 @@ describe("dotted names", () => {
     Buffer.from(lightningcssLatestTransform({ code: Buffer.from(code), filename: "x.css", minify: true }).code).toString();
 
   test("Lightning CSS keeps dotted output in order under an application statement", () => {
-    const dotted = runLatest(`${app}${statement}@layer acme.components{.c{color:red}}@layer acme.themes{.c{color:blue}}`);
+    const written = "@layer acme { @layer tokens, themes, contrast, components; }";
+    const dotted = runLatest(`${app}${written}@layer acme.components{.c{color:red}}@layer acme.themes{.c{color:blue}}`);
 
     expect(orderOf([dotted], roles("acme", ["tokens", "themes", "contrast", "components"]))).toEqual(
       roles("acme", ["tokens", "themes", "contrast", "components"]),
@@ -330,6 +415,15 @@ describe("hand-written files of a library", () => {
   test("the same file without the statement, loaded first, ranks lowest: pinned", () => {
     expect(orderOf([utilities, moduleCss], roles("acme", sublayers))[0]).toBe("acme.utilities");
     expect(orderOf([moduleCss, utilities], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+  });
+
+  test("Lightning CSS moves that file behind the module's sublayers under an application statement: pinned", async () => {
+    const page = `@layer acme, app;\n${utilities}\n${moduleCss}`;
+    expect(orderOf([page], roles("acme", sublayers))[0]).toBe("acme.utilities");
+    expect(orderOf([await minify("lightningcss-latest", page, viteTarget)], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+    // With the statement, as the guide says, the order is the same before and after.
+    const right = `@layer acme, app;\n${withStatement}\n${moduleCss}`;
+    expect(orderOf([await minify("lightningcss-latest", right, viteTarget)], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
   });
 
   test("documentation: a stale statement loaded first puts a new sublayer after the last name it declares", () => {
@@ -381,17 +475,17 @@ describe("kits on kits in the pipeline", () => {
     kits = await buildKits(join(root, "kits"), [...chainKits, ...vendorKits, ...tailwindKits]);
   });
 
-  const firstStatement = (kit: BuiltKit) => /@layer [^{;]+;/u.exec(kit.files[0]?.css ?? "")?.[0];
+  const firstLine = (kit: BuiltKit) => kit.files[0]?.css.split("\n", 1)[0];
 
   test.each([
-    ["acme", "@layer acme.tokens, acme.themes, acme.components;"],
-    ["northwind", "@layer acme, northwind.tokens, northwind.themes, northwind.components;"],
-    ["contoso", "@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;"],
-    ["globex", "@layer acme, globex.tokens, globex.themes, globex.components;"],
-    ["vendor-northwind", "@layer vendor.acme, vendor.northwind.tokens, vendor.northwind.themes, vendor.northwind.components;"],
-    ["northwind-on-components", "@layer components.acme, northwind.tokens, northwind.themes, northwind.components;"],
+    ["acme", "@layer acme { @layer tokens, themes, components; }"],
+    ["northwind", "@layer acme; @layer northwind { @layer tokens, themes, components; }"],
+    ["contoso", "@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }"],
+    ["globex", "@layer acme; @layer globex { @layer tokens, themes, components; }"],
+    ["vendor-northwind", "@layer vendor.acme; @layer vendor.northwind { @layer tokens, themes, components; }"],
+    ["northwind-on-components", "@layer components.acme; @layer northwind { @layer tokens, themes, components; }"],
   ])("%s emits its statement with its chain", (name, statement) => {
-    expect(firstStatement(kits[name])).toBe(statement);
+    expect(firstLine(kits[name])).toBe(statement);
   });
 
   test.each([

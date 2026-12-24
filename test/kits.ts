@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import wyw from "@wyw-in-js/vite";
 import { build } from "vite";
 
+import { layerStatements } from "./cascade-css.ts";
+
 export const checkout = fileURLToPath(new URL("..", import.meta.url));
 
 export interface KitSpec {
@@ -83,11 +85,6 @@ export function pairValues(universe: readonly string[], layer: string): Record<s
   return values;
 }
 
-/**
- * `box` comes last, so that the last two rules of the file are in two layers. A file that ends
- * with two rules of one layer fails in a Nuxt build: cssnano merges the two and leaves the layer
- * statement between them at the end, without its `;`, and Vite joins the next file to it.
- */
 function kitSource(spec: KitSpec): string {
   const tag = spec.name.replaceAll(/[^a-z]/gu, "");
   const themes = pairValues(spec.universe, `${spec.layer}.themes`);
@@ -114,9 +111,9 @@ ${spec.rethemes === undefined ? "" : `import { chip as baseChip } from ${JSON.st
 export const tokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themeValues).map((key) => [key, null])))}, { prefix: "pr" });
 
 export const theme = createTheme(tokens, ${JSON.stringify(themeValues)});
-${chip}${retheme}
+
 export const box = css(${JSON.stringify({ ...components, color: "rgb(1, 2, 3)" })});
-`;
+${chip}${retheme}`;
 }
 
 /** Writes and builds one kit; its bases must be built already. */
@@ -226,8 +223,7 @@ export async function buildKitFromSpec(
 /** The layers a kit's build declares: its chain from the statement, then its own layer. */
 async function declaredLayers(dir: string): Promise<string[]> {
   const [first] = await cssFilesOf(join(dir, "dist"));
-  const statement = /@layer ([^{;]+);/u.exec(first?.css ?? "")?.[1] ?? "";
-  const names = statement.split(",").map((name) => name.trim());
+  const names = layerStatements(first?.css ?? "").flat();
   const own = names.findIndex((name) => /\.tokens$/u.test(name));
   return [...names.slice(0, own), names[own].replace(/\.tokens$/u, "")];
 }

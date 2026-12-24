@@ -166,20 +166,21 @@ export function parseCascadeOption(
   };
 }
 
-/** The full names of a build's own sublayers, in their order. */
-export function sublayerNames(cascade: Pick<CascadeConfig, "layer" | "sublayers">): string[] {
-  return cascade.sublayers.map((sublayer) => `${cascade.layer}.${sublayer}`);
-}
-
 /**
  * The order statement of a build: every library layer below this kit (its
- * chain), base first, then the build's own sublayers in full.
+ * chain), base first, then the build's own sublayers, inside a block of its
+ * layer. The block matters where CSS files are joined: cssnano may move the
+ * rules after it into an earlier block, and what then ends the file has to end
+ * by itself. PostCSS prints a statement at the end of a file without its
+ * semicolon, which breaks the next file.
  */
 export function cascadeStatement(
   cascade: Pick<CascadeConfig, "layer" | "sublayers">,
   chain: readonly string[],
 ): string {
-  return `@layer ${[...chain, ...sublayerNames(cascade)].join(", ")};`;
+  const below = chain.length > 0 ? `@layer ${chain.join(", ")}; ` : "";
+
+  return `${below}@layer ${cascade.layer} { @layer ${cascade.sublayers.join(", ")}; }`;
 }
 
 // ---------------------------------------------------------------------------
