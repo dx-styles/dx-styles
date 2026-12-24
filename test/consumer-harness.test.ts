@@ -404,6 +404,8 @@ describe("consumer harness", () => {
           '  [select.popup.is.side.top]: { color: "red" },',
           '  [`${select.root.when.disabled} &`]: { color: "green" },',
           '  [`${menu.root.not.open} > span`]: { color: "blue" },',
+          '  [select.popup.not.focused]: { color: "navy" },',
+          '  [`${menu.root.when.current} &`]: { color: "teal" },',
           "});",
         ].join("\n"),
         join(appRoot, "entry.ts"),
@@ -416,6 +418,8 @@ describe("consumer harness", () => {
           '.box[data-side="top"]{color:red;}',
           ".acme-select[disabled] .box{color:green;}",
           '.box:not([data-state="open"])>span{color:blue;}',
+          ".box:not(:is(:focus-visible, .acme-focused *)){color:navy;}",
+          ".acme-menu.acme-menu-current .box{color:teal;}",
         ].join(""),
       );
     }

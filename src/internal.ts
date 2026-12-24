@@ -134,13 +134,15 @@ export interface AnyPart {
  * How an element shows a state. `true` is the presence of an attribute named `data-`
  * and the state in kebab case, `data-focus-ring` for `focusRing`, and a list is one of
  * the values of that attribute. An object names another attribute, one value, or both,
- * or an attribute with a list of values.
+ * or an attribute with a list of values. `selector` is one compound of classes,
+ * pseudo-classes and attribute selectors, such as `:focus-visible`.
  */
 export type StateEntry =
   | true
   | readonly string[]
   | { readonly attribute?: string; readonly value?: string }
-  | { readonly attribute?: string; readonly values: readonly string[] };
+  | { readonly attribute?: string; readonly values: readonly string[] }
+  | { readonly selector: string };
 
 /** The states of a library by their names. The components of a library share one. */
 export interface StateVocabulary {
@@ -150,6 +152,8 @@ export interface StateVocabulary {
 export interface PartSpec<TState extends string = string> {
   /** The class of the part, as written, in place of the one from the block and the key. */
   readonly className?: string;
+  /** States of this part alone. Another part may have a state of the same name. */
+  readonly localStates?: StateVocabulary;
   /** The states that the part shows, by their names in the option `states`. */
   readonly states?: readonly TState[];
 }
@@ -164,6 +168,11 @@ type ListedStates<TSpec> = TSpec extends {
 }
   ? TState
   : never;
+
+/** The handle of a part. A local state goes before a state of its name that the part does not list. */
+type PartOf<TVocab, TSpec> = TSpec extends { readonly localStates: infer TLocal extends object }
+  ? Part<TLocal & Omit<TVocab, keyof TLocal>, ListedStates<TSpec> | (keyof TLocal & string)>
+  : Part<TVocab, ListedStates<TSpec>>;
 
 type ValuesOf<TEntry> = TEntry extends readonly (infer TValue extends string)[]
   ? TValue
@@ -206,7 +215,7 @@ export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
 
 /** The value of `defineParts()`: a handle for each part, and the declaration under `$block`. */
 export type Block<TBlock extends string, TVocab, TSpecs> = {
-  readonly [TKey in keyof TSpecs & string]: Part<TVocab, ListedStates<TSpecs[TKey]>>;
+  readonly [TKey in keyof TSpecs & string]: PartOf<TVocab, TSpecs[TKey]>;
 } & { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> };
 
 /**

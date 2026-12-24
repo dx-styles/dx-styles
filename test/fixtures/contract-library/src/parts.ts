@@ -1,6 +1,7 @@
 import { type Block, defineParts, type PartSpecs, type StateVocabulary } from "dx-styles";
 
 export const states = {
+  focused: { selector: ":focus-visible" },
   open: { attribute: "data-state", value: "open" },
   side: ["top", "bottom"],
   vertical: true,
@@ -8,7 +9,14 @@ export const states = {
 
 export const toolbar = defineParts(
   "acme-toolbar",
-  { item: { className: "acme-item" }, root: { states: ["vertical", "side"] } },
+  {
+    item: {
+      className: "acme-item",
+      localStates: { size: ["small", "large"] },
+      states: ["focused"],
+    },
+    root: { states: ["vertical", "side"] },
+  },
   { states },
 );
 
