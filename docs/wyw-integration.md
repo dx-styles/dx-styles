@@ -126,8 +126,9 @@ names.
   `createGlobalTheme()` is every sublayer before `components`.
 - CSS that a library writes by hand and that ranks below its components goes in a sublayer before
   `components`, such as `base` in `["tokens", "base", "themes", "components"]`, as
-  `@layer acme.base { … }`. The build's statement orders it, so applications write nothing for it,
-  and a kit built on the library with `cascade.after` ranks above it.
+  `@layer acme.base { … }` in a file that opens with the library's statement (below). It then keeps
+  its place whatever loads first, applications write nothing for it, and a kit built on the library
+  with `cascade.after` ranks above it.
 - Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
   writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
   CSS reorders under an application statement that names the bare layer.
@@ -272,17 +273,20 @@ in its own top-level layer, ordered by the application's statement.
 
 Hand-written CSS below the components belongs in [a sublayer](#extra-sublayers). It needs a lower
 top-level layer, such as `acme-base`, only when an application's layer must rank between it and the
-components. The build's CSS does not name `acme-base`: when a component's CSS loads first,
-`acme-base` ranks above the components, also in an application without layers of its own. One of
-these keeps the order:
+components. Such an application writes a statement that names all three,
+`@layer acme-base, app-base, acme;`: a layer that its statement leaves out ranks above those it
+names.
 
-- One stylesheet for the whole library, which opens with `acme-base`. A kit built on the library
-  still loses to `acme-base` when the kit's CSS loads first.
+The build's CSS does not name `acme-base`: when a component's CSS loads first, `acme-base` ranks
+above the components. In an application without layers of its own, one of these keeps the order:
+
+- One stylesheet for the whole library, which opens with `acme-base`: the library's entry imports
+  the hand-written file before everything else. When a kit built on the library loads before that
+  stylesheet, `acme-base` ranks above the components of both.
 - A package of its own for that CSS, which publishes `"dx-styles": { "layers": ["acme-base"] }`. The
   library depends on it and builds with `after: ["acme-base"]`. Kits built on the library then keep
   the order too.
-- A documented statement that every application writes, `@layer acme-base, acme;` where it has no
-  layers of its own.
+- A documented statement that the application writes, `@layer acme-base, acme;`.
 
 Name the top-level layer after whose CSS it is (`acme`, `acme-ui`), avoid the usual layer words of
 applications (`properties`, `theme`, `base`, `components`, `utilities`, `reset`, `app`), and dot it
@@ -299,7 +303,9 @@ default targets for the stylesheets it imports, rewrite `:dir(rtl)` to `:is(:lan
 
 The library documents, and applications write, one statement that orders the application's layers
 and the library's, as the first rule of the first stylesheet the application loads (the first import
-of its root layout or root route):
+of its root layout or root route). SvelteKit and Astro need it in the page's head instead, above
+every stylesheet: in a `<style>` element of `src/app.html`, above `%sveltekit.head%`, and in a
+`<style is:inline>` element of the layout.
 
 | Setup | Statement |
 | --- | --- |

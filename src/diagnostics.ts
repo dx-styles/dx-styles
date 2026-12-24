@@ -485,7 +485,7 @@ function orderProblem(
     const reason =
       first === last
         ? `${first} is in both lists of anchors.`
-        : `${first} comes before ${last}, but belongs after it. One statement has to order all these layers, as the first rule of the first stylesheet the application loads.`;
+        : `${first} comes before ${last}, but belongs after it. Write one statement that puts every layer named here in the order that the library documents, as the first rule of the first stylesheet the application loads.`;
     return {
       kind: "layer-order",
       message: `${problem} No place fits: ${reason}`,
@@ -503,7 +503,7 @@ function orderProblem(
 
   return {
     kind: "layer-order",
-    message: `${problem} Write this statement as the first rule of the first stylesheet the application loads: ${statement}`,
+    message: `${problem} Write this statement as the first rule of the first stylesheet the application loads: ${statement} It moves only "${own}"; check the place of every other layer in it.`,
     statement,
   };
 }
