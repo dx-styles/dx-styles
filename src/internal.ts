@@ -559,20 +559,18 @@ export interface SplitRecipePropsResult<TVariantProps extends object, TProps ext
   readonly variantProps: TVariantProps;
 }
 
-/** `THandles` for each value of each axis of a selection. */
-type VariantHandles<TSelection, THandles> = {
-  readonly [TAxis in keyof TSelection]-?: {
-    readonly [TValue in Extract<TSelection[TAxis], string>]: THandles;
-  };
-};
-
 /**
- * The style handles of a recipe. `TSelection` is what the recipe takes, such as
- * `RecipeVariantProps<typeof button>`. Without it every axis and value compiles.
+ * The style handles of a recipe. `TSelection` is what the recipe takes,
+ * `RecipeVariantProps<typeof button>` and not `typeof button`. Without it every axis and
+ * value compiles.
  */
 export interface RecipeStyleHandles<TSelection = Record<string, string>> {
   readonly root: StyleHandle;
-  readonly variants: VariantHandles<TSelection, StyleHandle>;
+  readonly variants: {
+    readonly [TAxis in keyof TSelection]-?: {
+      readonly [TValue in Extract<TSelection[TAxis], string>]: StyleHandle;
+    };
+  };
 }
 
 /**
@@ -583,8 +581,14 @@ export interface SlotRecipeStyleHandles<
   TSlot extends string = string,
   TSelection = Record<string, string>,
 > {
-  readonly slots: { readonly [TKey in TSlot]?: StyleHandle };
-  readonly variants: VariantHandles<TSelection, { readonly [TKey in TSlot]?: StyleHandle }>;
+  readonly slots: Readonly<Record<TSlot, StyleHandle | undefined>>;
+  readonly variants: {
+    readonly [TAxis in keyof TSelection]-?: {
+      readonly [TValue in Extract<TSelection[TAxis], string>]: Readonly<
+        Record<TSlot, StyleHandle | undefined>
+      >;
+    };
+  };
 }
 
 interface PreevalMetadata {
