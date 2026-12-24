@@ -1,42 +1,38 @@
 # dx-styles Docs
 
-`dx-styles` is a compiler-backed CSS-in-TS package for deterministic static CSS extraction.
+Styles are written in TypeScript, and the build extracts them into static CSS.
 
-The authoring API is small:
+## Use a library built with dx-styles
 
-- `css(...)` for static style objects and composition.
-- `keyframes(...)` for shareable animation names.
-- `recipe(...)` for one-element variant selectors.
-- `slotRecipe(...)` for multipart variant selectors.
-- `splitRecipeProps(...)` and `splitSlotRecipeProps(...)` for variant-driven component props.
-- `createTokenContract(...)`, `createTheme(...)`, `createGlobalTheme(...)`, and `assignVars(...)` for
-  CSS variable contracts.
-- `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
-  `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
-- `defineParts(...)` for the public classes and the states of a component, and `extendParts(...)` to
-  add to those of another module.
-- `variantAttributes(...)` for the chosen variants as attributes, which an application can select.
-- `cx(...)` for runtime class name joining without creating CSS.
+The library is all you install.
 
-## Guides
+- [The application's statement](./wyw-integration.md#the-applications-statement): the `@layer` line
+  that puts its CSS and yours in order
+- [Parts and states](./parts.md): the classes and attributes by which you restyle its components
 
-- [Getting started](./getting-started.md)
-- [Authoring styles](./authoring.md)
-- [Keyframes](./keyframes.md)
-- [Recipes](./recipes.md)
-- [Slot recipes](./slot-recipes.md)
-- [Tokens and themes](./tokens-and-themes.md)
-- [Parts and states](./parts.md)
-- [Runtime values](./runtime-values.md)
-- [RTL authoring](./rtl.md)
-- [WyW integration](./wyw-integration.md)
-- [Styling manifest](./manifest.md)
-- [Diagnostics](./diagnostics.md)
-- [Atomic output](./atomic-output.md)
-- [Explain tooling](./explain.md)
-- [Release process](./release-process.md)
+## Write styles
 
-## Migration
+- [Getting started](./getting-started.md): install, with Vite or Next.js
+- [Authoring styles](./authoring.md): `css()`, `cx()` and style handles
+- [Recipes](./recipes.md): `recipe()` and `splitRecipeProps()`, the variants of one element
+- [Slot recipes](./slot-recipes.md): `slotRecipe()`, the variants of several elements
+- [Keyframes](./keyframes.md): `keyframes()`
+- [Runtime values](./runtime-values.md): `assignVars()` and `setVar()`
+- [RTL authoring](./rtl.md): right-to-left styles
+- [Atomic output](./atomic-output.md): one class for each declaration
+
+## Publish a library
+
+- [Tokens and themes](./tokens-and-themes.md): `createTokenContract()`, `createTheme()`,
+  `createGlobalTheme()`, and `createVar()` for a single CSS variable
+- [Parts and states](./parts.md): `defineParts()`, `extendParts()` and `variantAttributes()`
+- [WyW integration](./wyw-integration.md): the options of the build, cascade layers, and tests
+  without the plugin
+- [Styling manifest](./manifest.md): `collectStylingManifest()`, one file that lists what others may
+  style
+- [Diagnostics](./diagnostics.md): `checkCascade()`, a check of the page's layers in development
+
+## Migrate from another library
 
 - [From styled-components](./migration/from-styled-components.md)
 - [From Linaria](./migration/from-linaria.md)

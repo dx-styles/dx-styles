@@ -1,7 +1,7 @@
 name: Site
 
 # While `latest` installs 1.x, the site follows `release/1.x`; the push trigger
-# on main comes back after 2.0.0 (see docs/release-process.md).
+# on main comes back after 2.0.0 (see RELEASING.md).
 on:
   workflow_dispatch:
 

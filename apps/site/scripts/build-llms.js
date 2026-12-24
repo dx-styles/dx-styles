@@ -14,13 +14,15 @@ const DOCS = [
   ["authoring", "docs/authoring.md", "css() style objects, nesting, composition, cx()"],
   ["recipes", "docs/recipes.md", "recipe(): variant-driven styling for one element"],
   ["slot-recipes", "docs/slot-recipes.md", "slotRecipe(): multipart components"],
-  ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract() and createTheme()"],
+  ["keyframes", "docs/keyframes.md", "keyframes(): animation names that styles share"],
+  ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract(), createTheme() and createGlobalTheme()"],
   ["parts", "docs/parts.md", "defineParts(), extendParts() and variantAttributes(): public classes, states and variants of a component"],
   ["manifest", "docs/manifest.md", "collectStylingManifest(): one JSON file of what a library lets others style"],
   ["runtime-values", "docs/runtime-values.md", "assignVars(): dynamic values via CSS custom properties"],
   ["rtl", "docs/rtl.md", "Compile-time RTL: logical properties and $rtl markers"],
   ["wyw-integration", "docs/wyw-integration.md", "How processors plug into wyw-in-js"],
-  ["explain", "docs/explain.md", "Tracing emitted classes back to their sources"],
+  ["diagnostics", "docs/diagnostics.md", "checkCascade(): a development check of the page's cascade layers"],
+  ["atomic-output", "docs/atomic-output.md", "One shared class per declaration, and when to use it"],
 ];
 
 const MIGRATIONS = [

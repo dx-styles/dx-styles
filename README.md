@@ -64,7 +64,7 @@ the compile-time engine that powers Linaria and MUI's Pigment CSS — as the lib
 actually needs on top of that engine:
 
 - **Deterministic class generation.** Semantic component classes are stable across builds and
-  machines — snapshot them, cache on them, diff them. The [explain tooling](./docs/explain.md)
+  machines — snapshot them, cache on them, diff them. The [explain tooling](./tooling/README.md)
   traces every class back to its source.
 - **Variants as a first-class API** — [`recipe(...)`](./docs/recipes.md) and multipart
   [`slotRecipe(...)`](./docs/slot-recipes.md) with typed variants and defaults.
@@ -131,16 +131,25 @@ Every column is a good library; pick by constraints. Corrections welcome —
 
 ## Docs
 
-- [Docs index](./docs/README.md)
-- [Getting started](./docs/getting-started.md)
-- [WyW integration](./docs/wyw-integration.md)
-- [Diagnostics](./docs/diagnostics.md)
-- [Release process](./docs/release-process.md)
-
-Migrating from another library? Dedicated guides:
-[styled-components](./docs/migration/from-styled-components.md) ·
-[Linaria](./docs/migration/from-linaria.md) ·
-[Pigment CSS](./docs/migration/from-pigment-css.md)
+- **Use a library built with dx-styles.** The library is all you install.
+  [Put its CSS and yours in order](./docs/wyw-integration.md#the-applications-statement) and
+  [restyle its components](./docs/parts.md).
+- **Write styles.** [Getting started](./docs/getting-started.md) ·
+  [Authoring](./docs/authoring.md) ·
+  [Recipes](./docs/recipes.md) ·
+  [Slot recipes](./docs/slot-recipes.md) ·
+  [Keyframes](./docs/keyframes.md) ·
+  [Runtime values](./docs/runtime-values.md) ·
+  [RTL](./docs/rtl.md) ·
+  [Atomic output](./docs/atomic-output.md)
+- **Publish a library.** [Tokens and themes](./docs/tokens-and-themes.md) ·
+  [Parts and states](./docs/parts.md) ·
+  [WyW integration](./docs/wyw-integration.md) ·
+  [Styling manifest](./docs/manifest.md) ·
+  [Diagnostics](./docs/diagnostics.md)
+- **Migrate** from [styled-components](./docs/migration/from-styled-components.md),
+  [Linaria](./docs/migration/from-linaria.md) or
+  [Pigment CSS](./docs/migration/from-pigment-css.md).
 
 ## Style Handle Serialization
 
@@ -151,7 +160,9 @@ fields.
 
 ## Repo Tooling
 
-- From this repository checkout: `bun run explain -- <path/to/file.wyw-in-js.json> <className...>`
+- [Explain tooling](./tooling/README.md), from a checkout of this repository:
+  `bun run explain -- <path/to/file.wyw-in-js.json> <className...>`
+- [Release process](./RELEASING.md)
 - WyW metadata builds surface `dx-styles` development diagnostics for direction-aware authoring.
 
 ## License
