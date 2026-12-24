@@ -65,6 +65,26 @@ export const flow = slotRecipe({
   },
 });
 
+/** The functions of the library, each beside its code. */
+export const library = slotRecipe({
+  slots: ["root", "item", "text", "name", "body", "more"],
+  base: {
+    root: { marginTop: "clamp(36px, 5vw, 64px)", borderBottom: `3px solid ${tokens.color.text}` },
+    item: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)",
+      gap: "20px clamp(24px, 4vw, 64px)",
+      paddingBlock: "24px",
+      borderTop: `3px solid ${tokens.color.text}`,
+      "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+    },
+    text: { display: "flex", flexDirection: "column", alignItems: "start" },
+    name: { fontSize: "clamp(28px, 2.8vw, 38px)", fontStretch: "78%", letterSpacing: "-0.02em" },
+    body: { maxWidth: "44ch", marginBlock: "12px 20px" },
+    more: { marginTop: "auto" },
+  },
+});
+
 /** One feature of 2.0: the text beside its code, on the ink of its layer. */
 export const feature = slotRecipe({
   slots: ["root", "text", "title", "body", "more", "code"],
@@ -109,6 +129,8 @@ export const feature = slotRecipe({
   },
 });
 
+export const newBand = css({ paddingBottom: "clamp(64px, 9vw, 128px)" });
+
 export const features = css({
   display: "grid",
   gap: "clamp(20px, 2vw, 28px)",
@@ -116,17 +138,16 @@ export const features = css({
 });
 
 export const toolbox = slotRecipe({
-  slots: ["root", "item", "title", "body"],
+  slots: ["root", "title", "body"],
   base: {
     root: {
       display: "grid",
       gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
       gap: "40px clamp(24px, 3.4vw, 56px)",
-      marginBlock: "clamp(36px, 5vw, 64px) clamp(64px, 9vw, 128px)",
+      marginTop: "clamp(48px, 6vw, 80px)",
       "@media (max-width: 860px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
       "@media (max-width: 560px)": { gridTemplateColumns: "minmax(0, 1fr)" },
     },
-    item: { paddingTop: "18px", borderTop: `3px solid ${tokens.color.text}` },
     title: { fontSize: "22px", fontStretch: "85%", lineHeight: 1.25 },
     body: { marginTop: "8px", color: tokens.color.muted },
   },
