@@ -24,6 +24,8 @@ export default defineConfig([
     "processors/*.js",
     "src/contract-core.d.ts",
     "src/contract-core.js",
+    "src/parts-core.d.ts",
+    "src/parts-core.js",
     "src/style-handle-contract.d.ts",
     "src/style-handle-contract.js",
     "src/theme-core.d.ts",

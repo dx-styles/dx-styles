@@ -16,6 +16,7 @@
     "processors/*.ts",
     "preeval-runtime.ts",
     "src/contract-core.ts",
+    "src/parts-core.ts",
     "src/style-handle-contract.ts",
     "src/theme-core.ts",
     "style-primitives.ts"

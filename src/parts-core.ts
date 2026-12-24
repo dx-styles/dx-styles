@@ -1,0 +1,283 @@
+import { describeValue, isPlainObject, toKebabCase } from "./contract-core.js";
+import { assertClassName } from "./theme-core.js";
+
+/**
+ * The module of `defineParts()`: the checks of a component's parts and states,
+ * and the value that the call gives.
+ *
+ * The build of the processors (`tsconfig.wyw.json`) and the build of `dist/`
+ * both compile this one file, so a build and a page without the plugin get one
+ * value and one message.
+ *
+ * Later versions read the value out of published packages, so its fields and the
+ * form of its strings stay as they are for all of 2.x.
+ */
+
+const CALL = "dx-styles defineParts()";
+const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
+const PART_KEYS: readonly string[] = ["className", "states"];
+const STATE_KEYS: readonly string[] = ["attribute", "value", "values"];
+
+// A selector holds the value as written, between double quotes, where stylis still
+// replaces an `&` and WyW still reads `:global(`. `any` is a key beside the values.
+const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|["\\&\p{Cc}\u2028\u2029]|:global\(/u;
+
+/** The value of the call and all it holds: plain data, which a build writes as a literal. */
+export interface BlockData {
+  readonly [key: string]: BlockData | number | string | true | readonly string[];
+}
+
+/** An entry of the vocabulary, read. */
+interface State {
+  readonly attribute: string;
+  /** The entry as the block publishes it. */
+  readonly entry: BlockData[string];
+  /** Whether the state has a selector for each of its values. */
+  readonly isChoice: boolean;
+  /** `null` where the state is the presence of the attribute. */
+  readonly values: null | readonly string[];
+}
+
+/** Checks for camel case that kebab case splits in one way: `linkUrlText`, not `linkURLText`. */
+function isPartKey(key: string): boolean {
+  return /^[a-z][a-zA-Z0-9]*$/u.test(key) && !/[A-Z]{2}[a-z]/u.test(key);
+}
+
+function readObject(subject: string, value: unknown): Readonly<Record<string, unknown>> {
+  if (!isPlainObject(value)) {
+    throw new Error(`${CALL} ${subject} is ${describeValue(value)}. Write an object.`);
+  }
+
+  return value;
+}
+
+/**
+ * Takes the fields that are `undefined` out of an object, since a build under
+ * `eval.strategy: "static"` cannot read them. A key that is not in `known` is an
+ * error, which `subject` starts.
+ */
+function readFields(
+  subject: string,
+  value: Readonly<Record<string, unknown>>,
+  known: readonly string[],
+  noun = "key",
+): Readonly<Record<string, unknown>> {
+  const unknownKey = Object.keys(value).find((key) => !known.includes(key));
+
+  if (unknownKey !== undefined) {
+    throw new Error(
+      `${subject} has an unknown ${noun} ${JSON.stringify(unknownKey)}. Known ${noun}s: ${known.join(", ")}. Remove or correct the key.`,
+    );
+  }
+
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
+}
+
+function readState(name: string, entry: unknown): State {
+  if (!isPartKey(name) && !LOWERCASE_NAME.test(name)) {
+    throw new Error(
+      `${CALL} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
+    );
+  }
+
+  const subject = `${CALL} state ${JSON.stringify(name)}`;
+  const ownAttribute = `data-${toKebabCase(name)}`;
+  let fields: Readonly<Record<string, unknown>> = {};
+
+  if (entry === true) {
+    fields = { attribute: ownAttribute };
+  } else if (Array.isArray(entry)) {
+    fields = { values: entry };
+  } else if (isPlainObject(entry)) {
+    fields = readFields(subject, entry, STATE_KEYS);
+  }
+
+  const { attribute = ownAttribute, value, values = value === undefined ? null : [value] } = fields;
+
+  if (
+    Object.keys(fields).length === 0 ||
+    typeof attribute !== "string" ||
+    !LOWERCASE_NAME.test(attribute) ||
+    (value !== undefined && fields.values !== undefined) ||
+    (values !== null && (!Array.isArray(values) || values.length === 0))
+  ) {
+    throw new Error(
+      `${subject} is none of the forms of a state. Write true, a list of values, { attribute }, { value } or { values }, the last two also with an attribute. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.`,
+    );
+  }
+
+  if (values === null && attribute.startsWith("aria-")) {
+    throw new Error(
+      `${subject} is the presence of ${attribute}, which may be there with the value "false". Give it a value.`,
+    );
+  }
+
+  for (const item of (values ?? []) as readonly unknown[]) {
+    if (typeof item !== "string" || WRONG_VALUE.test(item)) {
+      throw new Error(
+        `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", ":global(", control character or line separator.`,
+      );
+    }
+  }
+
+  return {
+    attribute,
+    entry: (entry === true || Array.isArray(entry) ? entry : fields) as State["entry"],
+    isChoice: fields.values !== undefined,
+    values: values as State["values"],
+  };
+}
+
+/** Whether one value of an attribute can match both states. */
+function canOverlap(state: State, other: State): boolean {
+  const { attribute, values } = state;
+
+  return (
+    attribute === other.attribute &&
+    (values === null || values.some((value) => other.values?.includes(value) ?? true))
+  );
+}
+
+/** Reads the states that a part lists. Two of them that can match one value of an attribute are an error. */
+function readListedStates(
+  subject: string,
+  names: unknown,
+  vocabulary: ReadonlyMap<unknown, State>,
+): ReadonlyMap<string, State> {
+  if (!Array.isArray(names)) {
+    throw new Error(
+      `${subject} has the states ${describeValue(names)}. Write a list of names from the option states.`,
+    );
+  }
+
+  const listed = new Map<string, State>();
+
+  for (const name of names as readonly string[]) {
+    const state = vocabulary.get(name);
+
+    if (state === undefined) {
+      throw new Error(
+        `${subject} lists the state ${describeValue(name)}, which the option states does not have.`,
+      );
+    }
+
+    for (const [otherName, other] of listed) {
+      if (otherName !== name && canOverlap(state, other)) {
+        throw new Error(
+          `${subject} lists the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or list one of them.`,
+        );
+      }
+    }
+
+    listed.set(name, state);
+  }
+
+  return listed;
+}
+
+/** The selectors of the states of a part. `write` puts the condition of a state into one. */
+function buildSelectors(
+  states: ReadonlyMap<string, State>,
+  write: (condition: string) => string,
+): BlockData {
+  return Object.fromEntries(
+    Array.from(states, ([name, { attribute, isChoice, values }]) => {
+      const conditions = values?.map((value) => `[${attribute}="${value}"]`) ?? [`[${attribute}]`];
+
+      return [
+        name,
+        isChoice
+          ? Object.fromEntries([
+              ["any", write(`:is(${conditions.join(", ")})`)],
+              ...conditions.map((condition, index) => [values?.[index], write(condition)]),
+            ])
+          : write(conditions[0]),
+      ];
+    }),
+  );
+}
+
+/**
+ * Builds the value of `defineParts()`: the handle of each part, and under `$block`
+ * the declaration, which other calls read. It is plain data and a pure function of
+ * the arguments.
+ */
+export function buildParts(
+  block: unknown,
+  parts: unknown,
+  options: unknown = {},
+): BlockData {
+  if (typeof block !== "string" || !LOWERCASE_NAME.test(block)) {
+    throw new Error(
+      `${CALL} got the block name ${describeValue(block)}. Write lowercase letters, digits and "-", with a letter first.`,
+    );
+  }
+
+  const declaredParts = readObject("argument 2", parts);
+  const { states = {} } = readFields(CALL, readObject("argument 3", options), ["states"], "option");
+  const vocabulary = new Map(
+    Object.entries(readObject('option "states"', states)).map(([name, entry]) => [
+      name,
+      readState(name, entry),
+    ]),
+  );
+  const keyByClassName = new Map<string, string>();
+  const handles: [string, BlockData][] = [];
+  const specs: [string, BlockData][] = [];
+
+  for (const [key, declared] of Object.entries(declaredParts)) {
+    if (!isPartKey(key)) {
+      throw new Error(
+        `${CALL} has the part key ${JSON.stringify(key)}. Write letters and digits, with a lowercase letter first and no two capitals before a lowercase letter, as in linkUrlText.`,
+      );
+    }
+
+    const name = `part ${JSON.stringify(key)}`;
+    const subject = `${CALL} ${name}`;
+    const spec = readFields(subject, readObject(name, declared), PART_KEYS);
+    const { className = key === "root" ? block : `${block}__${toKebabCase(key)}`, states: names = [] } =
+      spec;
+    assertClassName(`${subject} has the class ${describeValue(className)}`, className);
+
+    // A page in quirks mode does not tell the case of ASCII letters apart in a class.
+    const lowercaseClassName = className.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+    const otherKey = keyByClassName.get(lowercaseClassName);
+
+    if (otherKey !== undefined) {
+      throw new Error(
+        `${CALL} parts ${JSON.stringify(otherKey)} and ${JSON.stringify(key)} both have the class ${className}. Rename one, or give it a className.`,
+      );
+    }
+
+    keyByClassName.set(lowercaseClassName, key);
+
+    const listed = readListedStates(subject, names, vocabulary);
+    const selector = `.${className}`;
+
+    specs.push([key, spec as BlockData]);
+    handles.push([
+      key,
+      {
+        kind: "dx-styles/part",
+        version: 1,
+        block,
+        key,
+        className,
+        selector,
+        is: buildSelectors(listed, (condition) => `&${condition}`),
+        not: buildSelectors(listed, (condition) => `&:not(${condition})`),
+        when: buildSelectors(listed, (condition) => `${selector}${condition}`),
+      },
+    ]);
+  }
+
+  return {
+    $block: {
+      version: 1,
+      name: block,
+      states: Object.fromEntries(Array.from(vocabulary, ([name, { entry }]) => [name, entry])),
+      parts: Object.fromEntries(specs),
+    },
+    ...Object.fromEntries(handles),
+  };
+}

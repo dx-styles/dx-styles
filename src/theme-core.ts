@@ -120,10 +120,11 @@ export function checkSublayerRange(
   );
 }
 
-/** Checks the class name of a named theme: one token that a selector holds after the `.` as it is. */
-function assertThemeName(caller: string, name: unknown): asserts name is string {
-  const subject = `${caller} option "name" is ${describeValue(name)}`;
-
+/**
+ * Checks a class name that a library writes itself: one token that a selector holds
+ * after the `.` as it is. `subject` starts the message and says which name it is.
+ */
+export function assertClassName(subject: string, name: unknown): asserts name is string {
   if (
     typeof name !== "string" ||
     !Array.from(name).every(isNameCharacter) ||
@@ -355,7 +356,7 @@ export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules 
     `${caller} option "${key}" is ${describeValue(record[key])}.`;
 
   if (name !== undefined) {
-    assertThemeName(caller, name);
+    assertClassName(`${caller} option "name" is ${describeValue(name)}`, name);
   }
 
   if (sublayer !== undefined && typeof sublayer !== "string") {

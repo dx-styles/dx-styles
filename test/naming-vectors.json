@@ -1676,15 +1676,12 @@
               "is": {},
               "not": {},
               "when": {},
-              "description": "The bar.",
-              "stability": "experimental",
-              "deprecated": true
+              "description": "The bar."
             }
           ]
         }
       },
-      "path": ["bg"],
-      "name": "--acme-bg"
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with the field \"description\", which this version of dx-styles does not know"
     },
     {
       "line": "2.0",

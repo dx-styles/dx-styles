@@ -5,6 +5,9 @@ Status: Proposed (2026-12-23).
 Amended: 2026-12-23, with the diagnostics, which are now in the repository: the DOM of Angular's server rendering is
 checked, the Evidence names the tests of the diagnostics, and an argument that no check can use is a `TypeError`.
 
+Amended: 2026-12-24, with `defineParts()`: two states on one attribute are an error only on one part, as the record on
+parts and states says.
+
 ## Context
 
 A library's public styling surface (parts, states, variant attributes, custom properties, themes, layers) should be
@@ -274,13 +277,12 @@ Errors. Where two declarations meet, the error names both and their files:
 - a block declared twice, or one part key declared by two declarations of one block;
 - one state name of a block, or one local state of a part, with two different definitions; repeats that give the same
   selectors merge, and descriptions and lifecycle fields count only when both declarations give them;
-- two state names on one attribute, unless both list their values and the two lists share none; a part's local states
-  are compared only with the states its declaration sees and with that part's other local states, never with another
-  part's;
+- two states of one part on one attribute, local ones included, unless both list their values and the two lists share
+  none;
 - two parts with one class, compared ASCII case-insensitively; a part class that needs escaping or has the shape of a
   generated atomic class; a class in a state's selector that equals a part class, or that another state of the block
-  also holds outside `:not()`, with a part's local states compared as for attributes; a theme name equal to a part
-  class or to a state's class;
+  also holds outside `:not()`, with a part's local states compared only with the states its declaration sees and with
+  that part's other local states, never with another part's; a theme name equal to a part class or to a state's class;
 - a class, description or lifecycle field set on a part by a declaration that does not declare the part;
 - two named themes with one name; a property that two global themes on one selector and sublayer declare; merged
   themes whose descriptions or lifecycle fields differ;

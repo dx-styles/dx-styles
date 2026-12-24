@@ -375,7 +375,7 @@ export const toolbarVars = createTokenContract(
 | `category` | `$category` | A heading for reference docs, in the library's own words. |
 | `stability` | `$stability` | `"stable"` (the default) or `"experimental"`. |
 | `deprecated` | `$deprecated` | `true`, or a message that names the replacement. |
-| `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: `"themes"` for theme calls, and part handles, which dx-styles cannot make yet. `[]` means nowhere. |
+| `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: `"themes"` for theme calls, and the handles of [parts](./parts.md). `[]` means nowhere. |
 | `internal` | | `true` for a contract that is private to the library. The default is `true` with `naming: "hash"` and `false` otherwise. |
 | | `$description` | What the property does. |
 

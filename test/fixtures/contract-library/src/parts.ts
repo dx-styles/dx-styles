@@ -1,12 +1,24 @@
-// The handle of the toolbar's root, as the library publishes it.
-export const toolbarRoot = {
-  block: "acme-toolbar",
-  className: "acme-toolbar",
-  is: { vertical: "&[data-vertical]" },
-  key: "root",
-  kind: "dx-styles/part",
-  not: { vertical: "&:not([data-vertical])" },
-  selector: ".acme-toolbar",
-  version: 1,
-  when: { vertical: ".acme-toolbar[data-vertical]" },
-} as const;
+import { type Block, defineParts, type PartSpecs, type StateVocabulary } from "dx-styles";
+
+export const states = {
+  open: { attribute: "data-state", value: "open" },
+  side: ["top", "bottom"],
+  vertical: true,
+} as const satisfies StateVocabulary;
+
+export const toolbar = defineParts(
+  "acme-toolbar",
+  { item: { className: "acme-item" }, root: { states: ["vertical", "side"] } },
+  { states },
+);
+
+const chipSpecs = { root: { states: ["open"] } } as const satisfies PartSpecs;
+export const chip: Block<"acme-chip", typeof states, typeof chipSpecs> = defineParts(
+  "acme-chip",
+  chipSpecs,
+  { states },
+);
+
+/** The parts of the toolbar under a second name. */
+export const toolbarParts = { ...toolbar };
+export const separator = defineParts("acme-separator", { root: {} });

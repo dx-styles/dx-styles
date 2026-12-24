@@ -21,6 +21,7 @@ const names = [
   "createTokenContract",
   "createVar",
   "css",
+  "defineParts",
   "emptyValue",
   "fallbackVar",
   "keyframes",
@@ -47,7 +48,7 @@ export function buildExpression(expression: string, options: StyleTransformOptio
   return transformStyles(
     [
       `import { ${used.join(", ")} } from "dx-styles";`,
-      contract,
+      ...(/\bcontract\b/u.test(expression) ? [contract] : []),
       `export const value = ${expression};`,
     ].join("\n"),
     join(projectRoot, ".tmp", "in-every-entry", `case-${fileIndex}.ts`),
