@@ -8,7 +8,7 @@ import {
   assertNotAtomShapedClassName,
   type AtomicRecipeNode,
   BaseProcessor,
-  checkRecipeWritingMode,
+  checkRecipeTextFlow,
   checkStylePart,
   collectComposeRefs,
   collectDependencies,
@@ -86,7 +86,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     });
 
     config.slots.forEach((slot) => {
-      checkRecipeWritingMode(this.context, `slotRecipe() "${this.displayName}"`, config, slot);
+      checkRecipeTextFlow(this.context, `slotRecipe() "${this.displayName}"`, config, slot);
     });
 
     if (readOutputModel(this.options) === "atomic") {

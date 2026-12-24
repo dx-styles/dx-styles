@@ -54,7 +54,9 @@ import {
   LOGICAL_SIDES,
   markRtlSide,
   nextRtlState,
-  readWritingModeFacts,
+  type FlowFacts,
+  readFlowFacts,
+  type WrittenDeclaration,
   toCSSStyle,
 } from "./rtl.js";
 
@@ -1302,62 +1304,99 @@ function canRecipeNodesMeet(
 
 interface PlacedStyle extends Pick<AtomicRecipeNode, "matches" | "variant"> {
   readonly place: string;
-  readonly style: unknown;
+  readonly style: StyleObject;
 }
 
 /**
- * Throws when styles that can be on one element set vertical writing and let
- * `$rtl` write a side: there the side would become the top or the bottom one,
- * in left-to-right too.
+ * Throws for the sides that `$rtl` cannot write without a change in
+ * left-to-right: beside vertical writing or a `direction`, in styles that can be
+ * on one element, and a padding of `::first-letter`.
  */
-export function checkWritingMode(
-  context: ProcessorFileContext,
-  styles: readonly PlacedStyle[],
-): void {
-  const placed = styles
-    .filter(({ style }) => hasDefinedStylePart(style))
-    .map((node) => ({ ...node, ...readWritingModeFacts(normalizeStyleParts([node.style])) }));
+export function checkTextFlow(context: ProcessorFileContext, styles: readonly PlacedStyle[]): void {
+  const placed = styles.map((node) => ({ facts: readFlowFacts(node.style), node }));
 
-  placed.forEach((node) => {
-    const sided = placed.find(
-      (other) =>
-        node.vertical !== undefined && other.side !== undefined && canRecipeNodesMeet(node, other),
-    );
+  const check = (
+    property: string,
+    effect: string,
+    readValue: (facts: FlowFacts) => string | undefined,
+    readWritten: (facts: FlowFacts) => undefined | WrittenDeclaration,
+  ) => {
+    for (const { facts, node } of placed) {
+      const value = readValue(facts);
+      const other = placed.find(
+        (candidate) =>
+          value !== undefined &&
+          readWritten(candidate.facts) !== undefined &&
+          canRecipeNodesMeet(node, candidate.node),
+      );
+      const written = other === undefined ? undefined : readWritten(other.facts);
 
-    if (sided?.side !== undefined) {
-      const owner = sided === node ? "" : ` of ${sided.place}`;
+      if (other !== undefined && written !== undefined) {
+        const isOwn = other.node === node;
+        throw new Error(
+          `dx-styles: ${readModuleFile(context)}: ${node.place} sets "${property}: ${value}", and $rtl writes ${written.authored}${isOwn ? "" : ` of ${other.node.place}`} as ${written.logical}, ${effect}. To keep the physical side, put it under $noflip: true; to follow the text, write ${written.logical} yourself${isOwn ? "" : `, or move it into the variants that do not set "${property}"`}.`,
+        );
+      }
+    }
+  };
+
+  check(
+    "writing-mode",
+    "which is the top or the bottom in vertical writing",
+    ({ vertical }) => vertical,
+    ({ side }) => side,
+  );
+  check(
+    "direction",
+    "which follows that direction, not the one of the page",
+    ({ direction }) => direction,
+    ({ alignment, side }) => side ?? alignment,
+  );
+
+  placed.forEach(({ facts: { firstLetterPadding: padding }, node }) => {
+    if (padding !== undefined) {
       throw new Error(
-        `dx-styles: ${readModuleFile(context)}: ${node.place} sets "writing-mode: ${node.vertical}", and $rtl writes "${sided.side}"${owner} as "${LOGICAL_SIDES.get(sided.side)}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${LOGICAL_SIDES.get(sided.side)}" yourself.`,
+        `dx-styles: ${readModuleFile(context)}: ${node.place} sets ${padding.authored} for ::first-letter, and $rtl writes it as ${padding.logical}, which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`,
       );
     }
   });
 }
 
-/** `checkWritingMode` for the parts of a recipe, or of one slot of a slot recipe, that can meet. */
-export function checkRecipeWritingMode(
+/** `checkTextFlow` for the parts of a recipe, or of one slot of a slot recipe, that can meet. */
+export function checkRecipeTextFlow(
   context: ProcessorFileContext,
   name: string,
   { base, compoundVariants = [], variants = {} }: LooseRecipeConfig,
   slot?: string,
 ): void {
   const at = slot === undefined ? "" : ` slot "${slot}"`;
-  const read = (styles: unknown) =>
-    slot === undefined ? styles : (styles as Record<string, unknown> | undefined)?.[slot];
+  const read = (
+    place: string,
+    styles: unknown,
+    node: Pick<PlacedStyle, "matches" | "variant"> = {},
+  ): PlacedStyle[] => {
+    const style =
+      slot === undefined ? styles : (styles as Record<string, unknown> | undefined)?.[slot];
+    if (!hasDefinedStylePart(style)) {
+      return [];
+    }
 
-  checkWritingMode(context, [
-    { place: `${name} base${at}`, style: read(base) },
+    // A style object is read as it is; only another style's class name or handle is looked up.
+    const isWritten = isStyleObject(style) && !Object.hasOwn(style, DX_STYLES_DESCRIPTOR_KEY);
+    const placed = isWritten ? style : normalizeStyleParts([style]);
+    return [{ ...node, place: `${name} ${place}${at}`, style: placed }];
+  };
+
+  checkTextFlow(context, [
+    ...read("base", base),
     ...Object.entries(variants).flatMap(([axis, values]) =>
-      Object.entries(values).map(([value, styles]) => ({
-        place: `${name} variant "${axis}.${value}"${at}`,
-        style: read(styles),
-        variant: { axis, value },
-      })),
+      Object.entries(values).flatMap(([value, styles]) =>
+        read(`variant "${axis}.${value}"`, styles, { variant: { axis, value } }),
+      ),
     ),
-    ...compoundVariants.map((entry, index) => ({
-      matches: collectStringMatches(entry),
-      place: `${name} compound variant #${index}${at}`,
-      style: read(entry.css),
-    })),
+    ...compoundVariants.flatMap((entry, index) =>
+      read(`compound variant #${index}`, entry.css, { matches: collectStringMatches(entry) }),
+    ),
   ]);
 }
 

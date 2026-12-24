@@ -297,39 +297,79 @@ export function toCSSStyle(
 }
 
 const VERTICAL_WRITING_MODE = /\b(?:vertical|sideways)-(?:lr|rl)\b|^\s*tb\b/iu;
+const WRITING_MODE_PROPERTY = /writing-?mode$/iu;
+const FIRST_LETTER = /:first-letter(?![\w-])/iu;
 
-/** What decides whether `$rtl` may write the sides of a style. */
-export interface WritingModeFacts {
-  /** The first side that `$rtl` writes, at any level of the style: `paddingLeft`. */
-  readonly side?: string;
-  /** The first vertical `writing-mode` that the style sets, at any level: `vertical-rl`. */
-  readonly vertical?: string;
+/** A declaration that `$rtl` writes, in quotes for a message: `"paddingLeft"`, `"paddingInlineStart"`. */
+export interface WrittenDeclaration {
+  readonly authored: string;
+  readonly logical: string;
+}
+
+/** What decides whether `$rtl` may write the sides of a style, the first of each at any level. */
+export interface FlowFacts {
+  alignment?: WrittenDeclaration;
+  /** A `direction` of `ltr` or `rtl`. */
+  direction?: string;
+  /** A padding of `::first-letter`, where Chromium does not read the flow-relative names. */
+  firstLetterPadding?: WrittenDeclaration;
+  side?: WrittenDeclaration;
+  /** A vertical `writing-mode`: `vertical-rl`. */
+  vertical?: string;
+}
+
+const readText = (value: StyleEntry, pattern: RegExp): string | undefined =>
+  (Array.isArray(value) ? value : [value]).map(String).find((item) => pattern.test(item));
+
+function readWrittenDeclaration(key: string, value: StyleEntry): WrittenDeclaration {
+  const side = LOGICAL_SIDES.get(key);
+
+  if (side !== undefined) {
+    return { authored: `"${key}"`, logical: `"${side}"` };
+  }
+
+  const alignment = readText(value, ALIGNMENT) ?? "";
+  return {
+    authored: `"${key}: ${alignment}"`,
+    logical: `"${key}: ${toLogicalAlignment(alignment)}"`,
+  };
 }
 
 /**
- * In vertical writing the inline start is the top or the bottom, in left-to-right
- * too, so the build has to know both facts of a style.
+ * In vertical writing the inline start is the top or the bottom, and with a `direction` of its own
+ * an element does not follow the page, in left-to-right too, so the build has to know these facts
+ * of a style. A key for a child counts like the others: both properties are inherited.
  */
-export function readWritingModeFacts(
+export function readFlowFacts(
   style: StyleObject,
+  facts: FlowFacts = {},
   inherited: RtlState = { disabled: false, enabled: false },
-): WritingModeFacts {
+  isFirstLetter = false,
+): FlowFacts {
   const rtl = nextRtlState(style, inherited);
 
-  return Object.entries(style).reduce<WritingModeFacts>((facts, [key, value]) => {
+  for (const [key, value] of Object.entries(style)) {
     if (isStyleObject(value)) {
       const keepsSides = isAuthoredRtlKey(key) || isNonElementAtRule(key);
-      return { ...readWritingModeFacts(value, keepsSides ? NO_RTL : rtl), ...facts };
-    }
+      readFlowFacts(
+        value,
+        facts,
+        keepsSides ? NO_RTL : rtl,
+        isFirstLetter || FIRST_LETTER.test(key),
+      );
+    } else if (rtl.enabled && isWrittenByRtl(key, value)) {
+      const name = key === "textAlign" ? "alignment" : "side";
+      facts[name] ??= readWrittenDeclaration(key, value);
 
-    if (rtl.enabled && key !== "textAlign" && isWrittenByRtl(key, value)) {
-      return { side: key, ...facts };
+      if (isFirstLetter && key.startsWith("padding")) {
+        facts.firstLetterPadding ??= readWrittenDeclaration(key, value);
+      }
+    } else if (WRITING_MODE_PROPERTY.test(key) && !key.startsWith("--")) {
+      facts.vertical ??= readText(value, VERTICAL_WRITING_MODE);
+    } else if (key === "direction") {
+      facts.direction ??= readText(value, /\b(?:ltr|rtl)\b/iu);
     }
+  }
 
-    const isWritingMode = /^(?:-(?:ms|webkit)-)?writing-mode$/u.test(hyphenateCssProperty(key));
-    const vertical = isWritingMode
-      ? [value].flat().find((item) => VERTICAL_WRITING_MODE.test(String(item)))
-      : undefined;
-    return vertical === undefined ? facts : { vertical: String(vertical), ...facts };
-  }, {});
+  return facts;
 }

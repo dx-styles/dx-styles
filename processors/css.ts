@@ -7,7 +7,7 @@ import {
   BaseProcessor,
   checkAtomicStyleOrder,
   checkStylePart,
-  checkWritingMode,
+  checkTextFlow,
   collectComposeRefs,
   collectDependencies,
   collectStyleHandleClassNames,
@@ -70,8 +70,9 @@ export default class CssProcessor extends BaseProcessor {
     });
     const composeRefs = collectComposeRefs(resolvedParts);
 
-    checkWritingMode(this.context, [
-      { place: `css() "${this.displayName}"`, style: normalizeStyleParts(resolvedParts) },
+    this.resolvedStyle = normalizeStyleParts(resolvedParts);
+    checkTextFlow(this.context, [
+      { place: `css() "${this.displayName}"`, style: this.resolvedStyle },
     ]);
 
     if (readOutputModel(this.options) === "atomic") {
@@ -80,7 +81,6 @@ export default class CssProcessor extends BaseProcessor {
     }
 
     const styleHandleClassNames = collectStyleHandleClassNames(resolvedParts);
-    this.resolvedStyle = normalizeStyleParts(resolvedParts);
     const shouldEmitLocalRule = shouldEmitLocalStyleRule(this.resolvedStyle, styleHandleClassNames);
     this.runtimeClassName = composeClassNames(
       ...styleHandleClassNames,
@@ -126,7 +126,6 @@ export default class CssProcessor extends BaseProcessor {
       place: `css() "${this.displayName}"`,
     });
     checkAtomicStyleOrder(this.context, part.cascadeParts);
-    this.resolvedStyle = normalizeStyleParts(resolvedParts);
     this.runtimeClassName = part.className;
     registerExtractedStyle(this.className, this.resolvedStyle);
     this.artifacts.push(createCssArtifact(this.options, this.context, part.rules, "components"));

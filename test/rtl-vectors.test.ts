@@ -212,9 +212,12 @@ describe("$rtl adds no rule and moves only a top or a bottom before a side", () 
   });
 });
 
-describe("$rtl and vertical writing", () => {
+describe("$rtl and the flow of the text", () => {
+  const file = "test/fixtures/rtl-vectors/styles.ts";
   const message = (place: string, mode: string, side: string, logical: string) =>
-    `test/fixtures/rtl-vectors/styles.ts: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself.`;
+    `${file}: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself`;
+  const directionMessage = (direction: string, side: string, logical: string) =>
+    `${file}: css() "root" sets "direction: ${direction}", and $rtl writes "${side}" as "${logical}", which follows that direction, not the one of the page. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself.`;
 
   const refused: Readonly<Record<string, readonly [string, string]>> = {
     "on one level": [
@@ -228,6 +231,18 @@ describe("$rtl and vertical writing", () => {
     "as one of a list of fallback values": [
       `{ $rtl: true, writingMode: ["tb-rl", "vertical-rl"], marginLeft: 4 }`,
       message('css() "root"', "tb-rl", '"marginLeft"', "marginInlineStart"),
+    ],
+    "with a vendor prefix": [
+      `{ $rtl: true, WebkitWritingMode: "vertical-rl", marginLeft: 4 }`,
+      message('css() "root"', "vertical-rl", '"marginLeft"', "marginInlineStart"),
+    ],
+    "as the direction property": [
+      `{ $rtl: true, direction: "rtl", textAlign: "left", paddingLeft: 24 }`,
+      directionMessage("rtl", "paddingLeft", "paddingInlineStart"),
+    ],
+    "as the direction property in a key, beside textAlign": [
+      `{ $rtl: true, textAlign: "right", "&.number": { direction: "ltr !important" } }`,
+      directionMessage("ltr !important", "textAlign: right", "textAlign: end"),
     ],
     "as the fallback of a variable": [
       `{ $rtl: true, writingMode: "var(--acme-mode, vertical-lr)", marginLeft: 4 }`,
@@ -250,7 +265,12 @@ describe("$rtl and vertical writing", () => {
     "horizontal writing": `{ $rtl: true, writingMode: "horizontal-tb", paddingLeft: 4 }`,
     "textAlign, which is start and end in both": `{ $rtl: true, writingMode: "vertical-rl", textAlign: "left" }`,
     "a side of an authored right-to-left key": `{ $rtl: true, writingMode: "vertical-rl", "&:dir(rtl)": { left: 4 } }`,
+    "a side of an at-rule that holds no rules of the element": `{ $rtl: true, writingMode: "vertical-rl", "@position-try --acme-up": { left: 4 } }`,
+    "a variable with the name of the property": `{ $rtl: true, writingMode: "horizontal-tb", "--acme-writing-mode": "vertical-rl", paddingLeft: 4 }`,
     "no $rtl": `{ writingMode: "vertical-rl", paddingLeft: 4 }`,
+    "a direction and no $rtl": `{ writingMode: "horizontal-tb", direction: "rtl", paddingLeft: 4 }`,
+    "a direction and $noflip": `{ $rtl: true, writingMode: "horizontal-tb", direction: "rtl", "&.path": { $noflip: true, textAlign: "left" } }`,
+    "an inherited direction": `{ $rtl: true, writingMode: "horizontal-tb", direction: "inherit", flexDirection: "row", paddingLeft: 4 }`,
   };
 
   for (const [name, style] of Object.entries(allowed)) {
@@ -259,20 +279,43 @@ describe("$rtl and vertical writing", () => {
     });
   }
 
+  it("fails for a padding of ::first-letter, which browsers do not read under its logical name", async () => {
+    const expected = `${file}: css() "root" sets "paddingRight" for ::first-letter, and $rtl writes it as "paddingInlineEnd", which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`;
+
+    for (const key of ["&::first-letter", "&.lead:first-letter"]) {
+      const style = `{ $rtl: true, "${key}": { marginRight: 8, "@media print": { paddingRight: 4 } } }`;
+      expect(await errorOfStyle(style)).toContain(expected);
+      expect(await errorOfStyle(style, atomic)).toContain(expected);
+    }
+
+    const built = await buildStyle(
+      `{ $rtl: true, "&::first-letter": { $noflip: true, marginRight: 8, paddingRight: 4 }, "&:dir(rtl)::first-letter": { paddingLeft: 4 } }`,
+    );
+    expect(built).toBe(".x::first-letter{margin-right:8px;padding-right:4px;}.x:dir(rtl)::first-letter{padding-left:4px;}");
+  });
+
   it("fails for the parts of a recipe that can meet, and only for them", async () => {
     const vertical = `{ writingMode: "vertical-rl" }`;
     const side = `{ $rtl: true, left: 4 }`;
     const errorOfRecipe = (call: string) => errorOf(() => build(`export const root = ${call};`));
 
     expect(await errorOfRecipe(`recipe({ base: ${side}, variants: { flow: { down: ${vertical} } } })`)).toContain(
-      message('recipe() "root" variant "flow.down"', "vertical-rl", '"left" of recipe() "root" base', "insetInlineStart"),
+      `${message('recipe() "root" variant "flow.down"', "vertical-rl", '"left" of recipe() "root" base', "insetInlineStart")}, or move it into the variants that do not set "writing-mode".`,
     );
+    expect(
+      await errorOfRecipe(`recipe({ base: ${side}, variants: { text: { path: { direction: "rtl" } } } })`),
+    ).toContain('recipe() "root" variant "text.path" sets "direction: rtl"');
     expect(
       await errorOfRecipe(`recipe({ variants: { flow: { down: {}, up: ${side} } }, compoundVariants: [{ flow: "up", css: ${vertical} }] })`),
     ).toContain('recipe() "root" compound variant #0 sets "writing-mode: vertical-rl"');
     expect(
       await errorOfRecipe(`slotRecipe({ slots: ["a", "b"], base: { a: ${side} }, variants: { flow: { down: { a: ${vertical} } } } })`),
     ).toContain('slotRecipe() "root" variant "flow.down" slot "a" sets "writing-mode: vertical-rl"');
+
+    const source = `export const down = css(${vertical}); export const root = recipe({ base: ${side}, variants: { flow: { down } } });`;
+    expect(await errorOf(() => build(source))).toContain(
+      'recipe() "root" variant "flow.down" sets "writing-mode: vertical-rl"',
+    );
 
     await build(`export const root = recipe({ variants: { flow: { down: ${vertical}, across: ${side} } } });`);
     await build(`export const root = slotRecipe({ slots: ["a", "b"], base: { a: ${side}, b: ${vertical} } });`);
