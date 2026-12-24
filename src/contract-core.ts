@@ -974,6 +974,30 @@ export function isClosed(text: string): boolean {
   return readFallbackEnd(characters, 0) === characters.length - 1;
 }
 
+// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own.
+// An escape of hex digits counts only when white space or its sixth digit ends it.
+const LITERALS =
+  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])/gu;
+
+/** The text with an underscore for each literal, so that what stands around one does not meet. */
+export function withoutLiterals(text: string): string {
+  return text.replace(LITERALS, "_");
+}
+
+/**
+ * Whether a condition or a value of `extra`, or a value of a leaf, leaves the
+ * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
+ * checked. stylis reads `//` as a comment to the end of the line, drops the space of
+ * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
+ * character after an escape such as `\e900` into the escape, even a `;`. In a CSS
+ * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
+ * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
+ * as the start of a string.
+ */
+export function isComplete(text: string): boolean {
+  return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
+}
+
 /**
  * Reads a string that is exactly one `var()` reference: the function name in
  * any case, optional whitespace around the custom property name, and an
