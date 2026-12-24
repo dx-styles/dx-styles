@@ -3,6 +3,11 @@
 import * as dxStyles from "dx-styles";
 
 const box = dxStyles.defineParts("plain-box", { root: { states: ["open"] } }, { states: { open: true } });
+const boxStyles = dxStyles.recipe({
+  part: box.root,
+  variants: { wide: { true: { color: "red" } } },
+  variantAttributes: true,
+});
 const contract = dxStyles.createTokenContract({ color: { fg: null } }, { prefix: "plain" });
 const buttonRecipe = dxStyles.recipe({
   base: { display: "flex" },
@@ -38,6 +43,7 @@ const calls = {
   slotRecipe: () => fieldRecipe({ size: "sm" }),
   splitRecipeProps: () => dxStyles.splitRecipeProps(buttonRecipe, { tone: "brand", id: "x" }),
   splitSlotRecipeProps: () => dxStyles.splitSlotRecipeProps(fieldRecipe, { size: "sm", id: "x" }),
+  variantAttributes: () => dxStyles.variantAttributes(boxStyles, { wide: true }),
   varName: () => dxStyles.varName(dxStyles.createVar()),
 };
 

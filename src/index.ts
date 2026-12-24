@@ -47,6 +47,7 @@ import {
 
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
+export { type VariantAttributes, variantAttributes } from "./variants.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 export type {
   AnyPart,

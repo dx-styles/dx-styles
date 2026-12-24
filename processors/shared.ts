@@ -26,7 +26,13 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { readRecipePart, readRecipeSlots } from "../src/parts-core.js";
+import {
+  type ManifestArtifact,
+  type ManifestDeclaration,
+  readRecipePart,
+  readRecipeSlots,
+  type RecipeAttributes,
+} from "../src/parts-core.js";
 import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
 import {
   type DxStylesExplainArtifactName,
@@ -116,14 +122,18 @@ interface LooseRecipeConfig {
   readonly base?: unknown;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
+  readonly attributes?: RecipeAttributes;
+  readonly part?: { readonly block: string; readonly key: string };
   /** The class of the part that the recipe styles. */
   readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface LooseSlotRecipeConfig {
+  readonly attributes?: RecipeAttributes;
   /** The classes of the parts among the slots. */
   readonly partClassNames?: ReadonlyMap<string, string>;
+  readonly parts?: { readonly $block: { readonly name: string } };
   readonly slots: readonly string[];
   readonly base?: Readonly<Record<string, unknown>>;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
@@ -1603,6 +1613,16 @@ export function createExplainArtifact(
   ];
 }
 
+/** Whether the build writes metadata files. WyW passes the option on, and its type leaves it out. */
+export function writesMetadata(options: object): boolean {
+  return Boolean((options as { readonly outputMetadata?: unknown }).outputMetadata);
+}
+
+/** What a call declares, for the metadata files. A build that writes none makes no such artifact. */
+export function createManifestArtifact(declaration: ManifestDeclaration): [...ManifestArtifact] {
+  return ["dx-styles:manifest", { version: 1, ...declaration }];
+}
+
 export function collectStringMatches(
   value: Readonly<Record<string, unknown>>,
 ): Record<string, string> {
@@ -1868,7 +1888,7 @@ function expectCompoundVariantEntry(
 
 export function expectRecipeConfig(config: unknown): LooseRecipeConfig {
   const value: unknown = isPlainObject(config)
-    ? { ...config, partClassName: readRecipePart(config) }
+    ? { ...config, ...readRecipePart(config) }
     : config;
 
   if (!isLooseRecipeConfig(value)) {

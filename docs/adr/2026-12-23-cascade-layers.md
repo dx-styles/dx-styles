@@ -8,6 +8,7 @@ SvelteKit, Nuxt's `noExternal` is confirmed, and the Next.js pages router, Astro
 Amended: 2026-12-24, a module holds the order statement once, and it names the sublayers inside a block of the
 library's layer: an application that runs cssnano on each file and joins the files, as Nuxt does, failed on the
 statements between the rules.
+Amended: 2026-12-24, with the styling manifest, which has no `cascade` entry and no list of `!important` declarations.
 
 ## Context
 
@@ -261,11 +262,10 @@ relaxes the first error. The 1.x `layer` option keeps its 1.7 behaviour.
   downstream's file parsed before any CSS of its base would declare the downstream's layer first, so that every
   downstream rule loses to the base. A `layers.css` that also gives applications the top-level order puts that line
   first. The library ships such a file as an export listed in `sideEffects`.
-- A library generates every hand-written statement from the constant that feeds `cascade.sublayers`, with its chain,
-  or from the manifest's `cascade` entry together with the package's published `"dx-styles".layers` field (the
-  manifest carries no chain). When it adds a sublayer, it updates every hand-written file of every package in the
-  family in the same release: a stale statement loaded first places the new name after the last name it declares,
-  above `components` and `utilities`, with no error.
+- A library generates every hand-written statement from the constant that feeds `cascade.sublayers`, with its chain.
+  When it adds a sublayer, it updates every hand-written file of every package in the family in the same release: a
+  stale statement loaded first places the new name after the last name it declares, above `components` and `utilities`,
+  with no error.
 - A library's base styles take one of four forms: `& :where(<element>)` rules inside `@layer reset` (recommended),
   which style every matching descendant of the library's part, children that the application renders into it
   included, on every property that the application does not set in a layer after the library's or unlayered, and
@@ -856,11 +856,11 @@ Prior art:
 - A library or an application whose CSS sits inside an outer layer keeps that place with a dotted `cascade.layer`.
 - The layer name, the sublayers, the published values and the manifest come from the library's build; applications
   cannot rename a library's layers.
-- A library that moves its CSS from unlayered rules into a layer now loses to every unlayered rule of the
-  application, resets included, so its migration guide starts with the diagnostics' report of unlayered resets.
-  `!important` inverts in layers: a layered `!important` wins over an unlayered one. The styling manifest, which
-  is not built yet (see the record on the styling manifest and diagnostics), records every `!important` declaration, so
-  that a library that moves its CSS into a layer can review each one.
+- A library that moves its CSS from unlayered rules into a layer now loses to every unlayered rule of the application,
+  resets included, so its migration guide starts with the diagnostics' report of unlayered resets. `!important` inverts
+  in layers: a layered `!important` wins over an unlayered one, so a library that moves its CSS into a layer reviews
+  each one in its CSS. The styling manifest has only those of custom properties in themes (see the record on the styling
+  manifest and diagnostics).
 - With Tailwind CSS v4, the application's utilities beat every rule of the library, its state rules included. The
   library's `tokens` sublayer comes after Tailwind's `theme` layer, so a library token named in one of Tailwind's theme
   namespaces shadows Tailwind's value of that name; an application overrides a library token in a layer after the

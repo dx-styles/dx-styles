@@ -39,6 +39,7 @@ export const probe: NotAny = null as unknown as StyleHandle;
 const PUBLIC_ENTRIES = `${STYLE_HANDLE_PROBE}
 export { cx } from "dx-styles";
 export { checkCascade } from "dx-styles/diagnostics";
+export { collectStylingManifest, type StylingManifest } from "dx-styles/manifest";
 export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
 `;
@@ -112,8 +113,10 @@ export const same: [
   Same<typeof root.splitSlotRecipeProps, typeof testSupport.splitSlotRecipeProps>,
   Same<typeof root.createRecipeStyleHandles, typeof testSupport.createRecipeStyleHandles>,
   Same<typeof root.createSlotRecipeStyleHandles, typeof testSupport.createSlotRecipeStyleHandles>,
+  Same<typeof root.variantAttributes, typeof testSupport.variantAttributes>,
+  Same<root.VariantAttributes<{ size: "sm" }>, testSupport.VariantAttributes<{ size: "sm" }>>,
 ] = [
-  true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
@@ -421,6 +424,7 @@ describe("the declarations of a library with token contracts, parts and recipes"
           "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
+          "VariantAttributes",
           "VariantDefinitions",
         ]);
         expect([...packages]).toEqual(["dx-styles"]);

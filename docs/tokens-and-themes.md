@@ -359,9 +359,10 @@ The names are part of what a library publishes. The rules above do not change wi
 
 ## Describe the properties
 
-These options describe the properties of a contract to tools and people. They change neither the CSS
-nor a name. dx-styles checks the form of the values, and a wrong one is a build error. Nothing reads
-them yet: a theme that sets a property against its `declaredOn` list builds with no message.
+These options describe the properties of a contract to tools and people: the
+[styling manifest](./manifest.md) of the library has them. They change neither the CSS nor a name.
+dx-styles checks the form of the values, and a wrong one is a build error. It does not check what
+they say: a theme that sets a property against its `declaredOn` list builds with no message.
 
 ```ts
 export const toolbarVars = createTokenContract(
@@ -376,7 +377,7 @@ export const toolbarVars = createTokenContract(
 | `stability` | `$stability` | `"stable"` (the default) or `"experimental"`. |
 | `deprecated` | `$deprecated` | `true`, or a message that names the replacement. |
 | `declaredOn` | `$declaredOn` | Where the library's own styles may declare the property: `"themes"` for theme calls, and the handles of [parts](./parts.md). `[]` means nowhere. |
-| `internal` | | `true` for a contract that is private to the library. The default is `true` with `naming: "hash"` and `false` otherwise. |
+| `internal` | | `true` for a contract that is private to the library: the manifest leaves it out. The default is `true` with `naming: "hash"` and `false` otherwise. |
 | | `$description` | What the property does. |
 
 A leaf key replaces the option of the contract for that leaf. An option that dx-styles does not know

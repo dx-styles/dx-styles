@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "name": "acme-menu",
+      "parts": [
+        {
+          "key": "root",
+          "className": "acme-menu",
+          "states": [
+            {
+              "name": "open",
+              "selector": "[data-state=\"open\"]",
+              "attribute": "data-state",
+              "value": "open"
+            },
+            {
+              "name": "current",
+              "selector": ".acme-menu-current"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "acme-select",
+      "parts": [
+        {
+          "key": "root",
+          "className": "acme-select",
+          "states": [
+            {
+              "name": "disabled",
+              "selector": "[disabled]",
+              "attribute": "disabled"
+            }
+          ]
+        },
+        {
+          "key": "popup",
+          "className": "acme-select__popup",
+          "states": [
+            {
+              "name": "open",
+              "selector": "[data-state=\"open\"]",
+              "attribute": "data-state",
+              "value": "open"
+            },
+            {
+              "name": "side",
+              "selector": ":is([data-side=\"top\"], [data-side=\"bottom\"])",
+              "values": [
+                {
+                  "value": "top",
+                  "selector": "[data-side=\"top\"]"
+                },
+                {
+                  "value": "bottom",
+                  "selector": "[data-side=\"bottom\"]"
+                }
+              ],
+              "attribute": "data-side"
+            },
+            {
+              "name": "focused",
+              "selector": ":is(:focus-visible, .acme-focused *)"
+            }
+          ]
+        },
+        {
+          "key": "itemIndicator",
+          "className": "acme-select__item-indicator",
+          "states": []
+        }
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "name": "--acme-color-brand",
+      "contract": "acme",
+      "category": "Palette",
+      "declaredOn": [
+        "themes"
+      ]
+    },
+    {
+      "name": "--acme-color-surface",
+      "contract": "acme",
+      "category": "Palette",
+      "declaredOn": [
+        "themes"
+      ]
+    },
+    {
+      "name": "--acme-text",
+      "contract": "acme",
+      "default": "black",
+      "category": "Palette",
+      "declaredOn": [
+        "themes"
+      ]
+    },
+    {
+      "name": "--acme-gap",
+      "contract": "acme",
+      "default": "4px",
+      "description": "Space between the items.",
+      "category": "Spacing",
+      "declaredOn": [
+        "themes"
+      ]
+    },
+    {
+      "name": "--acme-button-bg",
+      "contract": "acme-button",
+      "default": "var(--acme-color-brand)",
+      "category": "Button",
+      "stability": "experimental",
+      "declaredOn": []
+    },
+    {
+      "name": "--acme-button-bg-hover",
+      "contract": "acme-button",
+      "default": "var(--acme-color-brand, gray)",
+      "category": "Button",
+      "deprecated": "Set bg in a rule with :hover.",
+      "declaredOn": []
+    },
+    {
+      "name": "--acme-select-max-height",
+      "contract": "acme-select",
+      "default": "300px",
+      "declaredOn": [
+        {
+          "block": "acme-select",
+          "part": "popup"
+        }
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "className": "acme-dark",
+      "variables": {
+        "--acme-color-surface": "black"
+      }
+    },
+    {
+      "className": "theme_ts6acn1",
+      "variables": {
+        "--acme-color-brand": "rebeccapurple",
+        "--acme-color-surface": "white"
+      }
+    },
+    {
+      "selector": ":root",
+      "variables": {
+        "--acme-color-brand": "navy",
+        "--acme-color-surface": "white"
+      }
+    },
+    {
+      "selector": "[data-acme-theme=\"dark\"]",
+      "variables": {
+        "--acme-color-surface": "black"
+      }
+    },
+    {
+      "selector": "[data-acme-theme=\"dark\"]",
+      "condition": [
+        "@media (prefers-contrast: more)"
+      ],
+      "variables": {
+        "--acme-color-brand": "white"
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "block": "acme-select",
+      "parts": [
+        {
+          "key": "root",
+          "className": "acme-select"
+        },
+        {
+          "key": "popup",
+          "className": "acme-select__popup",
+          "variantAttributes": true
+        },
+        {
+          "key": "itemIndicator",
+          "className": "acme-select__item-indicator"
+        }
+      ],
+      "variants": [
+        {
+          "axis": "size",
+          "default": "md",
+          "values": [
+            {
+              "value": "sm",
+              "selector": "[data-size=\"sm\"]"
+            },
+            {
+              "value": "md",
+              "selector": "[data-size=\"md\"]"
+            }
+          ]
+        },
+        {
+          "axis": "modal",
+          "default": "false",
+          "values": [
+            {
+              "value": "true",
+              "selector": "[data-modal]"
+            },
+            {
+              "value": "false",
+              "selector": ":not([data-modal])"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

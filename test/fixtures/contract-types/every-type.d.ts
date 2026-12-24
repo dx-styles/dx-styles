@@ -55,9 +55,11 @@ import type {
   TokenContract,
   TokenContractOptions,
   VarAssignments,
+  VariantAttributes,
   VariantDefinitions,
   VariantSelection,
 } from "dx-styles";
+import type { StylingManifest } from "dx-styles/manifest";
 
 type Shape = { readonly bg: null; readonly gap: { readonly $default: "4px" } };
 type States = { readonly open: true; readonly side: readonly ["top", "bottom"] };
@@ -133,6 +135,8 @@ export declare const slotVariantSelection: SlotVariantSelection<SlotVariants>;
 export declare const styleHandle: StyleHandle;
 export declare const styleObject: StyleObject;
 export declare const stylePart: StylePart;
+export declare const variantAttributes: VariantAttributes<{ size?: "lg" | "sm" }>;
+export declare const anyVariantAttributes: VariantAttributes;
 export declare const variantDefinitions: VariantDefinitions;
 export declare const variantSelection: VariantSelection<Variants>;
 
@@ -144,9 +148,10 @@ export declare const laterSelection: VariantSelection<{ size: { sm: 1 } }>;
 export declare const laterSlotRecipe: SlotRecipe<"root", { size: { sm: 1 } }>;
 export declare const laterSlotSelection: SlotVariantSelection<{ size: { sm: 1 } }>;
 
-// The plugin and the check of the cascade.
+// The plugin, the check of the cascade and the styling manifest.
 export declare const cascadeOptions: CascadeOptions;
 export declare const cascadeProblem: CascadeProblem;
 export declare const cascadeReport: CascadeReport;
 export declare const checkCascadeOptions: CheckCascadeOptions;
 export declare const dxStylesProcessorOptions: DxStylesProcessorOptions;
+export declare const stylingManifest: StylingManifest;

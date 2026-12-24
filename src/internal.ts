@@ -16,7 +16,13 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
-import { buildExtension, buildParts, readRecipePart, readRecipeSlots } from "./parts-core.js";
+import {
+  buildExtension,
+  buildParts,
+  readRecipePart,
+  readRecipeSlots,
+  type RecipeAttributes,
+} from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -462,6 +468,8 @@ export interface RecipeConfig<TVariants extends VariantDefinitions = VariantDefi
   readonly base?: StylePart;
   readonly compoundVariants?: readonly CompoundVariantConfig<TVariants, StylePart>[];
   readonly defaultVariants?: VariantSelection<TVariants>;
+  /** Declares that the part carries what `variantAttributes()` gives for the recipe. */
+  readonly variantAttributes?: true;
   readonly variants?: TVariants;
 }
 
@@ -511,8 +519,17 @@ export type SlotRecipeArgument<
       ? OfferedVariants<TVariants, SlotVariantDefinitions<NoInfer<TSlot>>>
       : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
   } & (
-    | { readonly parts: TParts; readonly slots?: readonly TSlot[] }
-    | { readonly parts?: undefined; readonly slots: readonly TSlot[] }
+    | {
+        readonly parts: TParts;
+        readonly slots?: readonly TSlot[];
+        /** The parts that carry what `variantAttributes()` gives for the recipe. */
+        readonly variantAttributes?: readonly PartKey<NoInfer<TParts>>[];
+      }
+    | {
+        readonly parts?: undefined;
+        readonly slots: readonly TSlot[];
+        readonly variantAttributes?: undefined;
+      }
   );
 
 interface RuntimeRecipeCompoundVariant {
@@ -520,7 +537,7 @@ interface RuntimeRecipeCompoundVariant {
   readonly matches: Record<string, string>;
 }
 
-export interface RuntimeRecipeDefinition {
+export interface RuntimeRecipeDefinition extends RecipeAttributes {
   readonly baseClassName?: string;
   readonly compoundVariants: readonly RuntimeRecipeCompoundVariant[];
   readonly defaultVariants: Record<string, string>;
@@ -533,7 +550,8 @@ interface RuntimeSlotRecipeCompoundVariant<TSlot extends string> {
   readonly matches: Record<string, string>;
 }
 
-export interface RuntimeSlotRecipeDefinition<TSlot extends string = string> {
+export interface RuntimeSlotRecipeDefinition<TSlot extends string = string>
+  extends RecipeAttributes {
   readonly baseClassNames: Record<TSlot, string>;
   readonly compoundVariants: readonly RuntimeSlotRecipeCompoundVariant<TSlot>[];
   readonly defaultVariants: Record<string, string>;
@@ -1537,15 +1555,41 @@ function expectCompoundVariantEntry<TCss>(
   };
 }
 
+/** What `variantAttributes()` reads of a recipe or a slot recipe. */
+export function readVariantAttributes(
+  recipe: object,
+): Required<Pick<RuntimeRecipeDefinition, "defaultVariants" | "variantAttributes">> {
+  const carrier = recipe as {
+    readonly [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition;
+    readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition;
+  };
+  const definition = carrier[RECIPE_DEFINITION_KEY] ?? carrier[SLOT_RECIPE_DEFINITION_KEY];
+
+  if (definition === undefined) {
+    throw new Error("dx-styles variantAttributes() requires a dx-styles recipe.");
+  }
+
+  const { defaultVariants, variantAttributes } = definition;
+
+  if (variantAttributes === undefined) {
+    throw new Error(
+      "dx-styles variantAttributes() got a recipe that does not declare them. Add variantAttributes to its config.",
+    );
+  }
+
+  return { defaultVariants, variantAttributes };
+}
+
 export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
 ): RuntimeRecipeDefinition {
-  const partClassName = readRecipePart(config);
+  const { attributes, partClassName } = readRecipePart(config);
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
   checkStylePart("recipe() base", config.base);
 
   const definition = {
+    ...attributes,
     baseClassName: cx(partClassName, toOptionalClassName(config.base)),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: style, matches } = expectCompoundVariantEntry(
@@ -1596,13 +1640,14 @@ export function compileRuntimeSlotRecipeDefinition<
 >(
   config: Omit<SlotRecipeConfig<TSlot, TVariants>, "slots">,
 ): RuntimeSlotRecipeDefinition<TSlot> {
-  const { partClassNames, slots: names } = readRecipeSlots(config);
+  const { attributes, partClassNames, slots: names } = readRecipeSlots(config);
   const slots = names as readonly TSlot[];
   const variants: SlotVariantDefinitions<TSlot> =
     config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
 
   const definition = {
+    ...attributes,
     baseClassNames: createSlotClassRecord(slots, config.base, "base", "base", partClassNames),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: styles, matches } = expectCompoundVariantEntry(

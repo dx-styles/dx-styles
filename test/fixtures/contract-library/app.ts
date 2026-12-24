@@ -1,6 +1,7 @@
 // An application that knows the library by its emitted declarations. A line that
 // ends in `// error` must fail to compile, and every other line must compile.
 import {
+  attributesOf,
   buttonVars,
   chip,
   compactToolbar,
@@ -12,6 +13,7 @@ import {
   emptyRing,
   fullToolbar,
   gridHandles,
+  overflowMenuAttributes,
   overflowMenuHandles,
   overflowMenuStyles,
   overflowToolbar,
@@ -42,6 +44,7 @@ import {
   slotRecipe,
   splitRecipeProps,
   type VarAssignments,
+  variantAttributes,
 } from "dx-styles";
 
 export const leaves: readonly CssVar[] = [
@@ -117,6 +120,14 @@ export const classes: readonly string[] = [
   slotRecipe({ parts: toolbar, base: { item: { gap: 0 } } })().item,
   recipe({ part: fullToolbar.overflowMenu })(),
 ];
+export const tones: readonly (string | undefined)[] = [
+  overflowMenuAttributes({ tone: "danger" })["data-tone"],
+  variantAttributes(overflowMenuStyles, { tone: "danger" })["data-tone"],
+  attributesOf(overflowMenuStyles, { tone: "danger" })["data-tone"],
+];
+attributesOf(overflowMenuStyles, { tone: "danger" })["data-ton"]; // error
+overflowMenuAttributes()["data-size"]; // error
+variantAttributes(overflowMenuStyles, { tone: "neutral" }); // error
 toolbarStyles({ size: "lg" }); // error
 toolbarStyles().itm; // error
 plainToolbarStyles().fade; // error

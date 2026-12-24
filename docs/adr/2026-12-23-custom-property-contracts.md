@@ -11,6 +11,8 @@ type check are measured again.
 
 Amended: 2026-12-23, with `createGlobalTheme()`: the counts of the type check include its calls.
 
+Amended: 2026-12-24, with the styling manifest: it has the labels, and nothing checks `declaredOn` yet.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
@@ -100,8 +102,8 @@ createTokenContract(shape, {
 
 - `internal` marks a contract as private to the library. Its default follows `naming`, and it can be set either way, so
   a readable private contract is possible. Like an internal block (see the record on parts and states), a private
-  contract stays out of the manifest unless the collector is asked to include internal entries. A property that is
-  documented but unstable is `stability: "experimental"` and not internal.
+  contract stays out of the manifest. A property that is documented but unstable is `stability: "experimental"` and not
+  internal.
 - `category` sets a label for every leaf, and `$category` on a leaf replaces it, as `$stability` does; a leaf can
   replace the label but not clear it. The value is a non-empty string, or the build fails, and the functions throw the
   same error without the build plugin. `category` is the heading under which reference docs list the property;
@@ -118,8 +120,9 @@ createTokenContract(shape, {
 
 ### Where the library declares a property
 
-Part handles are defined in the record on parts and states; `strict` is an option of the collector. `declaredOn` on the
-contract, and `$declaredOn` on a leaf, take a list of part handles and the word `"themes"`, on any contract:
+Part handles are defined in the record on parts and states. The manifest has the list, and the check that this section
+describes, with the collector's option `strict`, is not built yet. `declaredOn` on the contract, and `$declaredOn` on a
+leaf, take a list of part handles and the word `"themes"`, on any contract:
 
 > `declaredOn` lists where the library's dx-styles rules may declare the property: the rules that `css()`, recipes
 > and theme calls emit in the build whose metadata the collector reads. A part handle allows rules whose subject is
@@ -143,8 +146,8 @@ export const toolbarVars = createTokenContract(
 ```
 
 The toolbar's root sets `--acme-toolbar-gap` in its compact variant, and the items read it. A declaration of it in a
-rule whose subject is an item, or in a theme, is reported. A part handle names its block, so two blocks that have a
-part of the same key never mix, and the manifest writes an item as `"themes"` or
+rule whose subject is an item, or in a theme, is against the list. A part handle names its block, so two blocks that
+have a part of the same key never mix, and the manifest writes an item as `"themes"` or
 `{ "block": "acme-toolbar", "part": "root" }`. Anything else in the list, a bare part key among them, fails the build.
 A leaf's list replaces the contract's.
 
@@ -186,8 +189,8 @@ release.
   and readable names keeps the 1.x behaviour.
 - **Collisions across contracts**: two contracts in one file that give one custom-property name, at least one of them
   hashed, are a build error that names both contracts and the name. Contracts with readable names only build as in
-  1.x. The manifest collector reports one name from two contracts across all its input files, private contracts
-  included, whether or not it is asked to put private contracts into its output.
+  1.x. The manifest collector reports one name that two contracts across all its input files declare in different ways,
+  or that a public and a private contract share.
 
 Every name these rules give is one that `parseVarRef()` reads. None may be `--dx-styles-empty`, which is reserved (see
 "Empty values and numbers").
@@ -436,7 +439,7 @@ The shared vectors of names, references and defaults through the processor, pree
 reference cases also through the 1.7 patch release: name characters by code point, a three-level `$default` chain, the
 defaults that fail, `fallbackVar()` into the innermost reference, two contracts with one prefix and one key path that
 give one hashed name; the build error for two contracts in one file that give one name, and the collector's report of
-one name from two contracts, private ones included; every leaf form through every helper, at build time and at run time;
+one name that two contracts declare in two ways; every leaf form through every helper, at build time and at run time;
 numbers in `$default` and `fallbackVar()`; `category`, `stability`, `deprecated`, `internal` and `declaredOn`, with
 their errors, with and without the build plugin; `emptyValue` through stylis 4.3–4.4, `preprocessor: "none"`, Lightning
 CSS, esbuild and cssnano, in library and application builds, and in Chromium, Firefox and WebKit, also set at run time;

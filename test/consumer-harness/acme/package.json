@@ -5,6 +5,7 @@
   "type": "module",
   "files": [
     "dist",
+    "styling-manifest.json",
     "!dist/**/*.wyw-in-js.json"
   ],
   "sideEffects": [
@@ -28,6 +29,7 @@
       "import": "./dist/theme.js",
       "default": "./dist/theme.js"
     },
+    "./styling-manifest.json": "./styling-manifest.json",
     "./button": {
       "types": "./dist/button.d.ts",
       "import": "./dist/button.js",

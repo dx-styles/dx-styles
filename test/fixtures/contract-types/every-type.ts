@@ -55,6 +55,8 @@ recipe(kit.recipeConfig)({ size: "sm" });
 recipe({ variants: kit.variantDefinitions });
 slotRecipe(kit.slotRecipeConfig)({ size: "sm" }).root;
 slotRecipe({ parts: kit.block, variants: kit.slotVariantDefinitions })().root;
+kit.variantAttributes["data-size"]?.trim();
+kit.stylingManifest.recipes[0]?.variants[0]?.values[0]?.selector?.trim();
 export const config: RecipeConfig<{ size: { sm: object } }> = {
   base: { gap: 0 },
   compoundVariants: [{ css: { gap: 0 }, size: "sm" }],
@@ -84,6 +86,7 @@ export const noStates: Same<typeof kit.extensionWithoutStates, typeof kit.extens
   true;
 kit.anyPartSpec.states?.includes("open");
 kit.anyPartSpecs.root.states?.includes("open");
+kit.anyVariantAttributes["data-any"]?.trim();
 
 kit.recipe({ size: "xl" }); // error TS2322: Type '"xl"' is not assignable
 kit.recipe({ size: null }); // error TS2322: Type 'null' is not assignable
@@ -92,4 +95,5 @@ kit.recipeStyleHandles.variants.size.xl; // error TS2339: Property 'xl' does not
 kit.slotRecipeStyleHandles.slots.titel; // error TS2551: Did you mean 'title'?
 createRecipeStyleHandles(kit.recipe).variants.size.xl; // error TS2339: Property 'xl' does not exist
 splitRecipeProps(kit.recipe, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
+kit.variantAttributes["data-sizze"]; // error TS2551: Property 'data-sizze' does not exist
 export const handle: StyleHandle = {}; // error TS2741: Property '__dxStyles' is missing

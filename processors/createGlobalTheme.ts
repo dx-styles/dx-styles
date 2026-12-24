@@ -2,15 +2,17 @@ import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
 import { assertSelector } from "../src/theme-core.js";
-import { readTheme } from "./createTheme.js";
+import { describeTheme, readTheme } from "./createTheme.js";
 import {
   assertDxStylesOptions,
   BaseProcessor,
   collectDependencies,
   createCssArtifact,
   createExplainArtifact,
+  createManifestArtifact,
   getCallExpressions,
   resolveExpressionValue,
+  writesMetadata,
 } from "./shared.js";
 
 // A name with members of literal keys: `tokens`, `kit.space[2]`, `kit["a-b"]`.
@@ -56,7 +58,7 @@ export default class CreateGlobalThemeProcessor extends BaseProcessor {
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
     const [selectorExpression, ...expressions] = this.expressions;
-    const { cssText, rules, variables } = readTheme(
+    const { cssText, definition, rules, variables } = readTheme(
       "createGlobalTheme",
       this.options,
       expressions,
@@ -64,6 +66,7 @@ export default class CreateGlobalThemeProcessor extends BaseProcessor {
     );
     const selector = resolveExpressionValue(selectorExpression, values);
     assertSelector(selector);
+    const { sublayer = "tokens" } = rules;
 
     // WyW keeps one rule for each key of a file. The comment gives each call its
     // own key; stylis takes it out.
@@ -80,7 +83,7 @@ export default class CreateGlobalThemeProcessor extends BaseProcessor {
             start: this.location?.start,
           },
         },
-        rules.sublayer ?? "tokens",
+        sublayer,
       ),
     );
     this.artifacts.push(
@@ -95,6 +98,12 @@ export default class CreateGlobalThemeProcessor extends BaseProcessor {
         },
       ]),
     );
+
+    if (writesMetadata(this.options)) {
+      this.artifacts.push(
+        createManifestArtifact(describeTheme({ selector }, definition, sublayer, this.options)),
+      );
+    }
   }
 
   doEvaltimeReplacement(): void {

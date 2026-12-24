@@ -49,6 +49,7 @@ const programs: Readonly<Record<string, Program>> = {
       "recipe-parts.ts",
       "recipe-variants.ts",
       "themes.ts",
+      "variant-attributes.ts",
     ],
   },
   "a kit that names every type": {
@@ -78,6 +79,14 @@ const programs: Readonly<Record<string, Program>> = {
   "a kit with the types of 1.7.1": {
     files: ["other-copy.ts"],
     kit: { copy: "1.7.1", declarations: "kit.d.ts" },
+  },
+  "a kit with another version's variant attributes": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "another version", declarations: "attributes-kit.d.ts" },
+  },
+  "a kit with variants of 1.7.1 as attributes": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "1.7.1", declarations: "attributes-kit.d.ts" },
   },
   "a kit with leaf keys of a later version": {
     files: ["later-leaf-keys.ts", "later-leaf-keys-themes.ts"],
@@ -231,7 +240,7 @@ it("names every type that dx-styles exports in every-type.d.ts", async () => {
   expect(names).toContain("StylePart");
 
   const declarations = (await readFile(join(sources, "every-type.d.ts"), "utf8")).replace(
-    /^import type \{[^}]*\}/mu,
+    /^import type \{[^}]*\}/gmu,
     "",
   );
   expect(names.filter((name) => !new RegExp(`\\b${name}\\b`, "u").test(declarations))).toEqual([]);
