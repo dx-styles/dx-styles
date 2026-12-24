@@ -507,7 +507,7 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
   );
 
   const complete =
-    'Close every bracket and string. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
+    'Close every bracket and string. Put an address with a quote or a bracket in quotes. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
   // A build loses the block of such a condition with no message, or every rule after it.
   const open = (key: string, place = "") =>
     `dx-styles createTheme() extra has ${JSON.stringify(key)}${place}, whose condition is empty or not complete in every build. Write one such as "@media (min-width: 40em)". ${complete}, and no ";". A condition holds an "@" only as "at-rule(@name)" or "not at-rule(@name)".`;
@@ -606,6 +606,10 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "/* a",
     "1px \\",
     "1px !x",
+    // an address without quotes, which browsers read to the first `)`,
+    "url(data:image/svg+xml,<svg xmlns='a'><path transform='rotate(45)'/></svg>)",
+    "linear-gradient(red, blue)url(a'b')",
+    'url(\u00a0"a(1).png")',
     // CSS that browsers read right, and stylis does not: a comment to the end of the line,
     "a // b",
     "https://acme.example/docs",
@@ -629,10 +633,12 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
     "@-x",
     "@\\(",
     "a@b",
-    // and a string that opens in a comment.
+    // a string that opens in a comment, and any other comment.
     "[a /* ' */ b]",
     "/* ' */ a // b /* ' */",
     "/* a */ 1px",
+    "--acme-url(/* a */)",
+    'url("a.png" /* a */)',
   ]) {
     itFails(withExtra(`{ "--x": ${JSON.stringify(value)} }`), incomplete(value));
   }
@@ -656,6 +662,9 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       '"a // b" / "{" / "/*"',
       "\\{\\/\\/",
       '"@-x \\9ED1"',
+      '--acme-url(var(--y), "(")',
+      "--acme-url(//acme.example, {a}, @-x, \\31)",
+      '"\\31\nb"',
     ]) {
       const expression = withExtra(`{ "--x": ${JSON.stringify(value)} }`);
 
@@ -673,6 +682,9 @@ export const dark = createTheme(tokens, { bg: "black !important" }, {
       "url( //acme.example/a{b}.png )",
       "image-set(url(//acme.example/a.png) 1x,url(https://acme.example/b.png) 2x)",
       "url(//acme.example/\\9ED1@-x.png)",
+      "url(/a/*.png)",
+      "url(a[b{c.png)",
+      "Url(/a/*.png)",
       "\\e900 ",
       "\\00e900",
       "\\5FAE \\8F6F ",

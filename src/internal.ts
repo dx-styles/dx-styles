@@ -1,9 +1,9 @@
 import type { Properties, PropertiesFallback } from "csstype";
 
 import {
-  assertDeclaration,
   assertDeclaredName,
   assertStyleDeclarations,
+  assertStyleText,
   buildContract,
   type ContractObject,
   emptyValue as EMPTY_VALUE,
@@ -691,12 +691,6 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 }
 
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.`,
-    );
-  }
-
   if (key === "$rtl" || key === "$noflip") {
     if (value !== true) {
       throw new Error(`dx-styles ${key} marker only accepts true.`);
@@ -927,12 +921,6 @@ function assertValidKeyframeKey(key: string): void {
   if (key === "$rtl" || key === "$noflip") {
     throw new Error(`dx-styles keyframes() does not support the ${key} marker inside frames.`);
   }
-
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles keyframes() key "${key}" contains "[object Object]"; class values cannot be interpolated into keyframe keys.`,
-    );
-  }
 }
 
 function assertFiniteKeyframeValue(
@@ -959,6 +947,7 @@ function expectKeyframesFrames(
   return recordEntries(value).reduce<Record<string, Record<string, StyleLeafValue>>>(
     (frames, [frame, frameValue]) => {
       assertValidKeyframeKey(frame);
+      assertStyleText("dx-styles keyframes()", frame);
 
       if (!isPlainObject(frameValue) || hasDxStylesDescriptorKey(frameValue)) {
         throw new Error(
@@ -995,7 +984,7 @@ function expectKeyframesFrames(
           }
 
           assertFiniteKeyframeValue(frame, property, propertyValue);
-          assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
+          assertStyleDeclarations(`keyframes() frame "${frame}"`, { [property]: propertyValue });
 
           return {
             ...acc,

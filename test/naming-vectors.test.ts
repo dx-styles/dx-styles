@@ -107,6 +107,7 @@ const namesAlone: Readonly<Record<string, `--${string}`>> = {
   "var(--a, [)])": "--a",
   "var(--a, b; c)": "--a",
   "var(--a, b !important)": "--a",
+  "var(--a, url(/*)*/))": "--a",
   'var(--a, "x\\\ny")': "--a",
   "var(--a, 1px) var(--b, 2px)": "--a",
   "var(--a\u00d7b)": "--a\u00d7b",

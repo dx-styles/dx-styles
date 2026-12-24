@@ -203,7 +203,7 @@ console.log(JSON.stringify(urls));`,
 
     // Text that the minified `dist/` keeps: a method of the registry of styles, and the check of
     // a style object, which the registry runs when it copies one.
-    for (const marker of [/collectStyleHandleClassNames/u, /dx-styles style key/u]) {
+    for (const marker of [/collectStyleHandleClassNames/u, /dx-styles style property/u]) {
       const found = Object.keys(pages).filter((page) => marker.test(pages[page]));
       expect(found, String(marker)).toEqual(["css", "recipe", "slotRecipe"]);
     }

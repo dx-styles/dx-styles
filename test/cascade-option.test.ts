@@ -798,8 +798,6 @@ describe(":global() keys under cascade with stylis", () => {
     `dx-styles: css() "probe" uses "${key}" below "${parent}" in a style with $rtl. $rtl reads ":dir(rtl) &" as "&:dir(rtl)" only in a ":global()" block; here WyW drops the text before &, so the right-to-left rule also applies in left-to-right. Write "&:dir(rtl)".`;
   const ampersandInside = (key: string) =>
     `dx-styles: css() "probe" uses "${key}". WyW leaves & inside :global(…) as text, and browsers read it there as the root element, so the rule styles the wrong element. Write & outside the brackets: ".acme-dark &" for a condition on an ancestor of this style's element, "&.acme-on" for a state of it.`;
-  const unclosed = (key: string) =>
-    `dx-styles: css() "probe" uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`;
   const signInComment = (key: string) =>
     `dx-styles: css() "probe" uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`;
   const probe = (style: string) => `export const probe = css(${style});\n`;
@@ -867,16 +865,9 @@ describe(":global() keys under cascade with stylis", () => {
     "& alone inside :global()": [`{ ":global(&)": { color: "red" } }`, ampersandInside(":global(&)")],
     "& inside :is() inside :global()": [`{ ":global(:is(.acme-a, &))": { color: "red" } }`, ampersandInside(":global(:is(.acme-a, &))")],
     "& inside & :global()": [`{ "& :global(.acme-a &)": { color: "red" } }`, ampersandInside("& :global(.acme-a &)")],
-    "an unclosed :global(": [`{ ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
-    "an unclosed :global( after an own declaration": [`{ color: "blue", ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
-    "an unclosed & :global(": [`{ "& :global(.acme-a": { color: "red" } }`, unclosed("& :global(.acme-a")],
-    "an unclosed :global( with a selector list": [`{ ":global(.acme-a, .acme-b": { color: "red" } }`, unclosed(":global(.acme-a, .acme-b")],
-    "an unclosed :global( that ends in another bracket": [`{ ":global(:not(.acme-a)": { color: "red" } }`, unclosed(":global(:not(.acme-a)")],
-    "an unclosed :global( with a comment": [`{ "& :global(.acme-a /* x */": { color: "red" } }`, unclosed("& :global(.acme-a /* x */")],
     "a single quote in a comment inside & :global()": [`{ "& :global(.acme-a /* it's */)": { color: "red" } }`, signInComment("& :global(.acme-a /* it's */)")],
     "a double quote in a comment inside & :global()": [`{ '& :global(.acme-a /* " */)': { color: "red" } }`, signInComment(`& :global(.acme-a /* " */)`)],
     "an opening bracket in a comment inside :global()": [`{ ":global(.acme-a /* ( */)": { color: "red" } }`, signInComment(":global(.acme-a /* ( */)")],
-    "an opening bracket in a comment and a closing one after it inside & :global()": [`{ "& :global(.acme-a /* ( */ ) .acme-b)": { color: "red" } }`, signInComment("& :global(.acme-a /* ( */ ) .acme-b)")],
     "quotes in comments around a quoted bracket inside :global()": [`{ ":global(.acme-a /* ' */ [title='x)'] /* ' */)": { color: "red" } }`, signInComment(":global(.acme-a /* ' */ [title='x)'] /* ' */)")],
     "a closing bracket in a comment inside & :global()": [`{ "& :global(.acme-a /* ) */)": { color: "red" } }`, signInComment("& :global(.acme-a /* ) */)")],
     "a closing bracket in a comment inside :global()": [`{ ":global(.acme-a /* ) */)": { color: "red" } }`, signInComment(":global(.acme-a /* ) */)")],
@@ -940,12 +931,7 @@ describe(":global() keys under cascade with stylis", () => {
   }
 
   /** The failing forms that WyW drops whole, so the 1.x build has no error and no rule. */
-  const droppedWhole = [
-    "an unclosed :global(",
-    "an unclosed :global( with a selector list",
-    "an unclosed :global( that ends in another bracket",
-    "an opening bracket in a comment inside :global()",
-  ];
+  const droppedWhole = ["an opening bracket in a comment inside :global()"];
 
   it("keeps the failing forms building, with no error, under the 1.x layer option and without cascade", async () => {
     for (const dxStyles of [{}, { layer: "dx" }]) {
@@ -963,6 +949,16 @@ describe(":global() keys under cascade with stylis", () => {
     }
   });
 
+  it("leaves an unclosed :global( to the check of every style, which no option turns off", async () => {
+    const body = probe('{ ":global(.acme-a": { color: "red" } }');
+    const message = 'dx-styles css() has the key ":global(.acme-a", which is not complete';
+
+    for (const dxStyles of [{}, { layer: "dx" }, { cascade: { layer: "acme" } }]) {
+      expect(await errorOf(() => build(body, "global-open", dxStyles))).toContain(message);
+    }
+    expect(await cascadeError(body, "global-open", { layer: "acme" }, "none")).toContain(message);
+  });
+
   it("does not check :global() keys under none", async () => {
     const names = [
       ...Object.keys(failing).slice(0, 5),
@@ -970,7 +966,6 @@ describe(":global() keys under cascade with stylis", () => {
       "a second & below :global() .acme-a",
       ":dir(rtl) & below :global() .acme-a with $rtl",
       "& at the end inside :global()",
-      "an unclosed :global(",
       "a single quote in a comment inside & :global()",
     ];
 

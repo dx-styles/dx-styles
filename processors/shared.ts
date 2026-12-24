@@ -420,6 +420,14 @@ export function checkStylePart(
   part: unknown,
   context: string,
 ): void {
+  const composedStyle = readCssDescriptorStyle(part);
+
+  // The style of another module may have no build of its own: WyW removes an import that only styles read.
+  if (composedStyle !== null) {
+    assertStyleDeclarations(`${context} composes a css() style that`, composedStyle);
+    return;
+  }
+
   if (
     !hasDefinedStylePart(part) ||
     hasCssDescriptorMarker(part) ||

@@ -5,7 +5,7 @@ import {
   describeValue,
   flattenContractAssignments,
   hashString,
-  isClosed,
+  isComplete,
   isNameCharacter,
   isPlainObject,
   NAME_ADVICE,
@@ -148,37 +148,26 @@ function assertFinite(subject: string, value: number | string): void {
   }
 }
 
-// Strings, `url()` without quotes and escapes, in which no character has a meaning of its own.
-// An escape of hex digits counts only when white space or its sixth digit ends it.
-const LITERALS =
-  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\((?:\\[^]|[^"'()\\])*\)|\\(?:[\da-fA-F]{1,6}\s|[\da-fA-F]{6}|[^\da-fA-F])/gu;
 const COMPLETE_ADVICE =
-  'Close every bracket and string. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
+  'Close every bracket and string. Put an address with a quote or a bracket in quotes. Outside strings and url(), end an escape such as \\e900 with a space, and write no comment, "//", "/ *", "* /", "{", "}" or "@"';
 // The condition that holds an `@`. Beside other tests stylis may read the `@` as the start of a rule.
 const AT_RULE_CONDITION = /^(?:not )?at-rule\(@[\w-]+\)$/u;
 
-/** The text with an underscore for each literal, so that what stands around one does not meet. */
-function withoutLiterals(text: string): string {
-  return text.replace(LITERALS, "_");
-}
-
 /**
- * Whether a condition or a value of `extra`, or a value of a leaf, leaves the
- * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
- * checked. stylis reads `//` as a comment to the end of the line, drops the space of
- * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
- * character after an escape such as `\e900` into the escape, even a `;`. In a CSS
- * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
- * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
- * as the start of a string.
+ * What a condition or a value of `extra`, or a value of a leaf, may not hold outside
+ * literals, so that it leaves the CSS after it in place in stylis too. stylis reads `//` as
+ * a comment to the end of the line, drops the space of `/ *`, so that a comment opens, and
+ * takes `{` for the start of a rule. It takes the character after an escape such as `\e900`
+ * into the escape, even a `;`. In a CSS property or a condition it skips from `@-` to the
+ * next `-`, and reads `\(` after an `@` as a bracket. No comment is taken either: in
+ * brackets, stylis reads a quote in it as the start of a string. Whether browsers know the
+ * value is not checked.
  */
-function isComplete(text: string): boolean {
-  return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
-}
+const MISREAD = /[{}@\\]|\/\/|\/\s*\*|\*\s*\//u;
 
 /** Checks that a string is complete, but for a last `!important`. `sets` names what holds it. */
 function assertComplete(sets: string, value: number | string): void {
-  if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
+  if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""), MISREAD)) {
     throw new Error(
       `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
     );
@@ -205,9 +194,9 @@ export function assertSelector(selector: unknown): asserts selector is string {
   // stylis drops the white space at the end, also behind a last `\`.
   if (
     typeof selector === "string" &&
-    isClosed(selector.trim()) &&
     !selector.includes(":global(") &&
-    !/[@{};&/\\]|^\s*--|(?:^|,)\s*(?:,|$)/u.test(withoutLiterals(selector))
+    isComplete(selector.trim()) &&
+    isComplete(selector, /[@{};&/\\]|^\s*--|(?:^|,)\s*(?:,|$)/u)
   ) {
     return;
   }
@@ -233,9 +222,7 @@ function isBlockKey(caller: string, key: string, place: string): boolean {
   if (condition !== undefined) {
     const isWhole =
       AT_RULE_CONDITION.test(condition) ||
-      (condition.trim() !== "" &&
-        isComplete(condition) &&
-        !withoutLiterals(condition).includes(";"));
+      (condition.trim() !== "" && isComplete(condition, MISREAD) && isComplete(condition, /;/u));
 
     if (!isWhole) {
       throw new Error(

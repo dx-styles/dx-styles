@@ -728,10 +728,41 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 }
 
 /**
- * Checks the declarations of a style object with `assertDeclaration`, nested
- * keys included, and stops at a part handle, whose fields read as declarations.
- * `call` names the call and the part of it that holds the style, such as
- * `recipe() base`.
+ * Checks a key of a style, or a value with the `property` that it is for. Both go into
+ * the CSS as written, so one that takes the CSS after it along is an error, and so is
+ * one that holds what an interpolation leaves of an object, or a selector for the tag
+ * `undefined`, which no page has. As a class or a value, such as the name of an animation,
+ * `undefined` may be meant. `subject` starts the message.
+ */
+export function assertStyleText(subject: string, text: string, property?: string): void {
+  // Any other text is right: most leave here.
+  if (!/["'()[\]{}\\/]|undefined/u.test(text)) {
+    return;
+  }
+
+  const outline = readText(text, true);
+  // `[data-x= undefined]` and `@container undefined` are right: the tag stands outside brackets.
+  const isLost =
+    text.includes("[object Object]") ||
+    (property === undefined &&
+      /^(?:[^@]*[\s>+~,])?undefined(?![-\w\\]|\P{ASCII}|[^([]*[)\]])/u.test(outline));
+
+  if (!isLost && outline.length === text.length && !/\/\/|\/\s*\*|\{[^}]*;/u.test(outline)) {
+    return;
+  }
+
+  const holder = property === undefined ? "has the key" : `sets "${property}" to`;
+  const problem = isLost
+    ? 'holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.'
+    : 'is not complete, so it can take the CSS after it along. Close every bracket and comment, and every string in the line where it opens. Put an address with a quote or a bracket in quotes. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+  throw new Error(`${subject} ${holder} ${JSON.stringify(text)}, which ${problem}`);
+}
+
+/**
+ * Checks the keys and the declarations of a style object with `assertStyleText`
+ * and `assertDeclaration`, nested ones included, and stops at a part handle, whose
+ * fields read as declarations. `call` names the call and the part of it that holds
+ * the style, such as `recipe() base`.
  */
 export function assertStyleDeclarations(
   call: string,
@@ -747,10 +778,23 @@ export function assertStyleDeclarations(
   }
 
   for (const [key, value] of Object.entries(style)) {
+    if (value === undefined || value === null || value === false) {
+      continue;
+    }
+
+    assertStyleText(subject, key);
+
     if (isPlainObject(value)) {
       assertStyleDeclarations(call, value, [...path, key]);
-    } else if (value !== undefined && value !== null && value !== false) {
-      assertDeclaration(subject, key, value);
+      continue;
+    }
+
+    assertDeclaration(subject, key, value);
+
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (typeof entry === "string") {
+        assertStyleText(subject, entry, key);
+      }
     }
   }
 }
@@ -831,7 +875,7 @@ export function flattenContractAssignments(
 // No `Set` or `Map` here: webpack keeps a `new` call at the top level in every
 // page that loads this module.
 const WHITESPACE: readonly string[] = [" ", "\t", "\n", "\r", "\f"];
-const LINE_BREAKS: readonly string[] = ["\n", "\r", "\f"];
+const LINE_BREAKS = "\n\r\f";
 const BLOCK_CLOSERS: Readonly<Partial<Record<string, string>>> = {
   "(": ")",
   "[": "]",
@@ -886,100 +930,136 @@ export function isNameCharacter(character: string): boolean {
   );
 }
 
-function isLoneSurrogate(character: string): boolean {
-  const codePoint = character.codePointAt(0) ?? 0;
-  return codePoint >= 0xd800 && codePoint <= 0xdfff;
-}
-
-/** Whether `characters[index]` is a backslash followed by a character that may be escaped. */
-function isEscape(characters: readonly string[], index: number): boolean {
-  const escaped = characters[index + 1];
-  return characters[index] === "\\" && escaped !== undefined && !LINE_BREAKS.includes(escaped);
-}
+// An escape. One of hex digits takes the white space after it.
+const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
 
 /**
- * Reads the fallback of a reference from `start`, the character after its
- * comma. Returns the index of the reference's closing `)`, or -1 when the text
- * up to it is not a fallback: an unclosed string, comment or block, an
- * unmatched closing bracket, a bad escape, a line break in a string, or a `;`
- * or `!` outside blocks.
+ * Reads a text once, from left to right, as browsers and stylis read it. Returns it with
+ * another character in the place of each that means nothing there: in a string, an
+ * address in `url()` without quotes, an escape or a comment, and in brackets that stylis
+ * writes as they are.
+ *
+ * The result is shorter than the text where the text ends early: at a closing bracket that
+ * nothing opened or, outside a style, at a `;` or a `!` outside brackets. It is longer where
+ * a bracket, a string or a comment stays open; a line break leaves a string open.
+ *
+ * Browsers read an address without quotes that holds a quote or a `(` to its first `)`,
+ * stylis to the one that closes it. In a style it counts as open, elsewhere it leaves a `{`.
+ *
+ * `isStyle` is for a key or a value of a style object. Users have styles with a comment, `;`,
+ * `!`, `@`, `{}` or an escape at the end that a build writes right, so there only what takes
+ * CSS along counts, as `//` does, which stylis reads as a comment to the end of the line.
  */
-function readFallbackEnd(characters: readonly string[], start: number): number {
+function readText(text: string, isStyle = false): string {
+  const marks: string[] = [];
   const closers: string[] = [];
-  let index = start;
+  // For each number of open brackets: 1 where `{}@;/` mean nothing, and 2 where that is so
+  // because stylis writes the brackets as they are.
+  const modes = [0];
+  const open = text.length + 1;
+  let end = 0;
 
-  while (index < characters.length) {
-    const character = characters[index];
-
-    if (character === "\\") {
-      if (!isEscape(characters, index)) {
-        return -1;
-      }
-
-      index += 2;
-    } else if (character === '"' || character === "'") {
-      index += 1;
-
-      while (characters[index] !== character) {
-        if (index >= characters.length || LINE_BREAKS.includes(characters[index])) {
-          return -1;
-        }
-
-        if (characters[index] === "\\") {
-          if (!isEscape(characters, index)) {
-            return -1;
-          }
-
-          index += 1;
-        }
-
-        index += 1;
-      }
-
-      index += 1;
-    } else if (character === "/" && characters[index + 1] === "*") {
-      index += 2;
-
-      while (!(characters[index] === "*" && characters[index + 1] === "/")) {
-        if (index >= characters.length) {
-          return -1;
-        }
-
-        index += 1;
-      }
-
-      index += 2;
-    } else if (BLOCK_CLOSERS[character] !== undefined) {
-      closers.push(BLOCK_CLOSERS[character]);
-      index += 1;
-    } else if (character === ")" || character === "]" || character === "}") {
-      if (closers.length === 0) {
-        return character === ")" ? index : -1;
-      }
-
-      if (closers.pop() !== character) {
-        return -1;
-      }
-
-      index += 1;
-    } else if (closers.length === 0 && (character === ";" || character === "!")) {
-      return -1;
-    } else {
-      index += 1;
-    }
+  function readEscape(): void {
+    ESCAPE.lastIndex = end;
+    end =
+      ESCAPE.test(text) && (isStyle || !LINE_BREAKS.includes(text[end + 1]))
+        ? ESCAPE.lastIndex
+        : open;
   }
 
-  return -1;
+  function readLiteral(closer: string, stops: string): void {
+    while (end < text.length && text[end] !== closer) {
+      if (text[end] === "\\") {
+        readEscape();
+      } else {
+        end = stops.includes(text[end]) ? open : end + 1;
+      }
+    }
+
+    end += end < open ? 1 : 0;
+  }
+
+  while (end < text.length) {
+    const index = end;
+    const character = text[index];
+    const blockCloser = BLOCK_CLOSERS[character];
+    const mode = modes[closers.length];
+    let mark = mode > 0 && "{}@;/".includes(character) ? "&" : character;
+
+    if (
+      ")]}".includes(character)
+        ? closers.pop() !== character
+        : !isStyle && closers.length === 0 && ";!".includes(character)
+    ) {
+      break;
+    }
+
+    if (character === "\\") {
+      readEscape();
+      // stylis takes the character after a short escape such as `\e900` into it, even a `;`.
+      mark = mode < 1 && /^\\[\da-f]{1,5}$/iu.test(text.slice(index, end)) ? mark : "_";
+    } else if (
+      character === "/" &&
+      (text[end + 1] === "*" || (text[end + 1] === "/" && isStyle && mode < 2))
+    ) {
+      const closer = text[end + 1] === "*" ? "*/" : "\n";
+      const last = text.indexOf(closer, index + 2);
+      end = last < 0 ? open : last + closer.length;
+      // In brackets that stylis writes as they are, it reads a quote or a bracket in a comment.
+      // A style may hold such a comment, which is right without stylis.
+      mark = isStyle ? "&" : character;
+    } else {
+      end += 1;
+
+      if ("\"'".includes(character)) {
+        readLiteral(character, LINE_BREAKS);
+      } else if (blockCloser !== undefined) {
+        const name = marks.slice(-4).join("") + character;
+        const isAddress = /[uU][rR]l\($/u.test(name);
+        const start = end;
+
+        // `my-url(` is a function.
+        if (
+          /(?:^|[^-\w\\@#\u{80}-\u{10ffff}])url\($/iu.test(name) &&
+          !/^[ \t\n\r\f]*["']/u.test(text.slice(end))
+        ) {
+          readLiteral(")", "\"'(");
+        }
+
+        const isBroken = end === open;
+
+        // After a capital `L` stylis reads an address as any other text: it has to pass as one too.
+        if (isBroken ? isStyle : isAddress && end > start) {
+          mark = '"';
+        } else {
+          // stylis writes these as they are: `[]`, the `()` of a name that ends in "l", such as
+          // `url()`, and any `()` of an at-rule.
+          const isRaw = isStyle
+            ? /l\($|\[$/u.test(name) || (character === "(" && text.startsWith("@"))
+            : isAddress;
+          mark = isBroken ? "{" : mark;
+          end = start;
+          closers.push(blockCloser);
+          modes[closers.length] = isRaw ? 2 : mode || Number(isStyle && character !== "{");
+        }
+      }
+    }
+
+    marks.push(mark.padEnd(end - index, mark));
+  }
+
+  return marks.join("").padEnd(closers.length > 0 ? open : 0);
 }
 
 /**
  * Whether a text closes every bracket, string and comment that it opens and no
- * other, does not end in a backslash, and has no `;` and no `!` outside them. In a
- * browser such a text takes nothing that stands after it in a stylesheet along.
+ * other, does not end in a backslash, has no `;` and no `!` outside them, and holds
+ * nothing of `refused` where it means something. In a browser such a text takes
+ * nothing that stands after it in a stylesheet along.
  */
-export function isClosed(text: string): boolean {
-  const characters = [...Array.from(text), ")"];
-  return readFallbackEnd(characters, 0) === characters.length - 1;
+export function isComplete(text: string, refused?: RegExp): boolean {
+  const outline = readText(text);
+  return outline.length === text.length && refused?.test(outline) !== true;
 }
 
 /**
@@ -995,59 +1075,24 @@ export function isClosed(text: string): boolean {
 export function parseVarRef(
   ref: string,
 ): { fallback?: string; name: `--${string}` } | null {
-  // The common form, `var(--name)` in ASCII, needs no reading by character.
-  const plainName = /^var\((?<name>--[\w-]+)\)$/u.exec(ref)?.groups?.name;
+  const [head = "", name, comma] =
+    /^var\([ \t\n\r\f]*(--[-\w\u{80}-\u{10ffff}]+)[ \t\n\r\f]*(,)?/iu.exec(ref) ?? [];
+  const fallback = ref.slice(head.length, -1);
 
-  if (plainName !== undefined) {
-    return { name: plainName as `--${string}` };
-  }
-
-  const characters = Array.from(ref);
-
-  if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
+  if (
+    name === undefined ||
+    !Array.from(name).every(isNameCharacter) ||
+    /[\ud800-\udfff]/u.test(ref) ||
+    !ref.endsWith(")") ||
+    !(comma === undefined ? fallback === "" : isComplete(fallback))
+  ) {
     return null;
   }
 
-  let index = 4;
-  while (WHITESPACE.includes(characters[index])) {
-    index += 1;
-  }
-
-  const nameStart = index;
-  if (characters[index] !== "-" || characters[index + 1] !== "-") {
-    return null;
-  }
-
-  index += 2;
-  while (index < characters.length && isNameCharacter(characters[index])) {
-    index += 1;
-  }
-
-  if (index === nameStart + 2) {
-    return null;
-  }
-
-  const name = characters.slice(nameStart, index).join("") as `--${string}`;
-
-  while (WHITESPACE.includes(characters[index])) {
-    index += 1;
-  }
-
-  if (characters[index] === ")") {
-    return index === characters.length - 1 ? { name } : null;
-  }
-
-  if (characters[index] !== ",") {
-    return null;
-  }
-
-  const fallbackStart = index + 1;
-  const fallbackEnd = readFallbackEnd(characters, fallbackStart);
-  if (fallbackEnd !== characters.length - 1) {
-    return null;
-  }
-
-  return { fallback: trimWhitespace(characters.slice(fallbackStart, fallbackEnd).join("")), name };
+  return {
+    ...(comma === undefined ? {} : { fallback: trimWhitespace(fallback) }),
+    name: name as `--${string}`,
+  };
 }
 
 /**
@@ -1063,21 +1108,15 @@ function isFallback(text: string): boolean {
  * Whether every `var()` inside a fallback that the grammar reads is a reference
  * that it reads too, with a fallback that passes `isFallback`. CSS drops a
  * declaration with a broken one, such as `var(acme-fg)`, even where the outer
- * property is set. The tokens are strings, comments and names, so that
- * `"var(x)"` and `my-var(x)` are no `var()`.
+ * property is set. `"var(x)"` and `my-var(x)` are no `var()`.
  */
 function hasReadableReferences(fallback: string): boolean {
-  const tokens =
-    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/|(?:\\.|[\w-]|\P{ASCII})+\(?/gsu;
+  const calls = readText(fallback).matchAll(/(?:^|[^-\w\\\u{80}-\u{10ffff}])var\(/giu);
 
-  return Array.from(fallback.matchAll(tokens)).every((token) => {
-    if (token[0].toLowerCase() !== "var(") {
-      return true;
-    }
-
-    const characters = Array.from(fallback.slice(token.index));
-    const end = readFallbackEnd(characters, token[0].length);
-    const reference = parseVarRef(characters.slice(0, end + 1).join(""));
+  return Array.from(calls).every((match) => {
+    const start = match.index + match[0].length;
+    const end = start + readText(fallback.slice(start)).length;
+    const reference = parseVarRef(fallback.slice(start - 4, end + 1));
     return reference !== null && isFallback(reference.fallback ?? "");
   });
 }

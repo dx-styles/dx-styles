@@ -469,20 +469,15 @@ function isGlobalSelectorItem(item: string): boolean {
 }
 
 /** Whether a quote or a round bracket in a comment inside `:global(…)` moves the end of the brackets. */
-function isBrokenByComment(item: string, global: GlobalItem): boolean {
-  const text = global.closed ? global.inner : item.trim().slice(global.before.length + ":global(".length);
-  const rest = stripLiterals(text);
-
-  if (rest.includes("/*")) {
+function isBrokenByComment(global: GlobalItem): boolean {
+  // A key whose bracket is open without a comment never gets here: no style may hold it.
+  if (!global.closed) {
     return true;
   }
 
-  if (!global.closed) {
-    return (text.match(SELECTOR_LITERAL_PATTERN) ?? []).some((literal) => /^\/\*.*["'()]/su.test(literal));
-  }
-
+  const rest = stripLiterals(global.inner);
   // The brackets closed with the comments read as text: without them the quotes and brackets must still pair.
-  return findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
+  return rest.includes("/*") || findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
 }
 
 /** Checks a selector key inside a `":global()"` block, where WyW reads `&` only at the start of a nested key. */
@@ -557,15 +552,9 @@ function checkGlobalKey(
       continue;
     }
 
-    if (isBrokenByComment(item, global)) {
+    if (isBrokenByComment(global)) {
       throw new Error(
         `dx-styles: ${check.place} uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`,
-      );
-    }
-
-    if (!global.closed) {
-      throw new Error(
-        `dx-styles: ${check.place} uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`,
       );
     }
 
