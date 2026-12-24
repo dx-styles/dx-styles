@@ -74,8 +74,20 @@ jobs:
           npm --version
 
       - name: Publish
+        id: publish
         uses: changesets/action@v1
         with:
           publish: bun run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Cloudflare deploys dx-styles.dev from the branch `latest` and from no other
+      # (see docs/release-process.md). A prerelease goes under `next` and leaves it.
+      - name: Move the site to the release
+        if: steps.publish.outputs.published == 'true'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          case "$version" in
+            *-*) echo "$version is a prerelease, the site stays as it is." ;;
+            *) git push --force origin "$GITHUB_SHA:refs/heads/latest" ;;
+          esac
