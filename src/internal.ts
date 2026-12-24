@@ -16,10 +16,12 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
-import { buildParts } from "./parts-core.js";
+import { buildParts, readFields } from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
+  readConfig,
+  RECIPE_KEYS,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
 import {
@@ -1444,6 +1446,8 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
   classNameFactory: StylePartClassNameFactory,
 ): RuntimeRecipeDefinition {
+  readFields("dx-styles recipe()", readConfig(config), RECIPE_KEYS);
+
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
   checkStylePart("recipe() base", config.base);
@@ -1499,6 +1503,8 @@ export function compileSlotRecipeDefinition<
   config: SlotRecipeConfig<TSlot, TVariants>,
   classNameFactory: StylePartClassNameFactory,
 ): RuntimeSlotRecipeDefinition<TSlot> {
+  readFields("dx-styles slotRecipe()", readConfig(config), ["slots", ...RECIPE_KEYS]);
+
   const variants: SlotVariantDefinitions<TSlot> =
     config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
