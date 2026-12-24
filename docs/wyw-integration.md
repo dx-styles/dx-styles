@@ -131,12 +131,17 @@ names.
 
   ```ts
   export const sublayers = ["tokens", "themes", "components", "utilities"] as const;
-  export const statement = `@layer ${sublayers.map((name) => `acme.${name}`).join(", ")};`;
+  export const statement = `@layer acme { @layer ${sublayers.join(", ")}; }`;
   ```
 
   A kit with `cascade.after` puts every layer below it first, base first: the entries of its
   `"dx-styles".layers` field without the last one, for example
-  `@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;`.
+  `@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }`.
+
+  A file with an `@import` keeps that line in a file of its own and imports it first, as in
+  `@import "./layers.css"; @import "./text.css";`: browsers ignore an `@import` that follows a block.
+  Lightning CSS's own bundler keeps only the last import of a file that is imported twice. If two
+  files that it bundles need the line, import them from JavaScript, each opening with the line.
 
 The rules that a style cannot carry in every build go into a hand-written CSS file inside the
 library's layer: `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`,
@@ -149,17 +154,18 @@ Every CSS module that dx-styles emits with `cascade` opens with the statement of
 before its first layered rule:
 
 ```css
-@layer acme.tokens, acme.themes, acme.components;
+@layer acme { @layer tokens, themes, components; }
 ```
 
-The order of the library's sublayers then never depends on which module loads first. The build
-writes the statement in two carriers: as a rule of its own, first in the module, and, with
-`cascade.preprocessor: "stylis"`, also directly before each layer block, where stylis moves it in
-front of its rule. A minifier that understands layers may merge or rewrite the statements; the order
-they declare stays.
+The order of the library's sublayers then never depends on which module loads first. The statement
+stands once in a module. A minifier that understands layers may merge or rewrite the statements; the
+order they declare stays, with Lightning CSS, esbuild, and cssnano from 7.0.5. Minify the library's
+CSS, and that of an application that uses it, with one of these. clean-css 5 drops the statement with
+a warning, and the order with it. An older cssnano keeps only the last of the equal statements in a
+file, with no warning, so a file of several modules can lose the order.
 
-A dotted layer writes every name in full: `cascade: { layer: "vendor.acme" }` gives
-`@layer vendor.acme.tokens, vendor.acme.themes, vendor.acme.components;` and blocks such as
+A dotted layer keeps its dots: `cascade: { layer: "vendor.acme" }` gives
+`@layer vendor.acme { @layer tokens, themes, components; }` and blocks such as
 `@layer vendor.acme.components { … }`. A user of a dotted 1.x `layer` keeps `layer`, which writes
 the same layer blocks as in 1.7, or moves to `cascade` with the same name and gets the roles and the
 statement.
@@ -172,7 +178,7 @@ A kit built on another kit has a layer of its own after its base's. It lists the
 ```ts
 // northwind, built on acme
 dxStylesProcessors({ cascade: { layer: "northwind", after: ["acme"] } });
-// @layer acme, northwind.tokens, northwind.themes, northwind.components;
+// @layer acme; @layer northwind { @layer tokens, themes, components; }
 ```
 
 Each entry is a layer that a package in this package's `dependencies` or `peerDependencies`
@@ -190,7 +196,7 @@ The `"dx-styles"` field lists the layers the kit's CSS declares, base first, eac
 `cascade.layer` name with its dots, ending with the kit's own. When the field is present, the build
 checks that it equals what the build declares, and its message gives the value to write. A kit that
 no one builds on needs no field. contoso, built on northwind, writes `after: ["northwind"]` and gets
-`@layer acme, northwind, contoso.tokens, contoso.themes, contoso.components;`: the build reads acme
+`@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }`: the build reads acme
 from northwind's field, and acme's own list from acme's folder.
 
 The field's reading rule holds for all of 2.x:
@@ -239,13 +245,11 @@ that the downstream sets with a normal declaration in its own layer.
 
 The processors cannot see WyW's own `preprocessor` setting, so `cascade.preprocessor` says what it
 is. With `"none"` (WyW's `preprocessor: "none"`, or a custom preprocessor that leaves nested
-statements in place), dx-styles writes the statement only as its own rule, never inside a style
-rule, and WyW nests each layer in its style rule, which needs CSS nesting in the browser or a
-minifier that lowers it.
+statements in place), WyW nests each layer in its style rule, which needs CSS nesting in the browser
+or a minifier that lowers it, and dx-styles checks the keys of each style for it.
 
-A build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"` writes the statements
-nested in its rules: it passes esbuild and fails under Lightning CSS, Vite's default minifier, with
-"Unexpected token Semicolon".
+Nothing reports a build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"`: the
+keys below are then not refused.
 
 Under `"none"`, an at-rule key in a style, at any depth, is a build error unless it is `@media`,
 `@supports`, `@container`, `@layer` or `@starting-style`: other at-rules are not allowed inside a

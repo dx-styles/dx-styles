@@ -125,7 +125,9 @@ There are two fixes:
   statement of the sublayers:
 
   ```css
-  @layer acme.tokens, acme.base, acme.themes, acme.components;
+  @layer acme {
+    @layer tokens, base, themes, components;
+  }
   @layer acme.base {
     button {
       margin: 0;
@@ -239,5 +241,8 @@ Test DOMs also differ in what `getComputedStyle` makes of a layered rule:
 | happy-dom 21     | dropped with its layer                                     |
 | jsdom 26.1 to 30 | kept in `document.styleSheets`, ignored in computed styles |
 | jsdom 31         | applied                                                    |
+
+jsdom 26.0 to 27.0 also drop a whole stylesheet that has the statement of a library built with
+`cascade`, the rules outside layers too.
 
 So a test of computed styles runs in a browser, or in jsdom 31 with the library's CSS loaded.

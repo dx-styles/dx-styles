@@ -1,4 +1,4 @@
-import { type AtRule, type Container, type Declaration, parse, type Rule } from "postcss";
+import { type AtRule, type ChildNode, type Container, type Declaration, parse, type Rule } from "postcss";
 
 /**
  * The full name of the layer that holds a declaration: the names of its
@@ -34,17 +34,64 @@ export function layerOfDeclaration(cssText: string, property: string, value: str
   return found[0] === "" ? null : found[0];
 }
 
-/** The `@layer` statements of a stylesheet, in order, each as its list of names. */
+/** The names of the layers around a rule, outermost first, joined by dots and ending with one; "" outside layers. */
+function layersAround(atRule: AtRule): string {
+  const outer: string[] = [];
+  for (
+    let parent = atRule.parent as Container | undefined;
+    parent !== undefined && parent.type !== "root";
+    parent = parent.parent as Container | undefined
+  ) {
+    if (parent.type === "atrule" && (parent as AtRule).name.toLowerCase() === "layer") {
+      outer.unshift((parent as AtRule).params.trim());
+    }
+  }
+
+  return outer.map((name) => `${name}.`).join("");
+}
+
+/** The `@layer` statements of a stylesheet, in order, each as its list of full names. */
 export function layerStatements(cssText: string): string[][] {
   const statements: string[][] = [];
 
   parse(cssText).walkAtRules("layer", (atRule) => {
     if (atRule.nodes === undefined) {
-      statements.push(atRule.params.split(",").map((name) => name.trim()));
+      const around = layersAround(atRule);
+      statements.push(atRule.params.split(",").map((name) => `${around}${name.trim()}`));
     }
   });
 
   return statements;
+}
+
+/** Whether a rule is a layer statement, or a layer block that holds only statements. */
+const isStatement = (node: ChildNode): boolean =>
+  node.type === "atrule" &&
+  node.name.toLowerCase() === "layer" &&
+  (node.nodes === undefined || (node.nodes.length > 0 && node.nodes.every(isStatement)));
+
+/** The full names in the layer statement that a stylesheet opens with; empty when another rule is first. */
+export function openingStatement(cssText: string): string[] {
+  const [first, second] = parse(cssText).nodes.filter(({ type }) => type !== "comment");
+  if (first === undefined || !isStatement(first)) return [];
+  const names = layerStatements(`${first.toString()};`).flat();
+
+  // The statement of a kit built on others names their layers before the block of the kit's own. A block of a layer that
+  // the first names already is of another file, joined to this one.
+  return second !== undefined && isStatement(second) && (second as AtRule).nodes !== undefined &&
+    (first as AtRule).nodes === undefined && !names.includes((second as AtRule).params.trim())
+    ? [...names, ...layerStatements(second.toString()).flat()]
+    : names;
+}
+
+/** The full name of the first layer block that holds rules; undefined when a stylesheet has none. */
+export function firstLayerWithRules(cssText: string): string | undefined {
+  const blocks: string[] = [];
+  parse(cssText).walkAtRules("layer", (atRule) => {
+    if (atRule.nodes !== undefined && !isStatement(atRule)) blocks.push(`${layersAround(atRule)}${atRule.params.trim()}`);
+  });
+
+  return blocks[0];
 }
 
 /**
@@ -60,18 +107,7 @@ export function declaredLayerOrder(cssText: string): string[] {
   };
 
   parse(cssText).walkAtRules("layer", (atRule) => {
-    const outer: string[] = [];
-    for (
-      let parent = atRule.parent as Container | undefined;
-      parent !== undefined && parent.type !== "root";
-      parent = parent.parent as Container | undefined
-    ) {
-      if (parent.type === "atrule" && (parent as AtRule).name.toLowerCase() === "layer") {
-        outer.unshift((parent as AtRule).params.trim());
-      }
-    }
-
-    const prefix = outer.length > 0 ? `${outer.join(".")}.` : "";
+    const prefix = layersAround(atRule);
     for (const name of atRule.params.split(",").map((entry) => entry.trim())) {
       const full = `${prefix}${name}`;
       const segments = full.split(".");

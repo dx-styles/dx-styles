@@ -13,11 +13,12 @@ import {
 } from "../../hosts/hosts.ts";
 import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   inlineStyles,
   readContracts,
   readLayers,
   readStyles,
+  withoutSublayers,
   withPage,
   type Styles,
 } from "../shared/pages.ts";
@@ -41,7 +42,8 @@ const KIT_LAYERS = [
   "acme-svelte.themes",
   "acme-svelte.components",
 ];
-const APP_OWN_LAYERS = ["app.tokens", "app.themes", "app.components"];
+/** The layers that the library's statement declares. */
+const KIT_DECLARED = ["acme", "acme-svelte", ...KIT_LAYERS.slice(1)];
 
 const HOME: Styles = {
   ...STYLES,
@@ -101,17 +103,17 @@ describe("the component library", () => {
 
 test("the application's build ranks the layers of every stylesheet as a statement does", () => {
   const sheets = filesUnder(join(app, ".svelte-kit/output/client"), ".css").map(
-    (css) => declaredLayers(css),
+    (css) => declaredLayerOrder(css),
   );
   // The layout with the statement, the page with the application's styles and the two pages with
   // components of the library. Without its `sideEffects` its stylesheets would be one, on every page.
-  expect(sheets).toHaveLength(4);
-  for (const layers of sheets) {
-    const statement = [APP_LAYERS, APP_OWN_LAYERS, KIT_LAYERS].find(
-      ([first]) => first === layers[0],
-    );
-    expect(layers.slice(0, statement?.length)).toEqual(statement);
-  }
+  // Lightning CSS writes the sublayers of @acme/styles where the application's statement names `acme`.
+  expect(sheets.map(String).sort()).toEqual([
+    String(KIT_DECLARED),
+    String(KIT_DECLARED),
+    "app,app.tokens,app.themes,app.components",
+    "reset,acme,acme.tokens,acme.themes,acme.components,acme-svelte,app,acme-final",
+  ]);
 });
 
 describe.each(["preview", "dev"] as const)("vite %s", (command) => {
@@ -140,7 +142,9 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
             await expect
               .poll(() => readStyles(page, expected))
               .toEqual(expected);
-            expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+            expect(withoutSublayers(await readLayers(page))).toEqual(
+              APP_LAYERS,
+            );
             await expectNames(page);
           },
         );
@@ -165,7 +169,7 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
       await expectPublishedNames(page);
-      expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(withoutSublayers(await readLayers(page))).toEqual(APP_LAYERS);
       // Without the application's client each click would load another document.
       expect(await documentStart()).toBe(start);
     });
@@ -193,7 +197,9 @@ describe("a production build with `inlineStyleThreshold`", () => {
       const html = await (await fetch(server.url + "card")).text();
       const styles = inlineStyles(html);
       expect(styles).toHaveLength(1);
-      expect(declaredLayers(styles[0]).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(withoutSublayers(declaredLayerOrder(styles[0]))).toEqual(
+        APP_LAYERS,
+      );
       await withPage(browser, server.url + "card", false, async (page) => {
         expect(await readStyles(page, CARDS)).toEqual(CARDS);
       });
@@ -207,8 +213,8 @@ describe("a production build with `inlineStyleThreshold`", () => {
     const server = await serve("preview");
     try {
       await withPage(browser, server.url + "card", true, async (page) => {
-        expect((await readLayers(page)).slice(0, 5)).toEqual([
-          ...KIT_LAYERS,
+        expect((await readLayers(page)).slice(0, 6)).toEqual([
+          ...KIT_DECLARED,
           "reset",
         ]);
         expect(await readStyles(page, { "#card padding": "" })).toEqual({

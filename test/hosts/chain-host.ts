@@ -10,8 +10,8 @@ import { chainKits, type KitSpec } from "../kits.ts";
 import {
   CHAIN_UNIVERSE,
   chainExpectations,
-  chainStatementStartOf,
   chainWinners,
+  firstRules,
   firstStatement,
   freePort,
   prepareHost,
@@ -157,8 +157,7 @@ export function describeChainHost(host: ChainHost): void {
         (read) => {
           test(`loads the ${first} kit's CSS first, and each dependent kit ranks above its bases`, async () => {
             const page = await read();
-            const start = chainStatementStartOf(first);
-            expect(firstStatement(page).slice(0, start.length)).toEqual(start);
+            expect(firstRules(page)?.split(".")[0]).toBe(first);
             expect(chainWinners(page.winners)).toEqual(chainExpectations());
           });
         },

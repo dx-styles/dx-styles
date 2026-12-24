@@ -19,9 +19,7 @@ import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } fro
 
 const sublayers = ["tokens", "themes", "contrast", "components"];
 const cascade = { layer: "acme", sublayers };
-const statement = "@layer acme.tokens, acme.themes, acme.contrast, acme.components;";
-/** The statement as stylis writes it before each layer block. */
-const carrier = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
+const statement = "@layer acme { @layer tokens, themes, contrast, components; }";
 
 const globalTheme = (selector: string, options?: string) =>
   `createGlobalTheme(${JSON.stringify(selector)}, contract, { bg: "white" }${options === undefined ? "" : `, ${options}`})`;
@@ -52,7 +50,7 @@ describe("a global theme", () => {
     );
 
     expect(cssText).toBe(
-      `${statement}\n${carrier}@layer acme.tokens{:root{--acme-bg:white;--acme-gap:0;}}\n`,
+      `${statement}\n@layer acme.tokens{:root{--acme-bg:white;--acme-gap:0;}}\n`,
     );
     expect(code).toContain("export const defaults = tokens;");
     expect(code).not.toMatch(/createGlobalTheme|white/u);
@@ -84,7 +82,7 @@ describe("a global theme", () => {
     );
 
     expect(cssText).toBe(
-      `${statement}\n${carrier}@layer acme.contrast{@media (prefers-contrast: more){:root{--acme-bg:black;}}}\n`,
+      `${statement}\n@layer acme.contrast{@media (prefers-contrast: more){:root{--acme-bg:black;}}}\n`,
     );
   });
 
@@ -217,7 +215,7 @@ describe("two global themes on one selector", () => {
   });
 });
 
-describe("the values of a global theme", () => {
+describe("the values of a theme", () => {
   // Each would lose a part of itself, the next value or the rules after it, with no message. The check
   // is that of `extra`, which `themes.test.ts` covers.
   for (const value of [
@@ -232,10 +230,15 @@ describe("the values of a global theme", () => {
     "https://acme.example",
     "\\e900",
   ]) {
-    itFails(
-      `createGlobalTheme(":root", contract, { bg: "white", space: { 2: ${JSON.stringify(value)} } })`,
-      `dx-styles createGlobalTheme() sets leaf "space.2" to ${JSON.stringify(value)}, which is not one complete value in every build. Close every bracket and string.`,
-    );
+    for (const [call, start] of [
+      ["createTheme", ""],
+      ["createGlobalTheme", '":root", '],
+    ] as const) {
+      itFails(
+        `${call}(${start}contract, { bg: "white", space: { 2: ${JSON.stringify(value)} } })`,
+        `dx-styles ${call}() sets leaf "space.2" to ${JSON.stringify(value)}, which is not one complete value in every build. Close every bracket and string.`,
+      );
+    }
   }
 
   it("are written as they are, with the CSS after them", async () => {
@@ -262,15 +265,6 @@ describe("the values of a global theme", () => {
         expect(plain(cssText)).toContain(plain(`{--acme-bg:${value};--acme-gap:1px;}`));
         expect(layerOfDeclaration(cssText, "color", "red")).toBe("acme.components");
       }
-    }
-  });
-
-  it("are checked in this call alone, since createTheme() builds what it did in 1.x", async () => {
-    const expression = 'createTheme(contract, { bg: "https://acme.example", space: { 2: "0" } })';
-
-    expect((await buildExpression(expression)).cssText).toContain("--acme-bg:https:");
-    for (const [, entry] of runtimeEntries) {
-      expect(runExpression(expression, entry)).toMatch(/^dxt_/u);
     }
   });
 });
@@ -352,6 +346,11 @@ describe("the selector of a global theme", () => {
     ":is(, .a)",
     "> .a",
   ];
+
+  itFails(
+    'createGlobalTheme((() => { throw new Error("no root"); })(), contract, { bg: "white" })',
+    "no root",
+  );
 
   it("is written as it is, with the CSS after it", async () => {
     for (const preprocessor of ["stylis", "none"] as const) {

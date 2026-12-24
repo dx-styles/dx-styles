@@ -100,7 +100,8 @@ describe("the chain acme ← northwind ← contoso, contoso built with cascade.a
   });
 
   test("documentation: a kit built against its base's old chain, parsed first, ranks the base above it", async () => {
-    const stale = sheetOf("contoso").replaceAll("@layer acme, northwind, contoso.", "@layer northwind, contoso.");
+    const stale = sheetOf("contoso").replaceAll("@layer acme, northwind; @layer contoso {", "@layer northwind; @layer contoso {");
+    expect(stale).not.toBe(sheetOf("contoso"));
     for (const rest of permutations(["northwind", "acme"])) {
       const found = await readPage([stale, ...rest.map(sheetOf)], classes(), CHAIN, chainRank);
       expect(found["acme.components|contoso.components"]).toBe("acme.components");

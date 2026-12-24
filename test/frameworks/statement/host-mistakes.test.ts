@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { readLayers } from "../shared/pages.ts";
+import { readLayers, withoutSublayers } from "../shared/pages.ts";
 import {
   click,
   expectEverywhere,
@@ -15,7 +15,6 @@ import {
   readServerPage,
   setUp,
   start,
-  withoutSublayers,
   type Edit,
   type Variant,
 } from "./applications.ts";
