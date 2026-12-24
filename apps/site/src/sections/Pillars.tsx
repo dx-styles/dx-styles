@@ -23,7 +23,7 @@ const pillars = [
     title: "RTL on rails.",
     pill: "compile-time mirroring",
     description:
-      "Opt-in compile-time RTL overrides for conservative physical-side declarations. Authors keep writing LTR; extraction handles the mirrored side. ESLint enforces RTL-friendly authoring.",
+      "Opt-in compile-time RTL for physical sides. Authors keep writing LTR; extraction writes logical properties, and the browser swaps the sides. ESLint enforces RTL-friendly authoring.",
   },
 ] as const;
 

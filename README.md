@@ -70,7 +70,7 @@ actually needs on top of that engine:
   [`slotRecipe(...)`](./docs/slot-recipes.md) with typed variants and defaults.
 - **Token contracts** — [`createTokenContract` / `createTheme` / `assignVars`](./docs/tokens-and-themes.md):
   themes are typed contracts, not naming conventions.
-- **Opt-in compile-time RTL** — [conservative physical-side overrides](./docs/rtl.md) generated at
+- **Opt-in compile-time RTL** — [physical sides written as logical properties](./docs/rtl.md) at
   build time.
 - **Two output models** — one class per style by default, or [atomic output](./docs/atomic-output.md)
   with `output: "atomic"`: one shared class per declaration, so CSS stops growing with the number of

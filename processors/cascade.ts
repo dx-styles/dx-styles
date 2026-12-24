@@ -244,7 +244,7 @@ export function checkSublayerRange(
 
 /** The at-rules a style may hold nested under `cascade.preprocessor: "none"`. */
 const NESTABLE_AT_RULES = new Set(["container", "layer", "media", "starting-style", "supports"]);
-/** The at-rules whose block holds no rules of the styled element: `$rtl` mirrors nothing inside them. */
+/** The at-rules whose block holds no rules of the styled element: `$rtl` writes nothing inside them. */
 const NON_ELEMENT_AT_RULES = new Set([
   "counter-style",
   "font-face",
@@ -543,7 +543,7 @@ function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place
   }
 
   // The second test refuses a comment before `&` as well: `$rtl` does not know
-  // `/* x */ &:dir(rtl)` as the right-to-left key and would mirror its values.
+  // `/* x */ &:dir(rtl)` as the right-to-left key and would write its sides.
   if (hasAmpersandPastStart(key) || splitSelectorItems(key).some((item) => hasAmpersand(item.trim().slice(1)))) {
     throw new Error(
       `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,

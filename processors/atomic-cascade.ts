@@ -791,7 +791,7 @@ function haveSameValues(left: CascadeDeclaration, right: CascadeDeclaration): bo
 
 /**
  * Whether two declarations can set one side of the element. A side that `$rtl`
- * writes is a left or right one: the build refuses `$rtl` in vertical writing.
+ * writes is a left or right one: the build refuses `$rtl` in a style with vertical writing.
  */
 function canOverlap(x: CascadeDeclaration, y: CascadeDeclaration): boolean {
   const isHorizontalText = x.rtlSide !== undefined || y.rtlSide !== undefined;
