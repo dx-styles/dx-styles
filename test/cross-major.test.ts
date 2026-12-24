@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { createSlotRecipeStyleHandles, css, Recipe, SlotRecipe } from "dx-styles";
 
+import { variantAttributes } from "../src/index.ts";
 import { buildModule } from "./in-every-entry.ts";
 import { branchCopy } from "./kit-builds.ts";
 import {
@@ -124,8 +125,8 @@ describe("the runtime of 1.7.1 with recipes over parts that this version built",
         `import { defineParts, recipe, slotRecipe } from "dx-styles";
 const select = defineParts("acme-select", { root: {}, trigger: {} });
 const variants = { size: { sm: { trigger: { gap: 1 } } } };
-export const styles = slotRecipe({ parts: select, slots: ["fade"], base: { fade: { gap: 0 } }, variants });
-export const trigger = recipe({ part: select.trigger, variants: { size: { sm: { gap: 1 } } } });`,
+export const styles = slotRecipe({ parts: select, slots: ["fade"], base: { fade: { gap: 0 } }, variants, variantAttributes: ["trigger"] });
+export const trigger = recipe({ part: select.trigger, variants: { size: { sm: { gap: 1 } } }, variantAttributes: true });`,
         "static",
         {},
         { dxStyles: { output } },
@@ -145,6 +146,9 @@ export const trigger = recipe({ part: select.trigger, variants: { size: { sm: { 
       expect(styles()).toMatchObject({ root: "acme-select", trigger: "acme-select__trigger" });
       expect(styles({ size: "sm" }).trigger).toMatch(/^acme-select__trigger \S/u);
       expect(trigger({ size: "sm" })).toMatch(/^acme-select__trigger \S/u);
+      // It keeps the attributes that the definition holds, and this version reads them there.
+      expect(variantAttributes(styles, { size: "sm" })).toEqual({ "data-size": "sm" });
+      expect(variantAttributes(trigger, { size: "sm" })).toEqual({ "data-size": "sm" });
       expect(css(createSlotRecipeStyleHandles(styles).slots.root, { gap: 0 })).toMatch(
         /^acme-select dxs_\w+$/u,
       );

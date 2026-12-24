@@ -1540,6 +1540,31 @@ function expectCompoundVariantEntry<TCss>(
   };
 }
 
+/** What `variantAttributes()` reads of a recipe or a slot recipe. */
+export function readVariantAttributes(
+  recipe: object,
+): Required<Pick<RuntimeRecipeDefinition, "defaultVariants" | "variantAttributes">> {
+  const carrier = recipe as {
+    readonly [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition;
+    readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition;
+  };
+  const definition = carrier[RECIPE_DEFINITION_KEY] ?? carrier[SLOT_RECIPE_DEFINITION_KEY];
+
+  if (definition === undefined) {
+    throw new Error("dx-styles variantAttributes() requires a dx-styles recipe.");
+  }
+
+  const { defaultVariants, variantAttributes } = definition;
+
+  if (variantAttributes === undefined) {
+    throw new Error(
+      "dx-styles variantAttributes() got a recipe that does not declare them. Add variantAttributes to its config.",
+    );
+  }
+
+  return { defaultVariants, variantAttributes };
+}
+
 export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
 ): RuntimeRecipeDefinition {

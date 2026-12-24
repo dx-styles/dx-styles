@@ -31,6 +31,7 @@ const names = [
   "recipe",
   "setVar",
   "slotRecipe",
+  "variantAttributes",
 ] as const;
 
 export const runtimeEntries = [
@@ -69,7 +70,8 @@ let fileIndex = 0;
 export function buildExpression(expression: string, options: StyleTransformOptions = {}) {
   fileIndex += 1;
   const body = `${declareConstants(expression)}export const value = ${expression};`;
-  const used = names.filter((name) => body.includes(name));
+  // A key of a config may have the name of a call.
+  const used = names.filter((name) => new RegExp(`\\b${name}\\b(?!:)`, "u").test(body));
 
   return transformStyles(
     `import { ${used.join(", ")} } from "dx-styles";\n${body}`,

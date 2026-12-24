@@ -9,6 +9,7 @@ import {
   dragToolbar,
   emptyRing,
   fullToolbar,
+  overflowMenuAttributes,
   overflowMenuStyles,
   overflowToolbar,
   overflowVars,
@@ -34,6 +35,7 @@ import {
   type RecipeVariantProps,
   slotRecipe,
   type VarAssignments,
+  variantAttributes,
 } from "dx-styles";
 
 export const leaves: readonly CssVar[] = [
@@ -109,6 +111,12 @@ export const classes: readonly string[] = [
   slotRecipe({ parts: toolbar, base: { item: { gap: 0 } } })().item,
   recipe({ part: fullToolbar.overflowMenu })(),
 ];
+export const tones: readonly (string | undefined)[] = [
+  overflowMenuAttributes({ tone: "danger" })["data-tone"],
+  variantAttributes(overflowMenuStyles, { tone: "danger" })["data-tone"],
+];
+overflowMenuAttributes()["data-size"]; // error
+variantAttributes(overflowMenuStyles, { tone: "neutral" }); // error
 toolbarStyles({ size: "lg" }); // error
 toolbarStyles().itm; // error
 plainToolbarStyles().fade; // error

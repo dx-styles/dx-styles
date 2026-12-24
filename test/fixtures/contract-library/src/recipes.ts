@@ -1,4 +1,10 @@
-import { recipe, slotRecipe } from "dx-styles";
+import {
+  recipe,
+  type RecipeVariantProps,
+  slotRecipe,
+  type VariantAttributes,
+  variantAttributes,
+} from "dx-styles";
 
 import { overflowToolbar } from "./extensions.js";
 import { toolbar } from "./parts.js";
@@ -15,4 +21,9 @@ export const toolbarItemStyles = recipe({ part: toolbar.item, base: { gap: 0 } }
 export const overflowMenuStyles = recipe({
   part: overflowToolbar.overflowMenu,
   variants: { tone: { danger: { color: "red" } } },
+  variantAttributes: true,
 });
+type OverflowMenuVariants = RecipeVariantProps<typeof overflowMenuStyles>;
+export const overflowMenuAttributes = (
+  variants?: OverflowMenuVariants,
+): VariantAttributes<OverflowMenuVariants> => variantAttributes(overflowMenuStyles, variants);

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "bun:test";
 
+import * as runtime from "../src/runtime/index";
 import { buildExpression, itFails, runExpression, runtimeEntries } from "./in-every-entry";
 import type { StyleTransformOptions } from "./wyw-transform";
 
 /**
  * The option `variantAttributes` of recipes over parts: what the definition of a recipe holds, which
- * packages publish, and what is wrong in a declaration, in every entry. The block is `acmeSelect` of
- * `in-every-entry.ts`: the part `trigger` has the states `open`, on `data-state`, and `size`.
+ * packages publish, and what is wrong in a declaration, in every entry; and what the function
+ * `variantAttributes()` gives for it. The block is `acmeSelect` of `in-every-entry.ts`: the part
+ * `trigger` has the states `open`, on `data-state`, and `size`.
  *
  * Needs the compiled processors and `dist/`: run `bun run build:wyw` and
  * `bun run build:js` first.
@@ -327,4 +329,143 @@ describe("an axis whose attribute a state of the part has", () => {
       expect(await readAttributes(expression)).toBeDefined();
     });
   }
+});
+
+type Selection = Readonly<Record<string, unknown>>;
+type AnyRecipe = (selection?: Selection) => unknown;
+
+describe("variantAttributes()", () => {
+  const variants = `variants: {
+    size: { sm: { gap: 1 }, md: { gap: 2 }, 1: { gap: 3 } },
+    fullWidth: { true: { width: 1 } },
+    animated: { false: { order: 1 } },
+    checked: { true: {}, false: {}, mixed: {} },
+  }, defaultVariants: { size: "sm" }`;
+  const selections: readonly (readonly [name: string, selection: unknown, attributes: object])[] = [
+    ["no selection", undefined, { "data-size": "sm" }],
+    ["an empty selection", {}, { "data-size": "sm" }],
+    ["undefined", { size: undefined }, { "data-size": "sm" }],
+    ["a value", { size: "md" }, { "data-size": "md" }],
+    ["a number", { size: 1 }, { "data-size": "1" }],
+    ["a string that is no value", { size: "xl" }, {}],
+    ["a name that objects have", { size: "constructor" }, {}],
+    ["the text of undefined", { size: "undefined" }, {}],
+    ["null", { size: null }, {}],
+    ["a list", { size: ["md"] }, {}],
+    ["an object", { size: { toString: () => "md" } }, {}],
+    ["true", { fullWidth: true }, { "data-full-width": "", "data-size": "sm" }],
+    ["the text of true", { fullWidth: "true" }, { "data-full-width": "", "data-size": "sm" }],
+    ["false", { fullWidth: false }, { "data-size": "sm" }],
+    ["true, where only false is a value", { animated: true }, { "data-animated": "", "data-size": "sm" }],
+    ["false, where only false is a value", { animated: false }, { "data-size": "sm" }],
+    ["false beside a third value", { checked: false }, { "data-checked": "false", "data-size": "sm" }],
+    ["an axis that the recipe does not have", { id: "x", tone: "quiet" }, { "data-size": "sm" }],
+  ];
+
+  for (const [entryName, entry] of runtimeEntries) {
+    const variantAttributes = entry.variantAttributes as (
+      recipe: unknown,
+      selection?: unknown,
+    ) => object;
+
+    for (const expression of [
+      `recipe({ part: acmeSelect.note, variantAttributes: true, ${variants} })`,
+      `slotRecipe({ parts: acmeSelect, variantAttributes: ["note"], ${variants.replaceAll(/\{ (gap|width|order)/gu, "{ note: { $1").replaceAll(/(: \d) \}/gu, "$1 } }")} })`,
+    ]) {
+      const call = expression.slice(0, expression.indexOf("("));
+
+      it(`reads each selection of ${call}() in ${entryName}, with the plugin and without it`, async () => {
+        const definition = readBuiltDefinition((await build(expression)).code) as never;
+        const built =
+          call === "recipe"
+            ? runtime.createRuntimeRecipe(definition)
+            : runtime.createRuntimeSlotRecipe(definition);
+
+        for (const recipe of [built, runExpression(expression, entry)]) {
+          for (const [name, selection, attributes] of selections) {
+            expect(variantAttributes(recipe, selection), name).toStrictEqual(attributes);
+          }
+
+          expect(variantAttributes(recipe)).toStrictEqual({ "data-size": "sm" });
+        }
+      });
+    }
+
+    it(`copies what a later version declares, in ${entryName}`, () => {
+      const definition = {
+        compoundVariants: [],
+        defaultVariants: { compact: "false" },
+        variantAttributes: {
+          compact: {
+            false: { "data-compact": "false" },
+            true: { "data-acme-density": "compact", "data-compact": "true" },
+          },
+        },
+        variantOrder: ["compact"],
+        variants: { compact: { false: "", true: "" } },
+      };
+      const recipe = runtime.createRuntimeRecipe(definition);
+      const attributes = variantAttributes(recipe);
+
+      expect(attributes).toStrictEqual({ "data-compact": "false" });
+      expect(attributes).not.toBe(variantAttributes(recipe));
+      expect(variantAttributes(recipe, { compact: true })).toStrictEqual({
+        "data-acme-density": "compact",
+        "data-compact": "true",
+      });
+    });
+
+    it(`stops at a recipe that does not declare the option, in ${entryName}`, () => {
+      for (const expression of [
+        "recipe({ part: acmeSelect.note })",
+        "slotRecipe({ parts: acmeSelect })",
+        "recipe({ base: {} })",
+        'slotRecipe({ slots: ["root"] })',
+      ]) {
+        expect(() => variantAttributes(runExpression(expression, entry))).toThrow(
+          "dx-styles variantAttributes() got a recipe that does not declare them. Add variantAttributes to its config.",
+        );
+      }
+
+      expect(() => variantAttributes(() => "")).toThrow(
+        "dx-styles variantAttributes() requires a dx-styles recipe.",
+      );
+    });
+  }
+
+  it("adds nothing to dx-styles/runtime", () => {
+    expect(Object.keys(runtime).sort()).toEqual(["createRuntimeRecipe", "createRuntimeSlotRecipe"]);
+  });
+
+  it("gives an attribute where the recipe gives the class of the value, for each selection", () => {
+    const [[, { css, defineParts, recipe, variantAttributes }]] = runtimeEntries;
+    const styles = {
+      false: { order: 2 }, md: { gap: 2 }, sm: { gap: 1 }, true: { order: 1 },
+    };
+    const button = recipe({
+      part: defineParts("acme-button", { root: {} }).root,
+      defaultVariants: { size: "sm" },
+      variantAttributes: true,
+      variants: {
+        size: { md: styles.md, sm: styles.sm },
+        wide: { false: styles.false, true: styles.true },
+      },
+    }) as AnyRecipe;
+
+    for (const size of [undefined, "sm", "md", "xl", null, ["md"]]) {
+      for (const wide of [undefined, true, false, "true", "false", null]) {
+        const selection = { size, wide };
+        const classes = String(button(selection)).split(" ");
+        const attributes = variantAttributes(button, selection);
+
+        expect({
+          size: (["sm", "md"] as const).find((value) => classes.includes(css(styles[value]))),
+          wide: classes.includes(css(styles.true)) ? "" : undefined,
+        }).toEqual({
+          size: Reflect.get(attributes, "data-size") as never,
+          wide: Reflect.get(attributes, "data-wide") as never,
+        });
+      }
+    }
+  });
 });
