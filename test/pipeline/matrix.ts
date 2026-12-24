@@ -117,33 +117,24 @@ async function prepareNextExample(
   options: NextAppOptions & { readonly cascade?: boolean },
 ): Promise<void> {
   const example = join(checkoutRoot, "examples", "next");
-  await prepareNextApp(dir, options);
-  await cp(join(example, "app"), join(dir, "app"), { recursive: true });
-  await cp(
-    join(example, "wyw-in-js.config.js"),
-    join(dir, "wyw-in-js.config.js"),
+  const config = await readFile(join(example, "next.config.mjs"), "utf8");
+  const cascadeConfig = config.replace(
+    "dxStyles: {",
+    `dxStyles: { cascade: ${JSON.stringify(fixtureCascade)},`,
   );
+  if (cascadeConfig === config) {
+    throw new Error("examples/next/next.config.mjs changed: it has no `dxStyles: {` to add cascade to.");
+  }
+  await prepareNextApp(dir, {
+    ...options,
+    config: options.cascade === true ? cascadeConfig : config,
+  });
+  await cp(join(example, "app"), join(dir, "app"), { recursive: true });
   await cp(join(example, "tsconfig.json"), join(dir, "tsconfig.json"));
   await cp(join(fixturesRoot, "next-example-route"), join(dir, "app", "acme"), {
     recursive: true,
   });
   await writeFile(join(dir, "app", "acme", "kit.css"), kitCss);
-  if (options.cascade === true) {
-    // The application's own styles get the cascade through the options of
-    // @wyw-in-js/nextjs; examples/next itself does not change.
-    const source = await readFile(join(dir, "next.config.mjs"), "utf8");
-    const config = source.replace(
-      /\}\);\n$/u,
-      `}, ${JSON.stringify({
-        loaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
-        turbopackLoaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
-      })});\n`,
-    );
-    if (config === source) {
-      throw new Error(`The cascade options were not added to ${join(dir, "next.config.mjs")}: its ending changed.`);
-    }
-    await writeFile(join(dir, "next.config.mjs"), config);
-  }
 }
 
 /** Builds every case and writes the manifest. */

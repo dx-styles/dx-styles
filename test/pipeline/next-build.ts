@@ -24,7 +24,14 @@ export interface NextAppOptions {
   readonly browserslist: readonly string[];
   /** Extra keys of `experimental` in `next.config.mjs`. */
   readonly experimental?: Record<string, unknown>;
+  /** The source of the application's own `next.config.mjs`. The default gives WyW no options. */
+  readonly config?: string;
 }
+
+const defaultConfig = `import { withWyw } from "@wyw-in-js/nextjs";
+
+export default withWyw({ reactStrictMode: true });
+`;
 
 /** Prepares an empty application directory with dx-styles linked into its `node_modules`. */
 export async function prepareNextApp(
@@ -39,15 +46,17 @@ export async function prepareNextApp(
     "junction",
   );
   const experimental = { agentUpgrade: false, ...options.experimental };
+  await writeFile(join(dir, "app.config.mjs"), options.config ?? defaultConfig);
+  // The same with what a build inside the checkout needs.
   await writeFile(
     join(dir, "next.config.mjs"),
-    `import { withWyw } from "@wyw-in-js/nextjs";
+    `import config from "./app.config.mjs";
 
-export default withWyw({
-  reactStrictMode: true,
-  turbopack: { root: ${JSON.stringify(checkoutRoot)} },
+export default {
+  ...config,
+  turbopack: { ...config.turbopack, root: ${JSON.stringify(checkoutRoot)} },
   experimental: ${JSON.stringify(experimental)},
-});
+};
 `,
   );
   await writeFile(
