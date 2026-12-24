@@ -163,9 +163,9 @@ function readPropertyNames(key: string, value: StyleEntry): readonly string[] {
 /**
  * The entries of a style with `$rtl`, a `paddingTop` or `paddingBottom` that follows a side of
  * `$rtl` before that side, and the same for margins. cssnano before 9, which the minimizers of
- * webpack and Next.js run, and csso join `padding: 8px` and a later `padding-top` at the place of
- * the latter, so that a `padding-inline-start` between them loses. In horizontal writing the two
- * never set one side of an element, so a browser gives the same in both orders.
+ * webpack and Next.js run, joins `padding: 8px` and a later `padding-top` at the place of the
+ * latter, so that a `padding-inline-start` between them loses. In horizontal writing the two never
+ * set one side of an element, so a browser gives the same in both orders.
  */
 function placeBlockSides(style: StyleObject): readonly (readonly [string, StyleEntry])[] {
   const placed: (readonly [string, StyleEntry])[] = [];

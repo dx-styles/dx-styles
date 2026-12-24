@@ -395,20 +395,25 @@ northwindSelect.northwindBadge.className; // "northwind-select__badge"
   property of the element: `dir`, `dir="auto"`, the host of a shadow tree, or a class that sets `direction`. In
   horizontal writing on an element that is left-to-right the values are those of 1.7.
 
-  One thing moves: a top or a bottom padding or margin after a side of its family is written before it. cssnano before 9,
-  in the CSS minimizers of webpack and Next.js, and csso join `padding: 8px` and a later `padding-top` into one
-  shorthand at the place of the latter, behind a `padding-inline-start` between them, which then loses. The two never
-  set one side in horizontal writing, so the order means nothing to a browser. Nothing moves over an entry that sets the
-  top or the bottom of the family too, such as an `@media` key with `padding`.
+  One thing moves: a top or a bottom padding or margin after a side of its family is written before it. cssnano before
+  9, in the CSS minimizers of webpack and Next.js, joins `padding: 8px` and a later `padding-top` into one shorthand at
+  the place of the latter, behind a `padding-inline-start` between them, which then loses. The two never set one side in
+  horizontal writing, so the order means nothing to a browser. Nothing moves over an entry that sets the top or the
+  bottom of the family too, such as an `@media` key with `padding`. csso, which no host here runs by default, also moves
+  a shorthand of one class over a side of another. No order in a style prevents that: the guide says to turn its
+  `restructure` option off.
 
   In vertical writing the inline start is the top or the bottom, in both directions. A style that sets a vertical
-  `writing-mode` at any of its levels and a side under `$rtl` at any other is therefore a build error, and so is a recipe
-  whose parts can meet that way; the message names the two ways out, `$noflip: true` around the sides or the logical
-  property. A `direction` of `ltr` or `rtl` beside a side or `textAlign` is a build error for the same reason: a side
-  would follow that direction, in left-to-right too, where 1.7 followed the page. So is a padding of `::first-letter`,
-  where Chromium does not read the flow-relative names. A writing mode or a `direction` that another class, another slot
-  or an ancestor sets is out of the build's sight. So is a rule without `$rtl` for the same element, a class or a reset
-  for its tag: its physical side stays in right-to-left next to the side of `$rtl`, which replaced it in 1.7.
+  `writing-mode` at any of its levels and a side under `$rtl` at any other is therefore a build error, and so is a
+  recipe whose parts can meet that way; the message names the two ways out, `$noflip: true` around the sides or the
+  logical property. A `direction` of `ltr` or `rtl` beside a side or `textAlign` is a build error for the same reason: a
+  side would follow that direction, in left-to-right too, where 1.7 followed the page. So is a padding of
+  `::first-letter`, where Chromium does not read the flow-relative names. A `writing-mode` or a `direction` from a token
+  or a variable is the same error, whatever the token holds by default: a build that let it pass would give a wrong side
+  in silence when a theme turns the text, and for a token that never does the logical property is a short way out. One
+  that another class, another slot or an ancestor sets is out of the build's sight. So is a rule without `$rtl` for the same
+  element, a class or a reset for its tag: its physical side stays in right-to-left next to the side of `$rtl`, which
+  replaced it in 1.7.
 
   Three keys keep the sides that the author wrote: `&:dir(rtl)`, `&:dir(rtl)` right before a pseudo-element
   (`&:dir(rtl)::before`), and `:dir(rtl) &`. In a `":global()"` block of a style with `$rtl`, `:dir(rtl) &` is read as
@@ -714,7 +719,7 @@ gives as "expected" or "not run" comes from no run.
 | `$rtl` on a Vite 8 production build at its default CSS target, which rewrites `:dir(rtl)` into `:is(:lang(…))` | 1.7.1's output does not mirror a page with `<html dir="rtl">` and no right-to-left `lang`, nor content below a `dir="auto"` ancestor with right-to-left text, nor an element of a shadow tree whose host is right-to-left by `dir` alone, and it mirrors left-to-right content inside `lang="ar"`; a page with `<html lang="ar" dir="rtl">` still mirrors, except at the top of a shadow tree; the element form follows the element's language, not its direction; checked in Chromium, Firefox and WebKit, except a shadow tree in a page with `lang="ar"`, which was read in Chromium and WebKit only | `test/pipeline/rtl-vite.test.ts` for the rewrite; `test/browser/fit/rtl-builds.test.ts` for the browser reads, on saved CSS of Vite 8 builds |
 | The same style on CSS that other builds rewrite: a kit's CSS in Next.js's default Turbopack build, Rsbuild at its defaults, Parcel with the browserslist `defaults`, and Vite with Tailwind CSS's plugin | on each of the 11 pages read, both forms give what they give on the Vite 8 build above, so the element form follows the language there too; checked in Chromium, Firefox and WebKit, except the top of a shadow tree in a page with `lang="ar"`, which was read in Chromium and WebKit only | `test/browser/fit/rtl-builds.test.ts`, on saved CSS of these builds |
 | `$rtl` on this version's output, from a default Vite 8 library build | the sides follow the direction of the element, not its language: on an element with its own `dir`, on a page with `<html lang="en" dir="rtl">`, below an element with `direction: rtl`, on `dir="auto"` by its text, on `::before`, on both items of a list of pseudo-elements, on a selector in a `":global()"` block, and at the top of a shadow tree under a host with `dir="rtl"`; not in a left-to-right island, nor on `dir="ltr"` with `lang="ar"`; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
-| Whole styles with `$rtl`, written ones and random ones with states, at-rules, children, pseudo-elements and shorthands, and recipes and joined classes: without `cascade`, with it, and as atoms, at two widths | in right-to-left every element, its `::before` and its child have the values of left-to-right with the sides swapped, on a right-to-left page, on an island and by the `direction` property; a left-to-right island of a right-to-left page has the values of left-to-right; checked in Chromium; the other engines run it in CI | `test/browser/rtl-mirror.test.ts` |
+| Whole styles with `$rtl`, written ones and random ones with states, at-rules, children, pseudo-elements and shorthands, states of parts, recipes with and without parts, and joined classes: without `cascade`, with it, and as atoms, at two widths | in right-to-left every element, its `::before` and its child have the values of left-to-right with the sides swapped, on a right-to-left page, on an island and by the `direction` property; a left-to-right island of a right-to-left page has the values of left-to-right; checked in Chromium; the other engines run it in CI | `test/browser/rtl-mirror.test.ts` |
 | `$rtl` on a class with one without it on the element, in both orders, and in vertical writing set by an ancestor | right-to-left has both sides; the left padding is the top one; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
 | The names of the sides in builds: Vite 8 at its default target, at a raised one, at Chrome 64 and Safari 12, with esbuild as the minifier and in the dev server; Next.js 16.5.1 with Turbopack and with webpack, a kit's CSS and the application's own | the logical names are kept in all of them but the one at Chrome 64 and Safari 12, where each side asks for the language; the webpack build joins `padding` and `padding-top` and keeps the side of `$rtl` behind them | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
 | The keys `&:dir(rtl)`, `:dir(rtl) &` and `&:dir(rtl)::before` beside a side of `$rtl`, also in a `":global()"` block and below a `& :global(<selector>)` key, on a Vite 8 library build that keeps `:dir()` | they do nothing in left-to-right and give the sides that the author wrote in right-to-left; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
@@ -780,12 +785,12 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   shorthand), a vertical writing mode or a `direction` from another class or an ancestor (add `$noflip: true` and an
   `&:dir(rtl)` key), an element with a `dir` of its own, such as `<input type="tel">` (write both sides, one under
   `:dir(rtl) &`), and build targets below the browsers named above (raise them).
-  Snapshot tests of `$rtl` styles change, and test DOMs without the logical names give an empty `paddingLeft`. A key such
-  as `[dir="rtl"] &` is written like any other, also when `dir` is on `<html>`, where 1.7 did not mirror it: write
-  `&:dir(rtl)`, or add `$noflip: true`. A package built with 1.x keeps its `:dir(rtl)` rules, which win in right-to-left
-  over a later class of an application on 2.0 until the package is built again or put into a lower layer. In the
-  atomic output the atoms of authored `:dir(rtl)` keys keep their 1.x names and keys. The changelog lists the other
-  cases.
+  Snapshot tests of `$rtl` styles change, and test DOMs without the logical names give an empty `paddingLeft`. A key
+  such as `[dir="rtl"] &` is written like any other: `right: 4` in it is 4 pixels from the left on a page with
+  `<html dir="rtl">`, where 1.7 did not mirror it. Write `&:dir(rtl)`, or add `$noflip: true`. A package built with 1.x keeps
+  its `:dir(rtl)` rules, which win in right-to-left over a later class of an application on 2.0 until the package is
+  built again or put into a lower layer. In the atomic output the atoms of authored `:dir(rtl)` keys keep their 1.x
+  names and keys. The changelog lists the other cases.
 - Readable classes, states and their attributes become part of a library's semver contract; the manifest shows a
   rename.
 - Adding a state name with another definition to a published block is an error in every extension that already declares

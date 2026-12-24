@@ -297,8 +297,7 @@ whole style:
   `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
 - below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
   selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
-  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
-  also in a style with `$rtl`: write `&:dir(rtl)`;
+  without `:global()` (`.acme-page .acme-dark &`). For `:dir(rtl) &` write `&:dir(rtl)`;
 - `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
   ancestor or `&.acme-on` for a state of the element;
 - a `:global(` whose bracket never closes: close it;
@@ -348,9 +347,8 @@ application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
 For a kit author the host matters twice: in the kit's own build, and in every application that
 imports the kit's CSS. A default Vite 8 production build, and a Next.js build with Turbopack at its
 default targets for the stylesheets it imports, rewrite an authored `:dir(rtl)` to `:is(:lang(…))`,
-which follows the page's language. The sides of `$rtl` keep their names there, but not in Next.js 15
-with Turbopack or in Rsbuild 1 at their default targets, nor behind postcss-preset-env at its default
-browsers (see [RTL authoring](./rtl.md)).
+which follows the page's language. [RTL authoring](./rtl.md#browsers-and-build-targets) says which builds
+rewrite the sides of `$rtl`.
 
 ## The application's statement
 

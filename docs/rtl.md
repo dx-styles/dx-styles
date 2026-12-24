@@ -41,10 +41,14 @@ Only one thing moves: a `paddingTop`, `paddingBottom`, `marginTop` or `marginBot
 written before it. cssnano before 9, which webpack and Next.js run, would otherwise drop the side. Write
 `paddingTop` before an `@media` key that sets `padding`: behind that key it cannot move.
 
+csso can swap a side of `$rtl` and a shorthand, also of two classes, so that the wrong one wins. Set its
+option `restructure: false`, or use another minifier.
+
 Shorthands, borders, corners, `float`, transforms, shadows and CSS variables stay as written.
 Hyphenated names (`"margin-left"`) stay too: use the camel-case ones.
 
-The marker holds for the keys nested in the style. `$noflip: true` stops it for a subtree:
+The marker holds for the keys nested in the style, the states of [parts](./parts.md#states) among them.
+`$noflip: true` stops it for a subtree:
 
 ```ts
 export const icon = css({
@@ -90,7 +94,18 @@ export const badge = css({
 });
 ```
 
-In every other key, such as `&:hover:dir(rtl)` or `[dir="rtl"] &`, `$rtl` writes the logical names.
+In every other key, such as `&:hover:dir(rtl)`, `$rtl` writes the logical names. That goes for a key on
+the attribute too, so its sides are swapped once more:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  left: "8px",
+  '[dir="rtl"] &': { left: "auto", right: "4px" }, // in right-to-left: left 4px
+});
+```
+
+Write `&:dir(rtl)` in its place, or add `$noflip: true` to the key.
 
 - Beside a `&::before` key write `&:dir(rtl)::before`. Browsers drop the selector of a `&:dir(rtl)`
   key inside it.
@@ -125,15 +140,17 @@ in right-to-left its sides win over a later class of yours, through `cx` too: bu
 that sets a vertical `writingMode` in one place and a side under `$rtl` in another does not build,
 and neither does a recipe whose parts can meet that way. Put the sides under `$noflip: true`, write
 the logical property that you mean, or move the side into the variants that are horizontal. When the
-writing mode comes from another class, an ancestor, another slot or a variable, the build cannot see it,
-and the sides turn in left-to-right too: give such styles `$noflip: true`, and write the sides for
-right-to-left under `&:dir(rtl)`.
+writing mode comes from another class, an ancestor or another slot, the build cannot see it, and the
+sides turn in left-to-right too: give such styles `$noflip: true`, and write the sides for right-to-left
+under `&:dir(rtl)`.
+
+A `writingMode` from a token or a variable counts as vertical, since the build does not know its value.
 
 **A `direction` in CSS.** The sides follow the CSS `direction` of the element. A style with
-`direction: "rtl"` (a path that is cut at its start) or `direction: "ltr"` (a number) and a side or
-`textAlign` under `$rtl` therefore does not build: `paddingLeft` would become the right padding in
-left-to-right. The ways out are those of vertical writing, also for a `direction` from another class, an
-ancestor or another slot, which the build cannot see.
+`direction: "rtl"` (a path that is cut at its start), `direction: "ltr"` (a number) or a `direction` from a
+token or a variable, and a side or `textAlign` under `$rtl`, therefore does not build: `paddingLeft` would
+become the right padding in left-to-right. The ways out are those of vertical writing, also for a
+`direction` from another class, an ancestor or another slot, which the build cannot see.
 
 **Elements with a `dir` of their own.** On a right-to-left page `dir="ltr"`, `dir="auto"` with Latin text
 and `<input type="tel">`, which browsers make left-to-right, keep their sides. An icon beside such an
@@ -159,6 +176,25 @@ right-to-left under `&:dir(rtl)::first-letter`. Margins work.
 **Tests.** In jsdom before 31 and in happy-dom up to 21.0.4, `getComputedStyle(element).paddingLeft` is
 empty or 0 when the CSS sets `padding-inline-start`: read `paddingInlineStart` there, or use a browser.
 
+## In the atomic output
+
+A side of `$rtl` is the left or the right one there, never the top, so it builds next to `top` and
+`marginTop`. In left-to-right a later `paddingLeft` replaces an earlier one, with the marker or without it.
+In right-to-left the two are different sides, and an atom cannot keep both. A recipe that sets a pair of
+sides with `$rtl` in one place and without it in another therefore does not build:
+
+```ts
+recipe({
+  base: { paddingLeft: "4px" },
+  variants: { size: { lg: { $rtl: true, paddingLeft: "8px" } } },
+}); // error: set $rtl: true in both
+```
+
+`cx` cannot check this. An atom of `paddingRight` without `$rtl` and one of `paddingLeft` with it both set
+the right padding in right-to-left, and which one wins is chance. Set `$rtl: true` in both styles.
+
+For a `&:dir(rtl)` key next to an `@media` key, see [Keys for right-to-left only](#keys-for-right-to-left-only).
+
 ## Browsers and build targets
 
 Browsers have these properties since Chrome and Edge 87, Safari 14.1 and Firefox 63. A default Vite 8 or
@@ -169,11 +205,12 @@ It does so for `left` and `right` below Chrome and Edge 87 or Safari 14.1, for m
 Chrome 69 or Safari 12.1, and never for `text-align`. Such a rule follows the language of the page and
 not its direction, and where the two disagree an element can get both sides. It is also more specific, so
 in left-to-right too it wins over a later class without `$rtl`, and over a shorthand of the same style
-in an `@media` key or a variant:
+in an `@media` key or a variant. `inset` loses below the first two versions, `padding` and `margin` below
+the last two:
 
 ```ts
 css({ $rtl: true, paddingLeft: "32px", "@media (width < 40rem)": { padding: "8px" } });
-// at such targets the left padding is 32px on a narrow screen too
+// for Chrome 68 or Safari 12.0 the left padding is 32px on a narrow screen too
 ```
 
 **Next.js 15 with Turbopack has such targets by default** for all sides, and Rsbuild 1 for `left` and

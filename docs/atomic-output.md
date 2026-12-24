@@ -219,31 +219,8 @@ css({
 });
 ```
 
-**Sides under `$rtl`.** A side that `$rtl` writes under its logical name counts as horizontal: it is
-the left or the right side, never the top, so it builds next to `top` or `marginTop`. Its atom has
-the key of the side in the style, so in left-to-right a later `paddingLeft` replaces an earlier one,
-with the marker or without it. In right-to-left these two are different sides, and an atom cannot
-keep both. One recipe that sets a pair of sides with `$rtl` in one place and without it in another
-therefore fails the build:
-
-```ts
-css({ $rtl: true, top: 0, left: 0 }); // fine
-css({ $rtl: true, left: "8px", "@media print": { right: "4px" } }); // fine
-
-recipe({
-  base: { paddingLeft: "4px" },
-  variants: { size: { lg: { $rtl: true, paddingLeft: "8px" } } },
-}); // error: set $rtl: true in both
-```
-
-`cx` cannot check this. An atom of `paddingRight` without `$rtl` and one of `paddingLeft` with it
-both set the right padding in right-to-left, and the order of their rules decides, which is chance.
-Set `$rtl: true` in both styles ([RTL Authoring](rtl.md)).
-
-A `&:dir(rtl)` key that you write is more specific than an `@media` key after it, so the semantic model
-applies the first and the atomic model the second, and a side in both fails the build. No other order
-helps. Make the conditions exclusive: `&:not(:dir(rtl))` and `&:dir(rtl)` inside the `@media` key, or
-width ranges that do not overlap.
+**Sides under `$rtl`.** A side that `$rtl` writes builds next to `top`, and
+[RTL authoring](./rtl.md#in-the-atomic-output) says which recipes and right-to-left keys do not build.
 
 **A physical and a flow-relative property.** The writing mode is not known at build time, and in
 a vertical one the inline start is the top or the bottom, so `marginTop` and `marginInlineStart`
@@ -377,7 +354,7 @@ The atom name is `dx-<P><C>_<V>`, in lowercase base36:
 
 ```ts
 css({ paddingLeft: "8px" }); // dx-9j_7loalr1z
-css({ $rtl: true, paddingLeft: "8px" }); // dx-9j_wrmx6kls, the same key
+css({ paddingLeft: "9px" }); // dx-9j_7703deh3, the same key
 ```
 
 `cx` matches `^dx-(?:[0-9a-y][0-9a-z]|z[0-9a-z]{7})(?:[0-9a-z]{7})?_[0-9a-z]{8}$`. The name does
