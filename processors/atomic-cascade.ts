@@ -715,6 +715,13 @@ function describeWritingModeHint(physical: string, flowRelative: string): null |
   return `"${physical}" is physical and "${flowRelative}" flow-relative, and the writing mode is not known at build time, so they can set the same physical property: write both in one system, "${flowRelativeOfPhysical}" instead of "${physical}"${physicalRewrite}`;
 }
 
+/** What to do about a side that `$rtl` does not write: the marker, and the name that it reads. */
+function describeRtlFix(place: string, side: string): string {
+  const name = side.replace(/-(\w)/gu, (_, letter: string) => letter.toUpperCase());
+  const spelling = name === side ? "" : `, with the name "${name}" ($rtl does not read hyphenated names)`;
+  return `set $rtl: true ${place} (a recipe variant does not take it from its base)${spelling}`;
+}
+
 /** The hint for a side that `$rtl` writes and a declaration that it does not write, under one condition, or null. */
 function describeRtlSideHint(earlier: WeighedDeclaration, later: WeighedDeclaration): null | string {
   if (describeCondition(earlier) !== describeCondition(later)) {
@@ -724,7 +731,7 @@ function describeRtlSideHint(earlier: WeighedDeclaration, later: WeighedDeclarat
   const [side, other] = earlier.rtlSide === undefined ? [later, earlier] : [earlier, later];
   return isFlowRelative(other.property)
     ? `set the side once: $rtl writes "${side.rtlSide}" as "${side.property}"`
-    : `set $rtl: true where "${other.property}" is set too (a recipe variant does not take it from its base): in right-to-left $rtl puts "${side.rtlSide}" on the other side, and "${other.property}" stays`;
+    : `${describeRtlFix(`where "${other.property}" is set too`, other.property)}: in right-to-left $rtl puts "${side.rtlSide}" on the other side, and "${other.property}" stays`;
 }
 
 const EXCLUSIVE_CONDITIONS =
@@ -828,7 +835,7 @@ function describeSplitSide(
   const [x, y] = [earlier, later].map(({ declaration, part }) =>
     describeDeclaration(parts[part], { ...declaration, ...declaration.values[0] }),
   );
-  return `dx-styles atomic output: ${file}: ${x}, and ${y}. In right-to-left these are two sides, and the semantic model sets both, but the atomic model keeps only the later one. To fix it, set $rtl: true in both places (a recipe variant does not take it from its base).`;
+  return `dx-styles atomic output: ${file}: ${x}, and ${y}. In right-to-left these are two sides, and the semantic model sets both, but the atomic model keeps only the later one. To fix it, ${describeRtlFix("in both places", readAuthoredName(earlier.declaration))}.`;
 }
 
 /** Compares the winners of both models for two values that meet on one element. */

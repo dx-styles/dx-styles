@@ -89,21 +89,16 @@ function isAuthoredRtlKey(key: string): boolean {
   return splitSelectorItems(key).every(
     (item) =>
       isRtlAncestorKey(item) ||
-      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(
+      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line))/u.test(
         normalizeSelector(item),
       ),
   );
 }
 
-/** Whether a selector ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
+/** Whether a selector is `& :global(<selector>)`, whatever stands before or after it: WyW drops the keys nested in it. */
 function dropsNestedKeys(selector: string): boolean {
   const global = readGlobalItem(selector);
-  return (
-    global !== null &&
-    global.inner !== "" &&
-    global.after === "" &&
-    /&\s+$/u.test(stripLiterals(global.before))
-  );
+  return global !== null && /&\s+$/u.test(stripLiterals(global.before));
 }
 
 interface StylePart {
@@ -112,35 +107,43 @@ interface StylePart {
   readonly style: StyleObject;
 }
 
-/** Cuts a style at its `&:dir(rtl)` keys, also inside at-rule keys, and keeps the order of its entries. */
-function cutAuthoredRtl(style: StyleObject, inherited: RtlState): StylePart[] {
+/**
+ * Cuts a style at the `&:dir(rtl)` keys that `$rtl` or `$noflip` holds for, also inside at-rule keys.
+ * The declarations of a level go first, where stylis puts them, and its keys keep their order.
+ */
+function cutAuthoredRtl(style: StyleObject, inherited: RtlState): readonly StylePart[] {
   const rtl = nextRtlState(style, inherited);
-  const markers = Object.entries(style).filter(([key]) => isRtlMarkerKey(key));
-  const parts = Object.entries(style).flatMap(([key, value]): StylePart[] => {
-    if (!rtl.enabled || !isStyleObject(value)) {
-      return [{ isAuthoredRtl: false, style: { [key]: value } }];
+  const entries = Object.entries(style);
+  const markers = Object.fromEntries(entries.filter(([key]) => isRtlMarkerKey(key)));
+  const parts: StylePart[] = [
+    { isAuthoredRtl: false, style: Object.fromEntries(entries.filter(([, value]) => !isStyleObject(value))) },
+  ];
+
+  for (const [key, value] of entries) {
+    if (!isStyleObject(value)) {
+      continue;
     }
 
-    if (normalizeSelector(key) === RTL_ELEMENT_KEY) {
-      return [{ isAuthoredRtl: true, style: value }];
+    if ((rtl.enabled || rtl.disabled) && normalizeSelector(key) === RTL_ELEMENT_KEY) {
+      parts.push({ isAuthoredRtl: true, style: value });
+      continue;
     }
 
-    return key.trim().startsWith("@") && !isNonElementAtRule(key)
-      ? cutAuthoredRtl(value, rtl).map((part) => ({ ...part, style: { [key]: part.style } }))
-      : [{ isAuthoredRtl: false, style: { [key]: value } }];
-  });
+    const isAtRule = key.trim().startsWith("@");
+    for (const part of isAtRule ? cutAuthoredRtl(value, rtl) : [{ isAuthoredRtl: false, style: value }]) {
+      const last = parts[parts.length - 1];
 
-  return parts.reduce<StylePart[]>((merged, part) => {
-    const last = merged.at(-1);
-
-    if (part.isAuthoredRtl) {
-      return [...merged, part];
+      if (part.isAuthoredRtl) {
+        parts.push({ ...part, style: { [key]: part.style } });
+      } else if (last.isAuthoredRtl) {
+        parts.push({ ...part, style: { ...markers, [key]: part.style } });
+      } else {
+        parts[parts.length - 1] = { ...last, style: { ...last.style, [key]: part.style } };
+      }
     }
+  }
 
-    return last === undefined || last.isAuthoredRtl
-      ? [...merged, { ...part, style: { ...Object.fromEntries(markers), ...part.style } }]
-      : [...merged.slice(0, -1), { ...last, style: { ...last.style, ...part.style } }];
-  }, []);
+  return parts.length === 1 ? [{ isAuthoredRtl: false, style }] : parts;
 }
 
 /** The top and the bottom of the families whose shorthand a minifier joins with them. */
@@ -196,7 +199,7 @@ const capitalize = (name: string) => `${name.charAt(0).toUpperCase()}${name.slic
  * The name of a side in the text for the atomizer, which has to tell a side that
  * `$rtl` writes from one that the author wrote: `$rtlLeft`, in CSS `$rtl-left`.
  */
-export function markRtlSide(side: string): string {
+function markRtlSide(side: string): string {
   return `${RTL_MARKER}${capitalize(side)}`;
 }
 
@@ -220,16 +223,18 @@ export function readMarkedSide(property: string): MarkedSide | null {
 }
 
 interface Level {
+  readonly forAtoms: boolean;
   /** Whether a `":global()"` block is above, where WyW drops what stands before `&`. */
   readonly inGlobalBlock: boolean;
-  readonly nameSide: (side: string) => string;
   readonly rtl: RtlState;
 }
 
 function levelToCSS(style: StyleObject, level: Level): string {
   const rtl = nextRtlState(style, level.rtl);
+  // An atom is a rule of its own, so there a minifier has nothing to join.
+  const entries = rtl.enabled && !level.forAtoms ? placeBlockSides(style) : Object.entries(style);
 
-  return (rtl.enabled ? placeBlockSides(style) : Object.entries(style))
+  return entries
     .map(([key, value]) => {
       if (isRtlMarkerKey(key) || value === undefined || value === null || value === false) {
         return "";
@@ -258,19 +263,18 @@ function levelToCSS(style: StyleObject, level: Level): string {
           rtl: isAuthoredRtlKey(key) || isNonElementAtRule(key) ? NO_RTL : rtl,
         };
 
-        const items = nextRtlState(value, rtl).enabled ? splitSelectorItems(key) : [];
-        const dropping = items.filter(dropsNestedKeys);
+        const items = splitSelectorItems(key);
 
-        if (dropping.length > 0) {
-          const others = items.filter((item) => !dropping.includes(item)).join(",");
+        if (items.some(dropsNestedKeys)) {
           return cutAuthoredRtl(value, rtl)
             .map(({ isAuthoredRtl, style: part }) => {
-              if (!isAuthoredRtl) {
-                return `${key}{${levelToCSS(part, nested)}}`;
-              }
-
-              const css = levelToCSS(part, { ...nested, rtl: NO_RTL });
-              return `${RTL_ELEMENT_KEY}{${dropping.join(",")}{${css}}}${others && `${others}{${RTL_ELEMENT_KEY}{${css}}}`}`;
+              const css = levelToCSS(part, isAuthoredRtl ? { ...nested, rtl: NO_RTL } : nested);
+              return isAuthoredRtl
+                ? items
+                    .map((item) => (dropsNestedKeys(item) ? [RTL_ELEMENT_KEY, item] : [item, RTL_ELEMENT_KEY]))
+                    .map(([outer, inner]) => `${outer}{${inner}{${css}}}`)
+                    .join("")
+                : `${key}{${css}}`;
             })
             .join("");
         }
@@ -295,19 +299,16 @@ function levelToCSS(style: StyleObject, level: Level): string {
               ? toLogicalAlignment(value)
               : value.map(toLogicalAlignment),
           })
-        : toCSS({ [level.nameSide(key)]: value });
+        : toCSS({ [level.forAtoms ? markRtlSide(key) : (LOGICAL_SIDES.get(key) ?? key)]: value });
     })
     .join("");
 }
 
-/** The CSS text of a style; `nameSide` gives the property of a side that `$rtl` writes. */
-export function toCSSStyle(
-  style: StyleObject,
-  nameSide: (side: string) => string = (side) => LOGICAL_SIDES.get(side) ?? side,
-): string {
+/** The CSS text of a style, or, `forAtoms`, the text for the atomizer, with the sides that `markRtlSide` names. */
+export function toCSSStyle(style: StyleObject, { forAtoms = false } = {}): string {
   return levelToCSS(style, {
+    forAtoms,
     inGlobalBlock: false,
-    nameSide,
     rtl: { disabled: false, enabled: false },
   });
 }
@@ -316,7 +317,7 @@ export function toCSSStyle(
 const VERTICAL_WRITING_MODE = /\b(?:vertical|sideways)-(?:lr|rl)\b|^\s*tb\b|\bvar\(/iu;
 const OWN_DIRECTION = /\b(?:initial|ltr|rtl)\b|\bvar\(/iu;
 const WRITING_MODE_PROPERTY = /writing-?mode$/iu;
-const FIRST_LETTER = /:first-letter(?![\w-])/iu;
+const FIRST_LETTER = /:first-letter/iu;
 
 /** A declaration that `$rtl` writes, in quotes for a message: `"paddingLeft"`, `"paddingInlineStart"`. */
 export interface WrittenDeclaration {

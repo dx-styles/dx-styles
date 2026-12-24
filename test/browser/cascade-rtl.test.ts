@@ -89,20 +89,20 @@ describe("keys for right-to-left beside $rtl, in a build that keeps :dir()", () 
   const cls = (binding: string) => classOf("rtl-authored", binding);
   const body = () =>
     `<div id="element" class="${cls("element")}"></div><div id="ancestor" class="${cls("ancestor")}"></div><div id="before" class="${cls("before")}"></div>
-<div class="acme-dark"><div id="dark" class="${cls("dark")}"></div></div><div id="block" class="acme-chip"></div>`;
+<div class="acme-dark"><div id="dark" class="${cls("dark")}"></div><div id="wide" class="${cls("wide")}"></div><div id="kept" class="${cls("kept")}"></div></div><div id="block" class="acme-chip"></div>`;
   const read = (html: string) =>
     inFrameAsync([cssOf("rtl-authored")], body(), (frame) => ({
-      ...Object.fromEntries(["element", "ancestor", "block", "dark"].map((id) => [id, margins(frame, `#${id}`)])),
+      ...Object.fromEntries(["element", "ancestor", "block", "dark", "wide", "kept"].map((id) => [id, margins(frame, `#${id}`)])),
       before: ["left", "right"].map((name) => property(frame, "#before", name, "::before")),
-    }), { html });
+    }), { html, width: 800 });
 
   test("do nothing in left-to-right", async () => {
     const same = ["5px", "0px"];
-    expect(await read("")).toEqual({ ancestor: same, before: ["3px", "auto"], block: same, dark: same, element: same });
+    expect(await read("")).toEqual({ ancestor: same, before: ["3px", "auto"], block: same, dark: same, element: same, kept: same, wide: same });
   });
 
   test("keep the sides that the author wrote in right-to-left", async () => {
     const right = ["0px", "7px"];
-    expect(await read(' dir="rtl"')).toEqual({ ancestor: right, before: ["auto", "7px"], block: right, dark: right, element: ["7px", "0px"] });
+    expect(await read(' dir="rtl"')).toEqual({ ancestor: right, before: ["auto", "7px"], block: right, dark: right, element: ["7px", "0px"], kept: right, wide: right });
   });
 });

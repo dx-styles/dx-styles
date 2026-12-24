@@ -61,7 +61,12 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
   "a top or bottom after a side, which a minifier would join with the shorthand above": [
     `{ $rtl: true, padding: 8, paddingLeft: 32, color: "red", "&:hover": { paddingLeft: 3 }, paddingTop: 12, paddingBottom: 1 }`,
     ".x{padding:8px;padding-top:12px;padding-bottom:1px;padding-inline-start:32px;color:red;}.x:hover{padding-inline-start:3px;}",
-    ".x{padding:8px;}.x{padding-top:12px;}.x{padding-bottom:1px;}.x{padding-inline-start:32px;}.x{color:red;}.x:hover{padding-inline-start:3px;}",
+    ".x{padding:8px;}.x{padding-inline-start:32px;}.x{color:red;}.x{padding-top:12px;}.x{padding-bottom:1px;}.x:hover{padding-inline-start:3px;}",
+  ],
+  "a hyphenated top after a side": [
+    `{ $rtl: true, padding: 8, paddingLeft: 32, "padding-top": 12 }`,
+    ".x{padding:8px;padding-top:12px;padding-inline-start:32px;}",
+    ".x{padding:8px;}.x{padding-inline-start:32px;}.x{padding-top:12px;}",
   ],
   "nested keys": [
     `{ $rtl: true, "& .c": { left: 3 }, "&:hover": { left: 1 }, "&::before": { left: 2 }, "@media (min-width: 1px)": { left: 5 } }`,
@@ -109,21 +114,57 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, ":global()": { ".k": { $noflip: true, left: 1, "&:dir(rtl)": { left: 2 } } } }`,
     ".k{left:1px;}.k:dir(rtl){left:2px;}",
   ],
+  'a ":global()" block with ":dir(rtl) &" and white space round the key': [
+    `{ $rtl: true, " :global() ": { ".k": { left: 1, ":dir(rtl) &": { left: 2 } } } }`,
+    ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}",
+  ],
+  'a ":global()" block without $rtl, where ":dir(rtl) &" stays what WyW makes of it': [
+    `{ ":global()": { ".k": { left: 1, ":dir(rtl) &": { left: 2 } } } }`,
+    ".k{left:1px;}.k{left:2px;}",
+  ],
   "a key that is :global(<selector>)": [
     `{ $rtl: true, ":global(.k)": { left: 1 }, "& :global(.d)": { left: 2 } }`,
     ".k{inset-inline-start:1px;}.d .x{inset-inline-start:2px;}",
   ],
-  "&:dir(rtl) below & :global(<selector>), at its place": [
-    `{ "& :global(.d)": { $rtl: true, left: 1, "@media print": { left: 2, "&:dir(rtl)": { left: 3 }, right: 4 }, right: 5 } }`,
-    ".d .x{inset-inline-start:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}.d .x{inset-inline-end:5px;}@media print{.d .x{inset-inline-end:4px;}}",
+  "&:dir(rtl) below & :global(<selector>), at its place among the keys": [
+    `{ "& :global(.d)": { $rtl: true, left: 1, "@media print": { left: 2, "&:dir(rtl)": { left: 3 }, right: 4 }, right: 5, "@media screen": { left: 6 } } }`,
+    ".d .x{inset-inline-start:1px;inset-inline-end:5px;}@media print{.d .x{inset-inline-start:2px;inset-inline-end:4px;}}@media print{.d .x:dir(rtl){left:3px;}}@media screen{.d .x{inset-inline-start:6px;}}",
+  ],
+  "&:dir(rtl) below & :global(<selector>), between an at-rule and a declaration that it overrides": [
+    `{ $rtl: true, "& :global(.d)": { "@media print": { left: 2 }, "&:DIR(rtl)": { top: 1 }, left: 3 } }`,
+    ".d .x{inset-inline-start:3px;}@media print{.d .x{inset-inline-start:2px;}}.d .x:dir(rtl){top:1px;}",
+  ],
+  "&:dir(rtl) below & :global(<selector>) under $noflip": [
+    `{ $rtl: true, "& :global(.d)": { $noflip: true, left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } } }`,
+    ".d .x{left:1px;}.d .x:dir(rtl){left:2px;}@media print{.d .x{left:3px;}}",
+  ],
+  "&:dir(rtl) below & :global(<selector>) with $rtl in an at-rule": [
+    `{ "& :global(.d)": { left: 1, "@media print": { $rtl: true, left: 2, "&:dir(rtl)": { left: 3 } } } }`,
+    ".d .x{left:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}",
+  ],
+  "&:dir(rtl) below & :global(<selector>) without $rtl, which stays what WyW makes of it": [
+    `{ "& :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } } }`,
+    ".d .x{left:1px;}.d .x{left:2px;}@media print{.d .x{left:3px;}}",
   ],
   "&:dir(rtl) below & :global(<selector>) with a comment": [
     `{ $rtl: true, "& /* a */ :global(.d)": { "&:dir(rtl)": { left: 2 } } }`,
     ".d .x:dir(rtl){left:2px;}",
   ],
+  "&:dir(rtl) below & :global(<selector>) and what WyW drops after it": [
+    `{ $rtl: true, "& :global(.d):hover": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".d .x{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}",
+  ],
+  "&:dir(rtl) below another ancestor and :global(<selector>)": [
+    `{ $rtl: true, ".e & :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".d .e .x{inset-inline-start:1px;}.d .e .x:dir(rtl){left:2px;}",
+  ],
+  "&:dir(rtl) below :global() <selector>": [
+    `{ $rtl: true, ":global() .k": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}",
+  ],
   "&:dir(rtl) below a list with & :global(<selector>), for the element of each item": [
     `{ $rtl: true, "& :global(.d), &.on, & .c": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
-    ".d .x,.x.on,.x .c{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}.x.on:dir(rtl),.x .c:dir(rtl){left:2px;}",
+    ".d .x,.x.on,.x .c{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}.x.on:dir(rtl){left:2px;}.x .c:dir(rtl){left:2px;}",
   ],
 };
 
@@ -205,6 +246,7 @@ describe("$rtl adds no rule and moves only a top or a bottom before a side", () 
       `{ $rtl: true, marginLeft: 1, margin: 2, marginTop: 3 }`,
       `{ $rtl: true, margin: 1, marginLeft: 2, marginBlock: 3, marginTop: 4 }`,
       `{ $rtl: true, margin: 1, marginLeft: 2, "@media print": { margin: 3 }, marginTop: 4 }`,
+      `{ $rtl: true, margin: 1, marginLeft: 2, "@media print": { marginTop: 3 }, marginTop: 4 }`,
       `{ $rtl: true, margin: 1, marginLeft: 2, WebkitMarginBefore: 3, marginTop: 4 }`,
       `{ $rtl: true, margin: 1, marginLeft: 2, all: "unset", marginTop: 4 }`,
       `{ $rtl: true, margin: 1, paddingLeft: 2, marginTop: 4 }`,
@@ -239,14 +281,18 @@ describe("$rtl adds no rule and moves only a top or a bottom before a side", () 
 describe("$rtl and the flow of the text", () => {
   const file = "test/fixtures/rtl-vectors/styles.ts";
   const message = (place: string, mode: string, side: string, logical: string) =>
-    `${file}: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself`;
+    `${file}: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write "${logical}" yourself`;
   const directionMessage = (direction: string, side: string, logical: string) =>
-    `${file}: css() "root" sets "direction: ${direction}", and $rtl writes "${side}" as "${logical}", which follows that direction, not the one of the page. To keep the physical side, put it under $noflip: true; to follow the text, write "${logical}" yourself.`;
+    `${file}: css() "root" sets "direction: ${direction}", and $rtl writes "${side}" as "${logical}", which follows that direction, not the one of the page. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write "${logical}" yourself.`;
 
   const refused: Readonly<Record<string, readonly [string, string]>> = {
     "on one level": [
       `{ $rtl: true, writingMode: "vertical-rl", paddingLeft: 4 }`,
       message('css() "root"', "vertical-rl", '"paddingLeft"', "paddingInlineStart"),
+    ],
+    "in capitals, and names the first side": [
+      `{ $rtl: true, writingMode: "VERTICAL-RL", left: 1, paddingLeft: 4 }`,
+      message('css() "root"', "VERTICAL-RL", '"left"', "insetInlineStart"),
     ],
     "in two keys, with the hyphenated name": [
       `{ $rtl: true, "&:hover": { right: 4 }, "@media print": { "writing-mode": "sideways-lr" } }`,
@@ -267,6 +313,10 @@ describe("$rtl and the flow of the text", () => {
     "as the direction property in a key, beside textAlign": [
       `{ $rtl: true, textAlign: "right", "&.number": { direction: "ltr !important" } }`,
       directionMessage("ltr !important", "textAlign: right", "textAlign: end"),
+    ],
+    "as the direction property, in capitals and beside textAlign with spaces": [
+      `{ $rtl: true, direction: "RTL", textAlign: " left " }`,
+      directionMessage("RTL", "textAlign:  left ", "textAlign: start"),
     ],
     "as a variable, whose value the build does not know": [
       `{ $rtl: true, writingMode: "var(--acme-mode)", marginLeft: 4 }`,
@@ -299,6 +349,7 @@ describe("$rtl and the flow of the text", () => {
     "a side of an authored right-to-left key": `{ $rtl: true, writingMode: "vertical-rl", "&:dir(rtl)": { left: 4 } }`,
     "a side of an at-rule that holds no rules of the element": `{ $rtl: true, writingMode: "vertical-rl", "@position-try --acme-up": { left: 4 } }`,
     "a variable with the name of the property": `{ $rtl: true, writingMode: "horizontal-tb", "--acme-writing-mode": "vertical-rl", paddingLeft: 4 }`,
+    "a side without a value": `{ $rtl: true, writingMode: "vertical-rl", paddingLeft: [] }`,
     "no $rtl": `{ writingMode: "vertical-rl", paddingLeft: 4 }`,
     "a direction and no $rtl": `{ writingMode: "horizontal-tb", direction: "rtl", paddingLeft: 4 }`,
     "a direction and $noflip": `{ $rtl: true, writingMode: "horizontal-tb", direction: "rtl", "&.path": { $noflip: true, textAlign: "left" } }`,
@@ -334,7 +385,7 @@ export const root = css({ $rtl: true, ${declaration}, paddingLeft: 4 });`,
   it("fails for a padding of ::first-letter, which browsers do not read under its logical name", async () => {
     const expected = `${file}: css() "root" sets "paddingRight" for ::first-letter, and $rtl writes it as "paddingInlineEnd", which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`;
 
-    for (const key of ["&::first-letter", "&.lead:first-letter"]) {
+    for (const key of ["&::first-letter", "&.lead:first-letter", "&::FIRST-LETTER"]) {
       const style = `{ $rtl: true, "${key}": { marginRight: 8, "@media print": { paddingRight: 4 } } }`;
       expect(await errorOfStyle(style)).toContain(expected);
       expect(await errorOfStyle(style, atomic)).toContain(expected);
@@ -344,6 +395,7 @@ export const root = css({ $rtl: true, ${declaration}, paddingLeft: 4 });`,
       `{ $rtl: true, "&::first-letter": { $noflip: true, marginRight: 8, paddingRight: 4 }, "&:dir(rtl)::first-letter": { paddingLeft: 4 } }`,
     );
     expect(built).toBe(".x::first-letter{margin-right:8px;padding-right:4px;}.x:dir(rtl)::first-letter{padding-left:4px;}");
+    expect(await buildStyle(`{ $rtl: true, "& /* no ::first-letter */ .c": { paddingRight: 4 } }`)).toBe(".x .c{padding-inline-end:4px;}");
   });
 
   it("fails for the parts of a recipe that can meet, and only for them", async () => {
@@ -364,12 +416,18 @@ export const root = css({ $rtl: true, ${declaration}, paddingLeft: 4 });`,
       await errorOfRecipe(`slotRecipe({ slots: ["a", "b"], base: { a: ${side} }, variants: { flow: { down: { a: ${vertical} } } } })`),
     ).toContain('slotRecipe() "root" variant "flow.down" slot "a" sets "writing-mode: vertical-rl"');
 
-    const source = `export const down = css(${vertical}); export const root = recipe({ base: ${side}, variants: { flow: { down } } });`;
-    expect(await errorOf(() => build(source))).toContain(
-      'recipe() "root" variant "flow.down" sets "writing-mode: vertical-rl"',
-    );
+    const composed = `export const down = css(${vertical}); export const side = css(${side});`;
+    for (const [call, place] of [
+      ["recipe({ base: side, variants: { flow: { down } } })", 'recipe() "root" variant "flow.down"'],
+      ['slotRecipe({ slots: ["a"], base: { a: down }, variants: { size: { sm: { a: side } } } })', 'slotRecipe() "root" base slot "a"'],
+    ]) {
+      expect(await errorOf(() => build(`${composed} export const root = ${call};`))).toContain(
+        `${place} sets "writing-mode: vertical-rl"`,
+      );
+    }
 
     await build(`export const root = recipe({ variants: { flow: { down: ${vertical}, across: ${side} } } });`);
+    await build(`export const root = recipe({ variants: { flow: { down: ${vertical}, up: {} } }, compoundVariants: [{ flow: "up", css: ${side} }] });`);
     await build(`export const root = slotRecipe({ slots: ["a", "b"], base: { a: ${side}, b: ${vertical} } });`);
   });
 });
@@ -379,6 +437,7 @@ describe("$rtl and the order of atoms", () => {
     "a side and a block side": `{ $rtl: true, position: "absolute", top: 0, left: 0 }`,
     "a side and a shorthand of the block sides": `{ $rtl: true, paddingBlock: 1, paddingLeft: 2 }`,
     "a side and a shorthand before it": `{ $rtl: true, padding: 1, paddingLeft: 2 }`,
+    "an !important side, a shorthand after it and a bottom": `{ $rtl: true, marginLeft: "36px !important", marginInline: 37, marginBottom: 38 }`,
     "a side and an authored right-to-left key": `{ $rtl: true, left: 1, "&:dir(rtl)": { left: 2, right: 3 }, ":dir(rtl) & .c": { left: 4 } }`,
     "a side inside and outside an at-rule key": `{ $rtl: true, left: 1, "@media (min-width: 1px)": { right: 2 } }`,
     "an authored right-to-left key and an at-rule key without right-to-left": `{ $rtl: true, left: 1, "&:dir(rtl)": { left: 2, right: "auto" }, "@media (min-width: 1px)": { "&:not(:dir(rtl))": { left: 3 }, "&:dir(rtl)": { left: "auto", right: 3 } } }`,
@@ -397,6 +456,14 @@ describe("$rtl and the order of atoms", () => {
       `css({ $rtl: true, paddingLeft: 1, padding: 2 })`,
       `put "&" (padding) before "&" (padding-left)`,
     ],
+    "a shorthand between a side and a bottom, which does not move here": [
+      `css({ $rtl: true, marginLeft: 8, marginInline: 4, marginBottom: 2 })`,
+      `put "&" (margin-inline) before "&" (margin-left)`,
+    ],
+    "the flow-relative twin of a side under another condition": [
+      `css({ $rtl: true, ".d &": { paddingInlineStart: 2 }, "&.h": { paddingLeft: 1 } })`,
+      `To fix it, these conditions have no order rule: set the property under one condition,`,
+    ],
     "the flow-relative twin of a side": [
       `css({ $rtl: true, paddingLeft: 1, paddingInlineStart: 2 })`,
       `sets "padding-left: 1px" (which $rtl writes as "padding-inline-start") under "&"`,
@@ -411,11 +478,23 @@ describe("$rtl and the order of atoms", () => {
     ],
     "one side with $rtl and without it": [
       variant(`{ $rtl: true, paddingLeft: 1 }`, `{ paddingLeft: 2 }`),
-      "In right-to-left these are two sides, and the semantic model sets both, but the atomic model keeps only the later one. To fix it, set $rtl: true in both places (a recipe variant does not take it from its base).",
+      `In right-to-left these are two sides, and the semantic model sets both, but the atomic model keeps only the later one. To fix it, set $rtl: true in both places (a recipe variant does not take it from its base), with the name "paddingLeft" ($rtl does not read hyphenated names).`,
+    ],
+    "left with $rtl and without it, which has one name": [
+      variant(`{ $rtl: true, left: 1 }`, `{ left: 2 }`),
+      "To fix it, set $rtl: true in both places (a recipe variant does not take it from its base).",
+    ],
+    "one side with $rtl under two names": [
+      `css({ $rtl: true, "margin-left": 8, marginLeft: 9 })`,
+      `with the name "marginLeft" ($rtl does not read hyphenated names).`,
+    ],
+    "the other side with a hyphenated name": [
+      `css({ $rtl: true, marginRight: 8, "margin-left": 9 })`,
+      `To fix it, set $rtl: true where "margin-left" is set too (a recipe variant does not take it from its base), with the name "marginLeft" ($rtl does not read hyphenated names): in right-to-left $rtl puts "margin-right" on the other side, and "margin-left" stays.`,
     ],
     "the other side without $rtl": [
       variant(`{ paddingRight: 1 }`, `{ $rtl: true, paddingLeft: 2 }`),
-      `To fix it, set $rtl: true where "padding-right" is set too (a recipe variant does not take it from its base): in right-to-left $rtl puts "padding-left" on the other side, and "padding-right" stays.`,
+      `To fix it, set $rtl: true where "padding-right" is set too (a recipe variant does not take it from its base), with the name "paddingRight" ($rtl does not read hyphenated names): in right-to-left $rtl puts "padding-left" on the other side, and "padding-right" stays.`,
     ],
   };
 

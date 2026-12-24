@@ -57,7 +57,6 @@ import {
   isWrittenByRtl,
   LOGICAL_ALIGNMENTS,
   LOGICAL_SIDES,
-  markRtlSide,
   nextRtlState,
   type FlowFacts,
   readFlowFacts,
@@ -1281,7 +1280,7 @@ export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicSt
   const atomized = hasStyleEntries(style)
     ? atomizeStyle({
         className: request.className,
-        cssText: toCSSStyle(style, markRtlSide),
+        cssText: toCSSStyle(style, { forAtoms: true }),
         displayName: request.displayName,
         location: request.location,
         // The absolute directory: the same relative path under two build roots
@@ -1400,7 +1399,7 @@ export function checkTextFlow(context: ProcessorFileContext, styles: readonly Pl
       if (other !== undefined && written !== undefined) {
         const isOwn = other.node === node;
         throw new Error(
-          `dx-styles: ${readModuleFile(context)}: ${node.place} sets "${property}: ${value}", and $rtl writes ${written.authored}${isOwn ? "" : ` of ${other.node.place}`} as ${written.logical}, ${effect}. To keep the physical side, put it under $noflip: true; to follow the text, write ${written.logical} yourself${isOwn ? "" : `, or move it into the variants that do not set "${property}"`}.`,
+          `dx-styles: ${readModuleFile(context)}: ${node.place} sets "${property}: ${value}", and $rtl writes ${written.authored}${isOwn ? "" : ` of ${other.node.place}`} as ${written.logical}, ${effect}. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write ${written.logical} yourself${isOwn ? "" : `, or move it into the variants that do not set "${property}"`}.`,
         );
       }
     }
@@ -1443,14 +1442,8 @@ export function checkRecipeTextFlow(
   ): PlacedStyle[] => {
     const style =
       slot === undefined ? styles : (styles as Record<string, unknown> | undefined)?.[slot];
-    if (!hasDefinedStylePart(style)) {
-      return [];
-    }
-
-    // A style object is read as it is; only another style's class name or handle is looked up.
-    const isWritten = isStyleObject(style) && !Object.hasOwn(style, DX_STYLES_DESCRIPTOR_KEY);
-    const placed = isWritten ? style : normalizeStyleParts([style]);
-    return [{ ...node, place: `${name} ${place}${at}`, style: placed }];
+    // A css() result is an object that holds its style, so `readFlowFacts` finds the declarations.
+    return isStyleObject(style) ? [{ ...node, place: `${name} ${place}${at}`, style }] : [];
   };
 
   checkTextFlow(context, [

@@ -204,7 +204,9 @@ export const globalInherited = css({ $rtl: true, ":global()": { ".acme-tag": { p
 export const ancestor = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } });
 export const before = css({ $rtl: true, "&::before": { content: '""', left: "3px" }, "&:dir(rtl)::before": { right: "7px" } });
 export const block = css({ $rtl: true, ":global()": { ".acme-chip": { marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } } } });
-export const dark = css({ $rtl: true, "& :global(.acme-dark)": { marginLeft: "5px", "&:dir(rtl)": { marginRight: "7px" } } });`),
+export const dark = css({ $rtl: true, "& :global(.acme-dark)": { marginLeft: "5px", "&:dir(rtl)": { marginRight: "7px" } } });
+export const wide = css({ $rtl: true, "& :global(.acme-dark)": { "@media (min-width: 600px)": { marginLeft: "5px" }, "&:dir(rtl)": { marginRight: "7px" }, marginLeft: "1px" } });
+export const kept = css({ $rtl: true, "& :global(.acme-dark)": { $noflip: true, marginLeft: "5px", "&:dir(rtl)": { marginLeft: 0, marginRight: "7px" } } });`),
   }, { cssMinify: "lightningcss", cssTarget: directionTarget });
   fixtures.mirrored = await buildMirrorCases(root);
 }
