@@ -415,7 +415,7 @@ describe("the blocks of a manifest", () => {
       "a.ts": block,
       // `busy` is on the trigger already, and `open` is a state of the block on no part of it.
       "b.ts": extension(
-        '{ trigger: { states: ["busy", "loading", "open"] }, badge: { states: ["open"] } }',
+        '{ trigger: { states: ["busy", "loading", "open"] }, badge: { states: ["open"] }, constructor: {} }',
         "{ loading: true }",
       ),
     });
@@ -451,6 +451,7 @@ describe("the blocks of a manifest", () => {
               },
             ],
           },
+          { key: "constructor", className: "acme-select__constructor", states: [] },
         ],
       },
     ]);
@@ -509,14 +510,15 @@ describe("the blocks of a manifest", () => {
     expect(
       await problemsOf({
         "a.ts": block,
-        "b.ts": extension('{ badge: { className: "acme-mark" } }'),
+        "b.ts": extension('{ badge: { className: "acme-mark" }, tag: { className: "acme-tag" } }'),
         "c.ts": extension(
-          '{ badge: { className: "acme-sign" }, mark: { className: "Acme-Mark" } }',
+          '{ badge: { className: "acme-sign" }, mark: { className: "Acme-Mark" }, tag: { className: "Acme-Tag" } }',
         ),
       }),
     ).toEqual([
       '- the part "badge" of "acme-select": the class acme-mark in src/b.ts and the class acme-sign in src/c.ts',
       '- the class acme-mark of "acme-select": the part "badge" in src/b.ts and the part "mark" in src/c.ts',
+      '- the part "tag" of "acme-select": the class acme-tag in src/b.ts and the class Acme-Tag in src/c.ts',
     ]);
   });
 
@@ -525,8 +527,8 @@ describe("the blocks of a manifest", () => {
       await problemsOf({
         "a.ts": block,
         "b.ts": extension(
-          '{ popup: { states: ["editing", "mode", "warm"] } }',
-          '{ editing: { attribute: "data-view", value: "edit" }, mode: { selector: ":is([data-mode=\\"edit\\"])" }, warm: { attribute: "data-hot" } }',
+          '{ popup: { states: ["editing", "reading", "mode", "warm"] } }',
+          '{ editing: { attribute: "data-view", value: "edit" }, reading: { attribute: "data-view", value: "read" }, mode: { selector: ":is([data-mode=\\"edit\\"])" }, warm: { attribute: "data-hot" } }',
         ),
         "c.ts": extension(
           '{ popup: { states: ["mode", "view", "warm"] } }',
@@ -536,6 +538,7 @@ describe("the blocks of a manifest", () => {
     ).toEqual([
       '- the state "mode" on the part "popup" of "acme-select": the selector :is([data-mode="edit"]) in src/b.ts and the values :is([data-mode="edit"]) in src/c.ts',
       '- the attribute data-view on the part "popup" of "acme-select": the state "editing" in src/b.ts and the state "view" in src/c.ts',
+      '- the attribute data-view on the part "popup" of "acme-select": the state "reading" in src/b.ts and the state "view" in src/c.ts',
       '- the state "warm" on the part "popup" of "acme-select": the selector [data-hot] in src/b.ts and the selector [data-warm] in src/c.ts',
     ]);
   });
@@ -563,13 +566,13 @@ describe("the properties of a manifest", () => {
     expect(
       (
         await manifestOf({
-          "a.ts": contract('{ $default: "4px", $stability: "stable" }'),
-          "b.ts": contract('{ $default: "4px" }'),
+          "a.ts": contract('{ $default: "4px", $deprecated: true, $stability: "stable" }'),
+          "b.ts": contract('{ $default: "4px", $deprecated: true }'),
           "c.ts":
             'export const ring = createTokenContract({ ring: null }, { prefix: "acme", internal: true });',
         })
       ).variables,
-    ).toStrictEqual([{ name: "--acme-gap", contract: "acme", default: "4px" }]);
+    ).toStrictEqual([{ name: "--acme-gap", contract: "acme", default: "4px", deprecated: true }]);
   });
 
   it("refuses a property with two declarations, or in an internal and a public contract", async () => {
@@ -643,7 +646,7 @@ export const dark = createTheme(tokens, { bg: "#000", fg: "" }, {
     const { themes } = await manifestOf({
       "tokens.ts": tokens,
       "a.ts": theme(
-        '{ bg: "#000 !important", fg: "#eee" }',
+        '{ bg: "#000 ! IMPORTANT", fg: "var(--acme-important)" }',
         'name: "acme-dark", extra: { "--acme-bg": "#111", "--acme-fg": "#fff" }',
       ),
       "b.ts": theme(
@@ -654,7 +657,7 @@ export const dark = createTheme(tokens, { bg: "#000", fg: "" }, {
     });
 
     expect(themes.map(({ variables }) => variables)).toStrictEqual([
-      { "--acme-bg": "#000 !important", "--acme-fg": "#fff" },
+      { "--acme-bg": "#000 ! IMPORTANT", "--acme-fg": "#fff" },
       { "--acme-bg": "#111 ! important" },
     ]);
   });
@@ -751,7 +754,7 @@ describe("the input of the collector", () => {
         '"dx-styles:manifest",{"version":1',
         '"dx-styles:manifest",{"version":2',
       ),
-    ) as unknown;
+    ) as MetadataFile;
     const nothing =
       "Error: dx-styles collectStylingManifest() found no declaration of dx-styles. Build with outputMetadata: true, and pass the parsed .wyw-in-js.json files.";
 
@@ -763,6 +766,7 @@ describe("the input of the collector", () => {
       [],
       [plain],
       [later],
+      [file, { ...later, source: "src/b.ts" }],
       [file, "dist/b.wyw-in-js.json"],
       [JSON.stringify(file)],
       [{ name: "acme" }],
