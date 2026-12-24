@@ -28,8 +28,8 @@ before all other CSS. A later name wins:
 | One library, and no layers of your own | none |
 | A reset, and your CSS in the layer `app` | `@layer reset, acme, app;` |
 | Two libraries | `@layer reset, acme, globex, app;` |
-| Tailwind CSS v4 | `@layer properties, theme, base, acme, components, utilities;` |
-| Tailwind CSS v4 and two libraries | `@layer properties, theme, base, acme, globex, components, utilities;` |
+| Tailwind CSS v4 | `@layer properties, theme, base, acme, app, components, utilities;` |
+| Tailwind CSS v4 and two libraries | `@layer properties, theme, base, acme, globex, app, components, utilities;` |
 | `northwind`, which is built on `acme` | both, the base first: `@layer reset, acme, northwind, app;` |
 
 - A layer that the statement leaves out wins over those that it names.
@@ -110,7 +110,8 @@ To write such rules in `css()`, see [Style a part](./parts.md#style-a-part-from-
 
 ## Your own `css()` beside the library
 
-Set up [dx-styles and its plugin](./getting-started.md), and give your styles a layer:
+Set up [dx-styles and its plugin](./getting-started.md), and put your styles into the layer `app` too:
+without a layer they win over Tailwind's utilities.
 
 ```ts
 // vite.config.ts
@@ -129,9 +130,7 @@ export default defineConfig({
 });
 ```
 
-Name it after the libraries, and with Tailwind before its utilities:
-`@layer properties, theme, base, acme, app, components, utilities;`. Without a layer, your `css()` wins
-over the utilities.
+A rule that you write in plain CSS in `@layer app` wins over your `css()`, whatever the selectors.
 
 ## Tests
 
@@ -152,14 +151,16 @@ export default defineConfig({
 - `css: true` keeps their rules, which Vitest otherwise drops. A test that reads computed styles also needs
   jsdom 31 or later: older ones ignore rules in layers.
 
-Jest reads no CSS. Give it an empty module instead, and let Babel transform the packages, which are ES
-modules:
+Jest loads neither CSS nor ES modules. Map CSS files to an empty module, and let Babel transform the
+packages. That takes `@babel/preset-env@7` in a `babel.config.cjs`: a `.babelrc` does not reach packages.
 
 ```js
-// jest.config.cjs, with `module.exports = {};` in style-stub.cjs
+// jest.config.cjs
 module.exports = {
+  // style-stub.cjs: module.exports = {};
   moduleNameMapper: { "\\.css$": "<rootDir>/style-stub.cjs" },
   testEnvironment: "jsdom",
+  // babel.config.cjs: module.exports = { presets: ["@babel/preset-env"] };
   transformIgnorePatterns: ["/node_modules/(?!(dx-styles|acme)/)"],
 };
 ```

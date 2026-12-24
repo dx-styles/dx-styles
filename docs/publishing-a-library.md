@@ -23,13 +23,13 @@ export default defineConfig({
   build: {
     cssCodeSplit: true,
     lib: {
-      // Each module of `exports` that the index does not import.
-      entry: { index: "src/index.ts", theme: "src/theme.ts" },
+      // Every module of `exports` in package.json.
+      entry: { index: "src/index.ts", tokens: "src/tokens.ts", theme: "src/theme.ts" },
       formats: ["es"],
     },
     minify: false,
     rolldownOptions: {
-      external: [/^dx-styles(\/|$)/, /^react(\/|$)/],
+      external: [/^dx-styles(\/|$)/, /^react(-dom)?(\/|$)/],
       output: {
         preserveModules: true,
         preserveModulesRoot: "src",
@@ -44,6 +44,8 @@ export default defineConfig({
   If one is missing, no module imports the CSS: applications show your components without styles, and
   nothing reports it. To publish one stylesheet, leave both out, set `cssFileName: "styles"` in `lib`,
   export `"./styles.css"` and tell applications to import it.
+- **`"use client"`** works only at the top of a module, and the build puts the import of the CSS above it.
+  Keep the styles of such a component in a module of their own.
 - **`topLevelVar: false`** keeps `const`, which Vite 8 writes as `var`. An application with WyW's
   `eval: { strategy: "static" }` reads your contracts and parts only from an exported `const` with a
   plain object. For it, also export them by name, not with `export *`, and do not freeze them.
@@ -70,10 +72,12 @@ export default {
 wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer --output-metadata 'dist/**/*.js'
 ```
 
-- Do not run it over `src`: it then writes TypeScript into `.js` files.
-- It rewrites only modules that emit CSS. Keep every call, `defineParts()` and `createTokenContract()`
-  too, in a module with a `css()`, a recipe or a theme. In another module the call stays and runs in
-  the application, where a `createVar()` gives another name than the CSS has.
+- Write relative imports with the extension, `./tokens.js`: `tsc` leaves them as they are, and webpack
+  needs it.
+- Do not run the CLI over `src`: it then writes TypeScript into `.js` files.
+- The CLI rewrites only modules that emit CSS. Keep every call, `defineParts()` and
+  `createTokenContract()` too, in a module with a `css()`, a recipe or a theme. In another module the call
+  stays and runs in the application, where a `createVar()` gives another name than the CSS has.
 
 ## `package.json`
 
@@ -106,11 +110,12 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
   has the module. Your own build reads the list too, so name the source and the built file of:
   - a module that calls `createGlobalTheme()`;
   - a module whose `keyframes()` other modules use;
+  - a module that only writes [rules with `:global()`](#other-frameworks);
   - a component whose [style handles](./authoring.md#style-handles) you publish. A handle is only a class
     name: an application that uses it without the component writes `import "acme/button";` for the CSS, so
     export that module too.
 - **`dependencies`.** The built modules import `dx-styles/runtime`. An application may have another
-  version of dx-styles: [on 1.x it needs 1.7.2 or later](./migration/from-1.x.md).
+  version of dx-styles; on 1.x it needs 1.7.2 or later.
 - **`"dx-styles".layers`** is for libraries built on yours. The build checks it.
 - **`files`** leaves out WyW's metadata. Only the [styling manifest](./manifest.md) is made of it.
 
@@ -121,18 +126,22 @@ references into the CSS and drops the import. Three ways load it:
 
 - **An entry of its own**, for a theme that applications choose: they write `import "acme/theme";` once.
   New values for a theme of your base library, `createGlobalTheme(".acme-dark", …)`, need one too.
-- **A bare import**, for defaults that every component needs: `import "./tokens";` in each component
+- **A bare import**, for defaults that every component needs: `import "./tokens.js";` in each component
   module. An `index.ts` that only exports runs nothing, so there the import is dropped.
 - **A read in code that runs**, such as `fill={tokens.color.fg}`. It needs no entry in `sideEffects`.
 
 ## Fonts
 
-Write `@font-face` in a CSS file beside the font, [inside your layer](./wyw-integration.md#extra-sublayers),
-and import it where it is used: `import "./icon/icon-font.css";`. Vite drops that import from the library.
-So add `/icon-font\.css$/` to `external`, and copy the folder after the build: `cp -R src/icon dist`.
+Put these into a folder without any code, because the whole folder goes into the package:
 
-Put an `icon-font.css.d.ts` with `export {};` into the folder. Without it TypeScript 6 stops with TS2882
-in a library built on yours, unless `skipLibCheck` is on.
+- the font;
+- `icon-font.css` with its `@font-face`, [inside your layer](./wyw-integration.md#extra-sublayers);
+- `icon-font.css.d.ts` with `export {};`. Without it TypeScript 6 and later stop with TS2882 in projects
+  that use yours, unless `skipLibCheck` is on.
+
+Import the CSS where the font is used: `import "./icon-font/icon-font.css";`. Vite drops that import from
+the library, so add `/icon-font\.css$/` to `external`, and copy the folder after the build:
+`cp -R src/icon-font dist`.
 
 ## A library built on another
 
@@ -168,16 +177,15 @@ Call [`checkCascade()`](./diagnostics.md) in development: it reports a wrong ord
   `svelte-package` or `tsc` writes.
 - **Custom elements.** The CSS is global and reaches the light DOM. There are no rules for `:host` and no
   names for `::part()`.
-- **Markup without your JavaScript**, such as server templates. Write rules on the public classes:
+- **Markup without your JavaScript**, such as server templates. Write rules on the public classes, in a
+  module with an entry of its own:
 
   ```ts
   import { css } from "dx-styles";
-  import { select } from "./parts";
+  import { select } from "./parts.js";
 
   export const selectCss = css({
     ":global()": { [select.root.selector]: { display: "flex" } },
   });
   // .acme-select { display: flex; }
   ```
-
-  A CSS file made for reading is planned, without a date.
