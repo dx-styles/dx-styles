@@ -2,6 +2,7 @@
 // the same calls stop it.
 import {
   assignVars,
+  createGlobalTheme,
   createTokenContract,
   defineParts,
   emptyValue,
@@ -21,6 +22,7 @@ const calls = [
   () => setVar("--gap", "4px"),
   () => varName("var(--dx styles)"),
   () => fallbackVar("var(--a)", emptyValue, "4px"),
+  () => createGlobalTheme(":root{", { gap: "var(--a)" }, { gap: "4px" }),
 ];
 
 export const messages = calls.map((call) => {

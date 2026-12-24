@@ -15,6 +15,8 @@ const fieldRecipe = dxStyles.slotRecipe({
 
 const calls = {
   assignVars: () => dxStyles.assignVars(contract, { color: { fg: "black" } }),
+  createGlobalTheme: () =>
+    dxStyles.createGlobalTheme(":root", contract, { color: { fg: "black" } }),
   createRecipeStyleHandles: () => dxStyles.createRecipeStyleHandles(buttonRecipe),
   createSlotRecipeStyleHandles: () => dxStyles.createSlotRecipeStyleHandles(fieldRecipe),
   createStyleHandle: () => dxStyles.createStyleHandle("plain_root"),

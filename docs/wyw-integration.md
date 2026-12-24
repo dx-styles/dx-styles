@@ -31,8 +31,9 @@ The `dxStyles` options are:
   statement and the kits it is built on. Only the semantic output model supports it. See
   [The cascade option](#the-cascade-option).
 - `layer` (default none): the name of a cascade layer, such as `"dx"` or `"dx.components"`, for
-  every style rule that `css()`, `recipe()`, `slotRecipe()` and `createTheme()` emit. Only the
-  semantic output model supports it, and not together with `cascade`. See
+  every style rule that `css()`, `recipe()`, `slotRecipe()`, `createTheme()` and
+  `createGlobalTheme()` emit. Only the semantic output model supports it, and not together with
+  `cascade`. See
   [Cascade layer](#cascade-layer).
 - `minifyClassNames` (default `false`): collapse recipe and slot recipe class names to short
   hashes, and drop the style label of the atomic output.
@@ -93,8 +94,8 @@ library's. Any other unknown key in `cascade` is a build error that lists the kn
 
 dx-styles fixes three roles, routed by name, never by position:
 
-- `tokens`: the defaults. No call writes here yet; a library fills it with its own CSS, in
-  `@layer acme.tokens { … }`.
+- `tokens`: the defaults; a [`createGlobalTheme()`](./tokens-and-themes.md#global-themes) rule lands
+  in `<layer>.tokens`, unless its option `sublayer` names another one.
 - `themes`: the switchable themes; a `createTheme()` class lands in `<layer>.themes`, unless its
   option [`sublayer`](./tokens-and-themes.md#theme-options) names an extra sublayer.
 - `components`: the component styles; every rule of `css()`, `recipe()` and `slotRecipe()` lands in
@@ -119,7 +120,8 @@ names.
 - A second theme axis that must win, such as a high-contrast theme over the colour scheme, goes in
   a sublayer between `themes` and `components`: `["tokens", "themes", "contrast", "components"]`.
   `createTheme(tokens, values, { sublayer: "contrast" })` writes there. Its range is `themes` and the
-  sublayers between `themes` and `components`; any other name is a build error.
+  sublayers between `themes` and `components`; any other name is a build error. The range of
+  `createGlobalTheme()` is every sublayer before `components`.
 - Names after `components`, such as `utilities`, take no call. A library fills them with CSS it
   writes, in dotted names (`@layer acme.utilities { … }`), never in nested syntax, which Lightning
   CSS reorders under an application statement that names the bare layer.

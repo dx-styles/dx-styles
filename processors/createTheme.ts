@@ -6,7 +6,10 @@ import {
   buildThemeClassName,
   checkSublayerRange,
   readThemeOptions,
+  type ThemeCall,
   type ThemeDeclarations,
+  type ThemeDefinition,
+  type ThemeRules,
 } from "../src/theme-core.js";
 import { toCSS } from "./serialization.js";
 import {
@@ -37,7 +40,7 @@ function assertOwnThemeName(context: object, name: string, bindingName: string):
 
   if (other !== undefined) {
     throw new Error(
-      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name.`,
+      `dx-styles createTheme() themes "${other}" and "${bindingName}" of one file both have the name ${JSON.stringify(name)}. Give one of them another name, or write more for this class with createGlobalTheme(${JSON.stringify(`.${name}`)}, …), under cascade with the option { sublayer: "themes" }.`,
     );
   }
 
@@ -53,6 +56,49 @@ function listCustomProperties(declarations: ThemeDeclarations): string[] {
         ? [key]
         : [],
   );
+}
+
+/** A theme of a build, read from the contract, the values and the options of either theme call. */
+export interface BuiltTheme {
+  readonly cssText: string;
+  readonly definition: ThemeDefinition;
+  readonly rules: ThemeRules;
+  /** The custom properties that the theme declares, sorted. */
+  readonly variables: readonly string[];
+}
+
+export function readTheme(
+  call: ThemeCall,
+  pluginOptions: unknown,
+  expressions: readonly ExpressionValue[],
+  values: ValueCache,
+): BuiltTheme {
+  const [contract, themeValues, options] = [0, 1, 2].map((index) =>
+    resolveExpressionValue(expressions[index], values),
+  );
+  const rules = readThemeOptions(call, options);
+
+  if (rules.sublayer !== undefined) {
+    const cascade = readCascade(pluginOptions);
+
+    if (cascade === undefined) {
+      throw new Error(
+        `dx-styles: ${call}() has the option sublayer, which needs the plugin option cascade. Set cascade, or remove sublayer.`,
+      );
+    }
+
+    checkSublayerRange(call, rules.sublayer, cascade.sublayers);
+  }
+
+  const definition = buildTheme(contract, themeValues, rules);
+  const { assignments, extra } = definition;
+
+  return {
+    cssText: `${toCSS(assignments)}${toCSS(extra)}`,
+    definition,
+    rules,
+    variables: [...new Set([assignments, extra].flatMap(listCustomProperties))].sort(),
+  };
 }
 
 export default class CreateThemeProcessor extends BaseProcessor {
@@ -81,12 +127,12 @@ export default class CreateThemeProcessor extends BaseProcessor {
 
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
-    const [contractExpression, valueExpression, optionsExpression] = this.expressions;
-    const contract = resolveExpressionValue(contractExpression, values);
-    const themeValues = resolveExpressionValue(valueExpression, values);
-    const rules = readThemeOptions(resolveExpressionValue(optionsExpression, values));
-    this.assertSublayer(rules.sublayer);
-    const { assignments, extra } = buildTheme(contract, themeValues, rules);
+    const { cssText, definition, rules, variables } = readTheme(
+      "createTheme",
+      this.options,
+      this.expressions,
+      values,
+    );
 
     if (rules.name === undefined) {
       assertNotAtomShapedClassName(this.className);
@@ -101,12 +147,7 @@ export default class CreateThemeProcessor extends BaseProcessor {
       createCssArtifact(
         this.options,
         this.context,
-        ruleForSelector(
-          this.className,
-          this.displayName,
-          `${toCSS(assignments)}${toCSS(extra)}`,
-          this.location,
-        ),
+        ruleForSelector(this.className, this.displayName, cssText, this.location),
         rules.sublayer ?? "themes",
       ),
     );
@@ -117,8 +158,8 @@ export default class CreateThemeProcessor extends BaseProcessor {
           composeRefs: [],
           kind: "theme",
           node: "theme",
-          preevalClassName: buildThemeClassName({ assignments, extra }, rules),
-          variables: [...new Set([assignments, extra].flatMap(listCustomProperties))].sort(),
+          preevalClassName: buildThemeClassName(definition, rules),
+          variables,
         },
       ]),
     );
@@ -133,21 +174,5 @@ export default class CreateThemeProcessor extends BaseProcessor {
 
   doRuntimeReplacement(): void {
     this.replacer(this.astService.stringLiteral(this.className), false);
-  }
-
-  private assertSublayer(sublayer: string | undefined): void {
-    if (sublayer === undefined) {
-      return;
-    }
-
-    const cascade = readCascade(this.options);
-
-    if (cascade === undefined) {
-      throw new Error(
-        "dx-styles: createTheme() has the option sublayer, which needs the plugin option cascade. Set cascade, or remove sublayer.",
-      );
-    }
-
-    checkSublayerRange("createTheme", sublayer, cascade.sublayers);
   }
 }

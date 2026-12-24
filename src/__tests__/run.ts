@@ -4370,6 +4370,7 @@ async function testExplainMetadataTransform() {
 
   assert.equal(themeExplain.entries.length, 1);
   assert.equal(themeExplain.entries[0].kind, "theme");
+  assert.equal(themeExplain.entries[0].node, "theme");
   assert.deepEqual(themeExplain.entries[0].variables, ["--explain-metadata-color-accent"]);
   assert.equal(typeof themeExplain.entries[0].preevalClassName, "string");
 

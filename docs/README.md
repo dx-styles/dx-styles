@@ -9,7 +9,8 @@ The authoring API is small:
 - `recipe(...)` for one-element variant selectors.
 - `slotRecipe(...)` for multipart variant selectors.
 - `splitRecipeProps(...)` and `splitSlotRecipeProps(...)` for variant-driven component props.
-- `createTokenContract(...)`, `createTheme(...)`, and `assignVars(...)` for CSS variable contracts.
+- `createTokenContract(...)`, `createTheme(...)`, `createGlobalTheme(...)`, and `assignVars(...)` for
+  CSS variable contracts.
 - `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
   `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
 - `defineParts(...)` for the public classes and the states of a component.
@@ -43,6 +44,10 @@ The authoring API is small:
 `dx-styles` does not insert CSS rules at runtime. Build tooling extracts authored style objects into
 CSS artifacts, and runtime code only selects classes, splits component props, or assigns CSS custom
 properties.
+
+These calls emit CSS: `css`, `recipe`, `slotRecipe`, `keyframes`, `createTheme` and
+`createGlobalTheme`. An application gets the CSS of a library only from the modules that its bundler
+keeps (see [Publish global themes](./tokens-and-themes.md#publish-global-themes)).
 
 Use direct package imports for extracted APIs:
 

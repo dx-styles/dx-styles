@@ -132,6 +132,7 @@ function expectBuiltContracts(consumer: string, results: ContractResults): void 
     expect.stringContaining('setVar() argument is "--gap", which is not one var() reference'),
     expect.stringContaining('varName() argument is "var(--dx styles)", which is not one var() reference'),
     expect.stringContaining("fallbackVar() argument 3 follows a fallback that is a value"),
+    expect.stringContaining('createGlobalTheme() got the selector ":root{", which is not'),
   ]);
 }
 
@@ -196,12 +197,15 @@ describe("consumer harness", () => {
     // The names come from the values the built application exports, as a caller reads them.
     const values = readBuiltModule(
       join(appRoot, "dist", "main.js"),
-      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupClassName: m.popupClassName }",
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupClassName: m.popupClassName }",
       appRoot,
     ) as {
       assignments: Record<string, unknown>;
       button: string;
-      contracts: { buttonVars: unknown; internals: { ring: { width: string } }; tokens: unknown };
+      contracts: Record<"buttonVars" | "defaults" | "tokens", unknown> & {
+        internals: { ring: { width: string } };
+      };
+      dark: string;
       keyframes: string;
       panel: string;
       popup: string;
@@ -231,6 +235,14 @@ describe("consumer harness", () => {
       `.acme-menu[data-state="open"] .${values.popup}{opacity:0;}`,
     ]) {
       expect(appCss).toContain(rule);
+    }
+
+    // The theme module gives the library's own contract and a class that an application may write.
+    expect(values.contracts.defaults).toEqual(values.contracts.tokens);
+    expect(values.dark).toBe("acme-dark");
+    expect(appCss).toMatch(/:root\{--acme-color-brand:navy;--acme-color-surface:white;\}/u);
+    for (const selector of [".acme-dark", '[data-acme-theme="dark"]']) {
+      expect(appCss).toContain(`${selector}{--acme-color-surface:black;`);
     }
 
     // A default is in every reference, and a leaf that refers to another one keeps both.

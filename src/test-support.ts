@@ -102,6 +102,7 @@ export type {
   CssEmptyValue,
   CssValue,
   CssVar,
+  GlobalThemeOptions,
   Part,
   PartialContractValues,
   PartialThemeValuesOf,
@@ -122,6 +123,7 @@ export type {
   VarAssignments,
 } from "./internal.js";
 export {
+  createGlobalTheme,
   createVar,
   defineParts,
   emptyValue,

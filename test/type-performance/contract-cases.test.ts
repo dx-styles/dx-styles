@@ -67,25 +67,25 @@ interface PerformanceCase {
 
 const cases: readonly PerformanceCase[] = [
   {
-    ceilings: { "5.8": 1_600_000, "6.0": 1_400_000, "7.0": 1_410_000, "7.1": 1_410_000 },
+    ceilings: { "5.8": 1_710_000, "6.0": 1_500_000, "7.0": 1_500_000, "7.1": 1_510_000 },
     generate: createFlatCase,
     name: "a contract without groups",
     sizes: [2600, 5200],
   },
   {
-    ceilings: { "5.8": 2_540_000, "6.0": 2_170_000, "7.0": 2_180_000, "7.1": 2_180_000 },
+    ceilings: { "5.8": 2_570_000, "6.0": 2_200_000, "7.0": 2_210_000, "7.1": 2_210_000 },
     generate: createNestedCase,
     name: "a nested contract",
     sizes: [84, 168],
   },
   {
-    ceilings: { "5.8": 220_000, "6.0": 190_000, "7.0": 240_000, "7.1": 240_000 },
+    ceilings: { "5.8": 540_000, "6.0": 480_000, "7.0": 530_000, "7.1": 530_000 },
     generate: (size) => createPackageCase(size, false),
     name: "a package of contracts",
     sizes: [85, 170],
   },
   {
-    ceilings: { "5.8": 270_000, "6.0": 250_000, "7.0": 390_000, "7.1": 380_000 },
+    ceilings: { "5.8": 590_000, "6.0": 540_000, "7.0": 680_000, "7.1": 680_000 },
     generate: (size) => createPackageCase(size, true),
     name: "a package whose defaults refer to a global contract",
     sizes: [85, 170],

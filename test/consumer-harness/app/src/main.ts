@@ -11,6 +11,7 @@ import {
   theme,
   tokens,
 } from "acme";
+import { dark, defaults } from "acme/theme";
 import { assignVars, css, type CssVar, cx, type VarAssignments, varName } from "dx-styles";
 import type { ReactElement } from "react";
 
@@ -52,9 +53,10 @@ export const misspelledSide = select.popup.is.side.left;
 // library's public values.
 export const mutedButtonClassName: string = button({ tone: "muted" });
 export const keyframesName: string = fadeIn;
+export const darkClassName: string = dark;
 
 // The library's contracts at run time, and their types in the library's declarations.
-export const contracts = { buttonVars, internals, tokens };
+export const contracts = { buttonVars, defaults, internals, tokens };
 export const buttonBackground: CssVar = buttonVars.bg;
 export const assignments: VarAssignments = {
   ...assignVars(tokens, { color: { text: "navy" }, gap: 8 }),

@@ -4,6 +4,8 @@ import {
   buttonVars,
   chip,
   compactToolbar,
+  dark,
+  defaults,
   emptyRing,
   ringColor,
   separator,
@@ -38,6 +40,8 @@ export const assignments: readonly VarAssignments[] = [
 ];
 css(compactToolbar, { color: buttonVars.bg });
 createTheme(tokens, { color: { bg: "white", fg: "black" } });
+createTheme(defaults, { color: { bg: "white" } }, { name: dark, partial: true });
+createTheme(defaults, { color: { bgg: "white" } }, { partial: true }); // error
 createTheme(tokens, { color: { fg: "black" } }); // error
 assignVars(tokens, { color: { bgg: "red" } }); // error
 buttonVars.bgg; // error

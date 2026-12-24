@@ -61,6 +61,7 @@ export type {
   CssEmptyValue,
   CssValue,
   CssVar,
+  GlobalThemeOptions,
   KeyframeFrame,
   KeyframesConfig,
   KeyframesName,
@@ -96,6 +97,7 @@ export type {
   VariantSelection,
 } from "./internal.js";
 export {
+  createGlobalTheme,
   createVar,
   defineParts,
   emptyValue,
