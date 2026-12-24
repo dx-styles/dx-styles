@@ -675,6 +675,18 @@ export const dark = createTheme(tokens, { bg: "#000", fg: "" }, {
       { className: "acme-dark", variables: { "--acme-bg": "#000", "--acme-gap": "1px" } },
       { className: "acme-dark", condition: ["@media print"], variables: { "--acme-fg": "#000" } },
     ]);
+    // The entry has the class, whatever the two calls set.
+    expect(
+      (
+        await manifestOf({
+          "tokens.ts": tokens,
+          "a.ts": theme('{ fg: "#fff" }', 'name: "acme-dark"'),
+          "b.ts": globalTheme(".acme-dark", '{ bg: "#000" }'),
+        })
+      ).themes,
+    ).toStrictEqual([
+      { className: "acme-dark", variables: { "--acme-fg": "#fff", "--acme-bg": "#000" } },
+    ]);
     // Under another condition, and with one value, the order of the style sheet still decides.
     expect(await problemsOf(files(".acme-dark", '{ bg: "#000", fg: "#111" }'))).toEqual([
       "- the property --acme-fg on .acme-dark: createTheme() in src/a.ts and createGlobalTheme() in src/b.ts",
