@@ -1,7 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 
-import type { RecipeAttributes } from "../src/parts-core.js";
+import { describeRecipe, type RecipeAttributes } from "../src/parts-core.js";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
@@ -19,6 +19,7 @@ import {
   createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   createSlotRecipeRuntimeDefinition,
   createStylePartRuntimeClassName,
@@ -33,6 +34,7 @@ import {
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
   toCascadeCSSStyle,
+  writesMetadata,
 } from "./shared.js";
 
 export default class SlotRecipeProcessor extends BaseProcessor {
@@ -72,6 +74,16 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
     this.attributes = config.attributes;
     this.partClassNames = config.partClassNames;
+
+    if (config.parts && config.partClassNames && writesMetadata(this.options)) {
+      const { name } = config.parts.$block;
+      this.artifacts.push(
+        createManifestArtifact(
+          describeRecipe(name, config.partClassNames, config, config.attributes),
+        ),
+      );
+    }
+
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
       this.className,
       config,

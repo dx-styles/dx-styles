@@ -6,6 +6,7 @@ import {
   buildExpression,
   buildModule,
   itFails,
+  readDefinition,
   runExpression,
   runtimeEntries,
 } from "./in-every-entry";
@@ -25,21 +26,13 @@ type Definition = Readonly<Record<string, unknown>> & {
   readonly baseClassNames: Readonly<Record<string, string>>;
 };
 
-/** The definition in the `export const value = createRuntimeRecipe(…)` that the build wrote. */
-function readDefinition(code: string): Definition {
-  const text = /createRuntime(?:Slot)?Recipe\((?<text>\{[^]*\})\);?\s*$/u.exec(code)?.groups?.text;
-  expect(text, code).toBeDefined();
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
-  return (new Function(`return ${text};`) as () => Definition)();
-}
-
 /** Builds a recipe. Its generated classes depend only on what the recipe holds. */
 async function build(expression: string, dxStyles: StyleTransformOptions["dxStyles"] = {}) {
   const { code, cssText } = await buildExpression(expression, {
     classNameSlug: "[title]",
     dxStyles,
   });
-  return { cssText: cssText.trim(), definition: readDefinition(code) };
+  return { cssText: cssText.trim(), definition: readDefinition<Definition>(code) };
 }
 
 const outputs: readonly NonNullable<StyleTransformOptions["dxStyles"]>[] = [
@@ -217,7 +210,7 @@ describe("the slot recipe of the guide", () => {
           { "../parts.ts": readGuide() },
           { classNameSlug: "[title]", dxStyles: { output } },
         );
-        const { baseClassNames } = readDefinition(code);
+        const { baseClassNames } = readDefinition<Definition>(code);
         const firstClasses = Object.entries(baseClassNames).map(([slot, className]) => [
           slot,
           className.split(" ")[0],

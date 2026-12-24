@@ -81,6 +81,22 @@ export type ManifestDeclaration =
       readonly value: BlockData;
     }
   | {
+      readonly kind: "recipe";
+      readonly block: string;
+      readonly parts: readonly {
+        readonly key: string;
+        readonly className: string;
+        readonly variantAttributes?: true;
+      }[];
+      readonly variants: readonly {
+        readonly axis: string;
+        readonly default?: string;
+        readonly values: readonly { readonly value: string; readonly selector?: string }[];
+      }[];
+      /** By axis, the attribute that the parts with `variantAttributes` carry. */
+      readonly attributes: Readonly<Record<string, string>>;
+    }
+  | {
       readonly kind: "theme";
       readonly assignments: ThemeDeclarations;
       readonly className?: string;
@@ -314,7 +330,7 @@ export function canOverlap(state: State, other: State): boolean {
  * of its values. What stands in brackets may be about another element, as in
  * `:has([data-open])`, and does not count.
  */
-function readsAttribute(selectors: unknown, attribute: string): boolean {
+export function readsAttribute(selectors: unknown, attribute: string): boolean {
   let text = JSON.stringify([selectors]);
 
   for (let before = ""; before !== text; ) {
@@ -821,6 +837,62 @@ function readVariantAttributes(
   });
 
   return { variantAttributes: Object.fromEntries(table) as VariantAttributeTable };
+}
+
+/**
+ * What the styling manifest says of a recipe over parts: those of `partClassNames`, by key.
+ * Each selector is made of what the definition holds, so it matches what a part carries.
+ */
+export function describeRecipe(
+  block: string,
+  partClassNames: ReadonlyMap<string, string>,
+  config: {
+    readonly defaultVariants?: object;
+    readonly variantAttributes?: unknown;
+    readonly variants?: Readonly<Record<string, object>>;
+  },
+  { variantAttributes: table = {} }: RecipeAttributes = {},
+): Extract<ManifestDeclaration, { readonly kind: "recipe" }> {
+  const { defaultVariants = {}, variantAttributes: carriers, variants = {} } = config;
+  const defaults = new Map<string, unknown>(Object.entries(defaultVariants));
+  const attributes = Object.entries(table).map(
+    ([axis, values]) => [axis, Object.keys(Object.values(values)[0])[0]] as const,
+  );
+
+  return {
+    kind: "recipe",
+    block,
+    parts: Array.from(partClassNames, ([key, className]) => ({
+      key,
+      className,
+      variantAttributes:
+        carriers === true || (Array.isArray(carriers) && carriers.includes(key)) ? true : undefined,
+    })),
+    variants: Object.entries(variants).map(([axis, styles]) => {
+      const values = Object.keys(styles);
+      const written = Object.hasOwn(table, axis) ? table[axis] : {};
+      const readSelector = (value: string): string | undefined => {
+        const isWritten = Object.hasOwn(written, value);
+
+        // `false` is that the attribute is not there. So it is where nothing is chosen and the
+        // axis has no default, and the recipe gives no class of `false` there.
+        if (!isWritten && !(Object.hasOwn(written, "true") && defaults.has(axis))) {
+          return undefined;
+        }
+
+        const [[attribute, text]] = Object.entries(written[isWritten ? value : "true"]);
+        const selector = text === "" ? `[${attribute}]` : `[${attribute}="${text}"]`;
+        return isWritten ? selector : `:not(${selector})`;
+      };
+
+      return {
+        axis,
+        default: values.find((value) => value === String(defaults.get(axis))),
+        values: values.map((value) => ({ value, selector: readSelector(value) })),
+      };
+    }),
+    attributes: Object.fromEntries(attributes),
+  };
 }
 
 /** A value that stands where a list of names may, with the names. */

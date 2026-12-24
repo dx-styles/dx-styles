@@ -3,7 +3,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { JSDOM } from "jsdom";
+
+import { variantAttributes } from "../src/index";
 import { collectStylingManifest, type StylingManifest } from "../src/manifest";
+import { createRuntimeRecipe } from "../src/runtime/index";
+import { readDefinition } from "./in-every-entry";
 import { buildKit, type KitTool, prepareKit } from "./kit-builds";
 import { projectRoot, transformStyles } from "./wyw-transform";
 
@@ -36,7 +41,7 @@ async function buildModules(
     ([file, body]) =>
       [
         file,
-        `import { assignVars, createGlobalTheme, createTheme, createTokenContract, css, defineParts, emptyValue, extendParts } from "dx-styles";\n${body}`,
+        `import { assignVars, createGlobalTheme, createTheme, createTokenContract, css, defineParts, emptyValue, extendParts, recipe, slotRecipe } from "dx-styles";\n${body}`,
       ] as const,
   );
   mkdirSync(root, { recursive: true });
@@ -146,6 +151,44 @@ createGlobalTheme(":root", tokens, { fg: "#111" });`;
     ]);
   });
 
+  it("holds the parts and the axes of a recipe over parts, and nothing of one without", async () => {
+    const parts = [
+      { className: "acme-select", key: "root" },
+      { className: "acme-select__trigger", key: "trigger" },
+    ];
+    const declarations = await declarationsOf(
+      `${select}
+export const styles = slotRecipe({ parts: select, slots: ["fade"], variants: { textAlign: { start: {} }, wide: { true: {} } }, variantAttributes: ["trigger"] });
+export const plain = recipe({ part: select.trigger, variants: { "no name": { a: {}, $b: {} } } });
+export const alone = [recipe({ variants: { a: { b: {} } } }), slotRecipe({ slots: ["root"] })];`,
+    );
+
+    expect(declarations.slice(1)).toEqual([
+      {
+        attributes: { textAlign: "data-text-align", wide: "data-wide" },
+        block: "acme-select",
+        kind: "recipe",
+        parts: [parts[0], { ...parts[1], variantAttributes: true }],
+        variants: [
+          {
+            axis: "textAlign",
+            values: [{ selector: '[data-text-align="start"]', value: "start" }],
+          },
+          { axis: "wide", values: [{ selector: "[data-wide]", value: "true" }] },
+        ],
+        version: 1,
+      },
+      {
+        attributes: {},
+        block: "acme-select",
+        kind: "recipe",
+        parts: [parts[1]],
+        variants: [{ axis: "no name", values: [{ value: "a" }, { value: "$b" }] }],
+        version: 1,
+      },
+    ]);
+  });
+
   it("is not made in a build that writes none, and changes neither JavaScript nor CSS", async () => {
     // Processors that hand their artifacts to the test, which WyW gives to nobody without metadata.
     const names = [
@@ -154,6 +197,8 @@ createGlobalTheme(":root", tokens, { fg: "#111" });`;
       "createTokenContract",
       "defineParts",
       "extendParts",
+      "recipe",
+      "slotRecipe",
     ];
     const artifacts: (readonly [string, unknown])[] = [];
     Object.assign(globalThis, { dxStylesArtifacts: artifacts });
@@ -174,7 +219,10 @@ export default class extends Processor {
     const body = `${tokens}\n${select}
 export const more = extendParts(select, { badge: {} });
 export const dark = createTheme(tokens, { bg: "#000" }, { name: "acme-dark" });
-createGlobalTheme(":root", tokens, { fg: "#111" });`;
+createGlobalTheme(":root", tokens, { fg: "#111" });
+const variants = { size: { sm: {} } };
+export const trigger = recipe({ part: select.trigger, variants, variantAttributes: true });
+export const styles = slotRecipe({ parts: select, variants, variantAttributes: ["root"] });`;
     const run = async (outputMetadata: boolean) => {
       artifacts.length = 0;
       const [{ code, cssText }] = await buildModules({ "a.ts": body }, undefined, {
@@ -192,7 +240,7 @@ createGlobalTheme(":root", tokens, { fg: "#111" });`;
     };
     const [withMetadata, without] = [await run(true), await run(false)];
 
-    expect(withMetadata.count).toBe(5);
+    expect(withMetadata.count).toBe(7);
     expect(without).toEqual({ ...withMetadata, count: 0 });
   });
 });
@@ -364,13 +412,16 @@ describe("the order of a manifest", () => {
     'export const gap = createTokenContract({ gap: null }, { prefix: "acme" });\ncreateGlobalTheme(":root", gap, { gap: "1px" });',
     'export const ink = createTokenContract({ ink: null }, { prefix: "acme", category: "Color" });\ncreateGlobalTheme(":root", ink, { ink: "red" }, { sublayer: "base" });\nexport const night = createTheme(ink, { ink: "blue" }, { name: "acme-night" });',
     'export const z = createTokenContract({ a: null }, { prefix: "acme-Z" });\ncreateGlobalTheme("#acme", z, { a: "0" }, { sublayer: "themes" });',
+    'import { select } from "./block";\nexport const sizes = recipe({ part: select.trigger, variants: { size: { sm: {} } }, variantAttributes: true });',
+    'import { select } from "./block";\nexport const tones = recipe({ part: select.trigger, variants: { size: { lg: {} } } });\nexport const tab = recipe({ part: defineParts("acme-tab", { root: {} }).root });',
+    'import { select } from "./block";\nexport const all = slotRecipe({ parts: select, variants: { align: { end: {} } } });',
   ];
   const cascade = { layer: "acme", sublayers: ["tokens", "base", "themes", "components"] };
 
   it("follows names and sublayers, whatever the files are called and in whatever order they come", async () => {
     const texts = new Set<string>();
 
-    for (const names of ["abcdefg", "gfedcba", "dagbfce"]) {
+    for (const names of ["abcdefghij", "jihgfedcba", "dajgbifhce"]) {
       const metadata = await readMetadata(
         Object.fromEntries(
           bodies.map((body, index) => [`${index === 0 ? "block" : names[index]}.ts`, body]),
@@ -382,11 +433,24 @@ describe("the order of a manifest", () => {
     }
 
     expect(texts.size).toBe(1);
-    const { blocks, themes, variables } = JSON.parse([...texts][0]) as StylingManifest;
+    const { blocks, recipes, themes, variables } = JSON.parse([...texts][0]) as StylingManifest;
     expect(blocks.map(({ name, parts }) => [name, ...parts.map(({ key }) => key)])).toEqual([
       ["acme-menu", "root"],
       ["acme-select", "root", "trigger", "badge", "chip"],
+      ["acme-tab", "root"],
       ["acme-tag", "root"],
+    ]);
+    expect(
+      recipes.map(({ block, parts, variants }) => [
+        block,
+        parts.map(({ key }) => key),
+        ...variants.map(({ axis, values }) => [axis, ...values.map(({ value }) => value)]),
+      ]),
+    ).toEqual([
+      ["acme-select", ["root", "trigger"], ["align", "end"]],
+      ["acme-select", ["trigger"], ["size", "sm"]],
+      ["acme-select", ["trigger"], ["size", "lg"]],
+      ["acme-tab", ["root"]],
     ]);
     // By code point: a capital letter comes before the small ones.
     expect(variables.map(({ name }) => name)).toEqual(["--acme-gap", "--acme-ink", "--acme-Z-a"]);
@@ -555,6 +619,227 @@ describe("the blocks of a manifest", () => {
       ':is([data-warm="a"], [data-warm="b"])',
       "[data-warm]",
     ]);
+  });
+});
+
+describe("the recipes of a manifest", () => {
+  const block = `export const select = defineParts(
+    "acme-select",
+    { root: {}, trigger: { className: "AcmeTrigger", states: ["open"] } },
+    { states: { open: { attribute: "data-state", value: "open" } } },
+  );`;
+  const ofBlock = (body: string) => `import { select } from "./a";\n${body}`;
+  const extension = (parts: string, states: string) =>
+    ofBlock(`export const more = extendParts(select, ${parts}, { states: ${states} });`);
+
+  it("have the class of each part, and a selector for each value of the parts that carry the attributes", async () => {
+    const { recipes } = await manifestOf({
+      "a.ts": `${block}
+export const styles = slotRecipe({
+  parts: select,
+  slots: ["fade"],
+  variants: {
+    size: { sm: {}, 2: {}, "extra large": {} },
+    fullWidth: { true: {} },
+    checked: { true: {}, false: {}, mixed: {} },
+    wide: { true: {}, false: {} },
+  },
+  defaultVariants: { size: "sm", checked: false, fullWidth: false, wide: false },
+  variantAttributes: ["trigger"],
+});`,
+    });
+
+    expect(recipes).toStrictEqual([
+      {
+        block: "acme-select",
+        parts: [
+          { key: "root", className: "acme-select" },
+          { key: "trigger", className: "AcmeTrigger", variantAttributes: true },
+        ],
+        variants: [
+          {
+            axis: "size",
+            default: "sm",
+            values: [
+              { value: "2", selector: '[data-size="2"]' },
+              { value: "sm", selector: '[data-size="sm"]' },
+              { value: "extra large", selector: '[data-size="extra large"]' },
+            ],
+          },
+          // `false` is no value of this axis, so it has no default.
+          { axis: "fullWidth", values: [{ value: "true", selector: "[data-full-width]" }] },
+          {
+            axis: "checked",
+            default: "false",
+            values: [
+              { value: "true", selector: '[data-checked="true"]' },
+              { value: "false", selector: '[data-checked="false"]' },
+              { value: "mixed", selector: '[data-checked="mixed"]' },
+            ],
+          },
+          {
+            axis: "wide",
+            default: "false",
+            values: [
+              { value: "true", selector: "[data-wide]" },
+              { value: "false", selector: ":not([data-wide])" },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("have no selector for false in an axis without a default, where nothing may be chosen", async () => {
+    const { recipes } = await manifestOf({
+      "a.ts": `${block}
+export const styles = recipe({
+  part: select.root,
+  variants: { wide: { true: {}, false: {} }, still: { false: {} }, moving: { false: {} } },
+  defaultVariants: { moving: true },
+  variantAttributes: true,
+});`,
+    });
+
+    expect(recipes[0].variants).toStrictEqual([
+      { axis: "wide", values: [{ value: "true", selector: "[data-wide]" }, { value: "false" }] },
+      { axis: "still", values: [{ value: "false" }] },
+      { axis: "moving", values: [{ value: "false", selector: ":not([data-moving])" }] },
+    ]);
+  });
+
+  it("have no selectors without the option, and leave out a recipe without parts", async () => {
+    const { recipes } = await manifestOf({
+      "a.ts": block,
+      "b.ts": ofBlock(`export const styles = slotRecipe({
+  parts: select, variants: { size: { sm: {}, md: {} }, wide: { true: {} } }, defaultVariants: { size: "md", wide: false },
+});
+export const empty = recipe({ part: select.root, base: { gap: 1 } });
+export const alone = recipe({ variants: { size: { sm: {} } } });
+export const slots = slotRecipe({ slots: ["root"], variants: { size: { sm: {} } } });`),
+    });
+
+    expect(recipes).toStrictEqual([
+      {
+        block: "acme-select",
+        parts: [
+          { key: "root", className: "acme-select" },
+          { key: "trigger", className: "AcmeTrigger" },
+        ],
+        variants: [
+          { axis: "size", default: "md", values: [{ value: "sm" }, { value: "md" }] },
+          { axis: "wide", values: [{ value: "true" }] },
+        ],
+      },
+      { block: "acme-select", parts: [{ key: "root", className: "acme-select" }], variants: [] },
+    ]);
+  });
+
+  it("have the class of a part of another library", async () => {
+    const [, recipe] = await readMetadata({
+      "a.ts": block,
+      "b.ts": ofBlock(
+        "export const styles = recipe({ part: select.trigger, variants: { size: { sm: {} } }, variantAttributes: true });",
+      ),
+    });
+
+    expect(collectStylingManifest([recipe])).toStrictEqual({
+      version: 1,
+      blocks: [],
+      variables: [],
+      themes: [],
+      recipes: [
+        {
+          block: "acme-select",
+          parts: [{ key: "trigger", className: "AcmeTrigger", variantAttributes: true }],
+          variants: [{ axis: "size", values: [{ value: "sm", selector: '[data-size="sm"]' }] }],
+        },
+      ],
+    });
+  });
+
+  it("refuse an attribute that a state of an extension in another file has", async () => {
+    const files = {
+      "a.ts": block,
+      "b.ts": extension(
+        '{ root: { states: ["view"] }, trigger: { states: ["busy", "tone", "near"] } }',
+        `{ busy: true, tone: ["info"], view: true, near: { selector: ':is(.a)[data-near="1"]' } }`,
+      ),
+    };
+    const styles = (list: string) =>
+      ofBlock(`export const styles = slotRecipe({
+  parts: select,
+  variants: { tone: { info: {}, plain: {} }, busy: { a: {} }, near: { 2: {} }, view: { a: {} } },
+  variantAttributes: ${list},
+});`);
+
+    expect(await problemsOf({ ...files, "c.ts": styles('["trigger"]') })).toEqual([
+      '- the attribute data-tone on the part "trigger" of "acme-select": the state "tone" in src/b.ts and the axis "tone" in src/c.ts',
+      '- the attribute data-busy on the part "trigger" of "acme-select": the state "busy" in src/b.ts and the axis "busy" in src/c.ts',
+      '- the attribute data-near on the part "trigger" of "acme-select": the state "near" in src/b.ts and the axis "near" in src/c.ts',
+    ]);
+    // Of another part, and of a recipe that does not write the attributes.
+    expect(
+      (
+        await manifestOf({
+          "a.ts": block,
+          "b.ts": extension('{ trigger: { states: ["view"] } }', "{ view: true }"),
+          "c.ts": styles('["root"]'),
+          "d.ts": styles("undefined"),
+        })
+      ).recipes,
+    ).toHaveLength(2);
+  });
+
+  it("match where the variant is chosen and nowhere else, for each selection", async () => {
+    const [{ code, metadata }] = await buildModules({
+      "a.ts": `${block}
+export const styles = recipe({
+  part: select.trigger,
+  variants: {
+    size: { sm: { gap: 1 }, md: { gap: 2 } },
+    tone: { quiet: { order: 1 } },
+    wide: { true: { width: 1 }, false: { width: 2 } },
+    still: { false: { height: 1 } },
+    moving: { false: { opacity: 0 } },
+    checked: { true: { left: 1 }, false: { left: 2 }, mixed: { left: 3 } },
+  },
+  defaultVariants: { size: "md", wide: false, moving: true, checked: "mixed" },
+  variantAttributes: true,
+});`,
+    });
+    const [{ parts, variants }] = collectStylingManifest([{ ...metadata, source: "a.ts" }]).recipes;
+    const definition = readDefinition<Parameters<typeof createRuntimeRecipe>[0]>(code);
+    const styles = createRuntimeRecipe(definition);
+    const { document } = new JSDOM("").window;
+    const element = document.createElement("div");
+    let count = 0;
+
+    for (const { axis } of variants) {
+      for (const chosen of [undefined, true, false, "sm", "md", "quiet", "mixed", "no value"]) {
+        const selection = { [axis]: chosen };
+        element.className = styles(selection);
+        element.getAttributeNames().slice(1).forEach((name) => element.removeAttribute(name));
+        Object.entries(variantAttributes(styles, selection)).forEach(([name, value]) => {
+          element.setAttribute(name, String(value));
+        });
+
+        for (const { axis: other, values } of variants) {
+          for (const { selector, value } of values.filter((entry) => entry.selector !== undefined)) {
+            count += 1;
+            // Where `false` is the absence of the attribute, any other string is a type error.
+            if (!(other === axis && typeof chosen === "string" && selector?.startsWith(":not"))) {
+              expect(
+                element.matches(`.${parts[0].className}${selector}`),
+                `${other}=${value} for ${JSON.stringify(selection)}`,
+              ).toBe(element.classList.contains(definition.variants[other][value]));
+            }
+          }
+        }
+      }
+    }
+
+    expect(count).toBeGreaterThan(400);
   });
 });
 

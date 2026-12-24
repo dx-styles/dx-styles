@@ -101,6 +101,16 @@ export function readLiteral(code: string): unknown {
   return (new Function(`return ${literal};`) as () => unknown)();
 }
 
+/** The definition of the recipe that is the last statement of a built module. */
+export function readDefinition<TDefinition = Readonly<Record<string, unknown>>>(
+  code: string,
+): TDefinition {
+  const text = /createRuntime(?:Slot)?Recipe\((?<text>\{[^]*\})\);?\s*$/u.exec(code)?.groups?.text;
+  expect(text, code).toBeDefined();
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
+  return (new Function(`return ${text};`) as () => TDefinition)();
+}
+
 /** The value of an expression of parts, which is the same literal in a build and in every entry. */
 export async function valueOf(expression: string): Promise<unknown> {
   const { code, cssText } = await buildExpression(expression);

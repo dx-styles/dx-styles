@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
 import * as runtime from "../src/runtime/index";
-import { buildExpression, itFails, runExpression, runtimeEntries } from "./in-every-entry";
+import {
+  buildExpression,
+  itFails,
+  readDefinition,
+  runExpression,
+  runtimeEntries,
+} from "./in-every-entry";
 import type { StyleTransformOptions } from "./wyw-transform";
 
 /**
@@ -21,23 +27,13 @@ const outputs: readonly NonNullable<StyleTransformOptions["dxStyles"]>[] = [
   { minifyClassNames: true, output: "atomic" },
 ];
 
-type Definition = Readonly<Record<string, unknown>>;
-
-/** The definition of the recipe that a build wrote. */
-function readBuiltDefinition(code: string): Definition {
-  const text = /createRuntime(?:Slot)?Recipe\((?<text>\{[^]*\})\);?\s*$/u.exec(code)?.groups?.text;
-  expect(text, code).toBeDefined();
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
-  return (new Function(`return ${text};`) as () => Definition)();
-}
-
 /** The definition that a recipe of the library carries. */
-function readOwnDefinition(recipe: unknown): Definition {
+function readOwnDefinition(recipe: unknown): Readonly<Record<string, unknown>> {
   const key = Object.getOwnPropertySymbols(recipe).find(({ description }) =>
     /^dx-styles\.\w*ecipeDefinition$/u.test(description ?? ""),
   );
   expect(key).toBeDefined();
-  return Reflect.get(recipe as object, key as symbol) as Definition;
+  return Reflect.get(recipe as object, key as symbol) as Readonly<Record<string, unknown>>;
 }
 
 /** Builds the module of a recipe with class names that do not depend on its file. */
@@ -46,11 +42,11 @@ const build = (expression: string, dxStyles: StyleTransformOptions["dxStyles"] =
 
 /** The field of the definition, which is one in the build of each output and in each entry. */
 async function readAttributes(expression: string): Promise<unknown> {
-  const { variantAttributes } = readBuiltDefinition((await build(expression)).code);
+  const { variantAttributes } = readDefinition((await build(expression)).code);
 
   for (const dxStyles of outputs) {
     const { code } = await build(expression, dxStyles);
-    expect(readBuiltDefinition(code).variantAttributes).toStrictEqual(variantAttributes);
+    expect(readDefinition(code).variantAttributes).toStrictEqual(variantAttributes);
   }
 
   for (const [entryName, entry] of runtimeEntries) {
@@ -153,11 +149,11 @@ describe("the definition of a recipe that declares variantAttributes", () => {
         ],
       ]) {
         const { code, cssText } = await build(declared, dxStyles);
-        const { variantAttributes, ...others } = readBuiltDefinition(code);
+        const { variantAttributes, ...others } = readDefinition(code);
         const without = await build(plain, dxStyles);
 
         expect(variantAttributes).toBeDefined();
-        expect(others).toStrictEqual(readBuiltDefinition(without.code));
+        expect(others).toStrictEqual(readDefinition(without.code));
         expect(cssText).not.toBe("");
         expect(cssText).toBe(without.cssText);
       }
@@ -375,7 +371,7 @@ describe("variantAttributes()", () => {
       const call = expression.slice(0, expression.indexOf("("));
 
       it(`reads each selection of ${call}() in ${entryName}, with the plugin and without it`, async () => {
-        const definition = readBuiltDefinition((await build(expression)).code) as never;
+        const definition = readDefinition<never>((await build(expression)).code);
         const built =
           call === "recipe"
             ? runtime.createRuntimeRecipe(definition)

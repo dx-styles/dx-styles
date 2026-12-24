@@ -1,7 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
-import type { RecipeAttributes } from "../src/parts-core.js";
+import { describeRecipe, type RecipeAttributes } from "../src/parts-core.js";
 import { createValueNode } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -18,6 +18,7 @@ import {
   createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   createRecipeRuntimeDefinition,
   createStylePartRuntimeClassName,
@@ -31,6 +32,7 @@ import {
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
   toCascadeCSSStyle,
+  writesMetadata,
 } from "./shared.js";
 
 export default class RecipeProcessor extends BaseProcessor {
@@ -70,6 +72,15 @@ export default class RecipeProcessor extends BaseProcessor {
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
     this.attributes = config.attributes;
     this.partClassName = config.partClassName;
+
+    if (config.part && config.partClassName && writesMetadata(this.options)) {
+      const { block, key } = config.part;
+      const parts = new Map([[key, config.partClassName]]);
+      this.artifacts.push(
+        createManifestArtifact(describeRecipe(block, parts, config, config.attributes)),
+      );
+    }
+
     const localRuntimeDefinition = createRecipeRuntimeDefinition(
       this.className,
       config,

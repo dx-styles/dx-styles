@@ -123,6 +123,7 @@ interface LooseRecipeConfig {
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
   readonly attributes?: RecipeAttributes;
+  readonly part?: { readonly block: string; readonly key: string };
   /** The class of the part that the recipe styles. */
   readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
@@ -132,6 +133,7 @@ interface LooseSlotRecipeConfig {
   readonly attributes?: RecipeAttributes;
   /** The classes of the parts among the slots. */
   readonly partClassNames?: ReadonlyMap<string, string>;
+  readonly parts?: { readonly $block: { readonly name: string } };
   readonly slots: readonly string[];
   readonly base?: Readonly<Record<string, unknown>>;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
