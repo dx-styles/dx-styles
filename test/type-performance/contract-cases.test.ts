@@ -38,7 +38,8 @@ import {
  * The results go to `.tmp/type-performance/results.json` and to the console,
  * with the sizes of the declarations and of the published contract object.
  *
- * Run it with `bun run test:type-performance`, which builds the package first.
+ * Run it with `bun run test:type-performance`, which builds the package first. `SHARD=1/3` checks
+ * the first case of every three, as the parallel jobs of the CI do.
  */
 
 const workRoot = join(projectRoot, ".tmp/type-performance");
@@ -66,7 +67,7 @@ interface PerformanceCase {
   readonly sizes: readonly number[];
 }
 
-const cases: readonly PerformanceCase[] = [
+const allCases: readonly PerformanceCase[] = [
   {
     ceilings: { "5.8": 1_710_000, "6.0": 1_500_000, "7.0": 1_500_000, "7.1": 1_510_000 },
     generate: createFlatCase,
@@ -106,6 +107,23 @@ const cases: readonly PerformanceCase[] = [
   { generate: createFlatCase, name: "10,000 leaves without groups", sizes: [10_000] },
   { generate: createNestedCase, name: "10,000 nested leaves", sizes: [313] },
 ];
+
+/** The cases of this process: all of them, or those that `SHARD=<index>/<count>` leaves to it. */
+function casesOfShard(shard: string | undefined): readonly PerformanceCase[] {
+  if (shard === undefined) {
+    return allCases;
+  }
+
+  const [index, count] = shard.split("/").map(Number);
+
+  if (!Number.isInteger(index) || !Number.isInteger(count) || index < 1 || index > count) {
+    throw new Error(`SHARD is <index>/<count>, from 1/<count> on, not ${JSON.stringify(shard)}.`);
+  }
+
+  return allCases.filter((_entry, position) => position % count === index - 1);
+}
+
+const cases = casesOfShard(process.env.SHARD);
 
 interface Measure {
   readonly checkSeconds: number;

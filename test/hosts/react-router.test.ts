@@ -7,13 +7,13 @@ import {
   APP_RENDERED_CALLS,
   HOST_UNIVERSE,
   appStylesModule,
+  buildHost,
   expectedWinners,
   filesUnder,
   firstStatement,
   freePort,
   hostKits,
   plainHostKits,
-  prepareHost,
   readHostPage,
   renderedValues,
   renderedValuesScript,
@@ -24,13 +24,8 @@ import {
   type RunningServer,
 } from "./hosts.ts";
 
-declare module "vitest" {
-  export interface ProvidedContext {
-    hostEngine: "chromium" | "firefox" | "webkit";
-  }
-}
-
 const engines = { chromium, firefox, webkit } as const;
+const build = (dir: string) => void runIn(dir, "react-router", ["build"]);
 
 describe("React Router 8 in framework mode, built and served by react-router-serve", () => {
   let browser: Browser;
@@ -38,8 +33,7 @@ describe("React Router 8 in framework mode, built and served by react-router-ser
   let dir: string;
 
   beforeAll(async () => {
-    ({ dir } = await prepareHost("react-router", { "app/styles.ts": appStylesModule() }));
-    runIn(dir, "react-router", ["build"]);
+    dir = await buildHost("react-router", build, { "app/styles.ts": appStylesModule() });
     server = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort());
     browser = await engines[inject("hostEngine")].launch();
   });
@@ -93,8 +87,7 @@ describe("React Router 8 in framework mode, built and served by react-router-ser
 
 describe("React Router 8 with northwind built without cascade.after", () => {
   test("the application's statement still ranks northwind above acme, on the server's page", async () => {
-    const { dir } = await prepareHost("react-router-plain", { "app/styles.ts": appStylesModule() }, plainHostKits, "react-router");
-    runIn(dir, "react-router", ["build"]);
+    const dir = await buildHost("react-router-plain", build, { "app/styles.ts": appStylesModule() }, plainHostKits, "react-router");
     const server = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort());
     const browser = await engines[inject("hostEngine")].launch();
     try {
@@ -114,7 +107,7 @@ describe("React Router 8 with northwind built without cascade.after", () => {
 
 describe("React Router 8 without the kits in ssr.noExternal", () => {
   test("records the error: react-router-serve cannot load the kit's CSS import", async () => {
-    const { dir } = await prepareHost("react-router-external", {
+    const dir = await buildHost("react-router-external", build, {
       "app/styles.ts": appStylesModule(),
       "vite.config.js": `import { reactRouter } from "@react-router/dev/vite";
 import wyw from "@wyw-in-js/vite";
@@ -125,7 +118,6 @@ export default defineConfig({
 });
 `,
     }, hostKits, "react-router");
-    runIn(dir, "react-router", ["build"]);
     // With these built kits the server stops before it listens, on the CSS import of the kit's entry.
     const error = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort()).then(
       async (server) => {
@@ -173,8 +165,7 @@ const HOME_WITHOUT_KITS = `export default function Home() {
 `;
 
 test("docs: React Router, a kit that only the root imports, above the statement, puts the kit's CSS first", async () => {
-  const { dir } = await prepareHost("react-router-root-above", { "app/root.jsx": ROOT_ABOVE, "app/routes/home.jsx": HOME_WITHOUT_KITS, "app/styles.ts": appStylesModule() }, hostKits, "react-router");
-  runIn(dir, "react-router", ["build"]);
+  const dir = await buildHost("react-router-root-above", build, { "app/root.jsx": ROOT_ABOVE, "app/routes/home.jsx": HOME_WITHOUT_KITS, "app/styles.ts": appStylesModule() }, hostKits, "react-router");
   const server = await startServer(dir, "react-router-serve", ["./build/server/index.js"], await freePort());
   const browser = await engines[inject("hostEngine")].launch();
   try {
