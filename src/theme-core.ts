@@ -29,8 +29,9 @@ export interface ThemeDeclarations {
   readonly [key: string]: number | string | ThemeDeclarations;
 }
 
-/** The options of `createTheme()`, checked. */
+/** The options of a theme call, checked. */
 export interface ThemeRules {
+  readonly call: ThemeCall;
   readonly extra: ThemeDeclarations;
   /** Whether a leaf without a default may have no value. */
   readonly isPartial: boolean;
@@ -50,8 +51,10 @@ export type ThemeCall = "createGlobalTheme" | "createTheme";
 /** The roles that dx-styles fixes, in ascending priority. */
 export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
 
-const CALL = "dx-styles createTheme()";
-const OPTION_KEYS: readonly string[] = ["name", "sublayer", "partial", "extra"];
+const OPTION_KEYS: Readonly<Record<ThemeCall, readonly string[]>> = {
+  createGlobalTheme: ["sublayer", "extra"],
+  createTheme: ["name", "sublayer", "partial", "extra"],
+};
 // WyW hands out the arguments of all calls of a file from one list, so a call
 // inside the contract or the values gives its argument to the theme, in place of
 // the options.
@@ -118,8 +121,8 @@ export function checkSublayerRange(
 }
 
 /** Checks the class name of a named theme: one token that a selector holds after the `.` as it is. */
-function assertThemeName(name: unknown): asserts name is string {
-  const subject = `${CALL} option "name" is ${describeValue(name)}`;
+function assertThemeName(caller: string, name: unknown): asserts name is string {
+  const subject = `${caller} option "name" is ${describeValue(name)}`;
 
   if (
     typeof name !== "string" ||
@@ -159,17 +162,58 @@ function withoutLiterals(text: string): string {
 }
 
 /**
- * Whether a condition or a value of `extra` leaves the CSS after it in place, in
- * browsers and in stylis. Whether browsers know it is not checked. stylis reads
- * `//` as a comment to the end of the line, drops the space of `/ *`, so that a
- * comment opens, and takes `{` for the start of a rule. It takes the character
- * after an escape such as `\e900` into the escape, even a `;`. In a CSS property or a
- * condition it skips from `@-` to the next `-`, and reads `\(` after an `@` as a
- * bracket. No comment is taken either: in brackets, stylis reads a quote in it as the
- * start of a string.
+ * Whether a condition or a value of `extra`, or a value of a global theme, leaves the
+ * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
+ * checked. stylis reads `//` as a comment to the end of the line, drops the space of
+ * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
+ * character after an escape such as `\e900` into the escape, even a `;`. In a CSS
+ * property or a condition it skips from `@-` to the next `-`, and reads `\(` after an
+ * `@` as a bracket. No comment is taken either: in brackets, stylis reads a quote in it
+ * as the start of a string.
  */
 function isComplete(text: string): boolean {
   return isClosed(text) && !/[{}@\\]|\/\/|\/\s*\*|\*\s*\//u.test(withoutLiterals(text));
+}
+
+/** Checks that a string is complete, but for a last `!important`. `sets` names what holds it. */
+function assertComplete(sets: string, value: number | string): void {
+  if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
+    throw new Error(
+      `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
+    );
+  }
+}
+
+/**
+ * Checks that the selector of a global theme leaves the CSS around it in place, in
+ * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
+ * character of it as anything else. No comment is taken, since in `[]` stylis reads a
+ * quote in it as the start of a string, nor `--` at the start, which stylis takes for a
+ * custom property, nor `:global(`, which WyW reads in a string too. Whether browsers know
+ * the selector is not checked: they drop the rule of one they do not know, and no other.
+ */
+export function assertSelector(selector: unknown): asserts selector is string {
+  const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;
+
+  if (typeof selector === "string" && selector.includes("[object Object]")) {
+    throw new Error(
+      `${subject}, which holds an object. Write the class name itself, such as ".acme-dark": the name of a theme is its option "name".`,
+    );
+  }
+
+  // stylis drops the white space at the end, also behind a last `\`.
+  if (
+    typeof selector === "string" &&
+    isClosed(selector.trim()) &&
+    !selector.includes(":global(") &&
+    !/[@{};&/\\]|^\s*--|(?:^|,)\s*(?:,|$)/u.test(withoutLiterals(selector))
+  ) {
+    return;
+  }
+
+  throw new Error(
+    `${subject}, which is not one complete list of selectors. Write a string such as ":root, .acme-light", close every bracket and string, and leave no item of the list empty. Write no ":global(". Outside strings, end an escape such as \\e900 with a space, start with no "--", and write no comment, "@", "{", "}", ";", "!", "&" or "/".`,
+  );
 }
 
 /** `-webkit-line-clamp` as style objects name it: `WebkitLineClamp`. */
@@ -181,8 +225,8 @@ function toCamelCase(property: string): string {
 }
 
 /** Checks a key of `extra`, and returns whether it is that of a block. `place` names the block that holds it. */
-function isBlockKey(key: string, place: string): boolean {
-  const subject = `${CALL} extra has ${JSON.stringify(key)}${place}`;
+function isBlockKey(caller: string, key: string, place: string): boolean {
+  const subject = `${caller} extra has ${JSON.stringify(key)}${place}`;
   const condition = /^@(?:media|supports|container) (?<text>[^]*)$/u.exec(key)?.groups?.text;
 
   if (condition !== undefined) {
@@ -235,11 +279,12 @@ function isBlockKey(key: string, place: string): boolean {
  * such values.
  */
 function readDeclarations(
+  caller: string,
   source: Readonly<Record<string, unknown>>,
   path: readonly string[] = [],
 ): ThemeDeclarations {
   const place = path.length === 0 ? "" : ` at ${JSON.stringify(path.join(" "))}`;
-  const subject = `${CALL} extra${place}`;
+  const subject = `${caller} extra${place}`;
   const declarations: Record<string, number | string> = {};
   const blocks: Record<string, ThemeDeclarations> = {};
 
@@ -250,14 +295,14 @@ function readDeclarations(
 
     const sets = `${subject} sets ${JSON.stringify(key)}`;
 
-    if (isBlockKey(key, place)) {
+    if (isBlockKey(caller, key, place)) {
       if (!isPlainObject(value)) {
         throw new Error(
           `${sets} to ${describeValue(value)}, which is not an object of declarations.`,
         );
       }
 
-      const block = readDeclarations(value, [...path, key]);
+      const block = readDeclarations(caller, value, [...path, key]);
 
       if (Object.keys(block).length > 0) {
         blocks[key] = block;
@@ -272,12 +317,7 @@ function readDeclarations(
 
     assertFinite(sets, value);
     assertDeclaration(subject, key, value);
-
-    if (typeof value === "string" && !isComplete(value.replace(/!\s*important\s*$/iu, ""))) {
-      throw new Error(
-        `${sets} to ${describeValue(value)}, which is not one complete value in every build. ${COMPLETE_ADVICE}, no ";" outside brackets, and no "!" but that of a last "!important".`,
-      );
-    }
+    assertComplete(sets, value);
 
     if (value !== "") {
       declarations[key] = value;
@@ -288,33 +328,34 @@ function readDeclarations(
 }
 
 /**
- * Reads the options of `createTheme()`. The sublayer is only checked to be a
+ * Reads the options of a theme call. The sublayer is only checked to be a
  * string: `checkSublayerRange` checks the rest where the caller knows whether
  * the build declares sublayers.
  */
-export function readThemeOptions(options: unknown): ThemeRules {
+export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules {
+  const caller = `dx-styles ${call}()`;
   const record = options === undefined ? {} : options;
 
   if (!isPlainObject(record)) {
     throw new Error(
-      `${CALL} options are ${describeValue(record)}. Write an object, such as { name: "acme-dark" }. ${NESTED_CALL_ADVICE}`,
+      `${caller} options are ${describeValue(record)}. Write an object, such as { extra: { colorScheme: "dark" } }. ${NESTED_CALL_ADVICE}`,
     );
   }
 
-  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS.includes(key));
+  const unknownKey = Object.keys(record).find((key) => !OPTION_KEYS[call].includes(key));
 
   if (unknownKey !== undefined) {
     throw new Error(
-      `${CALL} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS.join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
+      `${caller} has an unknown option ${JSON.stringify(unknownKey)}. Known options: ${OPTION_KEYS[call].join(", ")}. Remove or correct the key. ${NESTED_CALL_ADVICE}`,
     );
   }
 
   const { extra = {}, name, partial, sublayer } = record;
   const describeOption = (key: string) =>
-    `${CALL} option "${key}" is ${describeValue(record[key])}.`;
+    `${caller} option "${key}" is ${describeValue(record[key])}.`;
 
   if (name !== undefined) {
-    assertThemeName(name);
+    assertThemeName(caller, name);
   }
 
   if (sublayer !== undefined && typeof sublayer !== "string") {
@@ -331,15 +372,23 @@ export function readThemeOptions(options: unknown): ThemeRules {
     throw new Error(`${describeOption("extra")} Write an object of declarations.`);
   }
 
-  return { extra: readDeclarations(extra), isPartial: partial === true, name, sublayer };
+  return {
+    call,
+    extra: readDeclarations(caller, extra),
+    isPartial: partial === true || call === "createGlobalTheme",
+    name,
+    sublayer,
+  };
 }
 
 /** Reads the values of a theme against its contract. */
 export function buildTheme(
   contract: unknown,
   values: unknown,
-  { extra, isPartial }: ThemeRules,
+  { call, extra, isPartial }: ThemeRules,
 ): ThemeDefinition {
+  const caller = `dx-styles ${call}()`;
+
   if (!isPlainObject(contract)) {
     throw new Error("dx-styles theme contract must be an object.");
   }
@@ -349,23 +398,28 @@ export function buildTheme(
   }
 
   const assignments = flattenContractAssignments(contract, values, {
-    call: "createTheme()",
+    call: `${call}()`,
     checkMissing(contractValue, path) {
       const hasDefault =
         typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
 
       if (!isPartial && !hasDefault) {
         throw new Error(
-          `${CALL}: Missing value for ${describePath(path)}. Give it a value, or pass { partial: true }.`,
+          `${caller}: Missing value for ${describePath(path)}. Give it a value, or pass { partial: true }.`,
         );
       }
     },
     checkValue(subject, value) {
       assertFinite(subject, value);
       assertHasUnit(subject, value);
+
+      // `createTheme()` builds such a value as 1.x did.
+      if (call === "createGlobalTheme") {
+        assertComplete(subject, value);
+      }
     },
     invalidValue: (path) =>
-      `${CALL}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
+      `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
     readReference: parseVarRef,
   });
 
@@ -374,7 +428,7 @@ export function buildTheme(
     Object.keys(extra).length === 0 &&
     Object.values(assignments).every((value) => value === "")
   ) {
-    throw new Error(`${CALL} declares nothing. Give it a value or an extra, or remove the call.`);
+    throw new Error(`${caller} declares nothing. Give it a value or an extra, or remove the call.`);
   }
 
   return { assignments, extra };

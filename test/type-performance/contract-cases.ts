@@ -89,13 +89,15 @@ function createContractCase(leaves: readonly Leaf[], group: readonly string[] = 
     .filter((leaf) => group.every((key, index) => leaf.path[index] === key))
     .slice(0, 2)
     .map((leaf) => ({ ...leaf, path: leaf.path.slice(group.length) }));
-  const names = `{ assignVars, createTheme, createTokenContract, type ContractShape, type ContractValues, type TokenContract }`;
+  const names = `{ assignVars, createGlobalTheme, createTheme, createTokenContract, type ContractShape, type ContractValues, type TokenContract }`;
   const library = [
     `import ${names} from "dx-styles";`,
     "",
     `export const tokens = createTokenContract(${shapeOf(leaves)}, { prefix: "acme" });`,
     ...Array.from({ length: 10 }, (_, index) => `export const theme${index} = createTheme(tokens, ${all});`),
     `export const shortTheme = createTheme(tokens, ${valuesOf(withoutDefaults(leaves))});`,
+    `export const partialTheme = createTheme(tokens, ${valuesOf(firstTwo)}, { name: "acme-dark", partial: true });`,
+    `export const defaults: typeof tokens = createGlobalTheme(":root", tokens, ${all});`,
     `export const assigned = assignVars(tokens, ${valuesOf(firstTwo)});`,
     ...(group.length === 0
       ? []
@@ -170,7 +172,8 @@ const GLOBAL_LEAVES = 160;
 /**
  * A package with one contract per module, most of them under 50 leaves and a
  * few of 150 to 380, and a global contract. A module sets some values of its
- * contract, and one module writes a theme over every tenth contract. With
+ * contract, and writes a global and a partial theme of it, and one module writes
+ * more themes over every tenth contract. With
  * `refersToGlobal`, every leaf takes its default from a leaf of the global contract.
  */
 export function createPackageCase(contractCount: number, refersToGlobal: boolean): GeneratedCase {
@@ -223,15 +226,19 @@ export function createPackageCase(contractCount: number, refersToGlobal: boolean
     library.set(
       `c${contract}.ts`,
       [
-        'import { assignVars, createTokenContract } from "dx-styles";',
+        'import { assignVars, createGlobalTheme, createTheme, createTokenContract } from "dx-styles";',
         ...(refersToGlobal ? ['import { globalTokens } from "./global";'] : []),
         "",
         `export const ${name} = createTokenContract(${shape}, { prefix: "acme-c${contract}" });`,
         `export const c${contract}Dark = assignVars(${name}, ${valuesOf(leaves.slice(0, 3))});`,
+        `export const c${contract}Theme = createTheme(${name}, ${valuesOf(leaves.slice(0, 3))}, { name: "acme-c${contract}", partial: true });`,
+        `export const c${contract}Defaults: typeof ${name} = createGlobalTheme(".acme-c${contract}-root", ${name}, ${valuesOf(leaves)});`,
         "",
       ].join("\n"),
     );
-    index.push(`export { ${name}, c${contract}Dark } from "./c${contract}";`);
+    index.push(
+      `export { ${name}, c${contract}Dark, c${contract}Defaults, c${contract}Theme } from "./c${contract}";`,
+    );
     themes.push(`import { ${name} } from "./c${contract}";`);
     calls.push(
       `export const compact${contract} = assignVars(${name}, ${valuesOf(leaves.slice(0, 2))});`,

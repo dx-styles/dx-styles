@@ -112,6 +112,7 @@ Every column is a good library; pick by constraints. Corrections welcome —
 - `cx`
 - `createTokenContract`
 - `createTheme`
+- `createGlobalTheme`
 - `assignVars`
 - `createVar`
 - `setVar`

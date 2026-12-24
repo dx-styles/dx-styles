@@ -26,7 +26,7 @@ export interface KitSpec {
    * those two layers' rules set, each to its own index.
    */
   readonly universe: readonly string[];
-  /** A contract of its own, `chip`, with a theme that sets its one token. */
+  /** A contract of its own, `chip`, with a theme that sets its one token and a dark theme named `acme-dark`. */
   readonly chip?: boolean;
   /** The base whose `chip` contract this kit imports and re-themes. */
   readonly rethemes?: string;
@@ -83,6 +83,11 @@ export function pairValues(universe: readonly string[], layer: string): Record<s
   return values;
 }
 
+/**
+ * `box` comes last, so that the last two rules of the file are in two layers. A file that ends
+ * with two rules of one layer fails in a Nuxt build: cssnano merges the two and leaves the layer
+ * statement between them at the end, without its `;`, and Vite joins the next file to it.
+ */
 function kitSource(spec: KitSpec): string {
   const tag = spec.name.replaceAll(/[^a-z]/gu, "");
   const themes = pairValues(spec.universe, `${spec.layer}.themes`);
@@ -94,22 +99,24 @@ function kitSource(spec: KitSpec): string {
     ? `\n// A contract that a kit built on this one re-themes.
 export const chip = createTokenContract({ bg: null }, { prefix: "acme-chip" });
 export const chipTheme = createTheme(chip, { bg: "rgb(1, 1, 1)" });
+export const chipDark = createTheme(chip, { bg: "rgb(3, 3, 3)" }, { name: "acme-dark" });
 `
     : "";
   const retheme = spec.rethemes === undefined
     ? ""
     : `\n// The base's own contract, re-themed in this kit's layer.
 export const chipRetheme = createTheme(baseChip, { bg: "rgb(2, 2, 2)" });
+createGlobalTheme(".acme-dark", baseChip, { bg: "rgb(4, 4, 4)" }, { sublayer: "themes" });
 `;
-  return `import { createTheme, createTokenContract, css } from "dx-styles";
+  return `import { createGlobalTheme, createTheme, createTokenContract, css } from "dx-styles";
 ${spec.rethemes === undefined ? "" : `import { chip as baseChip } from ${JSON.stringify(spec.rethemes)};\n`}
 // The order probe's theme values: readable names, shared by every kit.
 export const tokens = createTokenContract(${JSON.stringify(Object.fromEntries(Object.keys(themeValues).map((key) => [key, null])))}, { prefix: "pr" });
 
 export const theme = createTheme(tokens, ${JSON.stringify(themeValues)});
-
+${chip}${retheme}
 export const box = css(${JSON.stringify({ ...components, color: "rgb(1, 2, 3)" })});
-${chip}${retheme}`;
+`;
 }
 
 /** Writes and builds one kit; its bases must be built already. */

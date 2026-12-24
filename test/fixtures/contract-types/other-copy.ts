@@ -6,6 +6,7 @@ import {
   assignVars,
   type ContractShape,
   type ContractValues,
+  createGlobalTheme,
   createTheme,
   css,
   type CssVar,
@@ -34,6 +35,10 @@ createTheme(nested, { color: { bgg: "red" } }, { partial: true }); // error: 'bg
 createTheme(flat, { bg: "red", gap: 4 }); // error
 createTheme(flat, { gap: 4 }, { partial: true }); // error: Type '4' is not assignable
 createTheme(flat, { bgg: "red" }, { partial: true }); // error: 'bgg' does not exist
+export const global: typeof nested = createGlobalTheme(".acme-dark", nested, { gap: "4px" });
+createGlobalTheme(".acme-dark", nested, { gap: 4 }); // error: Type '4' is not assignable
+createGlobalTheme(".acme-dark", nested, { color: { bgg: "red" } }); // error: 'bgg' does not exist
+createGlobalTheme(".acme-dark", flat, { bgg: "red" }); // error: 'bgg' does not exist
 
 // A nested contract of another copy needs a value for each leaf, one with a default as well.
 createTheme(nested, { color: { bg: "red" }, gap: "4px" }); // error

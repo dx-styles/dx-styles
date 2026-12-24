@@ -5,8 +5,10 @@ import {
   assignVars,
   type ContractShape,
   type ContractValues,
+  createGlobalTheme,
   createTheme,
   createTokenContract,
+  type GlobalThemeOptions,
   type PartialContractValues,
   type PartialThemeValuesOf,
   type PartialValuesOf,
@@ -169,3 +171,35 @@ createTheme(flat, assigned, { partial: true }); // error
 const palette: PartialThemeValuesOf<typeof flat> = { bg: "red" };
 createTheme(flat, palette, { partial: true });
 assignVars(flat, palette);
+
+// Global themes: some leaves, the options `sublayer` and `extra`, and the type of the contract.
+export const defaults: typeof nested = createGlobalTheme(":root", nested, { color: { bg: "red" } });
+export const bgOfDefaults: typeof nested.color.bg = createGlobalTheme(":root", nested, {}).color.bg;
+createGlobalTheme('[data-theme="dark"]', defaults, {}, {
+  extra: { "@media print": assignVars(flat, { gap: 1 }), colorScheme: "dark" },
+  sublayer: "themes",
+});
+createGlobalTheme(":root", nested.color, { bg: "red" }, {} satisfies GlobalThemeOptions);
+const plain = { bg: "var(--acme-bg)" };
+createGlobalTheme(":root", plain, { bg: 0 }).bg satisfies string;
+createGlobalTheme(":root", flat, palette);
+createGlobalTheme(":root", flat, { weight: 600 }); // error: Type '600' is not assignable
+createGlobalTheme(":root", nested, { color: { fgg: "white" } }); // error: 'fgg' does not exist
+createGlobalTheme(":root", nested, { color: "white" }); // error
+createGlobalTheme(":root", flat, {}, { name: "acme-dark" }); // error: 'name' does not exist
+createGlobalTheme(":root", flat, {}, { partial: true }); // error: 'partial' does not exist
+createGlobalTheme(":root", flat, {}, { extra: { "&:hover": { color: "red" } } }); // error
+createGlobalTheme(5, flat, { bg: "red" }); // error
+createGlobalTheme(":root", nested.color.bg, {}); // error
+createGlobalTheme(":root", { a: 1 }, {}); // error
+createGlobalTheme(":root", flat); // error
+
+// It asks for no leaf. `satisfies` does, one with a default as well.
+createGlobalTheme(":root", flat, { bg: "red", gap: 0, weight: "600" } satisfies ThemeValuesOf<typeof flat>);
+createGlobalTheme(":root", flat, { bg: "red", weight: "600" } satisfies ThemeValuesOf<typeof flat>); // error: Property 'gap' is missing
+export function defaultsOf<T extends ContractShape>(
+  contract: TokenContract<T>,
+  values: PartialThemeValuesOf<TokenContract<T>>,
+): TokenContract<T> {
+  return createGlobalTheme(":root", contract, values);
+}

@@ -59,6 +59,7 @@ export type {
   CssEmptyValue,
   CssValue,
   CssVar,
+  GlobalThemeOptions,
   KeyframeFrame,
   KeyframesConfig,
   KeyframesName,
@@ -87,7 +88,15 @@ export type {
   VarAssignments,
   VariantSelection,
 } from "./internal.js";
-export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
+export {
+  createGlobalTheme,
+  createVar,
+  emptyValue,
+  fallbackVar,
+  parseVarRef,
+  setVar,
+  varName,
+} from "./internal.js";
 
 /**
  * Composes statically analyzable style parts into a deterministic class name.

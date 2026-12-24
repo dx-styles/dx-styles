@@ -1,6 +1,14 @@
 // The errors of contracts and references where no build plugin runs. In a build
 // the same calls stop it.
-import { assignVars, createTokenContract, emptyValue, fallbackVar, setVar, varName } from "dx-styles";
+import {
+  assignVars,
+  createGlobalTheme,
+  createTokenContract,
+  emptyValue,
+  fallbackVar,
+  setVar,
+  varName,
+} from "dx-styles";
 
 const calls = [
   () => createTokenContract({ "a b": null }, { prefix: "acme" }),
@@ -12,6 +20,7 @@ const calls = [
   () => setVar("--gap", "4px"),
   () => varName("var(--dx styles)"),
   () => fallbackVar("var(--a)", emptyValue, "4px"),
+  () => createGlobalTheme(":root{", { gap: "var(--a)" }, { gap: "4px" }),
 ];
 
 export const messages = calls.map((call) => {

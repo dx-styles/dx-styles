@@ -38,6 +38,17 @@ export interface SlotRecipeExplainEntry {
   readonly variant?: DxStylesExplainVariantPath;
 }
 
+/** A theme on a selector, which stands in `className`: several calls may write one selector. */
+export interface GlobalThemeExplainEntry {
+  readonly className: string;
+  readonly composeRefs: readonly string[];
+  readonly kind: "theme";
+  readonly node: "global";
+  /** The key of the call's own rule, which WyW gives to the rule as its class. */
+  readonly ruleKey: string;
+  readonly variables: readonly string[];
+}
+
 export interface ThemeExplainEntry {
   readonly className: string;
   readonly composeRefs: readonly string[];
@@ -58,6 +69,7 @@ export interface KeyframesExplainEntry {
 
 export type DxStylesExplainEntry =
   | CssExplainEntry
+  | GlobalThemeExplainEntry
   | KeyframesExplainEntry
   | RecipeExplainEntry
   | SlotRecipeExplainEntry
@@ -113,8 +125,9 @@ export function isDxStylesExplainEntry(value: unknown): value is DxStylesExplain
 
     case "theme":
       return (
-        value.node === "theme" &&
-        typeof value.preevalClassName === "string" &&
+        (value.node === "global"
+          ? typeof value.ruleKey === "string" && value.preevalClassName === undefined
+          : value.node === "theme" && typeof value.preevalClassName === "string") &&
         Array.isArray(value.variables) &&
         value.variables.every((entry) => typeof entry === "string") &&
         value.frames === undefined &&

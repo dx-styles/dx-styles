@@ -83,7 +83,7 @@ export function preevalCreateTheme(
   values: unknown,
   options?: unknown,
 ): PreevalThemeValue {
-  const rules = readThemeOptions(options);
+  const rules = readThemeOptions("createTheme", options);
   const theme = buildTheme(contract, values, rules);
   const className = buildThemeClassName(theme, rules);
 
@@ -98,6 +98,11 @@ export function preevalCreateTheme(
       extends: null,
     },
   };
+}
+
+/** Checks nothing: the build of the module that holds the call does. */
+export function preevalCreateGlobalTheme(_selector: unknown, contract: unknown): unknown {
+  return contract;
 }
 
 export function preevalCreateTokenContract(

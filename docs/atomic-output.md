@@ -40,7 +40,8 @@ In the atomic model:
   a property both set.
 - Style handles (`createStyleHandle`, `createRecipeStyleHandles`, `createSlotRecipeStyleHandles`)
   are strings of atoms; `css(handle, { ... })` keeps the last atom of each key.
-- `createTheme`, `createTokenContract`, `createVar` and `keyframes()` are unchanged.
+- `createTheme`, `createGlobalTheme`, `createTokenContract`, `createVar` and `keyframes()` are
+  unchanged.
 - A `:global()` selector means what it means in the semantic model. A rule that `:global()` takes
   off the styled element (`":global(body)"`) stays a global rule; one that keeps it
   (`"& :global(.dark)"`) becomes an atom.

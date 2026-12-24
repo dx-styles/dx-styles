@@ -100,6 +100,7 @@ export type {
   CssEmptyValue,
   CssValue,
   CssVar,
+  GlobalThemeOptions,
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
@@ -113,7 +114,15 @@ export type {
   TokenContractOptions,
   VarAssignments,
 } from "./internal.js";
-export { createVar, emptyValue, fallbackVar, parseVarRef, setVar, varName } from "./internal.js";
+export {
+  createGlobalTheme,
+  createVar,
+  emptyValue,
+  fallbackVar,
+  parseVarRef,
+  setVar,
+  varName,
+} from "./internal.js";
 export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";

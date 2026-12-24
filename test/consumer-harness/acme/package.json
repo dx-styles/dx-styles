@@ -8,7 +8,9 @@
     "!dist/**/*.wyw-in-js.json"
   ],
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/theme.ts",
+    "./dist/theme.js"
   ],
   "exports": {
     ".": {
@@ -20,6 +22,11 @@
       "types": "./dist/tokens.d.ts",
       "import": "./dist/tokens.js",
       "default": "./dist/tokens.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
     },
     "./button": {
       "types": "./dist/button.d.ts",
