@@ -427,6 +427,19 @@ describe("hand-written files of a library", () => {
     expect(orderOf([await minify("lightningcss-latest", right, viteTarget)], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
   });
 
+  test("a file that imports another keeps the import behind the statement in full names, and loses it behind the block", async () => {
+    const imported = async (name: string, statement: string) =>
+      (await buildStyles(name, {
+        "index.ts": 'import "./utilities.css";\n',
+        "utilities.css": `${statement}\n@import "./text.css";\n`,
+        "text.css": utilities,
+      })).join("");
+    const full = await imported("import-full-names", `@layer ${roles("acme", sublayers).join(", ")};`);
+    expect(full).toContain(".acme-text-red");
+    expect(orderOf([full, moduleCss], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+    expect(await imported("import-block", `@layer acme { @layer ${sublayers.join(", ")}; }`)).not.toContain(".acme-text-red");
+  });
+
   test("documentation: a stale statement loaded first puts a new sublayer after the last name it declares", () => {
     const stale = `@layer ${roles("acme", ["tokens", "themes", "components", "utilities"]).join(", ")};`;
     expect(orderOf([stale, moduleCss], roles("acme", sublayers))).toEqual(

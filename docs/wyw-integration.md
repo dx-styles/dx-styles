@@ -138,6 +138,10 @@ names.
   `"dx-styles".layers` field without the last one, for example
   `@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }`.
 
+  A file with an `@import` opens with the same layers in full names,
+  `@layer acme.tokens, acme.themes, acme.components, acme.utilities;`: only layer statements may stand
+  before an `@import`, and browsers ignore one that follows a block.
+
 The rules that a style cannot carry in every build go into a hand-written CSS file inside the
 library's layer: `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`,
 `@font-feature-values` and `@font-palette-values` inside `@layer acme.components { … }`, and
@@ -154,9 +158,10 @@ before its first layered rule:
 
 The order of the library's sublayers then never depends on which module loads first. The statement
 stands once in a module. A minifier that understands layers may merge or rewrite the statements; the
-order they declare stays, with Lightning CSS, esbuild, and cssnano 9 and 10. clean-css 5 drops the
-statement with a warning, and the order with it: minify the library's CSS, and that of an application
-that uses it, with one of the other three.
+order they declare stays, with Lightning CSS, esbuild, and cssnano from 7.0.5. Minify the library's
+CSS, and that of an application that uses it, with one of these. clean-css 5 drops the statement with
+a warning, and the order with it. An older cssnano keeps only the last of the equal statements in a
+file, with no warning, so a file of several modules can lose the order.
 
 A dotted layer keeps its dots: `cascade: { layer: "vendor.acme" }` gives
 `@layer vendor.acme { @layer tokens, themes, components; }` and blocks such as

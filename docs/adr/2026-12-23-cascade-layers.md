@@ -252,11 +252,12 @@ relaxes the first error. The 1.x `layer` option keeps its 1.7 behaviour.
   its own layer (see "A kit built on another kit"), then its own sublayers. A library with no base writes its own
   sublayers only, `@layer acme { @layer tokens, themes, components, utilities; }`. A kit built on acme writes
   `@layer acme; @layer northwind { @layer tokens, themes, components, utilities; }`, and a kit two levels down
-  `@layer acme, northwind; @layer contoso { @layer tokens, …; }`. CSS that loads before any dx-styles module would
-  otherwise declare `acme.utilities` first, below `acme.tokens`, and a downstream's file parsed before any CSS of its
-  base would declare the downstream's layer first, so that every downstream rule loses to the base. A `layers.css` that
-  also gives applications the top-level order puts that line first. The library ships such a file as an export listed in
-  `sideEffects`.
+  `@layer acme, northwind; @layer contoso { @layer tokens, …; }`. A file with an `@import` names the same layers in
+  full, `@layer acme.tokens, acme.themes, …;`, since CSS allows only layer statements before an `@import`. CSS that
+  loads before any dx-styles module would otherwise declare `acme.utilities` first, below `acme.tokens`, and a
+  downstream's file parsed before any CSS of its base would declare the downstream's layer first, so that every
+  downstream rule loses to the base. A `layers.css` that also gives applications the top-level order puts that line
+  first. The library ships such a file as an export listed in `sideEffects`.
 - A library generates every hand-written statement from the constant that feeds `cascade.sublayers`, with its chain,
   or from the manifest's `cascade` entry together with the package's published `"dx-styles".layers` field (the
   manifest carries no chain). When it adds a sublayer, it updates every hand-written file of every package in the
@@ -722,10 +723,10 @@ production builds in Next.js, React Router, SvelteKit and Nuxt, and development 
 browser tests and the applications run in Chromium, Firefox and WebKit; the browser tests that the table cites passed in
 Chromium 160, Firefox 162 and WebKit 27.2. `cascade-*.test.ts` and `kits-on-kits.test.ts` under `test/browser/`, the
 pipeline tests and the applications read the output of this version's build; the other browser tests that the table
-cites read CSS written by hand, or recorded from WyW's transform and from the minifiers. The Test column names the test
-that shows a row; a row, or a part of one, that has no test in the repository yet says "to come". A browser result that
-has run in Chromium only says "checked in Chromium only". The record is not accepted before the tests pass in all three
-engines.
+cites read CSS written by hand, or recorded from WyW's transform and from the minifiers. There the library's statement
+is in full names. The Test column names the test that shows a row; a row, or a part of one, that has no test in the
+repository yet says "to come". A browser result that has run in Chromium only says "checked in Chromium only". The
+record is not accepted before the tests pass in all three engines.
 
 | Case | Result | Test |
 | --- | --- | --- |
@@ -739,8 +740,9 @@ engines.
 | The statement in a module, stylis 4.3.6 and 4.4.0, a preprocessor function and `preprocessor: "none"`, WyW 2.7.2 and 2.8.1 | the build prints it once, before every layer block, whichever of `createGlobalTheme()`, `createTheme()`, `css()`, `recipe()`, `slotRecipe()` and `keyframes()` is first, also in a module that uses styles of another; in builds of Vite, Rollup and WyW's CLI too; read from the built CSS | `test/cascade-option.test.ts`, `test/cascade-stylis-versions.test.ts`, `test/pipeline/cascade.test.ts` |
 | A library whose modules end with two rules of one sublayer, each of its files minified by cssnano 10, the results joined and minified by Lightning CSS 1.32, as Nuxt's production build does with cssnano 9 | the build passes and the sublayers keep their order, for one file from Vite with Lightning CSS, with esbuild and without a minifier, for one file per module, for modules that Rollup joins and for WyW's CLI; with a statement in full names before every rule all but the first stopped; read from the text. In Nuxt itself, with kits built by Vite with one file per module and no minifier, in Chromium | `test/pipeline/cascade.test.ts`; `test/hosts/nuxt.test.ts` for Nuxt |
 | A hand-written `@layer acme.utilities { … }` without the library's statement, loaded before the first module under an application statement that names `acme` | it ranks lowest, and after Lightning CSS 1.33 it ranks last; with the full statement it ranks last before and after; read from the text | `test/pipeline/cascade.test.ts` |
-| Verbatim statement rule, `preprocessor: "none"` | no statement is inside a style rule; it orders layer blocks that stay nested in style rules, before a minifier and after Lightning CSS 1.33 and esbuild 0.28, in all three engines | `test/cascade-option.test.ts` and `test/pipeline/cascade.test.ts` for what the build prints; `test/browser/nested-layer-statement.test.ts`, `test/browser/fit/nested-layers.test.ts` and `test/browser/cascade-order.test.ts` for the order |
-| A theme class and a component rule that set one property on one element, from two modules built with the same `cascade`, in both load orders, with stylis and with `preprocessor: "none"` | the component rule wins; in all three engines, before a minifier | `test/browser/cascade-order.test.ts` |
+| A hand-written file of a library that imports another, behind the statement in full names and behind the block, in a Vite 8 build | behind the full names the import stays and the order holds; behind the block the build drops the import; read from the text | `test/pipeline/cascade.test.ts` |
+| Verbatim statement rule, `preprocessor: "none"` | no statement is inside a style rule; it orders layer blocks that stay nested in style rules, before a minifier and after Lightning CSS 1.32 and 1.33, esbuild 0.28 and cssnano 10, in all three engines | `test/cascade-option.test.ts` and `test/pipeline/cascade.test.ts` for what the build prints; `test/browser/nested-layer-statement.test.ts` and `test/browser/cascade-order.test.ts` for the order |
+| A theme class and a component rule that set one property on one element, from two modules built with the same `cascade`, in both load orders, with stylis and with `preprocessor: "none"` | the component rule wins; in all three engines, before a minifier and after the same four | `test/browser/cascade-order.test.ts` |
 | `@layer reset { … }` in a style, with stylis and with `preprocessor: "none"` | a component rule beats a rule in `reset` that has a more specific selector; `& > *` there styles the children of the part and not their children; in all three engines | `test/browser/cascade-order.test.ts` |
 | Library built with Vite, `@wyw-in-js/vite` and Lightning CSS, one CSS file per module | every emitted file that has layered rules first declares the sublayers in the declared order, by its statements and its blocks; Lightning CSS splits the statement around the blocks; read from the text | `test/pipeline/matrix.test.ts` |
 | The layer of every rule that a build with `cascade` emits, for a library in one file, a library with one file per module and an application, after each minifier at both CSS targets (Vite's default and a nesting-capable one) | every style rule outside `@keyframes` sits in a layer of the library, in every emitted file; the rules of the fixture's modules with atomic output, which carry no layer, are left out; read from the text | `test/pipeline/matrix.test.ts` |
@@ -822,7 +824,8 @@ Prior art:
 - Library CSS: every module declares the library's sublayers in order before its first layered rule, after every
   library layer below the kit when it is built on another. A minifier may rewrite the statement (Lightning CSS splits
   it around blocks) and keeps the order; Lightning CSS, esbuild and cssnano (9 in Nuxt, 10) are tested. clean-css 5
-  does not read the statement, and jsdom 26.0 to 27.0 drop a stylesheet that has it.
+  does not read the statement, and jsdom 26.0 to 27.0 drop a stylesheet that has it. cssnano before 7.0.5 keeps only
+  the last of the equal statements in a file, whatever their form, so a file of several modules can lose the order.
 - With WyW's `preprocessor: "none"` and `cascade.preprocessor` left at `"stylis"`, the build no longer stops for a
   statement inside a style rule. Its CSS is right for a style without the keys that `"none"` refuses, and those keys
   then reach the minifier or the browser without an error of dx-styles.
