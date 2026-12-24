@@ -438,17 +438,19 @@ export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
 // A numeric key is its text, `"2"` for `{ 2: … }`. The other keys stay out of the template, since
 // TypeScript assigns no `keyof TAxis & string` to a template over an open `TAxis`.
-type VariantAxisValue<TAxis> =
+type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
   | `${keyof TAxis & number}`
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
 
-type VariantAxisSelection<TVariants> = {
+type VariantAxisSelection<TVariants extends Record<string, Record<string, unknown>>> = {
   [TAxis in keyof TVariants]?: VariantAxisValue<TVariants[TAxis]>;
 };
 export type VariantDefinitions = Record<string, Record<string, StylePart>>;
-export type VariantSelection<TVariants> = VariantAxisSelection<TVariants>;
-export type SlotVariantSelection<TVariants> = VariantAxisSelection<TVariants>;
+export type VariantSelection<TVariants extends Record<string, Record<string, unknown>>> =
+  VariantAxisSelection<TVariants>;
+export type SlotVariantSelection<TVariants extends Record<string, Record<string, unknown>>> =
+  VariantAxisSelection<TVariants>;
 type CompoundVariantConfig<
   TVariants extends Record<string, Record<string, unknown>>,
   TCss,
@@ -540,15 +542,15 @@ export interface RuntimeSlotRecipeDefinition<TSlot extends string = string> {
   readonly variants: Record<string, Record<string, Record<TSlot, string>>>;
 }
 
-// The declarations of a library print its variants. Without a constraint on them, an
-// application reads variants of a form that a later dx-styles takes.
-export type Recipe<TVariants = VariantDefinitions> = (
-  selection?: VariantSelection<TVariants>,
-) => string;
+// The declarations of a library print its variants. The constraint takes any value in an axis,
+// so that an application reads variants of a form that a later dx-styles takes.
+export type Recipe<TVariants extends Record<string, Record<string, unknown>> = VariantDefinitions> =
+  (selection?: VariantSelection<TVariants>) => string;
 
-export type SlotRecipe<TSlot extends string = string, TVariants = SlotVariantDefinitions<TSlot>> = (
-  selection?: SlotVariantSelection<TVariants>,
-) => Record<TSlot, string>;
+export type SlotRecipe<
+  TSlot extends string = string,
+  TVariants extends Record<string, Record<string, unknown>> = SlotVariantDefinitions<TSlot>,
+> = (selection?: SlotVariantSelection<TVariants>) => Record<TSlot, string>;
 
 export type RecipeVariantProps<TRecipe> = TRecipe extends (selection?: infer TSelection) => unknown
   ? NonNullable<TSelection>

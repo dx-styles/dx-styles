@@ -10,6 +10,7 @@ import {
   slotRecipe,
   type SlotRecipeConfig,
   type SlotVariantDefinitions,
+  type SlotVariantSelection,
   splitRecipeProps,
   splitSlotRecipeProps,
   type StylePart,
@@ -59,7 +60,6 @@ splitRecipeProps(plain, { id: "x" }).variantProps.size; // error TS2339: Propert
 splitRecipeProps(button, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
 splitSlotRecipeProps(card, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
 
-// Any recipe, and helpers over any recipe.
 // The other props keep the types that a button has for them.
 interface ButtonProps {
   readonly hidden?: true;
@@ -74,6 +74,7 @@ export const htmlProps: readonly ButtonProps[] = [
   splitSlotRecipeProps(card, { hidden: true, size: "sm", type: "button" }).otherProps,
 ];
 
+// Any recipe, and helpers over any recipe.
 export const recipes: readonly Recipe[] = [button, plain];
 export const slotRecipes: readonly SlotRecipe[] = [card];
 export const cards: SlotRecipe<"root" | "title"> = card;
@@ -83,10 +84,10 @@ export function split<TVariants extends VariantDefinitions, TProps extends objec
 ): string {
   return value(splitRecipeProps(value, props).variantProps);
 }
-export function valueOf<TVariants extends VariantDefinitions, TAxis extends keyof TVariants>(
 export function splitObject<TRecipe extends Recipe<any>>(value: TRecipe, props: object): object {
   return splitRecipeProps(value, props).otherProps;
 }
+export function valueOf<TVariants extends VariantDefinitions, TAxis extends keyof TVariants>(
   value: keyof TVariants[TAxis] & string,
 ): VariantSelection<TVariants>[TAxis] {
   return value;
@@ -99,6 +100,15 @@ export function wrap<TVariants extends VariantDefinitions>(
 ): Recipe<TVariants> {
   return recipe(config);
 }
+export type SelectionOf<T> = T extends Recipe<infer V> ? VariantSelection<V> : never;
+export type SlotSelectionOf<T> =
+  T extends SlotRecipe<string, infer V> ? SlotVariantSelection<V> : never;
+export type SizeOf<T> = T extends Recipe<infer V> ? keyof V["size"] : never;
+export const selections: readonly [
+  SelectionOf<typeof button>,
+  SlotSelectionOf<typeof card>,
+  { readonly size: SizeOf<typeof button> },
+] = [{ size: "lg" }, { size: "sm" }, { size: "lg" }];
 export const axesOf = (
   config: RecipeConfig<{ size: { sm: object } }>,
   slotConfig: SlotRecipeConfig<"root", { size: { sm: object } }>,
@@ -107,8 +117,20 @@ export const axesOf = (
   slotConfig.variants?.sizze, // error TS2551: Did you mean 'size'?
 ];
 
+// The variants of a recipe, where the recipe itself stands: `RecipeVariantProps` takes that.
+export type Selection = VariantSelection<typeof button>; // error TS2344
+export type SlotSelection = SlotVariantSelection<typeof card>; // error TS2344
+export type Copy = Recipe<typeof button>; // error TS2344
+export type SlotCopy = SlotRecipe<"root", typeof card>; // error TS2344
+
 // What compiled with 1.x, and what to write.
 declare const untyped: any;
+const typed = slotRecipe<"root">({ slots: ["root"], variants: { size: { sm: {} } } });
+type TypedProps = RecipeVariantProps<typeof typed> & { readonly id?: string };
+export const typedProps: TypedProps = { size: "sm" }; // error TS2353: 'size' does not exist
+export const typedClass = (props: TypedProps) => typed({ size: props.size }); // error TS2339: Property 'size' does not exist
+splitSlotRecipeProps(typed, { size: "sm" }).variantProps.size; // error TS2339: Property 'size' does not exist
+typed({ size: 5 });
 splitRecipeProps(untyped, { size: "sm" }).variantProps.size; // error TS2339: Property 'size' does not exist on type 'object'
 splitRecipeProps(untyped as typeof button, { size: "sm" }).variantProps.size;
 const small = recipe({ variants: { size: { sm: {} } } });
