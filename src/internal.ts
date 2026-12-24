@@ -433,8 +433,11 @@ export interface GlobalThemeOptions {
 /** The type of `emptyValue`. */
 export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
+// A numeric key is its text, `"2"` for `{ 2: … }`. The other keys stay out of the template, since
+// TypeScript assigns no `keyof TAxis & string` to a template over an open `TAxis`.
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
+  | `${keyof TAxis & number}`
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
 
 type VariantAxisSelection<TVariants extends Record<string, Record<string, unknown>>> = {

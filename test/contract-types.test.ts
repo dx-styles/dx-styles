@@ -34,7 +34,7 @@ interface Program {
 }
 
 const programs: Readonly<Record<string, Program>> = {
-  "one copy": { files: ["contracts.ts", "parts.ts", "recipe-parts.ts", "themes.ts"] },
+  "one copy": { files: ["contracts.ts", "parts.ts", "recipe-parts.ts", "recipe-variants.ts", "themes.ts"] },
   "a kit with another version's types": {
     files: ["other-copy.ts"],
     kit: { copy: "another version", declarations: "kit.d.ts" },
