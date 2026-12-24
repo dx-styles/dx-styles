@@ -1,4 +1,6 @@
-@layer acme.tokens, acme.themes, acme.components;
+@layer acme {
+  @layer tokens, themes, components;
+}
 
 @layer acme.tokens {
   :root {

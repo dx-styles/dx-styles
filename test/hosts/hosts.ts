@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { slugify } from "@wyw-in-js/shared";
 import type { Page } from "playwright";
 
+import { firstLayerWithRules, openingStatement } from "../cascade-css.ts";
 import { buildKits, chainKits, type BuiltKit, type KitSpec } from "../kits.ts";
 import { packDxStyles, run } from "../kit-layouts.ts";
 import { installTarball, packPackage } from "../packed-package.ts";
@@ -229,13 +230,15 @@ export async function startServer(dir: string, bin: string, args: readonly strin
   return { output: () => output, stop, url };
 }
 
-/** A `link` or `style` element of a page, and the first layer statement of its sheet. */
+/** A `link` or `style` element of a page, and the layer statement of its sheet. */
 export interface PageSheet {
   readonly element: string;
   /** The path of a link's stylesheet; empty for a style element. */
   readonly href: string;
-  /** The names of the sheet's first top-level layer statement; null when it has none. */
-  readonly statement: readonly string[] | null;
+  /** The names of the layer statement that the sheet opens with; empty when another rule is first. */
+  readonly statement: readonly string[];
+  /** The first layer whose rules the sheet has; undefined when it has none. */
+  readonly rules?: string;
 }
 
 /** What a read of a host page records. */
@@ -248,14 +251,17 @@ export interface PageRead {
   readonly winners: Readonly<Record<string, string>>;
 }
 
-/** The page's stylesheet `link` and `style` elements in document order, with their sheets' first layer statements. */
-const sheetsScript = `(() => [...document.querySelectorAll('link[rel~="stylesheet"], style')].map((node) => {
-  let statement = null;
-  for (const rule of node.sheet ? node.sheet.cssRules : []) {
-    if (rule instanceof CSSLayerStatementRule) { statement = [...rule.nameList]; break; }
-  }
-  return { element: node.localName, href: node.localName === "link" ? new URL(node.href, location.href).pathname : "", statement };
-}))()`;
+/** The page's stylesheet `link` and `style` elements in document order, with the layer statements their sheets open with. */
+export async function readSheets(page: Page): Promise<PageSheet[]> {
+  const sheets = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel~="stylesheet"], style')].map((node) => ({
+      css: [...(node.sheet?.cssRules ?? [])].map((rule) => rule.cssText).join("\n"),
+      element: node.localName,
+      href: node instanceof HTMLLinkElement ? new URL(node.href, location.href).pathname : "",
+    })),
+  );
+  return sheets.map(({ css, element, href }) => ({ element, href, rules: firstLayerWithRules(css), statement: openingStatement(css) }));
+}
 
 /**
  * Reads a host page once `#probe` is there: the order of its `link` and `style` elements, the
@@ -266,24 +272,23 @@ export async function readHostPage(page: Page, size: number, label: string): Pro
   await page.waitForSelector("#probe");
   const read: PageRead = {
     declared: await page.evaluate(declaredLayersScript),
-    sheets: await page.evaluate(sheetsScript),
+    sheets: await readSheets(page),
     winners: await page.evaluate(pairWinnersScript("#probe", size)),
   };
-  const sheets = read.sheets.map((sheet) => `${sheet.element}${sheet.href === "" ? "" : ` ${sheet.href}`} [${sheet.statement?.join(", ") ?? ""}]`);
+  const sheets = read.sheets.map((sheet) => `${sheet.element}${sheet.href === "" ? "" : ` ${sheet.href}`} [${sheet.statement.join(", ")}]`);
   console.log(`${label}: ${sheets.join(" | ")}`);
   return read;
 }
 
 /** The names of the page's first layer statement: that of the first sheet, in element order, that has one. */
 export const firstStatement = (read: PageRead): readonly string[] =>
-  read.sheets.find((sheet) => sheet.statement !== null)?.statement ?? [];
+  read.sheets.find(({ statement }) => statement.length > 0)?.statement ?? [];
 
 /**
- * The start of the statement each kit's CSS opens with: its chain, then its first sublayer. A
- * production build's minifier may drop the names that a later statement declares again.
+ * The first layer whose rules the page has. It shows which kit loads first where one file holds several kits: a
+ * minifier may merge their statements in the order of the layers, and keeps the rules in the order of the modules.
  */
-export const chainStatementStartOf = (kit: "acme" | "contoso"): readonly string[] =>
-  kit === "acme" ? ["acme.tokens"] : ["acme", "northwind", "contoso.tokens"];
+export const firstRules = (read: PageRead): string | undefined => read.sheets.find(({ rules }) => rules !== undefined)?.rules;
 
 /**
  * The winner of every pair of layers of the universe on one element: for the pair (i, j), the
@@ -305,17 +310,20 @@ export function expectedWinners(size: number): Record<string, string> {
   return winners;
 }
 
-/** The layer names that the page's stylesheets declare, in the order they first declare them. */
+/** The layer names that the page's stylesheets declare, outer layers included, in the order they first declare them. */
 export const declaredLayersScript = `(() => {
   const names = [];
+  const declare = (full) => full.split(".").forEach((_, index, segments) => {
+    const name = segments.slice(0, index + 1).join(".");
+    if (!names.includes(name)) names.push(name);
+  });
   const visit = (rules, prefix) => {
     for (const rule of rules) {
       if (rule instanceof CSSLayerStatementRule) {
-        for (const name of rule.nameList) { const full = prefix + name; if (!names.includes(full)) names.push(full); }
+        for (const name of rule.nameList) declare(prefix + name);
       } else if (rule instanceof CSSLayerBlockRule) {
-        const full = prefix + rule.name;
-        if (!names.includes(full)) names.push(full);
-        visit(rule.cssRules, full + ".");
+        declare(prefix + rule.name);
+        visit(rule.cssRules, prefix + rule.name + ".");
       } else if (rule.cssRules) visit(rule.cssRules, prefix);
     }
   };

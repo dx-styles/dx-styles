@@ -13,8 +13,9 @@ import {
 } from "../../hosts/hosts.ts";
 import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   inlineStyles,
+  orderOf,
   readContracts,
   readLayers,
   readStyles,
@@ -101,16 +102,16 @@ describe("the component library", () => {
 
 test("the application's build ranks the layers of every stylesheet as a statement does", () => {
   const sheets = filesUnder(join(app, ".svelte-kit/output/client"), ".css").map(
-    (css) => declaredLayers(css),
+    (css) => declaredLayerOrder(css),
   );
   // The layout with the statement, the page with the application's styles and the two pages with
   // components of the library. Without its `sideEffects` its stylesheets would be one, on every page.
   expect(sheets).toHaveLength(4);
   for (const layers of sheets) {
     const statement = [APP_LAYERS, APP_OWN_LAYERS, KIT_LAYERS].find(
-      ([first]) => first === layers[0],
-    );
-    expect(layers.slice(0, statement?.length)).toEqual(statement);
+      ([first]) => first.split(".")[0] === layers[0],
+    )!;
+    expect(orderOf(layers, statement)).toEqual(statement);
   }
 });
 
@@ -140,7 +141,9 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
             await expect
               .poll(() => readStyles(page, expected))
               .toEqual(expected);
-            expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+            expect(orderOf(await readLayers(page), APP_LAYERS)).toEqual(
+              APP_LAYERS,
+            );
             await expectNames(page);
           },
         );
@@ -165,7 +168,7 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
       await page.click("#to-home");
       await expect.poll(() => readStyles(page, HOME)).toEqual(HOME);
       await expectPublishedNames(page);
-      expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(orderOf(await readLayers(page), APP_LAYERS)).toEqual(APP_LAYERS);
       // Without the application's client each click would load another document.
       expect(await documentStart()).toBe(start);
     });
@@ -193,7 +196,9 @@ describe("a production build with `inlineStyleThreshold`", () => {
       const html = await (await fetch(server.url + "card")).text();
       const styles = inlineStyles(html);
       expect(styles).toHaveLength(1);
-      expect(declaredLayers(styles[0]).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(orderOf(declaredLayerOrder(styles[0]), APP_LAYERS)).toEqual(
+        APP_LAYERS,
+      );
       await withPage(browser, server.url + "card", false, async (page) => {
         expect(await readStyles(page, CARDS)).toEqual(CARDS);
       });
@@ -207,10 +212,8 @@ describe("a production build with `inlineStyleThreshold`", () => {
     const server = await serve("preview");
     try {
       await withPage(browser, server.url + "card", true, async (page) => {
-        expect((await readLayers(page)).slice(0, 5)).toEqual([
-          ...KIT_LAYERS,
-          "reset",
-        ]);
+        const order = [...KIT_LAYERS, "reset"];
+        expect(orderOf(await readLayers(page), order)).toEqual(order);
         expect(await readStyles(page, { "#card padding": "" })).toEqual({
           "#card padding": "0px",
         });

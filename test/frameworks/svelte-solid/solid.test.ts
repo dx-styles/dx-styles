@@ -16,7 +16,8 @@ import {
 } from "../../hosts/hosts.ts";
 import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
+  orderOf,
   readContracts,
   readLayers,
   readStyles,
@@ -101,13 +102,15 @@ describe("the component library", () => {
 
 test("the application's build ranks the layers of every stylesheet as a statement does", () => {
   const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
-    declaredLayers(css),
+    declaredLayerOrder(css),
   );
   // The stylesheet of the lazy component, and the entry's, which starts with @acme/styles.
   expect(sheets).toHaveLength(2);
   for (const layers of sheets) {
-    const statement = layers[0] === "acme" ? KIT_LAYERS : STYLES_LAYERS;
-    expect(layers.slice(0, statement.length)).toEqual(statement);
+    const statement = layers.includes("acme-solid")
+      ? KIT_LAYERS
+      : STYLES_LAYERS;
+    expect(orderOf(layers, statement)).toEqual(statement);
   }
 });
 
@@ -142,7 +145,7 @@ describe.each([
       await page.click("#click");
       const expected = { ...PAGE, "#click background-color": row.clicked };
       await expect.poll(() => readStyles(page, expected)).toEqual(expected);
-      expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(orderOf(await readLayers(page), APP_LAYERS)).toEqual(APP_LAYERS);
       await expectPublishedNames(page);
       // The server's values, or the client's, which writes them after the click.
       expect(await readContracts(page)).toEqual({
@@ -192,10 +195,8 @@ describe("docs: the first paint in development", () => {
     const server = await serve("dev");
     try {
       await withPage(browser, server.url, false, async (page) => {
-        expect((await readLayers(page)).slice(0, 5)).toEqual([
-          ...KIT_LAYERS,
-          "reset",
-        ]);
+        const order = [...KIT_LAYERS, "reset"];
+        expect(orderOf(await readLayers(page), order)).toEqual(order);
         expect(await readStyles(page, { "#card padding": "" })).toEqual({
           "#card padding": "0px",
         });

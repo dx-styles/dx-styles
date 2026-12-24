@@ -19,9 +19,10 @@ import {
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   leavesOf,
   openingStatement,
+  orderOf,
   readContracts,
   readStyles,
   withPage,
@@ -105,12 +106,15 @@ test("the place of WyW's plugin in `plugins` does not change the build", () => {
 
 test("every stylesheet of the build names its layers in the order of the statements", () => {
   const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
-    declaredLayers(css),
+    declaredLayerOrder(css),
   );
   // The entry's, which starts with the application's statement, and the lazy route's.
   expect(sheets).toHaveLength(2);
-  expect(sheets).toContainEqual([...APP_LAYERS, ...MODULE_LAYERS]);
-  expect(sheets).toContainEqual(MODULE_LAYERS);
+  expect(sheets.map((layers) => orderOf(layers, APP_LAYERS))).toContainEqual(
+    APP_LAYERS,
+  );
+  for (const layers of sheets)
+    expect(orderOf(layers, MODULE_LAYERS)).toEqual(MODULE_LAYERS);
 });
 
 test("the stylesheets and the JavaScript of the build have the references that a plain run of the contracts gives", () => {

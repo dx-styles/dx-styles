@@ -405,7 +405,8 @@ describe("hand-written files of a library", () => {
   });
 
   const utilities = "@layer acme.utilities{.acme-text-red{color:red}}";
-  const withStatement = `@layer ${roles("acme", sublayers).join(", ")};${utilities}`;
+  // The statement as the guide has a library generate it.
+  const withStatement = `@layer acme { @layer ${sublayers.join(", ")}; }${utilities}`;
 
   test("a dotted acme.utilities file with the full statement ranks last, loaded before or after the first module", () => {
     expect(orderOf([withStatement, moduleCss], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
