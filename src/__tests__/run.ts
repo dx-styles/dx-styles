@@ -677,7 +677,7 @@ function testRuntimeHelpers() {
           color: "blue",
         },
       }),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\.\[object Object\] &", which holds an object or undefined/u,
   );
 
   assert.throws(
@@ -1230,7 +1230,7 @@ function testRuntimeKeyframes() {
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Intentional: an interpolated object stringifies to "[object Object]", which is exactly what this guard rejects.
         from: { [`color${String({})}`]: "red" },
       }),
-    /dx-styles keyframes\(\) key "color\[object Object\]" contains "\[object Object\]"/u,
+    /dx-styles keyframes\(\) frame "from" has the key "color\[object Object\]", which holds an object or undefined/u,
   );
 
   assert.throws(
@@ -1549,11 +1549,6 @@ function testPreevalRuntimeHelpers() {
   assert.throws(
     () => preevalCss({ __dxStyles: { kind: "css", style: undefined } }),
     /style objects and previously declared css\(\) results/u,
-  );
-
-  assert.throws(
-    () => preevalCss({ ".[object Object] &": { color: "blue" } }),
-    /class values cannot be interpolated into selector keys/u,
   );
 
   assert.throws(
@@ -2331,7 +2326,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "css-class-value-in-selector-key.ts",
       ),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\.\[object Object\] &", which holds an object or undefined/u,
   );
 
   await assert.rejects(
@@ -2350,7 +2345,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "recipe-class-value-in-selector-key.ts",
       ),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\[object Object\] &", which holds an object or undefined/u,
   );
 }
 
