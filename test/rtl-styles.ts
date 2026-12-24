@@ -58,5 +58,5 @@ export function generateRtlStyles(seed: number, count: number): RandomStyle[] {
     return level;
   };
 
-  return Array.from({ length: count }, () => ({ position: "absolute", ...generateLevel(0) }));
+  return Array.from({ length: count }, () => generateLevel(0));
 }
