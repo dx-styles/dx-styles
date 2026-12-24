@@ -273,6 +273,10 @@ const { itemIndicator, root, scrollFade } = selectStyles({ size: "sm" });
   recipe brings the class of the part. An element styled with `css(handles.slots.popup, { … })` has
   that class too, so an application finds it as the part, and rules for the part apply to it. A library
   that moves a published recipe to parts changes this for everyone who uses its handles.
+- Handles do not bring the [attributes of variants](#variants-as-attributes). If the recipe declares
+  them, put `variantAttributes(selectStyles, { size: "sm" })` on an element with
+  `handles.variants.size.sm.popup`. Without them, an application's selectors for the variants of the part
+  are wrong there. An axis that you leave out has its default, so take the handle of that value too.
 - The type `SlotRecipeConfig` has no `parts`. Write the config in the call, or in a constant with
   `as const` and no annotation.
 
@@ -328,17 +332,31 @@ from the root. The [styling manifest](./manifest.md) of the library has the sele
 - An axis without a choice has the attribute of its default. Without a default it has none, so
   `:not([data-full-width])` also matches where neither `true` nor `false` is chosen.
 - A value that the axis does not have gives no attribute, as it gives no class. TypeScript reports it.
+  In an axis of `true` and `false`, a selector takes the missing attribute for `false`. So `null`, `0` or
+  `""` from JavaScript, as in `{ modal: items.length && open }`, matches `:not([data-modal])` without the
+  class of `false`. Pass `true`, `false` or `undefined`.
 - The name of the attribute is `data-` and the name of the axis with hyphens. The rules for the names
-  and the values are those of [states](#states). Two axes with one attribute, and an axis with the
-  attribute of a state of a part in the list, are errors: rename the axis or the state.
-- Two recipes over one part may write one attribute, and nothing reports it. Give the attributes of one
-  of them to the element.
+  and the values are those of [states](#states). Two axes with one attribute are an error. So is an axis
+  with an attribute that a state of a part in the list has, also inside of brackets, as in
+  `:is([data-size="sm"])` or `:has([data-size])`. Rename the axis, or give the state another attribute.
+- Two recipes whose classes go on one element may write one attribute, and nothing reports it. The
+  element has one value of it, so the selectors in the manifest are wrong for the other recipe. Declare
+  `variantAttributes` for that part in one of the two only, or rename the axis in one. The same holds for
+  a recipe whose classes you pass to a component of another library that writes such attributes.
 - The type of the result is `VariantAttributes`.
 
-An attribute is public API: each part in the list is a promise that later versions keep, and to rename an
-axis or a value is then a breaking change. So list only the parts that applications have a reason to
-style by variant. A style of the library itself needs no attribute. Write it in `variants`, where it
-follows the choice without one.
+An attribute is public API: each part in the list is a promise that later versions keep. These changes of
+an axis are then breaking:
+
+- another name for the axis or for one of its values;
+- a first value beside `true` and `false`, such as `mixed`, or the last such value taken away. With it
+  `false` writes `data-checked="false"`, and `[data-checked]`, which applications have copied for `true`,
+  matches that too;
+- the default of an axis of `true` and `false` taken away. Its `false` then has no selector in the
+  manifest.
+
+So list only the parts that applications have a reason to style by variant. A style of the library itself
+needs no attribute. Write it in `variants`, where it follows the choice without one.
 
 ## Add to a block of another module
 
@@ -376,7 +394,9 @@ which is published in the same way.
 - Begin the keys of your parts and the names of your states with the name of your package, and give
   each new part a `className`. A later version of the block may add a part or a state of any name.
   If it takes yours, your next build stops, except for a part without a `className`: then two
-  elements have one class, and nothing reports it.
+  elements have one class, and nothing reports it. Begin the `data-` attribute of a state in the same
+  way: a later version of the block may write `data-size` for a [variant](#variants-as-attributes), and
+  nothing compares that with the states of another package.
 - For an `aria-*` attribute of a part that is not yours, write a state with a `selector`, as above. A
   state with an `attribute` is an error as soon as the block has a state on the same value. With a
   `selector` both states are then one key, so use only one of them in a style: the last of two equal

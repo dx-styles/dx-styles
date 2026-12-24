@@ -511,26 +511,32 @@ variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" },
   not load it.
 - An axis is read as a state is, with the rules for its name and its values. An axis whose attribute is a state attribute
   of a part that carries the attributes, and two axes with one attribute, fail the build. A state on a selector that
-  holds the attribute counts too, outside of brackets: `[data-size="sm"]:hover` is about the element of the part, and
-  `:has([data-size])` is about another one. The build of a recipe knows the states of the parts that it was given. A
-  state that an extension in another module adds is found by the collector of the styling manifest.
+  holds the attribute counts too, at any place in it: `:is([data-size="sm"])` is about the element of the part, and the
+  other element of `:has([data-size="sm"])` may be a part that carries the attributes of the same recipe, which would
+  switch the state. A later release may let some of these pass, and could not add an error. The build of a recipe knows
+  the states of the parts that it was given. A state that an extension in another module adds is found by the collector
+  of the styling manifest.
 - Two recipes over one part may write one attribute there, and nothing reports it: the build of one does not know the
-  other, and an error of the collector would refuse kits that put the attributes of only one on the element.
+  other, and an error of the collector would refuse kits whose elements have the classes of only one of them. An element
+  with the classes of both has one value of the attribute, so the guide says to declare it in one recipe, or to rename
+  the axis.
 - In the styling manifest each value has the selector that a reader copies: `[data-size="small"]`, and for a boolean axis
   `[data-full-width]` and `:not([data-full-width])`. An axis without a default gives no attribute and no class where
   nothing is chosen, and there `:not([data-full-width])` matches. So the `false` of such an axis has no selector. A
   selector may be added in a later release, and not taken back.
 - Selections are strings, plus booleans for axes with `"true"` or `"false"` values. A string that an axis does not
-  declare selects no class and writes no attribute. Objects and arrays are reserved for a later form of values per
-  breakpoint: they are type errors, and select nothing at run time.
+  declare selects no class and writes no attribute. So does `null`, and on a boolean axis the selector of `false`, the
+  absence of the attribute, matches it; the types report `null`, and the guide names the case. Objects and arrays are
+  reserved for a later form of values per breakpoint: they are type errors, and select nothing at run time.
 - Across two kits, the later kit's layer wins over the base recipe's whole precedence for normal declarations; a
   base's `!important` beats them (see "A kit built on another kit" in the record on cascade layers). To rank later, a
   kit built on another builds with `cascade.after` naming the layers of the kits it is built on, which each publishes
   in its `package.json`, and lists those kits as peer dependencies (the record on cascade layers). A kit meant to be
   extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute
   clashes across packages are not checked.
-- An attribute is public API: each part that carries it is a promise. The guide says so, and that a style of the library
-  itself is a variant and needs no attribute.
+- An attribute is public API: each part that carries it is a promise. A first value beside `true` and `false` changes
+  the attribute and the selectors of an axis, so it breaks applications as a new name does. The guide says so, and that
+  a style of the library itself is a variant and needs no attribute.
 
 ### Published values
 
