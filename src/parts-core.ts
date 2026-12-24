@@ -95,7 +95,7 @@ function readObject(subject: string, value: unknown): Readonly<Record<string, un
  * `eval.strategy: "static"` cannot read them. A key that is not in `known` is an
  * error, which `subject` starts.
  */
-function readFields(
+export function readFields(
   subject: string,
   value: Readonly<Record<string, unknown>>,
   known: readonly string[],

@@ -26,7 +26,13 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
+import { readFields } from "../src/parts-core.js";
+import {
+  ATOM_CLASS_NAME_PATTERN,
+  composeAtomicClassNames,
+  readConfig,
+  RECIPE_KEYS,
+} from "../src/style-handle-contract.js";
 import {
   type DxStylesExplainArtifactName,
   type DxStylesExplainEntry,
@@ -1851,6 +1857,10 @@ function expectCompoundVariantEntry(
 }
 
 export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
+  if (isPlainObject(value)) {
+    readFields("dx-styles recipe()", readConfig(value), RECIPE_KEYS);
+  }
+
   if (!isLooseRecipeConfig(value)) {
     throw new Error("dx-styles recipe() requires a statically analyzable recipe config object.");
   }
@@ -1868,6 +1878,10 @@ export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
 }
 
 export function expectSlotRecipeConfig(value: unknown): LooseSlotRecipeConfig {
+  if (isPlainObject(value)) {
+    readFields("dx-styles slotRecipe()", readConfig(value), ["slots", ...RECIPE_KEYS]);
+  }
+
   if (!isLooseSlotRecipeConfig(value)) {
     throw new Error(
       "dx-styles slotRecipe() requires a statically analyzable slot recipe config object.",
