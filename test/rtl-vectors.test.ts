@@ -49,6 +49,10 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, textAlign: "left !important" }`,
     ".x{text-align:start!important;}",
   ],
+  "textAlign with a comment, in capitals": [
+    `{ $rtl: true, textAlign: ["/* it's */ left", "LEFT /* a */ ! important"] }`,
+    ".x{text-align:start;text-align:start!important;}",
+  ],
   "a shorthand before a side": [
     `{ $rtl: true, margin: 0, marginLeft: 8 }`,
     ".x{margin:0;margin-inline-start:8px;}",
@@ -85,12 +89,20 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, "&:dir(rtl):before": { left: 4 } }`,
     ".x:dir(rtl):before{left:4px;}",
   ],
+  "authored right-to-left keys with a comment, white space and capitals": [
+    `{ $rtl: true, "/* a, b */ &:dir(rtl)": { left: 1 }, "&:dir( rtl )::before, &:DIR(RTL)::after /* c */": { left: 2 }, ":dir(rtl) /* d */ &": { right: 3 } }`,
+    ".x:dir(rtl){left:1px;}.x:dir( rtl )::before,.x:DIR(RTL)::after{left:2px;}:dir(rtl) .x{right:3px;}",
+  ],
   "keys that hold a direction in another place": [
     `{ $rtl: true, '[dir="rtl"] &': { left: 1 }, "&:hover:dir(rtl)": { left: 2 }, "&:dir(rtl), &:hover": { left: 3 } }`,
     `[dir="rtl"] .x{inset-inline-start:1px;}.x:hover:dir(rtl){inset-inline-start:2px;}.x:dir(rtl),.x:hover{inset-inline-start:3px;}`,
   ],
   'a ":global()" block, where ":dir(rtl) &" is read as "&:dir(rtl)"': [
     `{ $rtl: true, ":global()": { ".k": { left: 1, ":dir(rtl) &": { left: 2 }, "&:dir(rtl)": { top: 3 } } } }`,
+    ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}.k:dir(rtl){top:3px;}",
+  ],
+  'right-to-left keys with a comment in a ":global()" block': [
+    `{ $rtl: true, ":global()": { ".k": { left: 1, ":dir(rtl) /* a */ &": { left: 2 }, "/* b */ &:dir(rtl)": { top: 3 } } } }`,
     ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}.k:dir(rtl){top:3px;}",
   ],
   'a ":global()" block under $noflip': [

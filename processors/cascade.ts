@@ -425,9 +425,17 @@ function globalKeyMessage(place: string, key: string): string {
   return `dx-styles: ${place} uses "${key}". WyW keeps only the selector inside :global(…) and drops the rest of the key and every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's element, a key without :global() (".acme-dark &").`;
 }
 
-/** The selector without its comments, and with `_` for each escaped character and quoted string. */
-function stripLiterals(selector: string): string {
-  return selector.replace(SELECTOR_LITERAL_PATTERN, (literal) => (literal.startsWith("/*") ? "" : "_"));
+/** A selector or a value without its comments, and with `_` for each escaped character and quoted string. */
+export function stripLiterals(text: string): string {
+  return text.replace(SELECTOR_LITERAL_PATTERN, (literal) => (literal.startsWith("/*") ? "" : "_"));
+}
+
+/** A selector as the keys for right-to-left are compared: with single spaces and one spelling of `:dir(rtl)`. */
+export function normalizeSelector(selector: string): string {
+  return stripLiterals(selector)
+    .trim()
+    .replace(/\s+/gu, " ")
+    .replace(/:dir\( ?rtl ?\)/giu, ":dir(rtl)");
 }
 
 /** Whether `&` stands in a selector outside comments and quoted strings. */
@@ -440,9 +448,9 @@ function hasAmpersandPastStart(key: string): boolean {
   return splitSelectorItems(key).some((item) => stripLiterals(item).trim().includes("&", 1));
 }
 
-/** Whether a selector key is `:dir(rtl) &`, with any white space. */
-function isRtlAncestorKey(key: string): boolean {
-  return key.trim().replace(/\s+/gu, " ") === RTL_ANCESTOR_KEY;
+/** Whether a selector is `:dir(rtl) &`. */
+export function isRtlAncestorKey(selector: string): boolean {
+  return normalizeSelector(selector) === RTL_ANCESTOR_KEY;
 }
 
 /** Whether an item of a selector list is `:global() <selector>`: a global selector, as a key of a block is. */
@@ -482,9 +490,7 @@ function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place
     return;
   }
 
-  // The second test refuses a comment before `&` as well: `$rtl` does not know
-  // `/* x */ &:dir(rtl)` as the right-to-left key and would write its sides.
-  if (hasAmpersandPastStart(key) || splitSelectorItems(key).some((item) => hasAmpersand(item.trim().slice(1)))) {
+  if (hasAmpersandPastStart(key)) {
     throw new Error(
       `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,
     );

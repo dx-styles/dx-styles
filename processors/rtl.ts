@@ -18,16 +18,18 @@ import {
 } from "../style-primitives.js";
 import {
   isNonElementAtRule,
+  isRtlAncestorKey,
+  normalizeSelector,
   readGlobalItem,
   type RtlState,
   splitSelectorItems,
+  stripLiterals,
 } from "./cascade.js";
 import { hyphenateCssProperty, toCSS } from "./serialization.js";
 
 const RTL_MARKER = "$rtl";
 const NOFLIP_MARKER = "$noflip";
 const GLOBAL_BLOCK_KEY = ":global()";
-const RTL_ANCESTOR_KEY = ":dir(rtl) &";
 const RTL_ELEMENT_KEY = "&:dir(rtl)";
 
 /** The sides that `$rtl` writes, and their flow-relative names. */
@@ -62,12 +64,12 @@ export function nextRtlState(style: StyleObject, inherited: RtlState): RtlState 
   };
 }
 
-const ALIGNMENT = /^(left|right)(?=\s*(?:!\s*important)?$)/u;
+const ALIGNMENT = /^(left|right)(\s*!\s*important)?$/iu;
 
 function toLogicalAlignment(value: StylePrimitive): StylePrimitive {
-  return typeof value === "string"
-    ? value.replace(ALIGNMENT, (side) => LOGICAL_ALIGNMENTS.get(side) ?? side)
-    : value;
+  const match = ALIGNMENT.exec(stripLiterals(String(value)).trim());
+  const logical = match === null ? undefined : LOGICAL_ALIGNMENTS.get(match[1].toLowerCase());
+  return logical === undefined ? value : `${logical}${match?.[2] ?? ""}`;
 }
 
 /** Whether `$rtl` writes this declaration under another name or with another value. */
@@ -79,22 +81,17 @@ export function isWrittenByRtl(key: string, value: StyleEntry): boolean {
     : values.length > 0 && LOGICAL_SIDES.has(key);
 }
 
-const normalizeSelector = (selector: string) => selector.trim().replace(/\s+/gu, " ");
-
 /**
  * Whether a key holds what the author wrote for right-to-left, which keeps its
  * sides: `:dir(rtl) &`, or `&:dir(rtl)`, also right before a pseudo-element.
  */
 function isAuthoredRtlKey(key: string): boolean {
-  return (
-    key.includes(":dir(") &&
-    splitSelectorItems(key).every((item) => {
-      const selector = normalizeSelector(item);
-      return (
-        selector === RTL_ANCESTOR_KEY ||
-        /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(selector)
-      );
-    })
+  return splitSelectorItems(key).every(
+    (item) =>
+      isRtlAncestorKey(item) ||
+      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(
+        normalizeSelector(item),
+      ),
   );
 }
 
@@ -270,8 +267,7 @@ function levelToCSS(style: StyleObject, level: Level): string {
             .join("");
         }
 
-        const isLostCondition =
-          rtl.enabled && level.inGlobalBlock && normalizeSelector(key) === RTL_ANCESTOR_KEY;
+        const isLostCondition = rtl.enabled && level.inGlobalBlock && isRtlAncestorKey(key);
         return `${isLostCondition ? RTL_ELEMENT_KEY : key}{${levelToCSS(value, nested)}}`;
       }
 
