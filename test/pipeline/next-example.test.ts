@@ -40,6 +40,12 @@ describe.each([
     ).toBe(true);
   });
 
+  // `prefixer: false` in the options for Turbopack. Webpack reads the same object as
+  // `loaderOptions`, and no test builds the example with it.
+  test("holds no prefix of WyW's own, such as -ms-grid", async () => {
+    expect((await nextCss(variant)).join("\n")).not.toContain("-ms-");
+  });
+
   test("keeps :dir(rtl) in the application's own WyW output", async () => {
     expect(
       directionForm(readRules(await nextCss(variant)), "appInlineStart_"),

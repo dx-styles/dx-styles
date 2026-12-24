@@ -6,7 +6,7 @@ Use `css(...)` for deterministic style objects and composition.
 import { css } from "dx-styles";
 
 const focusRing = css({
-  ":focus-visible": {
+  "&:focus-visible": {
     outline: "2px solid var(--focus-ring)",
     outlineOffset: "2px",
   },
@@ -20,6 +20,9 @@ export const button = css(focusRing, {
   paddingInline: "12px",
 });
 ```
+
+Begin a key for a state of the element with `&`. `":focus-visible"` alone selects the descendants of
+the element, as in nested CSS.
 
 Style objects support nested selectors and at-rules:
 
@@ -35,9 +38,21 @@ export const panel = css({
 });
 ```
 
-Selector keys must be literal strings. Interpolating a `css()`/`recipe()` result into a selector
-key (`` [`.${parent} &`] ``) or nesting one as a style value fails the build: class values cannot
-be interpolated into selectors. Group coordinated elements with a
+A key may be computed from a string, such as a constant or a [state of a part](./parts.md#handles):
+
+```ts
+import { css } from "dx-styles";
+
+const wide = "@media (min-width: 40em)";
+
+export const form = css({
+  display: "grid",
+  [wide]: { gridTemplateColumns: "1fr 1fr" },
+});
+```
+
+The result of `css()` or `recipe()` is no string during the build. In a key, as in
+`` [`.${parent} &`] ``, or nested as a value it fails the build. Group coordinated elements with a
 [slot recipe](./slot-recipes.md), or target a literal class or `[data-*]` attribute you own.
 
 Keys and values go into the stylesheet as written. An open bracket, string or comment, as in

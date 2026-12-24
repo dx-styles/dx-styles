@@ -48,6 +48,25 @@ Variant names and values are inferred from the recipe config, so invalid selecti
 An unknown key in the config of `recipe()` or `slotRecipe()`, such as `defaultVariant`, is an error,
 in the build and without the plugin.
 
+## Shared styles
+
+A recipe takes the result of `css()` in the place of a style object. To add declarations to a shared
+style, bind the result to a constant before the recipe:
+
+```ts
+import { css, recipe } from "dx-styles";
+import { focusRing } from "./focus";
+
+const base = css(focusRing, { cursor: "pointer" });
+
+export const link = recipe({
+  base,
+  variants: { tone: { muted: { color: "gray" } } },
+});
+```
+
+A `css()` call written inside the recipe fails the build, though its types are right.
+
 ## A part of a component
 
 `part` puts the public class of a part before the classes of the styles. A part comes from

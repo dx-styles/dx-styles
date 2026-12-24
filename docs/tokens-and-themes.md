@@ -47,7 +47,8 @@ export const darkTheme = createTheme(tokens, {
 });
 ```
 
-Apply the class at any stable boundary, such as the document root or an application shell.
+Put the class on `<html>`, and the whole page has the theme. On an element inside the page, it does
+not reach a popup that a portal puts outside that element: give the popup the class too.
 
 A theme sets every leaf that has no default. A leaf with a [default](#defaults) may be left out: the
 theme then declares nothing for it. A group may not: write `{}` for one in which the theme sets
@@ -226,10 +227,10 @@ it at the top of a module.
 
 ### Which theme wins
 
-In the sublayer `tokens` a global theme loses to every theme class. There a theme on an attribute or
-a class also ties with the defaults on `:root`, and the one that loads last wins: give such a theme
-`sublayer: "themes"`. In `themes` it ranks like a class of the same specificity, and dx-styles
-promises no order between two equal ones. A theme that must win over the others of the library on the
+In the sublayer `tokens` a global theme loses to every theme class of its library. There a theme on
+an attribute or a class also ties with the defaults on `:root`, and the one that loads last wins:
+give such a theme `sublayer: "themes"`. In `themes` it ranks like a class of the same specificity,
+and dx-styles promises no order between two equal ones. A theme that must win over the others of the library on the
 same element goes in a later sublayer, such as `contrast`:
 
 ```ts
@@ -247,6 +248,20 @@ Write the defaults on `:where(:root)` there. It has no specificity, so a theme c
 whatever loads first; on `:root` they tie. A second rule on `:where(:root)`, such as the one above,
 ties with the defaults. So put the values of a media condition into the `extra` of the defaults and
 of each theme, where they follow the values of the call.
+
+A kit built on the library has a later layer, so its global themes win over every theme of its base
+on the same element, theme classes too. Its brand on `:root` would also replace the base's dark
+values on `<html>`. So the kit writes the brand again for each mode of its base:
+
+```ts
+import { tokens } from "acme";
+import { createGlobalTheme } from "dx-styles";
+
+createGlobalTheme(":root", tokens, { color: { accent: "#0f766e" } });
+createGlobalTheme('[data-acme-theme="dark"]', tokens, { color: { accent: "#5eead4" } }, {
+  sublayer: "themes",
+});
+```
 
 Two calls on one selector both apply. To add declarations to a named theme of the library or of a
 kit it is built on, write a global theme on its class, with `sublayer: "themes"`:

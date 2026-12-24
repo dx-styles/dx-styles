@@ -1,6 +1,8 @@
 # Atomic output
 
-dx-styles has two supported output models. The default, **semantic**, emits one class per style:
+dx-styles has two supported output models. Only the default, **semantic**, works with
+[`cascade`](./wyw-integration.md#the-cascade-option) and
+[`layer`](./wyw-integration.md#cascade-layer). It emits one class per style:
 `css({ color: "red", padding: 4 })` becomes `.button_bhhycyd{color:red;padding:4px;}`. The
 **atomic** model emits one shared class per declaration, an atom: the same style becomes
 `.dx-39_vtc9dhbe{color:red;}` and `.dx-9b_dfhgmh3l{padding:4px;}`, and every other style that
@@ -487,7 +489,8 @@ semantic name plus one byte per style (for recipes, per base and variant value).
 transformed module is 1 163 bytes with labels and 1 008 bytes with `minifyClassNames: true`,
 155 bytes for 8 labels. Use `minifyClassNames: true` for production builds.
 
-[Explain](./explain.md) records of the atomic model are keyed by the label and list the atoms:
+[Explain](https://github.com/dx-styles/dx-styles/blob/main/tooling/README.md) records of the atomic
+model are keyed by the label and list the atoms:
 
 ```text
 button_bhhycyd__tone-accent

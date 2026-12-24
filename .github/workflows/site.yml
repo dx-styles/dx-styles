@@ -1,7 +1,7 @@
 name: Site
 
 # Deploys only the GitHub Pages copy, whose address redirects to dx-styles.dev.
-# dx-styles.dev itself comes from the branch `latest` (see docs/release-process.md).
+# dx-styles.dev itself comes from the branch `latest` (see RELEASING.md).
 on:
   workflow_dispatch:
 

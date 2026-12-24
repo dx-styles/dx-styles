@@ -1,5 +1,5 @@
-// The guides of docs/*.md: which ones the site shows, in which order, and where
-// the links between them go. The HTML pages and the llms files share this list.
+// The guides of docs/*.md, and the page of tooling/: which ones the site shows, in which order, and
+// where the links between them go. The HTML pages and the llms files share this list.
 import { readFile } from "node:fs/promises";
 
 import { renderMarkdown } from "./markdown.js";
@@ -68,7 +68,7 @@ export const DOC_GROUPS = [
         "docs/atomic-output.md",
         "One shared class per declaration, and when to use it",
       ],
-      ["explain", "docs/explain.md", "Tracing emitted classes back to their sources"],
+      ["explain", "tooling/README.md", "Tracing emitted classes back to their sources"],
     ],
   },
   {
@@ -93,9 +93,8 @@ export const DOC_GROUPS = [
   },
 ];
 
-// Files of docs/ that have no page: the index, which /docs/ replaces, and the
-// maintainers' notes.
-export const DOCS_WITHOUT_PAGE = ["docs/README.md", "docs/release-process.md"];
+// Files of docs/ that have no page: the index, which /docs/ replaces.
+export const DOCS_WITHOUT_PAGE = ["docs/README.md"];
 
 export const readSource = async (path) => readFile(new URL(path, REPO_ROOT), "utf8");
 
