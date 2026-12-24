@@ -310,7 +310,8 @@ function readPartStates(
 
     for (const [otherName, other] of [...present, ...found]) {
       if (otherName !== name && canOverlap(state, other)) {
-        const advice = present.has(otherName)
+        // A state on a selector has one string, so it cannot stand in for one with a list of values.
+        const advice = present.has(otherName) && !state.isChoice
           ? ` The block has ${JSON.stringify(otherName)} there: if you have published ${JSON.stringify(name)}, write it with a selector.`
           : "";
 

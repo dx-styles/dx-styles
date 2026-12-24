@@ -619,9 +619,18 @@ describe("a wrong part or state of an extension", () => {
     `dx-styles extendParts() part "${key}" has the states ${states}, which one value of ${attribute} may both match. Give each values that the other does not have, or remove one of them.`;
 
   itFails(
-    'extendParts(acmeSelect, { trigger: { states: ["shut"] } }, { states: { shut: { attribute: "data-state", values: ["open", "shut"] } } })',
-    `${overlap("trigger", '"open" and "shut"', "data-state")} The block has "open" there: if you have published "shut", write it with a selector.`,
+    'extendParts(acmeSelect, { trigger: { states: ["shown"] } }, { states: { shown: { attribute: "data-state", value: "open" } } })',
+    `${overlap("trigger", '"open" and "shown"', "data-state")} The block has "open" there: if you have published "shown", write it with a selector.`,
   );
+  const list =
+    'extendParts(acmeSelect, { trigger: { states: ["shut"] } }, { states: { shut: { attribute: "data-state", values: ["open", "shut"] } } })';
+
+  itFails(list, overlap("trigger", '"open" and "shut"', "data-state"));
+
+  it("offers no selector in place of a list of values, which has a handle for each", () => {
+    expect(() => run(list)).toThrow(/remove one of them\.$/u);
+  });
+
   // The definition of the block counts, which reads the attribute.
   const both =
     'extendParts(acmeSelect, { note: { states: ["busy", "loading"] } }, { states: { busy: { selector: \'[aria-busy="true"]\' }, loading: { attribute: "aria-busy", value: "true" } } })';
