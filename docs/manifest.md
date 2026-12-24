@@ -21,7 +21,13 @@ const files = globSync("dist/**/*.wyw-in-js.json").map((file) =>
 writeFileSync("styling-manifest.json", JSON.stringify(collectStylingManifest(files), null, 2));
 ```
 
-`globSync()` needs Node 22 or later. Any other way to list the files will do.
+`globSync()` needs Node 22 or later. Any other way to list the files will do. List those of one fresh
+build:
+
+- Empty the output folder first. WyW's CLI leaves the metadata of a module that is gone, and the
+  collector cannot tell.
+- A build with several output folders, such as `dist/es` and `dist/cjs`, writes the metadata into
+  each. List one folder.
 
 Publish the result as `<package>/styling-manifest.json`, so that tools find it, and leave the
 metadata out:
@@ -33,10 +39,14 @@ metadata out:
 }
 ```
 
-The text depends on what the library declares, and not on the names of its modules, their order, or
-the tool that built them. So the file can be committed, and a review shows each change of a public
-name. Give each theme a [`name`](./tokens-and-themes.md#theme-options): the class of one without a
-name has a hash that changes when its module moves.
+The text depends on what the library declares, and not on the order of the files, the machine or the
+tool. So the file can be committed, and a review shows each change of a public name. Some names hold
+a hash of the path of their module and the place of their call in it, and change with them: the class
+of a theme without a [`name`](./tokens-and-themes.md#theme-options), and the names of `keyframes()`
+and `createVar()` in themes and defaults.
+
+Give the contract of a component the name of its block as `prefix`, or list the parts in
+`declaredOn`. A reader finds the properties of the component by either.
 
 ## The format
 
@@ -75,7 +85,7 @@ A state of a part has these fields:
 
 | Field | Value |
 | --- | --- |
-| `className` or `selector` | The class of a `createTheme()`, or the selector of a `createGlobalTheme()`. |
+| `className` or `selector` | The target: `acme-dark` for a class, from `createTheme()` or `createGlobalTheme(".acme-dark", …)`, and the selector for any other. |
 | `sublayer` | The [sublayer](./wyw-integration.md#the-cascade-option) that holds it, in a build with `cascade`. The entries follow the order of the sublayers. |
 | `condition` | A list of the at-rules that must all hold, the outermost first. Without it the entry always holds. |
 | `variables` | The custom properties and their values. Regular properties are not in the file. |
@@ -85,8 +95,10 @@ A state of a part has these fields:
 ## Read the file
 
 ```ts
-import manifest from "acme/styling-manifest.json" with { type: "json" };
+import type { StylingManifest } from "dx-styles/manifest";
+import json from "acme/styling-manifest.json" with { type: "json" };
 
+const manifest = json as unknown as StylingManifest;
 const select = manifest.blocks.find(({ name }) => name === "acme-select");
 const trigger = select?.parts.find(({ key }) => key === "trigger");
 
@@ -96,21 +108,29 @@ for (const { name, selector } of trigger?.states ?? []) {
 // open .acme-select__trigger[data-state="open"]
 ```
 
-- Within 2.x the file only gains fields. Ignore those that you do not know. A field that is absent is
-  not recorded: it does not say that the library has no such thing. Only `stability` is different, as
-  above.
+TypeScript infers the type of the JSON from this one file, without the fields that it happens not to
+have, so use `StylingManifest` in its place. Only this type comes from dx-styles.
+
+- Within 2.x the file only gains fields. Ignore those that you do not know. An absent field, where the
+  tables above give it no meaning, is not recorded: it does not say that the library has no such
+  thing.
 - Copy the selectors, and do not build them from `attribute` and `value`.
 - To find the properties of a component, look for its block in `contract` or in `declaredOn`. Group
-  the others by `category`.
-- Entries of `themes` on one target add up. The selector `.acme-dark` and the class `acme-dark` are
-  one target.
-- When two entries on one target set a property, the one in the later sublayer wins. In one sublayer
-  it is the one whose condition holds. A value with `!important`, which stands in the text of the
-  value, wins over one without it, and between two of them the earlier sublayer wins. Which of two
-  conditions wins when both hold is not recorded, and neither is the winner of two targets on one
-  element.
-- A theme may set a property that `variables` does not have: one of an internal contract, or of
-  another library. It is there so that the values of the others can be resolved, and is not for use.
+  the others by `category`. A block in `declaredOn` that the file does not have is another library's,
+  and its class is in the manifest of that library.
+- Entries of `themes` on one target add up.
+- When two entries of one file on one target set a property, the one in the later sublayer wins. In
+  one sublayer it is the one whose condition holds. A value with `!important`, which stands in the
+  text of the value, wins over one without it, and between two of them the earlier sublayer wins.
+  Which of two conditions wins when both hold is not recorded, and neither is the winner of two
+  targets on one element.
+- Do not compare the sublayers of two files. The values of a kit with
+  [`cascade.after`](./wyw-integration.md#a-kit-built-on-another-kit-cascadeafter) win over those of
+  the kits that it is built on, but not over their values with `!important`.
+- A theme may set a property that `variables` does not have: one of an internal contract or of none,
+  or of another library. It is there so that the values of the others can be resolved, and is not for
+  use.
+- The value `var(--dx-styles-empty,)` is the [empty value](./tokens-and-themes.md#empty-values).
 
 ## Names that stand for two things
 
@@ -129,6 +149,10 @@ on one target in one sublayer. Over several calls that add to one block, it also
 with two classes, a class on two parts, a state in two ways on one part, and two states that one
 value of an attribute may match.
 
+A kit that sets its defaults on `:root` and their dark values in a second call on `:root`, in a
+`@media` block, gets this error. Put the block into the `extra` of the first call, or with `cascade`
+into a later sublayer: see [Which theme wins](./tokens-and-themes.md#which-theme-wins).
+
 A kit with alternatives on one selector, such as two `:root` themes of which an application loads
-one, gets this error: give each theme a class or an attribute of its own, or call the collector once
-for each set of files that an application loads together.
+one, gets it too: give each theme a class or an attribute of its own, or call the collector once for
+each set of files that an application loads together.

@@ -65,9 +65,10 @@ compositions, variant attributes and `$rtl` (the record on parts and states).
   the manifest. The library writes it as JSON, commits it, and may publish it with its package. A package that publishes
   it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it at `<package>/styling-manifest.json`.
 - The inputs come from one build. A library that builds into one folder more than once, such as an ESM and a CommonJS
-  build, has a metadata file per build for each module. Two inputs with the same source file are an error that names the
-  file. The collector does not compare their content: after a watch rebuild, some copies are stale, and a comparison
-  would report conflicts that are not there.
+  build, or that has several output folders in one build, has more than one metadata file for each module. Two inputs
+  with the same source file are an error that names the file. The collector does not compare their content: after a watch
+  rebuild, some copies are stale, and a comparison would report conflicts that are not there. The metadata of a module
+  that is gone looks like any other, so the library empties the output folder first.
 - Inputs without a declaration, with an artifact of another `version`, or of another form, such as paths or texts, are
   an error too: an empty manifest would look like a library without a public surface.
 
@@ -89,9 +90,11 @@ Beside `version: 1` there are four lists.
   `description` and `deprecated` follow the `cssProperties` items of the Custom Elements Manifest in name, type and
   meaning, so an export to that format maps them one to one.
 - `themes`: `className` or `selector`, `sublayer`, `condition` and `variables`, an object of values. An entry is what a
-  theme sets on one target under one list of at-rules, the outermost first. The entry without a `condition` is always
-  there, also with no variables, since a theme may set regular properties alone. Calls on one target and sublayer share
-  their entries. A theme's properties of an internal contract are there: a value of a public one may refer to them.
+  theme sets on one target under one list of at-rules, the outermost first. A target that is one class is a `className`,
+  whichever theme call writes it, so it has one spelling in the files of all libraries. The entry without a `condition`
+  is always there, also with no variables, since a theme may set regular properties alone. Calls on one target and
+  sublayer share their entries. A theme's properties of an internal contract are there: a value of a public one may refer
+  to them.
 - `recipes`: recipes over parts, with their variants. The list is empty until recipes over parts can declare variant
   attributes, and its type is there already.
 
@@ -108,14 +111,16 @@ property, and an empty list does not mean "set by applications". Nothing checks 
   come. Blocks are sorted by name, contracts by prefix and first property, themes by the sublayers of the build and then
   by target, and ties by the JSON text of the declaration, all in code-point order: the locale's collation would sort
   differently on another machine, and a committed file would change with it. Inside a declaration the declared order
-  stays. The file names no module and no binding, so moving a declaration or renaming a file does not change it. The
-  class of a theme without a `name` holds a hash of its module, and changes with it.
+  stays. The file names no module and no binding. A name that holds a hash of its place in a module changes with that
+  place: the class of a theme without a `name`, and the names of `keyframes()` and `createVar()` in values.
 - **Selectors are copied.** A state's `selector` is what its handle appends after `&`: for a state with a list of
   values, the condition that matches any of them. Readers copy these strings and never build a selector from an
   attribute and its values, so a later form of state whose strings differ reads right in every reader. The values are a
   list, since JavaScript puts integer-like keys of an object first.
 - **Left out is not recorded.** An absent field says that the file does not record something, so a later release can
-  start to. The one exception is `stability`: a property without it is stable.
+  start to. Some absences have a meaning, which is as fixed as that of a field: a property without `stability` is stable,
+  an entry of a theme without `condition` always holds, a state without `attribute` is one on a selector, a state with
+  an `attribute` alone is its presence, and a block or a part without `extension` is the library's own.
 - **Open format.** The manifest is informational: no dx-styles API reads it. Readers ignore fields they do not know and
   keep values of enumerated fields that they do not know as strings, and the type `StylingManifest` is open in the same
   way. Within 2.x, `version` stays `1`, fields are only added, and enumerated fields may gain values; a breaking change
@@ -141,9 +146,10 @@ things, since the file could state only one. One error lists every such name wit
   of one call may;
 - a custom property that two theme calls set on one target and sublayer, under any conditions and also with one value:
   no order between calls is promised, an at-rule adds no specificity, and conditions overlap, so the later rule would
-  win without a word. `createTheme()` with the name `acme-dark` and `createGlobalTheme(".acme-dark")` have one target. A
-  kit whose themes are alternatives on one selector, of which an application loads one, gives each a selector of its
-  own, or collects each set of files alone.
+  win without a word. `createTheme()` with the name `acme-dark` and `createGlobalTheme(".acme-dark")` have one target.
+  The values of a media condition go into the `extra` of the call that sets the others, or into a later sublayer. A kit
+  whose themes are alternatives on one selector, of which an application loads one, gives each a selector of its own, or
+  collects each set of files alone.
 
 These are not reported. An error for them would break builds that work today, so they can only come as a report that a
 library asks for: two blocks with one class, a part that two extensions add alike, a class in a state's selector or the
@@ -242,6 +248,8 @@ to ship its documented statement as a file, such as `layers.css`, writes that fi
 - **Names of a theme's properties without their values**, as in the first design. A test of the contrast of a theme
   needs the values, and a condition added to such an entry later would leave older readers with an entry that reads as
   unconditional.
+- **The class for `createTheme()`, and the selector for every global theme.** `acme-dark` and `.acme-dark` would be one
+  target with two spellings, and a reader that looks for the class would miss the entries of the other.
 - **The path of the module in an entry.** A move of a file would change the public description of the library. The
   errors name the modules.
 - **Two entries for a property that two calls set on one target.** Right only for an application that loads one of the
@@ -289,7 +297,8 @@ names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
   format and each error above.
 - The fixture library of `test/consumer-harness.test.ts` collects its manifest from its own build with the packed
   package. The file is committed, `test/consumer-harness/acme/styling-manifest.json`, and holds the format: a later 2.x
-  may add to it, and never change or remove.
+  may add to it, and never change or remove. It has no `extension` and no `sublayer`, which `test/manifest.test.ts`
+  holds.
 - Pseudo-elements, for the facts under Follow-up: a part named `Label` matches `::part(Label)` and not `::part(label)`,
   a `:before` rule styles `::before` and reads back as `::before`, and `::BACKDROP` reads back as `::backdrop`; checked
   in Chromium, Firefox and WebKit. Whitespace at an argument's ends is dropped (`select::picker( select )` reads back as
