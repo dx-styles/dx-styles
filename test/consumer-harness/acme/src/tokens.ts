@@ -15,14 +15,20 @@ export const tokens = createTokenContract(
       surface: null,
       text: { $name: "text", $default: "black" },
     },
-    gap: { $default: "4px", $category: "Spacing" },
+    gap: { $default: "4px", $category: "Spacing", $description: "Space between the items." },
   },
   { category: "Palette", declaredOn: ["themes"], prefix: "acme" },
 );
 
 /** The properties of a button, which take their defaults from the palette. */
 export const buttonVars = createTokenContract(
-  { bg: { $default: tokens.color.brand }, bgHover: { $default: fallbackVar(tokens.color.brand, "gray") } },
+  {
+    bg: { $default: tokens.color.brand, $stability: "experimental" },
+    bgHover: {
+      $default: fallbackVar(tokens.color.brand, "gray"),
+      $deprecated: "Set bg in a rule with :hover.",
+    },
+  },
   { case: "kebab", category: "Button", declaredOn: [], prefix: "acme-button" },
 );
 

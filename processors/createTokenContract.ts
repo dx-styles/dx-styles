@@ -9,9 +9,11 @@ import {
   collectDependencies,
   type ContractDefinition,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   getCallExpressions,
   resolveExpressionValue,
+  writesMetadata,
 } from "./shared.js";
 
 interface FileContract {
@@ -107,6 +109,12 @@ export default class CreateTokenContractProcessor extends BaseProcessor {
 
     assertOwnNames(this.context, this.idx, { bindingName: this.displayName, definition });
     this.definition = definition;
+
+    if (writesMetadata(this.options)) {
+      const { internal, leaves } = definition;
+      const contract = (options as { readonly prefix: string }).prefix.trim();
+      this.artifacts.push(createManifestArtifact({ contract, internal, kind: "contract", leaves }));
+    }
   }
 
   doEvaltimeReplacement(): void {

@@ -19,6 +19,7 @@ import {
   type KitConfig,
   type KitTool,
   prepareKit,
+  withoutDeclarations,
 } from "./kit-builds.ts";
 import { projectRoot, transformStyles } from "./wyw-transform.ts";
 
@@ -543,7 +544,8 @@ describe("1.7.1's output with each WyW hash replaced by the salted hash", () => 
 
           expect(Object.keys(branch)).toEqual(Object.keys(expected));
           for (const file of Object.keys(expected)) {
-            expect(`${file}\n${branch[file].replace(DERIVED, "#")}`).toBe(`${file}\n${expected[file].replace(DERIVED, "#")}`);
+            const built = withoutDeclarations(file, branch[file]).replace(DERIVED, "#");
+            expect(`${file}\n${built}`).toBe(`${file}\n${expected[file].replace(DERIVED, "#")}`);
           }
 
           if (CONFIGS[configName].dxStyles.output === "atomic") {

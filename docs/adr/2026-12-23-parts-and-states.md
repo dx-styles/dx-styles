@@ -4,17 +4,19 @@ Status: Proposed (2026-12-23).
 
 Amended: 2026-12-24, with `defineParts()`, `extendParts()`, states on attributes and on selectors, and `localStates`,
 which are now in the repository. The Evidence names their tests. `internal`, `stability`, `deprecated` and `description`
-wait for the styling manifest that reads them, and the types check states and values and leave the other rules to the
-build. Two states on one attribute conflict only on one part, a state may be the presence of any attribute but an ARIA
-one, a state value holds no text that a build changes in a string, and the grammar of a selector state also reads what
-stands in brackets and has a list of the pseudo-classes that it takes, without `:dir()`. The rules that compare the
-classes of selector states wait for the manifest's collector. The handles of an extension stand on its value, where this
+wait for a reader of the styling manifest, and the types check states and values and leave the other rules to the build.
+Two states on one attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a
+state value holds no text that a build changes in a string, and the grammar of a selector state also reads what stands
+in brackets and has a list of the pseudo-classes that it takes, without `:dir()`. The rules that compare the classes of
+selector states wait for a report that a library asks for. The handles of an extension stand on its value, where this
 record had them under `parts`: blocks and extensions then read alike, and a spread joins them. An extension publishes
 the parts that it adds apart from those of the block that it lists, where this record had one list, since a recipe of
 the extension would write the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are
 in the repository too, with the types of any other recipe, `Recipe` and `SlotRecipe`, where this record had two of their
 own. Their `defaultVariants` and compound variants may name only values that `variants` has. `variantAttributes`, the
 error about two recipes over one part, typed recipe handles and `PartClassNames` are not built yet.
+
+Amended: 2026-12-24, with the styling manifest: what its collector compares across files, and what it does not.
 
 ## Context
 
@@ -117,8 +119,8 @@ export const select = defineParts(
 - `defineParts(block, parts, options)` declares a block. Its option is `states`, the vocabulary that its parts may use;
   an unknown option is an error. A block without shared states passes no `states`.
 - `internal` for a block, and `stability`, `deprecated` (`true`, or a message that names the replacement) and
-  `description` for a block, a part or a state, come with the styling manifest, which is the first to read them. Until
-  then they are unknown keys, so nobody writes one that does nothing. An internal block then says `internal: true` in
+  `description` for a block, a part or a state, come when a reader of the styling manifest needs them. Until then they
+  are unknown keys, so nobody writes one that does nothing. An internal block then says `internal: true` in
   its published `$block`, since another package's extension sees nothing else of it; the other three go into the
   metadata of the build, and the literal stays as it is.
 - TypeScript checks the states that a part lists and the values that a handle has. An unknown option in a literal is a
@@ -175,9 +177,9 @@ export const select = defineParts(
 - `test/selector-states.json` holds accepted and refused selector states, with the strings that each accepted one gives.
   It binds the build, the functions without the plugin and the test helpers. TypeScript takes any string. A reader of
   published values takes a selector as it is: a later version may have built it, with a longer list.
-- The manifest's collector compares the classes of selector states: such a class equals no part class and no theme name,
-  and no two states of one block use one class outside `:not()`; a part's local states are compared only with the states
-  its declaration sees and with that part's other local states. A call of `defineParts()` checks none of this.
+- Nothing compares the classes of selector states: such a class should equal no part class and no theme name, and no two
+  states of one block should use one class outside `:not()`. The manifest's collector sees them all and can report them
+  later, when a library asks for it; an error would break builds that work.
 - A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
 - A state value is a non-empty string with no double quote, backslash, `&`, `{`, `/*`, `</`, control character or line
@@ -207,7 +209,7 @@ export const select = defineParts(
   on `:is()` of both classes. Such a state cannot have a list of values, and a reader of an earlier version would refuse
   the field if it came later.
 - An internal block gives typed state selectors to elements that the library does not publish, and stays out of the
-  manifest unless the manifest's collector is asked to include it.
+  manifest.
 
 ### Blocks extended by other modules
 
@@ -242,7 +244,7 @@ export const editorTables = extendParts(editor, {
 });
 
 // An internal block: typed state handles for elements that the library does not publish.
-// `internal` comes with the styling manifest.
+// `internal` is not built yet.
 export const editorInternals = defineParts(
   "acme-editor-internals",
   { dropCursor: { states: ["side"] } },
@@ -291,12 +293,13 @@ export const northwindSelect = extendParts(
 - A state that the block has is listed, not defined again. An equal definition merges, and the extension does not
   publish it: a block may add a state that an extension has already, and that build goes on. The block's definition
   counts, also where states of one part are compared.
-- The rules run within each call, with and without the build plugin, and across files in the manifest collector.
-  TypeScript reports an entry of a wrong type, an unknown key that stands alone in an entry, and a state that a part may
-  not use, local ones included; the other rules are build errors, an empty entry or list and `value` beside `values`
-  among them.
-- The manifest records which files declare each block and part and which place each state on a part, as lists. A
-  library that wants one writer per state turns on the collector's `exclusiveStates` option.
+- The rules run within each call, with and without the build plugin. Across files the manifest collector reports a part
+  with two classes, a class on two parts of a block, a state of a part in two ways, and two states of a part that one
+  value of an attribute may match. TypeScript reports an entry of a wrong type, an unknown key that stands alone in an
+  entry, and a state that a part may not use, local ones included; the other rules are build errors, an empty entry or
+  list and `value` beside `values` among them.
+- The manifest joins the block and its extensions of one build into one entry, and does not record which module declares
+  a part or places a state.
 - An extension sees the block's vocabulary and its own states, and has a handle for each part that it lists, with the
   states that the block and the extension put there. The block alone and other extensions do not see an extension's
   states.
@@ -374,9 +377,8 @@ northwindSelect.northwindBadge.className; // "northwind-select__badge"
 - Parts are elements. A pseudo-element (`::before`, `::placeholder`, `::backdrop`, `::picker(select)`, a range thumb,
   `::scroll-marker`, …) is styled from its originating part: the part's handle, then the pseudo-element
   (`${part.is.open}::backdrop`). A pseudo-element's own state is a pseudo-class written after it, where the browser
-  accepts one there. Pseudo-elements have no handle and no manifest entry; declarations on them are recorded on their
-  part, with the pseudo-element. A native customizable select styles its popup from its root part: with
-  `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
+  accepts one there. Pseudo-elements have no handle and no manifest entry. A native customizable select styles its popup
+  from its root part: with `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
 - `$rtl` mirrors when the styled element's HTML directionality is right-to-left, through `:dir(rtl)`. 2.0 writes it into
   the compound of the styled element itself, before any pseudo-element (`.x:dir(rtl)`, `.x:dir(rtl)::before`), in place
   of 1.7's `:dir(rtl) .x`, which followed an ancestor. So the overrides of existing `$rtl` styles change, at the same
@@ -435,9 +437,9 @@ part does not declare may come later.
 block declares, also parts without styles. `recipe({ part })` takes any part, of a block or of an extension, and puts
 that part's readable class first. `parts` takes the block alone: an extension, or a spread of a block and another
 object, is an error. A slot recipe of an extension can come later: it gives the block's parts hashed classes only, which
-is why `$extension` holds the parts that the extension adds apart from those of the block. Two recipes that both put one
-part's readable class are an error of the manifest collector, which names both and the two ways out: a local state of
-that part, or an axis of the slot recipe that targets it.
+is why `$extension` holds the parts that the extension adds apart from those of the block. Two recipes should not both
+put one part's readable class. Two ways avoid it: a local state of that part, or an axis of the slot recipe that targets
+it. Nothing reports it.
 
 A slot recipe with parts may also list private slots: internal elements that get hashed classes only, no readable class
 and no manifest entry. A private slot may not have the name of a part. Base styles, variants and compound variants may
@@ -576,8 +578,7 @@ part, and leaves out the `$` metadata keys.
   would have to edit the block's declaration or declare a block of its own.
 - **States defined only in a block's vocabulary.** A module that adds a state would have to edit the block's
   declaration.
-- **One writer per state, always.** Two modules that place one state on one part do not conflict in CSS; a library
-  that wants the policy turns it on in the collector.
+- **One writer per state, always.** Two modules that place one state on one part do not conflict in CSS.
 - **A factory that closes over the vocabulary, or a tag for the vocabulary.** A factory's function is not a WyW tag,
   so published values would stay calls that an application's build can only evaluate by running the library; a
   vocabulary is static data and needs no tag.

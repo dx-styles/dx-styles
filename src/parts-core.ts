@@ -1,6 +1,7 @@
 import {
   assertPartHandle,
   assertReadable,
+  type ContractLeafEntry,
   createUnreadableError,
   describeValue,
   isNameCharacter,
@@ -9,7 +10,7 @@ import {
   toKebabCase,
 } from "./contract-core.js";
 import { readConfig, RECIPE_KEYS } from "./style-handle-contract.js";
-import { assertClassName } from "./theme-core.js";
+import { assertClassName, type ThemeDeclarations } from "./theme-core.js";
 
 /**
  * The module of `defineParts()` and `extendParts()`: the checks of a component's
@@ -65,8 +66,38 @@ export interface BlockData {
   readonly [key: string]: BlockData | number | string | true | readonly string[];
 }
 
+/** What a call declares, as a processor writes it into the metadata and `dx-styles/manifest` reads it. */
+export type ManifestDeclaration =
+  | {
+      readonly kind: "contract";
+      readonly contract: string;
+      readonly internal: boolean;
+      readonly leaves: readonly ContractLeafEntry[];
+    }
+  | {
+      readonly kind: "parts";
+      /** The declaration of the block that an extension adds to: the block may be another library's. */
+      readonly base?: BlockData;
+      readonly value: BlockData;
+    }
+  | {
+      readonly kind: "theme";
+      readonly assignments: ThemeDeclarations;
+      readonly className?: string;
+      readonly extra: ThemeDeclarations;
+      /** The place of the sublayer in the order of the build. */
+      readonly place?: number;
+      readonly selector?: string;
+      readonly sublayer?: string;
+    };
+
+export type ManifestArtifact = readonly [
+  name: "dx-styles:manifest",
+  data: ManifestDeclaration & { readonly version: number },
+];
+
 /** An entry of the vocabulary, read. */
-interface State {
+export interface State {
   /** Not there in a state on a selector. */
   readonly attribute?: string;
   /** What `is`, `not` and `when` put into a selector: one text, or one for each value. */
@@ -150,7 +181,7 @@ function isStateSelector(text: string): boolean {
  * published state only the form is checked. The version that built it has checked its
  * texts, by rules that may since have become looser or stricter.
  */
-function readState(owner: string, name: string, entry: unknown, isPublished = false): State {
+export function readState(owner: string, name: string, entry: unknown, isPublished = false): State {
   if (!isPublished && !isPartKey(name) && !LOWERCASE_NAME.test(name)) {
     throw new Error(
       `${owner} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
@@ -261,7 +292,7 @@ function isSameState(state: State, other: State): boolean {
 }
 
 /** Whether one value of an attribute can match both states. */
-function canOverlap(state: State, other: State): boolean {
+export function canOverlap(state: State, other: State): boolean {
   const { attribute, values } = state;
 
   return (
@@ -393,7 +424,7 @@ interface PartsTarget {
 }
 
 /** A page in quirks mode does not tell the case of ASCII letters apart in a class. */
-function toLowerAscii(className: string): string {
+export function toLowerAscii(className: string): string {
   return className.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
 }
 

@@ -22,6 +22,8 @@ export interface KitConfig {
   readonly classNameSlug?: string;
   readonly displayName: boolean;
   readonly dxStyles: Readonly<Record<string, unknown>>;
+  /** Whether the build writes metadata files. Unset, the CLI writes them and Vite does not. */
+  readonly outputMetadata?: boolean;
 }
 
 /** The explicit slug that reproduces WyW's unsalted names. */
@@ -106,6 +108,7 @@ function configSource(config: KitConfig): string {
     {
       displayName: config.displayName,
       ...(config.classNameSlug === undefined ? {} : { classNameSlug: config.classNameSlug }),
+      outputMetadata: config.outputMetadata,
       processors: { dxStyles: config.dxStyles },
     },
     null,
@@ -142,7 +145,7 @@ export async function buildKit(dir: string, tool: KitTool, config: KitConfig, ou
     tool === "cli"
       ? spawnSync(
           join(projectRoot, "node_modules/.bin/wyw-in-js"),
-          ["-c", configFile, "-r", "src", "-o", out, "-i", out, "-t", "-m", "esnext", "--no-prefixer", "--output-metadata", "src/**/*.ts"],
+          ["-c", configFile, "-r", "src", "-o", out, "-i", out, "-t", "-m", "esnext", "--no-prefixer", ...(config.outputMetadata === false ? [] : ["--output-metadata"]), "src/**/*.ts"],
           { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
         )
       : await (async () => {
@@ -180,3 +183,18 @@ export const cssOf = (files: Readonly<Record<string, string>>) =>
     .filter(([file]) => file.endsWith(".css"))
     .map(([, text]) => text)
     .join("\n");
+
+/** Takes the declarations for the styling manifest, which 1.7.1 does not write, out of a metadata file. */
+export function withoutDeclarations(file: string, text: string): string {
+  return file.endsWith(".wyw-in-js.json")
+    ? `${JSON.stringify(
+        JSON.parse(text, (key, value: unknown) =>
+          key === "artifacts"
+            ? (value as [string, unknown][]).filter(([name]) => name !== "dx-styles:manifest")
+            : value,
+        ),
+        null,
+        2,
+      )}\n`
+    : text;
+}

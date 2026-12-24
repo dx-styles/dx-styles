@@ -220,7 +220,8 @@ export { acmeStates, select } from "./parts.js";
 ```
 
 The classes, the names of states and their attributes are part of what the library publishes. An
-application breaks when one of them changes.
+application breaks when one of them changes. The [styling manifest](./manifest.md) lists them in a
+file, for documentation and tests.
 
 ## Recipes over parts
 

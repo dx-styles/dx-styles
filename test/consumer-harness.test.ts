@@ -13,7 +13,8 @@ import { errorOf, transformStyles } from "./wyw-transform";
  * applications that install the packed library and the packed dx-styles.
  *
  * - `acme`: Vite library mode with `preserveModules` and WyW's `outputMetadata`,
- *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out.
+ *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out and
+ *   has the styling manifest that the package makes of it.
  * - `app`: builds with WyW, reads the library's values in its own styles and
  *   type-checks against the emitted declarations.
  * - `northwind`: a kit on the packed library that extends one of its blocks.
@@ -156,6 +157,8 @@ beforeAll(async () => {
     acmeRoot,
   );
   run("node", [bin.tsc, "-b", join(acmeRoot, "tsconfig.json")], acmeRoot);
+  await rm(join(acmeRoot, "styling-manifest.json"), { force: true });
+  run("node", [join(acmeRoot, "write-manifest.mjs")], acmeRoot);
   acmeTarball = packPackage(acmeRoot, workRoot);
 }, 180_000);
 
@@ -181,6 +184,16 @@ describe("consumer harness", () => {
     // The component module renders with a recipe, so its built module imports the runtime.
     const button = readFileSync(join(acmeRoot, "dist", "button.js"), "utf8");
     expect(button).toMatch(/from "dx-styles\/runtime"/u);
+  });
+
+  it("collects the styling manifest that the fixture library commits", () => {
+    const manifest = readFileSync(join(acmeRoot, "styling-manifest.json"), "utf8");
+
+    // Other packages hold this file, so a later 2.x may add to it, and never change or remove anything.
+    expect(manifest).toBe(
+      readFileSync(join(fixturesRoot, "acme", "styling-manifest.json"), "utf8"),
+    );
+    expect(listPackedFiles(acmeRoot)).toContain("styling-manifest.json");
   });
 
   it("builds an application that reads the library's values and type-checks against its declarations", async () => {
