@@ -287,4 +287,4 @@ on the other branch names it. Once the naming vectors land, at every prerelease 
 
 ## 1.x support window
 
-To be decided before 2.0.0.
+For six months after 2.0.0, 1.x gets fixes for regressions and security problems, and nothing new.

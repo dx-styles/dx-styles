@@ -147,7 +147,8 @@ Every column is a good library; pick by constraints. Corrections welcome —
   [WyW integration](./docs/wyw-integration.md) ·
   [Styling manifest](./docs/manifest.md) ·
   [Diagnostics](./docs/diagnostics.md)
-- **Migrate** from [styled-components](./docs/migration/from-styled-components.md),
+- **Migrate** from [dx-styles 1.x](./docs/migration/from-1.x.md),
+  [styled-components](./docs/migration/from-styled-components.md),
   [Linaria](./docs/migration/from-linaria.md) or
   [Pigment CSS](./docs/migration/from-pigment-css.md).
 

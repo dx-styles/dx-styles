@@ -121,6 +121,11 @@ export const DOC_GROUPS = [
     title: "Move to dx-styles",
     docs: [
       [
+        "migration-from-1.x",
+        "docs/migration/from-1.x.md",
+        "What changes in dx-styles 2.0, and what to write",
+      ],
+      [
         "migration-from-styled-components",
         "docs/migration/from-styled-components.md",
         "Pattern map and incremental plan",

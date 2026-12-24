@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import type { createSlotRecipeStyleHandles, css, Recipe, SlotRecipe } from "dx-styles";
 
@@ -14,12 +15,13 @@ import {
   typeErrors,
   writeApplication,
 } from "./two-copies.ts";
-import { projectRoot } from "./wyw-transform.ts";
+import { errorOf, projectRoot } from "./wyw-transform.ts";
 
 /**
  * An application on this version reads the contracts of a library that was
  * built with the published 1.7.1: in its build, at run time and in its types.
  * The runtime of 1.7.1 reads the recipes over parts that this version builds.
+ * A library that moves from 1.7.1 gets the messages of the migration guide.
  *
  * Run `bun run build:wyw`, `bun run build:js` and `bun run build:types` first.
  */
@@ -154,4 +156,157 @@ export const trigger = recipe({ part: select.trigger, variants: { size: { sm: { 
       );
     });
   }
+});
+
+/** A call that 1.7.1 builds, and what the migration guide says to write for it. */
+interface Break {
+  readonly after: string;
+  readonly before: string;
+}
+
+/** The breaks by what their message says, as the guide quotes it. */
+const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
+  "which 1.x wrote as 4px": [
+    { before: "createTheme(tokens, { gap: 4 })", after: 'createTheme(tokens, { gap: "4px" })' },
+    { before: 'css({ "--acme-gap": 4 })', after: 'css({ "--acme-gap": "4px" })' },
+    {
+      before: 'keyframes({ to: { "--acme-gap": 4 } })',
+      after: 'keyframes({ to: { "--acme-gap": "4px" } })',
+    },
+  ],
+  "is not one complete value": [
+    {
+      before: 'createTheme(tokens, { gap: "calc(1px" })',
+      after: 'createTheme(tokens, { gap: "calc(1px)" })',
+    },
+    {
+      before: 'createTheme(tokens, { gap: "https://acme.example" })',
+      after: "createTheme(tokens, { gap: '\"https://acme.example\"' })",
+    },
+    {
+      before: 'createTheme(tokens, { gap: "4px /* gap */" })',
+      after: 'createTheme(tokens, { gap: "4px" })',
+    },
+  ],
+  "is not complete": [
+    { before: 'css({ width: "calc(1px" })', after: 'css({ width: "calc(1px)" })' },
+    { before: 'css({ color: "red // brand" })', after: 'css({ color: "red /* brand */" })' },
+    {
+      before: `css({ backgroundImage: "url(data:image/svg+xml,<svg fill='red'/>)" })`,
+      after: `css({ backgroundImage: "url(\\"data:image/svg+xml,<svg fill='red'/>\\")" })`,
+    },
+    {
+      before: 'css({ backgroundImage: "url(var(--acme-image))" })',
+      after: `css({ "--acme-image": 'url("a.png")', backgroundImage: "var(--acme-image)" })`,
+    },
+  ],
+  "holds an object or undefined": [
+    {
+      before: "css({ backgroundImage: `url(${image})` })",
+      after: "css({ backgroundImage: `url(${image.src})` })",
+    },
+    { before: "css({ [`& ${missing}`]: red })", after: 'css({ "& b": red })' },
+  ],
+  "has an unknown key": [
+    {
+      before: "recipe(misspelled)",
+      after: 'recipe({ ...sizes, defaultVariants: { size: "sm" } })',
+    },
+  ],
+  "has an unknown option": [
+    {
+      before: "createTokenContract({ gap: null }, options)",
+      after: 'createTokenContract({ gap: null }, { prefix: "acme" })',
+    },
+  ],
+  'holds "."': [
+    {
+      before: 'createTokenContract({ space: { "0.5": null } }, { prefix: "acme" })',
+      after:
+        'createTokenContract({ space: { "0.5": { $name: "space-half" } } }, { prefix: "acme" })',
+    },
+  ],
+  'Keys that start with "$"': [
+    {
+      before: 'createTokenContract({ $gap: null, size: null }, { prefix: "acme" })',
+      after: 'createTokenContract({ gap: null, size: null }, { prefix: "acme" })',
+    },
+  ],
+  "is not one var() reference": [
+    {
+      before: 'createTheme({ gap: "var(--acme gap)" }, { gap: "4px" })',
+      after: 'createTheme({ gap: "var(--acme-gap)" }, { gap: "4px" })',
+    },
+  ],
+  // Of WyW up to 2.8.1. When a later one builds these, take the two rows out of the guide.
+  "is not a function": [
+    { before: 'css(red).concat(" is-open")', after: 'cx(css(red), "is-open")' },
+    { before: "recipe(sizes)()", after: "recipe(sizes)" },
+  ],
+};
+
+const HEADER = `import {
+  createTheme, createTokenContract, css, cx, keyframes, recipe,
+} from "dx-styles";
+
+const tokens = createTokenContract({ gap: null }, { prefix: "acme" });
+const image = { src: "a.png" };
+const missing = undefined;
+const options = { prefix: "acme", prefx: "acme" };
+const red = { color: "red" };
+const sizes = { variants: { size: { sm: { gap: 1 } } } };
+const misspelled = { ...sizes, defaultVariant: { size: "sm" } };
+`;
+
+describe("a library that moves from 1.7.1 to this version", () => {
+  const workRoot = join(projectRoot, ".tmp/cross-major-messages");
+  const oneX = join(projectRoot, "node_modules/dx-styles-1x");
+  const build = async (name: string, dxStyles: string, body: string) => {
+    const dir = join(workRoot, name);
+    await buildLibrary(dir, { dxStyles, source: `${HEADER}${body}` });
+    return pathToFileURL(join(dir, "dist/index.js")).href;
+  };
+
+  afterAll(async () => {
+    await rm(workRoot, { force: true, recursive: true });
+  });
+
+  for (const [message, breaks] of Object.entries(MESSAGES)) {
+    it(`gets "${message}" for what 1.7.1 builds`, async () => {
+      const guide = await readFile(join(projectRoot, "docs/migration/from-1.x.md"), "utf8");
+      const branch = await branchCopy(workRoot);
+      expect(guide).toContain(`\`${message}\``);
+
+      for (const { before } of breaks) {
+        const body = `export const value = ${before};`;
+        await build("before", oneX, body);
+        expect(await errorOf(() => build("before", branch, body)), before).toContain(message);
+      }
+    }, 60_000);
+  }
+
+  it("builds with what the guide says to write", async () => {
+    const calls = Object.values(MESSAGES).flat();
+    const body = calls.map(({ after }, index) => `export const value${index} = ${after};`);
+    await build("after", await branchCopy(workRoot), body.join("\n"));
+  }, 60_000);
+
+  it("keeps a class after a call, and selects nothing for a list, with no message", async () => {
+    const body = `export const button = recipe(sizes);
+const base = css(red);
+export const open = css(base).concat(" is-open");`;
+    const read = async (name: string, dxStyles: string) => {
+      const { button, open } = (await import(await build(name, dxStyles, body))) as {
+        readonly button: (selection: { readonly size: unknown }) => string;
+        readonly open: string;
+      };
+      return { isOpen: open.endsWith(" is-open"), takesList: button({ size: ["sm"] }) !== "" };
+    };
+
+    expect(await read("silent-1x", oneX)).toEqual({ isOpen: false, takesList: true });
+    expect(await read("silent", await branchCopy(workRoot))).toEqual({
+      isOpen: true,
+      takesList: false,
+    });
+  }, 60_000);
 });
