@@ -349,6 +349,11 @@ describe("the selector of a global theme", () => {
     "> .a",
   ];
 
+  itFails(
+    'createGlobalTheme((() => { throw new Error("no root"); })(), contract, { bg: "white" })',
+    "no root",
+  );
+
   it("is written as it is, with the CSS after it", async () => {
     for (const preprocessor of ["stylis", "none"] as const) {
       for (const selector of good) {
