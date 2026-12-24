@@ -342,7 +342,8 @@ For a kit author the host matters twice: in the kit's own build, and in every ap
 imports the kit's CSS. A default Vite 8 production build, and a Next.js build with Turbopack at its
 default targets for the stylesheets it imports, rewrite an authored `:dir(rtl)` to `:is(:lang(…))`,
 which follows the page's language. The sides of `$rtl` keep their names there, but not in Next.js 15
-with Turbopack at its default targets (see [RTL authoring](./rtl.md)).
+with Turbopack or in Rsbuild 1 at their default targets, nor behind postcss-preset-env at its default
+browsers (see [RTL authoring](./rtl.md)).
 
 ## The application's statement
 

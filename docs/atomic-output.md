@@ -239,6 +239,11 @@ recipe({
 both set the right padding in right-to-left, and the order of their rules decides, which is chance.
 Set `$rtl: true` in both styles ([RTL Authoring](rtl.md)).
 
+A `&:dir(rtl)` key that you write is more specific than an `@media` key after it, so the semantic model
+applies the first and the atomic model the second, and a side in both fails the build. No other order
+helps. Make the conditions exclusive: `&:not(:dir(rtl))` and `&:dir(rtl)` inside the `@media` key, or
+width ranges that do not overlap.
+
 **A physical and a flow-relative property.** The writing mode is not known at build time, and in
 a vertical one the inline start is the top or the bottom, so `marginTop` and `marginInlineStart`
 can set the same side. Both are of level 2, so there is no order rule for them, even under one

@@ -309,20 +309,28 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   accepts one there. Pseudo-elements have no handle and no manifest entry; declarations on them are recorded on their
   part, with the pseudo-element. A native customizable select styles its popup from its root part: with
   `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
-- `$rtl` writes the physical sides of a style under their flow-relative names, in the same rule and at the same place:
+- `$rtl` writes the physical sides of a style under their flow-relative names, in the same rule and in the same order:
   `left` as `inset-inline-start`, `marginRight` as `margin-inline-end`, `paddingLeft` as `padding-inline-start`,
   `textAlign: "left"` as `text-align: start`. 1.7 wrote a second rule under `:dir(rtl)` that set the other side and
   reset the first, and that rule had a place and a weight of its own, so that in right-to-left it beat shorthands, states
   and at-rule keys that win in left-to-right. With one rule there is no order to keep. The sides follow the `direction`
   property of the element: `dir`, `dir="auto"`, the host of a shadow tree, or a class that sets `direction`. In
-  left-to-right horizontal writing the values are those of 1.7.
+  horizontal writing on an element that is left-to-right the values are those of 1.7.
+
+  One thing moves: a top or a bottom padding or margin after a side of its family is written before it. cssnano before 9,
+  in the CSS minimizers of webpack and Next.js, and csso join `padding: 8px` and a later `padding-top` into one
+  shorthand at the place of the latter, behind a `padding-inline-start` between them, which then loses. The two never
+  set one side in horizontal writing, so the order means nothing to a browser. Nothing moves over an entry that sets the
+  top or the bottom of the family too, such as an `@media` key with `padding`.
 
   In vertical writing the inline start is the top or the bottom, in both directions. A style that sets a vertical
   `writing-mode` at any of its levels and a side under `$rtl` at any other is therefore a build error, and so is a recipe
   whose parts can meet that way; the message names the two ways out, `$noflip: true` around the sides or the logical
-  property. A writing mode that another class or an ancestor sets is out of the build's sight. So is a class without
-  `$rtl` on the same element: its physical side stays in right-to-left next to the side of `$rtl`, which replaced it in
-  1.7.
+  property. A `direction` of `ltr` or `rtl` beside a side or `textAlign` is a build error for the same reason: a side
+  would follow that direction, in left-to-right too, where 1.7 followed the page. So is a padding of `::first-letter`,
+  where Chromium does not read the flow-relative names. A writing mode or a `direction` that another class, another slot
+  or an ancestor sets is out of the build's sight. So is a rule without `$rtl` for the same element, a class or a reset
+  for its tag: its physical side stays in right-to-left next to the side of `$rtl`, which replaced it in 1.7.
 
   Three keys keep the sides that the author wrote: `&:dir(rtl)`, `&:dir(rtl)` right before a pseudo-element
   (`&:dir(rtl)::before`), and `:dir(rtl) &`. In a `":global()"` block of a style with `$rtl`, `:dir(rtl) &` is read as
@@ -335,10 +343,13 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   right-to-left an atom would have to keep both.
 
   The logical sides are in Chrome and Edge from 87, Safari from 14.1 and Firefox from 63. For older targets Lightning
-  CSS writes them as `left` and `right` under a list of languages (`.x:not(:is(:lang(ar), …))`): the side follows the
-  language, and the rule weighs one class more, so that a later class loses to it in left-to-right too. A default Vite 8
-  build, Next.js 16 and Rsbuild 2 keep the names. Next.js 15 with Turbopack rewrites them at its default targets; a
-  browserslist with newer browsers keeps them.
+  CSS writes them as `left` and `right` under a list of languages (`.x:not(:is(:lang(ar), …))`), the insets below Chrome
+  87 or Safari 14.1, margins and paddings below Chrome 69 or Safari 12.1, `text-align` never: the side follows the
+  language, and the rule weighs one class more, so that in left-to-right too a later class loses to it, and a shorthand
+  of the same style in an at-rule key or a variant. A default Vite 8 build and Next.js 16 keep the names. Next.js 15
+  with Turbopack rewrites all of them at its default targets, Rsbuild 1 the insets. postcss-preset-env from version 8 at
+  its default browsers writes the sides for left-to-right only. A browserslist with newer browsers keeps the names in
+  all three.
 
   An authored `:dir(rtl)` needs newer browsers.
   Browsers have `:dir()` from Chrome 120, Edge 120, Opera 106, Samsung Internet 25, Firefox 49 and Safari 16.4, and no
@@ -524,14 +535,14 @@ part, and leaves out the `$` metadata keys.
 - **Alias classes per part.** Permanent surface (a manifest field, a minifier exemption, collision checks) for what a
   library can do in its own styles: during a deprecation period it emits a renamed part's old class next to the new
   one. A declared class is the part's only class.
-- **`$rtl` as a mirrored rule at the weight of its key** (`.x:where(:dir(rtl))`, after the rule that it mirrors). It keeps
-  three things that logical names lose: a class without `$rtl` under one with it is reset in right-to-left, sides stay
-  sides in vertical writing, and at older build targets left-to-right does not change. But the mirrored rule still
-  has to win over the right rules and lose to the others. In 26,049 builds of random styles without authored
-  right-to-left keys, whose computed values in right-to-left were compared with the swapped ones of left-to-right in
-  Chromium, it mirrors 23,136 styles whole (89%), 1.7.1 11,147 (43%), and the logical names all of them. It follows
-  `dir` and not `direction`, a default Vite 8 build turns it into a list of languages, and it needs code that decides
-  where each mirrored rule stands, which the logical names do not.
+- **`$rtl` as a mirrored rule at the weight of its key** (`.x:where(:dir(rtl))`, after the rule that it mirrors). It
+  keeps three things that logical names lose: a class without `$rtl` under one with it is reset in right-to-left, sides
+  stay sides in vertical writing and under a `direction`, and at older build targets left-to-right does not change. But
+  the mirrored rule still has to win over the right rules and lose to the others. In 26,049 builds of random styles
+  without authored right-to-left keys, whose computed values in right-to-left were compared with the swapped ones of
+  left-to-right in Chromium, it mirrors 23,136 styles whole (89%), 1.7.1 11,147 (43%), and the logical names all of
+  them. It follows `dir` and not `direction`, a default Vite 8 build turns it into a list of languages, and it needs
+  code that decides where each mirrored rule stands, which the logical names do not.
 - **Every slot of a recipe with parts is a part.** A component would publish its internal elements, or split one
   recipe in two and repeat its variants.
 
@@ -571,7 +582,7 @@ request adds, and until that test has run its row gives the expected result.
 | `$rtl` on this version's output, from a default Vite 8 library build | the sides follow the direction of the element, not its language: on an element with its own `dir`, on a page with `<html lang="en" dir="rtl">`, below an element with `direction: rtl`, on `dir="auto"` by its text, on `::before`, on both items of a list of pseudo-elements, on a selector in a `":global()"` block, and at the top of a shadow tree under a host with `dir="rtl"`; not in a left-to-right island, nor on `dir="ltr"` with `lang="ar"`; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
 | Whole styles with `$rtl`, written ones and random ones with states, at-rules, children, pseudo-elements and shorthands, and recipes and joined classes: without `cascade`, with it, and as atoms, at two widths | in right-to-left every element, its `::before` and its child have the values of left-to-right with the sides swapped, on a right-to-left page, on an island and by the `direction` property; a left-to-right island of a right-to-left page has the values of left-to-right; checked in Chromium; the other engines run it in CI | `test/browser/rtl-mirror.test.ts` |
 | `$rtl` on a class with one without it on the element, in both orders, and in vertical writing set by an ancestor | right-to-left has both sides; the left padding is the top one; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
-| The names of the sides in builds: Vite 8 at its default target, at a raised one, at Chrome 64 and Safari 12, with esbuild as the minifier and in the dev server; Next.js 16.5.1 with Turbopack, a kit's CSS and the application's own | the logical names are kept in all of them but the one at Chrome 64 and Safari 12, where each side asks for the language | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
+| The names of the sides in builds: Vite 8 at its default target, at a raised one, at Chrome 64 and Safari 12, with esbuild as the minifier and in the dev server; Next.js 16.5.1 with Turbopack and with webpack, a kit's CSS and the application's own | the logical names are kept in all of them but the one at Chrome 64 and Safari 12, where each side asks for the language; the webpack build joins `padding` and `padding-top` and keeps the side of `$rtl` behind them | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
 | The keys `&:dir(rtl)`, `:dir(rtl) &` and `&:dir(rtl)::before` beside a side of `$rtl`, also in a `":global()"` block and below a `& :global(<selector>)` key, on a Vite 8 library build that keeps `:dir()` | they do nothing in left-to-right and give the sides that the author wrote in right-to-left; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
 | A mirrored `::before`, written `.x:dir(rtl)::before` and `:dir(rtl) .x::before` in hand-written CSS, on a right-to-left page, on a left-to-right island and on an element with its own `dir=rtl` | both forms are valid, and on the right-to-left page both mirror; on the island and on the element with its own `dir`, the element form follows the element's direction and 1.7's form does not; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
 | The order `.x::before:dir(rtl)`, a pseudo-class after the pseudo-element | the rule is dropped, and `::before` keeps its unmirrored margins (`5px / 0px`); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
@@ -630,9 +641,11 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   and major version, for example `` (hash, title) => `northwind2-${title}_${hash}` ``. Readable names stay the kit's to
   keep apart: its token prefixes, readable part classes, named themes and layer name, versioned the same way.
 - Styles with `$rtl` are checked by hand when a library moves to 2.0: left-to-right keeps its values, but right-to-left
-  now has what left-to-right has, also where 1.7's second rule won over a shorthand, a state or an at-rule key. Three
-  things have no message: a class without `$rtl` next to one with it (set `$rtl: true` in both), a vertical writing mode
-  from another class or an ancestor (add `$noflip: true` and an `&:dir(rtl)` key), and build targets below the browsers named above (raise them).
+  now has what left-to-right has, also where 1.7's second rule won over a shorthand, a state or an at-rule key. These
+  have no message: a class without `$rtl` next to one with it (set `$rtl: true` in both), a reset for a tag (write the
+  shorthand), a vertical writing mode or a `direction` from another class or an ancestor (add `$noflip: true` and an
+  `&:dir(rtl)` key), an element with a `dir` of its own, such as `<input type="tel">` (write both sides, one under
+  `:dir(rtl) &`), and build targets below the browsers named above (raise them).
   Snapshot tests of `$rtl` styles change, and test DOMs without the logical names give an empty `paddingLeft`. A key such
   as `[dir="rtl"] &` is written like any other, also when `dir` is on `<html>`, where 1.7 did not mirror it: write
   `&:dir(rtl)`, or add `$noflip: true`. A package built with 1.x keeps its `:dir(rtl)` rules, which win in right-to-left
@@ -676,16 +689,16 @@ every entry form through `is`, `not` and `when`, with golden selectors, `.any` a
 included; the presence, value, selector, class and key errors; a block keyed by an external union; a block without a
 root; a nested block; the combining forms and pseudo-element keys built by an application under `eval.strategy` `static`
 and `hybrid`; `$rtl`: the names of the sides, authored right-to-left keys, `":global()"` blocks, the build errors for
-vertical writing and of the atomic output, and, on 2.0's own output in Chromium, Firefox and WebKit, whole styles compared
-between the two directions, elements that have their own `dir` and authored right-to-left keys; readable classes
-in `css()` and `resolveStyle`; the same readable names and data without the plugin; `@ts-expect-error` tests and a
-type-performance check of generated kit-scale compositions; declaration emit of blocks, extensions, compositions and
-recipes, which names only the exported aliases, with an application on another version of dx-styles type-checking
-against it, and a library type-checked against one newer copy; readers of a value from a later 2.x; a base built later
-that adds a part key an extension already uses, against the extension's unprefixed key (an error at the downstream's
-build and in a composition of the two) and its prefixed key (passes); a 1.7 runtime reading a 2.0 definition; a
-published library read by an application build with `eval.strategy` `static` and `hybrid`; `variantAttributes` on
-declaring recipes, default values, boolean and valued axes, carrying parts and collisions.
+vertical writing, `direction` and `::first-letter` and of the atomic output, and, on 2.0's own output in Chromium,
+Firefox and WebKit, whole styles compared between the two directions, elements that have their own `dir` and authored
+right-to-left keys; readable classes in `css()` and `resolveStyle`; the same readable names and data without the plugin;
+`@ts-expect-error` tests and a type-performance check of generated kit-scale compositions; declaration emit of blocks,
+extensions, compositions and recipes, which names only the exported aliases, with an application on another version of
+dx-styles type-checking against it, and a library type-checked against one newer copy; readers of a value from a later
+2.x; a base built later that adds a part key an extension already uses, against the extension's unprefixed key (an error
+at the downstream's build and in a composition of the two) and its prefixed key (passes); a 1.7 runtime reading a 2.0
+definition; a published library read by an application build with `eval.strategy` `static` and `hybrid`;
+`variantAttributes` on declaring recipes, default values, boolean and valued axes, carrying parts and collisions.
 
 ## Follow-up
 
