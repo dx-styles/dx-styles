@@ -24,7 +24,7 @@ import { errorOf, transformStyles } from "./wyw-transform";
  *   a DOM and calls every value export.
  * - `vue-kit`: a kit of Vue single-file components, built in library mode.
  *
- * `shared/contracts.js` declares token contracts and references. The application
+ * `shared/contracts.js` declares token contracts, references and parts. The application
  * builds it, every other consumer loads it without the plugin, and all of them
  * must give the same names and values.
  *
@@ -127,6 +127,7 @@ function expectBuiltContracts(consumer: string, results: ContractResults): void 
     expect.stringContaining('leaf "gap" has an unknown key "$defualt"'),
     expect.stringContaining('has an unknown option "catgory". Known options: prefix, '),
     expect.stringContaining('option "declaredOn" holds "root", which is not a part handle'),
+    expect.stringContaining('part "root" lists the state "opne", which the option states does not have.'),
     expect.stringContaining('assignVars() leaf "gap" is "var(--a b)", which is not one var() reference'),
     expect.stringContaining('setVar() argument is "--gap", which is not one var() reference'),
     expect.stringContaining('varName() argument is "var(--dx styles)", which is not one var() reference'),
@@ -196,7 +197,7 @@ describe("consumer harness", () => {
     // The names come from the values the built application exports, as a caller reads them.
     const values = readBuiltModule(
       join(appRoot, "dist", "main.js"),
-      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel }",
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupClassName: m.popupClassName }",
       appRoot,
     ) as {
       assignments: Record<string, unknown>;
@@ -207,6 +208,8 @@ describe("consumer harness", () => {
       dark: string;
       keyframes: string;
       panel: string;
+      popup: string;
+      popupClassName: string;
     };
     const appCss = readCss(join(appRoot, "dist"));
     const buttonClassNames = values.button.split(" ");
@@ -222,6 +225,17 @@ describe("consumer harness", () => {
     const panelRule = appCss.split(`.${values.panel}{`)[1]?.split("}")[0];
     expect(panelRule).toContain("border-color:var(--acme-color-brand)");
     expect(panelRule).toContain(`animation-name:${values.keyframes}`);
+
+    // The library's parts give their classes and the selectors of their states.
+    expect(values.popupClassName).toBe(`acme-select__popup ${values.popup}`);
+    for (const rule of [
+      `.${values.popup}[data-side="top"]{color:red;}`,
+      `.${values.popup}:not(:is([data-side="top"], [data-side="bottom"])){color:green;}`,
+      `.acme-select[disabled] .${values.popup}{opacity:0.5;}`,
+      `.acme-menu[data-state="open"] .${values.popup}{opacity:0;}`,
+    ]) {
+      expect(appCss).toContain(rule);
+    }
 
     // The theme module gives the library's own contract and a class that an application may write.
     expect(values.contracts.defaults).toEqual(values.contracts.tokens);
@@ -363,6 +377,52 @@ describe("consumer harness", () => {
     const failure = "imported value isn't statically analyzable from";
     expect(await errorOf(() => build("./frozen.js"))).toContain(`${failure} ./frozen.js`);
     expect(await errorOf(() => build("./var.js"))).toContain(`${failure} ./var.js`);
+  }, 60_000);
+
+  it("reads the packed library's parts through a second package, with and without evaluation", async () => {
+    const appRoot = join(workRoot, "parts-app");
+    const northwindRoot = join(appRoot, "node_modules", "northwind");
+    await mkdir(northwindRoot, { recursive: true });
+    await installTarball(acmeTarball, join(appRoot, "node_modules"), "acme");
+    await installTarball(dxStylesTarball, join(appRoot, "node_modules"), "dx-styles");
+    await writeFile(
+      join(northwindRoot, "package.json"),
+      JSON.stringify({
+        exports: { ".": "./index.js", "./all": "./all.js" },
+        name: "northwind",
+        type: "module",
+      }),
+    );
+    await writeFile(join(northwindRoot, "index.js"), 'export { menu, select } from "acme";\n');
+    await writeFile(join(northwindRoot, "all.js"), 'export * from "acme";\n');
+    const build = (from: string, strategy: string) =>
+      transformStyles(
+        [
+          'import { css } from "dx-styles";',
+          `import { menu, select } from ${JSON.stringify(from)};`,
+          "export const box = css({",
+          '  [select.popup.is.side.top]: { color: "red" },',
+          '  [`${select.root.when.disabled} &`]: { color: "green" },',
+          '  [`${menu.root.not.open} > span`]: { color: "blue" },',
+          "});",
+        ].join("\n"),
+        join(appRoot, "entry.ts"),
+        { classNameSlug: "[title]", pluginOptions: { eval: { strategy } }, root: appRoot },
+      );
+
+    for (const strategy of ["static", "hybrid"]) {
+      expect((await build("northwind", strategy)).cssText.trim(), strategy).toBe(
+        [
+          '.box[data-side="top"]{color:red;}',
+          ".acme-select[disabled] .box{color:green;}",
+          '.box:not([data-state="open"])>span{color:blue;}',
+        ].join(""),
+      );
+    }
+
+    expect(await errorOf(() => build("northwind/all", "static"))).toContain(
+      'eval.strategy: "static" cannot fall back to the build-time evaluator',
+    );
   }, 60_000);
 
   it("reads emptyValue of the packed dx-styles without evaluation", async () => {

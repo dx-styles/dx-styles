@@ -93,6 +93,8 @@ export { cx };
 export const cxTest = cx;
 export type {
   AnyPart,
+  Block,
+  BlockMeta,
   ContractLeaf,
   ContractObject,
   ContractShape,
@@ -101,10 +103,16 @@ export type {
   CssValue,
   CssVar,
   GlobalThemeOptions,
+  Part,
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
+  PartSpec,
+  PartSpecs,
   Stability,
+  StateEntry,
+  StateSelectors,
+  StateVocabulary,
   ThemeAtRules,
   ThemeExtra,
   ThemeOptions,
@@ -117,6 +125,7 @@ export type {
 export {
   createGlobalTheme,
   createVar,
+  defineParts,
   emptyValue,
   fallbackVar,
   parseVarRef,

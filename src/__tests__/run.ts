@@ -5902,6 +5902,15 @@ async function testAtomicOrderErrors() {
     "atomic-errors/font-resets-kerning.ts",
     /"font-kerning: none".*"font: 16px serif".*a longhand wins over its shorthand/su,
   );
+  // A checked and required box that is not enabled matches both.
+  await assertAtomicBuildFails(
+    `export const box = css({
+      "&:checked:required": { color: "green" },
+      "&:not(:is(:checked, :indeterminate):enabled)": { color: "red" },
+    });`,
+    "atomic-errors/negated-compound.ts",
+    /"color: green" under "&:checked:required".*"color: red".*no order rule/su,
+  );
   // Two spellings of one attribute value are one condition.
   await assertAtomicBuildFails(
     `export const escaped = css({
@@ -6277,6 +6286,10 @@ async function testAtomicAllowedOrders() {
       export const negation = css({
         "&:checked": { color: "green" },
         "&:not(:checked)": { color: "red" },
+      });
+      export const negatedList = css({
+        "&:checked": { color: "green" },
+        "&:not(:is(:checked, :indeterminate))": { color: "red" },
       });
       export const tags = css({
         "button&": { color: "green" },

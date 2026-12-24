@@ -20,7 +20,7 @@ type Preprocessor = "none" | "stylis";
 
 const fixture = (name: string) => join(projectRoot, "test/fixtures/cascade", `${name}.styles.ts`);
 
-const header = `import { createGlobalTheme, createTheme, createTokenContract, createVar, css, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
+const header = `import { createGlobalTheme, createTheme, createTokenContract, createVar, css, defineParts, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
 
 function build(
   body: string,
@@ -214,6 +214,7 @@ describe("the closed processor options", () => {
     createTheme: `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\nexport const theme = createTheme(tokens, { color: { fg: "red" } });\n`,
     createTokenContract: `export const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\n`,
     createVar: `export const size = createVar();\n`,
+    defineParts: `export const box = defineParts("acme-box", { root: {} });\n`,
     css: plainStyle,
     keyframes: `export const fade = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });\n`,
     recipe: `export const button = recipe({ base: { color: "red" }, variants: { tone: { brand: { color: "blue" } } } });\n`,

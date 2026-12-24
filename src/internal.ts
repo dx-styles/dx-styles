@@ -16,6 +16,7 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
+import { buildParts } from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
@@ -128,6 +129,85 @@ export interface AnyPart {
   readonly version: 1;
   readonly when: object;
 }
+
+/**
+ * How an element shows a state. `true` is the presence of an attribute named `data-`
+ * and the state in kebab case, `data-focus-ring` for `focusRing`, and a list is one of
+ * the values of that attribute. An object names another attribute, one value, or both,
+ * or an attribute with a list of values.
+ */
+export type StateEntry =
+  | true
+  | readonly string[]
+  | { readonly attribute?: string; readonly value?: string }
+  | { readonly attribute?: string; readonly values: readonly string[] };
+
+/** The states of a library by their names. The components of a library share one. */
+export interface StateVocabulary {
+  readonly [name: string]: StateEntry;
+}
+
+export interface PartSpec<TState extends string = string> {
+  /** The class of the part, as written, in place of the one from the block and the key. */
+  readonly className?: string;
+  /** The states that the part shows, by their names in the option `states`. */
+  readonly states?: readonly TState[];
+}
+
+/** The parts of a component by their keys. The part `root` has the class of the block. */
+export interface PartSpecs<TState extends string = string> {
+  readonly [key: string]: PartSpec<TState>;
+}
+
+type ListedStates<TSpec> = TSpec extends {
+  readonly states: readonly (infer TState extends string)[];
+}
+  ? TState
+  : never;
+
+type ValuesOf<TEntry> = TEntry extends readonly (infer TValue extends string)[]
+  ? TValue
+  : TEntry extends { readonly values: readonly (infer TValue extends string)[] }
+    ? TValue
+    : never;
+
+/** A selector for each state, and for a state with a list of values one per value and `any`. */
+export type StateSelectors<TVocab, TNames extends string> = {
+  readonly [TName in TNames]: [ValuesOf<TVocab[TName & keyof TVocab]>] extends [never]
+    ? string
+    : { readonly [TValue in "any" | ValuesOf<TVocab[TName & keyof TVocab]>]: string };
+};
+
+/** The handle of a part. Each of its strings is one compound selector or a class. */
+export interface Part<TVocab, TNames extends string> {
+  readonly block: string;
+  /** The class to put on the element. */
+  readonly className: string;
+  /** The keys of a style of the part itself: `&[data-side="top"]`. */
+  readonly is: StateSelectors<TVocab, TNames>;
+  readonly key: string;
+  readonly kind: "dx-styles/part";
+  /** The keys of a style of the part itself where the state does not hold. */
+  readonly not: StateSelectors<TVocab, TNames>;
+  /** The class as a selector: `.acme-select__popup`. */
+  readonly selector: string;
+  readonly version: 1;
+  /** The part in the state, for a style of another element: `.acme-select[disabled]`. */
+  readonly when: StateSelectors<TVocab, TNames>;
+}
+
+/** The declaration of a block, as other calls of dx-styles read it. */
+export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
+  readonly name: TBlock;
+  readonly parts: TSpecs;
+  readonly states: TVocab;
+  readonly version: 1;
+}
+
+/** The value of `defineParts()`: a handle for each part, and the declaration under `$block`. */
+export type Block<TBlock extends string, TVocab, TSpecs> = {
+  readonly [TKey in keyof TSpecs & string]: Part<TVocab, ListedStates<TSpecs[TKey]>>;
+} & { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> };
 
 /**
  * A leaf of a contract shape: `null` takes its name from its keys, a string is
@@ -505,7 +585,7 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
   if (key.includes("[object Object]")) {
     throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration.`,
+      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.`,
     );
   }
 
@@ -1133,6 +1213,28 @@ export function createTokenContract<const TShape extends ContractShape>(
   options: TokenContractOptions,
 ): TokenContract<TShape> {
   return buildContract(shape, options).contract as TokenContract<TShape>;
+}
+
+/**
+ * Declares the parts of a component and the states that they show, and returns a
+ * handle for each part: its class, and the selectors of its states.
+ *
+ * The classes are public names, `acme-select` for the part `root` and
+ * `acme-select__item-indicator` for `itemIndicator`, unless a part has a
+ * `className`. The call writes no CSS. The build leaves the handles in its place
+ * as a plain object, so that an application reads them without running the library.
+ */
+export function defineParts<
+  const TBlock extends string,
+  const TSpecs extends PartSpecs<keyof TVocab & string>,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the published states of a block without any
+  const TVocab extends StateVocabulary = {},
+>(
+  block: TBlock,
+  parts: TSpecs,
+  options?: { readonly states?: TVocab },
+): Block<TBlock, TVocab, TSpecs> {
+  return buildParts(block, parts, options) as unknown as Block<TBlock, TVocab, TSpecs>;
 }
 
 export function assignVars(contract: object, values: object): VarAssignments {

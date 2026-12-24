@@ -7,6 +7,7 @@ import {
   DX_STYLES_DESCRIPTOR_KEY,
   type StyleObject,
 } from "./style-primitives.js";
+import { type BlockData, buildParts } from "./src/parts-core.js";
 import { buildTheme, buildThemeClassName, readThemeOptions } from "./src/theme-core.js";
 
 interface PreevalMetadata {
@@ -110,4 +111,8 @@ export function preevalCreateTokenContract(
   options: unknown,
 ): ContractObject {
   return buildContract(shape, options).contract;
+}
+
+export function preevalDefineParts(block: unknown, parts: unknown, options?: unknown): BlockData {
+  return buildParts(block, parts, options);
 }

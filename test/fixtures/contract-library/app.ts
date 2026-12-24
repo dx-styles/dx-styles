@@ -2,16 +2,28 @@
 // ends in `// error` must fail to compile, and every other line must compile.
 import {
   buttonVars,
+  chip,
   compactToolbar,
   dark,
   defaults,
   emptyRing,
   ringColor,
+  separator,
   setSome,
   tokens,
+  toolbar,
+  toolbarParts,
   toolbarVars,
 } from "acme-kit";
-import { assignVars, createTheme, css, type CssVar, type VarAssignments } from "dx-styles";
+import {
+  type AnyPart,
+  assignVars,
+  createTheme,
+  createTokenContract,
+  css,
+  type CssVar,
+  type VarAssignments,
+} from "dx-styles";
 
 export const leaves: readonly CssVar[] = [
   tokens.color.bg,
@@ -33,3 +45,20 @@ createTheme(defaults, { color: { bgg: "white" } }, { partial: true }); // error
 createTheme(tokens, { color: { fg: "black" } }); // error
 assignVars(tokens, { color: { bgg: "red" } }); // error
 buttonVars.bgg; // error
+
+export const parts: readonly AnyPart[] = [chip.root, separator.root, toolbar.item, toolbarParts.root];
+export const selectors: readonly string[] = [
+  chip.root.is.open,
+  toolbar.root.not.side.any,
+  toolbar.root.when.vertical,
+  toolbarParts.root.is.side.top,
+];
+export const block: readonly ["acme-toolbar", "acme-item"] = [
+  toolbar.$block.name,
+  toolbarParts.$block.parts.item.className,
+];
+createTokenContract({ gap: null }, { declaredOn: [toolbar.root], prefix: "acme-app" });
+chip.root.is.side; // error
+separator.root.is.open; // error
+toolbar.root.is.side.left; // error
+toolbarParts.root.is.side.left; // error

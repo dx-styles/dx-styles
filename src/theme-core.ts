@@ -120,10 +120,11 @@ export function checkSublayerRange(
   );
 }
 
-/** Checks the class name of a named theme: one token that a selector holds after the `.` as it is. */
-function assertThemeName(caller: string, name: unknown): asserts name is string {
-  const subject = `${caller} option "name" is ${describeValue(name)}`;
-
+/**
+ * Checks a class name that a library writes itself: one token that a selector holds
+ * after the `.` as it is. `subject` starts the message and says which name it is.
+ */
+export function assertClassName(subject: string, name: unknown): asserts name is string {
   if (
     typeof name !== "string" ||
     !Array.from(name).every(isNameCharacter) ||
@@ -162,7 +163,7 @@ function withoutLiterals(text: string): string {
 }
 
 /**
- * Whether a condition or a value of `extra`, or a value of a global theme, leaves the
+ * Whether a condition or a value of `extra`, or a value of a leaf, leaves the
  * CSS after it in place, in browsers and in stylis. Whether browsers know it is not
  * checked. stylis reads `//` as a comment to the end of the line, drops the space of
  * `/ *`, so that a comment opens, and takes `{` for the start of a rule. It takes the
@@ -355,7 +356,7 @@ export function readThemeOptions(call: ThemeCall, options: unknown): ThemeRules 
     `${caller} option "${key}" is ${describeValue(record[key])}.`;
 
   if (name !== undefined) {
-    assertThemeName(caller, name);
+    assertClassName(`${caller} option "name" is ${describeValue(name)}`, name);
   }
 
   if (sublayer !== undefined && typeof sublayer !== "string") {
@@ -412,11 +413,7 @@ export function buildTheme(
     checkValue(subject, value) {
       assertFinite(subject, value);
       assertHasUnit(subject, value);
-
-      // `createTheme()` builds such a value as 1.x did.
-      if (call === "createGlobalTheme") {
-        assertComplete(subject, value);
-      }
+      assertComplete(subject, value);
     },
     invalidValue: (path) =>
       `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,

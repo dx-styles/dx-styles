@@ -97,8 +97,7 @@ const LEAF_KEYS: readonly string[] = [
   "$declaredOn",
 ];
 
-// A part handle as a library publishes it. The last three fields only describe
-// the part.
+// A part handle as a library publishes it.
 const PART_KIND = "dx-styles/part";
 const PART_VERSION = 1;
 const PART_FIELDS: readonly string[] = [
@@ -111,9 +110,6 @@ const PART_FIELDS: readonly string[] = [
   "is",
   "not",
   "when",
-  "description",
-  "stability",
-  "deprecated",
 ];
 
 type ContractCase = (typeof CASES)[number];
@@ -228,7 +224,7 @@ function findForeignCharacter(text: string): null | string {
 }
 
 /** Digits never split a key (`step10`); a run of capitals splits before its last one (`URLColor`). */
-function toKebabCase(key: string): string {
+export function toKebabCase(key: string): string {
   return key
     .replace(/([a-z0-9])([A-Z])/gu, "$1-$2")
     .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1-$2")
