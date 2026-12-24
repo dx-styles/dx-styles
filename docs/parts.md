@@ -1,6 +1,6 @@
 # Parts and states
 
-A component library gives its elements public classes and shows their states in attributes.
+A component library gives its elements public classes and shows their states, mostly in attributes.
 `defineParts()` declares both in one place. The library uses the result in its markup and its
 styles, and an application uses the same result to restyle the component.
 
@@ -112,6 +112,7 @@ dx-styles does not compare the classes of two blocks, so give each block a name 
 | `open: { attribute: "data-state", value: "open" }` | `[data-state="open"]` |
 | `side: ["top", "bottom"]` | `[data-side="top"]`, `[data-side="bottom"]` |
 | `sort: { attribute: "aria-sort", values: ["ascending", "descending"] }` | `[aria-sort="ascending"]`, `[aria-sort="descending"]` |
+| `focused: { selector: ":focus-visible" }` | `:focus-visible`: see [states on selectors](#states-on-selectors) |
 
 A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. An entry that
 names no attribute has `data-` and the name in kebab case: `focusRing: true` is
@@ -121,12 +122,70 @@ dx-styles. Keep `as const`: without it the types do not know the values.
 - **Presence.** An attribute that is there with the value `"false"` still matches `[data-open]`.
   React renders `data-open={false}` that way. Leave the attribute out,
   `data-open={open || undefined}`, or give the state a value. `aria-*` attributes often have the
-  value `"false"`, so a state on the presence of one is an error. `draggable` and `contenteditable`
-  take `"false"` too, with no error: give a state on one of them a value.
+  value `"false"`, so a state on the presence of one is an error. If you mean it, write
+  `{ selector: "[aria-busy]" }`. `draggable` and `contenteditable` take `"false"` too, with no
+  error: give a state on one of them a value.
 - **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
   space at either end, and holds no double quote, `\`, `&`, `:global(` or control character.
 - **One attribute.** One part may have two states on one attribute if each has values and they share
   none, as with `data-state="open"` and `data-state="closed"`. On two parts they do not meet.
+
+### States on selectors
+
+A state that a component shows in a class or a pseudo-class has a `selector`:
+
+```ts
+const button = defineParts(
+  "acme-button",
+  { root: { states: ["busy", "disabled"] } },
+  {
+    states: {
+      busy: { selector: ".is-busy" },
+      disabled: { selector: ":is(:disabled, .is-disabled, fieldset:disabled *)" },
+    },
+  },
+);
+
+button.root.is.busy; // "&.is-busy"
+button.root.not.busy; // "&:not(.is-busy)"
+button.root.when.disabled; // ".acme-button:is(:disabled, .is-disabled, fieldset:disabled *)"
+```
+
+- It is one compound of classes, pseudo-classes and attribute selectors. A list, a tag, an id and a
+  space stand in brackets, as above. No bracket and no item of a list is empty.
+- An attribute selector is `[data-mode]` or `[data-mode="edit"]`, without spaces around the name.
+- A pseudo-element, `:host` and a comment are errors, and so are `&`, `\` and `:global(`, also in a
+  string: a build may change or drop a rule with one of them. A class that needs an escape, such as
+  `md:open`, has no selector here.
+- dx-styles does not know the pseudo-classes. A browser drops a rule with a misspelled one, and a CSS
+  minifier may stop at one with a wrong argument, such as `:not(2)`, as with a key of `css()`.
+- Do not put `:read-only` or `:read-write` into `:is()` or `:where()`. WyW adds a rule for old
+  versions of Firefox, and through it `not` applies to a read-only element too. Give it a state of
+  its own.
+- In the [atomic output](./atomic-output.md) one style may set a property under `is.busy` and
+  `not.busy` if the selector is a single class, attribute or pseudo-class. Put a longer one into
+  `:is()`: `:is(.is-open:not(:hover))`.
+
+### States of one part
+
+`localStates` declares states of one part, in the same forms. Two parts may use one name for
+different selectors:
+
+```ts
+defineParts(
+  "acme-combo",
+  {
+    root: { localStates: { disabled: { selector: ".acme-combo-disabled" } } },
+    option: {
+      states: ["open"],
+      localStates: { disabled: { selector: ".acme-combo-option-disabled" } },
+    },
+  },
+  { states: acmeStates },
+);
+```
+
+A part has no local state with the name of a state that it lists.
 
 ## Publish parts
 
