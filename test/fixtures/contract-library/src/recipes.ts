@@ -27,3 +27,8 @@ type OverflowMenuVariants = RecipeVariantProps<typeof overflowMenuStyles>;
 export const overflowMenuAttributes = (
   variants?: OverflowMenuVariants,
 ): VariantAttributes<OverflowMenuVariants> => variantAttributes(overflowMenuStyles, variants);
+/** Takes any recipe that declares the option. TypeScript writes the type of the result. */
+export const attributesOf = <TSelection extends object>(
+  styles: (selection?: TSelection) => unknown,
+  selection: TSelection,
+) => variantAttributes(styles, selection);

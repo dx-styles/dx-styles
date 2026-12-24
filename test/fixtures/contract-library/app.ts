@@ -1,6 +1,7 @@
 // An application that knows the library by its emitted declarations. A line that
 // ends in `// error` must fail to compile, and every other line must compile.
 import {
+  attributesOf,
   buttonVars,
   chip,
   compactToolbar,
@@ -114,7 +115,9 @@ export const classes: readonly string[] = [
 export const tones: readonly (string | undefined)[] = [
   overflowMenuAttributes({ tone: "danger" })["data-tone"],
   variantAttributes(overflowMenuStyles, { tone: "danger" })["data-tone"],
+  attributesOf(overflowMenuStyles, { tone: "danger" })["data-tone"],
 ];
+attributesOf(overflowMenuStyles, { tone: "danger" })["data-ton"]; // error
 overflowMenuAttributes()["data-size"]; // error
 variantAttributes(overflowMenuStyles, { tone: "neutral" }); // error
 toolbarStyles({ size: "lg" }); // error

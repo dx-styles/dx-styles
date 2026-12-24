@@ -80,9 +80,11 @@ type KebabCase<
     : TRead;
 
 /** What `variantAttributes()` gives for a selection of a recipe: `"data-size"` for the axis `size`. */
-export type VariantAttributes<TSelection = Record<string, string>> = Partial<
-  Record<`data-${KebabCase<keyof TSelection & string>}`, string>
->;
+// A mapped type of its own: declarations of a kit then name it. Of an alias of `Partial` TypeScript
+// writes the body, and cuts the recursion off, so that the names of the attributes are lost.
+export type VariantAttributes<TSelection = Record<string, string>> = {
+  [TAxis in keyof TSelection & string as `data-${KebabCase<TAxis>}`]?: string;
+};
 
 /**
  * Gives the chosen variants of a recipe as attributes, `{ "data-size": "sm" }`, for the elements of
