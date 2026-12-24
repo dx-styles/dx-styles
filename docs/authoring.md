@@ -40,6 +40,10 @@ key (`` [`.${parent} &`] ``) or nesting one as a style value fails the build: cl
 be interpolated into selectors. Group coordinated elements with a
 [slot recipe](./slot-recipes.md), or target a literal class or `[data-*]` attribute you own.
 
+Keys and values go into the stylesheet as written. One that could take the CSS after it along, such
+as `"calc(1px"`, fails the build. Outside strings and `url()` this includes `//`, which stylis reads
+as a comment. dx-styles does not check that browsers know a value.
+
 Use `cx(...)` to join class names at runtime:
 
 ```ts
