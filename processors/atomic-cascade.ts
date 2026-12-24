@@ -719,6 +719,9 @@ function describeRtlSideHint(earlier: WeighedDeclaration, later: WeighedDeclarat
     : `set $rtl: true where "${other.property}" is set too (a recipe variant does not take it from its base): in right-to-left $rtl puts "${side.rtlSide}" on the other side, and "${other.property}" stays`;
 }
 
+const EXCLUSIVE_CONDITIONS =
+  "make the conditions exclusive (an attribute with different values, :x and :not(:x), different tags, width ranges that do not overlap)";
+
 function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration): string {
   const earlierMedia = earlier.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
   const laterMedia = later.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
@@ -740,7 +743,7 @@ function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration)
     return `"${earlier.property}" and "${later.property}" have no order rule: set the property in one declaration, or both under one condition`;
   }
 
-  return "these conditions have no order rule: set the property under one condition, or make the conditions exclusive (an attribute with different values, :x and :not(:x), different tags, width ranges that do not overlap)";
+  return `these conditions have no order rule: set the property under one condition, or ${EXCLUSIVE_CONDITIONS}`;
 }
 
 function describeContradictionHint(
@@ -764,6 +767,10 @@ function describeContradictionHint(
 
   if (atomicWinner.key === semanticWinner.key) {
     return "give both declarations the same !important, or keep only one of them";
+  }
+
+  if (compareWeight(semanticWinner, atomicWinner, "semanticSpecificity") > 0) {
+    return `${EXCLUSIVE_CONDITIONS}, or set the property in one declaration: "${describeCondition(semanticWinner)}" is more specific, so the order does not matter`;
   }
 
   return `reorder the declarations so that the order agrees with the rule: put "${describeCondition(semanticWinner)}" (${readAuthoredName(semanticWinner)}) before "${describeCondition(atomicWinner)}" (${readAuthoredName(atomicWinner)}), or set the property in one declaration`;

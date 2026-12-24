@@ -81,6 +81,10 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, "&:dir(rtl)::before, &:dir(rtl)::after": { left: 4 } }`,
     ".x:dir(rtl)::before,.x:dir(rtl)::after{left:4px;}",
   ],
+  "an authored right-to-left key before a pseudo-element with one colon": [
+    `{ $rtl: true, "&:dir(rtl):before": { left: 4 } }`,
+    ".x:dir(rtl):before{left:4px;}",
+  ],
   "keys that hold a direction in another place": [
     `{ $rtl: true, '[dir="rtl"] &': { left: 1 }, "&:hover:dir(rtl)": { left: 2 }, "&:dir(rtl), &:hover": { left: 3 } }`,
     `[dir="rtl"] .x{inset-inline-start:1px;}.x:hover:dir(rtl){inset-inline-start:2px;}.x:dir(rtl),.x:hover{inset-inline-start:3px;}`,
@@ -98,8 +102,12 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     ".k{inset-inline-start:1px;}.d .x{inset-inline-start:2px;}",
   ],
   "&:dir(rtl) below & :global(<selector>), at its place": [
-    `{ "& :global(.d)": { $rtl: true, left: 1, "@media print": { left: 2, "&:dir(rtl)": { left: 3 }, top: 4 }, top: 5 } }`,
-    ".d .x{inset-inline-start:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}.d .x{top:5px;}@media print{.d .x{top:4px;}}",
+    `{ "& :global(.d)": { $rtl: true, left: 1, "@media print": { left: 2, "&:dir(rtl)": { left: 3 }, right: 4 }, right: 5 } }`,
+    ".d .x{inset-inline-start:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}.d .x{inset-inline-end:5px;}@media print{.d .x{inset-inline-end:4px;}}",
+  ],
+  "&:dir(rtl) below a list with & :global(<selector>)": [
+    `{ $rtl: true, "& :global(.d), &.on": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".d .x,.x.on{inset-inline-start:1px;}.d .x:dir(rtl),.x:dir(rtl).on{left:2px;}",
   ],
 };
 
@@ -329,6 +337,8 @@ describe("$rtl and the order of atoms", () => {
     "a side and a shorthand before it": `{ $rtl: true, padding: 1, paddingLeft: 2 }`,
     "a side and an authored right-to-left key": `{ $rtl: true, left: 1, "&:dir(rtl)": { left: 2, right: 3 }, ":dir(rtl) & .c": { left: 4 } }`,
     "a side inside and outside an at-rule key": `{ $rtl: true, left: 1, "@media (min-width: 1px)": { right: 2 } }`,
+    "an authored right-to-left key and an at-rule key without right-to-left": `{ $rtl: true, left: 1, "&:dir(rtl)": { left: 2, right: "auto" }, "@media (min-width: 1px)": { "&:not(:dir(rtl))": { left: 3 }, "&:dir(rtl)": { left: "auto", right: 3 } } }`,
+    "an authored right-to-left key in width ranges": `{ $rtl: true, left: 1, "@media (width < 40rem)": { "&:dir(rtl)": { left: 2, right: "auto" } }, "@media (width >= 40rem)": { left: 3 } }`,
   };
 
   for (const [name, style] of Object.entries(built)) {
@@ -346,6 +356,14 @@ describe("$rtl and the order of atoms", () => {
     "the flow-relative twin of a side": [
       `css({ $rtl: true, paddingLeft: 1, paddingInlineStart: 2 })`,
       `sets "padding-left: 1px" (which $rtl writes as "padding-inline-start") under "&"`,
+    ],
+    "the flow-relative twin of a side, with what to do": [
+      `css({ $rtl: true, paddingLeft: 1, paddingInlineStart: 2 })`,
+      `To fix it, set the side once: $rtl writes "padding-left" as "padding-inline-start".`,
+    ],
+    "an authored right-to-left key before an at-rule key": [
+      `css({ $rtl: true, left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } })`,
+      `To fix it, make the conditions exclusive (an attribute with different values, :x and :not(:x), different tags, width ranges that do not overlap), or set the property in one declaration: "&:dir(rtl)" is more specific, so the order does not matter.`,
     ],
     "one side with $rtl and without it": [
       variant(`{ $rtl: true, paddingLeft: 1 }`, `{ paddingLeft: 2 }`),

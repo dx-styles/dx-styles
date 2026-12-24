@@ -16,7 +16,12 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { isNonElementAtRule, readGlobalItem, type RtlState, splitSelectorItems } from "./cascade.js";
+import {
+  isNonElementAtRule,
+  readGlobalItem,
+  type RtlState,
+  splitSelectorItems,
+} from "./cascade.js";
 import { hyphenateCssProperty, toCSS } from "./serialization.js";
 
 const RTL_MARKER = "$rtl";
@@ -81,18 +86,21 @@ const normalizeSelector = (selector: string) => selector.trim().replace(/\s+/gu,
  * sides: `:dir(rtl) &`, or `&:dir(rtl)`, also right before a pseudo-element.
  */
 function isAuthoredRtlKey(key: string): boolean {
-  return splitSelectorItems(key).every((item) => {
-    const selector = normalizeSelector(item);
-    return (
-      selector === RTL_ANCESTOR_KEY ||
-      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(selector)
-    );
-  });
+  return (
+    key.includes(":dir(") &&
+    splitSelectorItems(key).every((item) => {
+      const selector = normalizeSelector(item);
+      return (
+        selector === RTL_ANCESTOR_KEY ||
+        /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line)(?![\w-]))/u.test(selector)
+      );
+    })
+  );
 }
 
-/** Whether every item of a key ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
+/** Whether an item of a key ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
 function dropsNestedKeys(key: string): boolean {
-  return splitSelectorItems(key).every((item) => {
+  return splitSelectorItems(key).some((item) => {
     const global = readGlobalItem(item);
     return (
       global !== null && global.inner !== "" && global.after === "" && /&\s+$/u.test(global.before)
@@ -278,7 +286,11 @@ function levelToCSS(style: StyleObject, level: Level): string {
       }
 
       return key === "textAlign"
-        ? toCSS({ [key]: isStylePrimitive(value) ? toLogicalAlignment(value) : value.map(toLogicalAlignment) })
+        ? toCSS({
+            [key]: isStylePrimitive(value)
+              ? toLogicalAlignment(value)
+              : value.map(toLogicalAlignment),
+          })
         : toCSS({ [level.nameSide(key)]: value });
     })
     .join("");
