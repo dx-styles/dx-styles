@@ -34,6 +34,21 @@ const card = slotRecipe({
   base: { root: { $rtl: true, paddingLeft: "4px" }, icon: { $rtl: true, marginRight: "6px" } },
   variants: { size: { lg: { root: { $rtl: true, paddingLeft: "8px" }, icon: { $rtl: true, marginRight: "12px" } } } },
 });
+const chip = defineParts("acme-chip", { root: { className: "d", states: ["near"] }, label: { states: ["on"] } }, {
+  states: { near: { selector: ".d" }, on: { selector: ".h" } },
+});
+const wideChip = extendParts(chip, { acmeBadge: { states: ["on"] } });
+const chipStyles = slotRecipe({
+  parts: chip,
+  base: { label: { $rtl: true, paddingLeft: "4px", [chip.label.is.on]: { left: "1px" } } },
+  variants: { size: { sm: { label: { $rtl: true, paddingRight: "8px" } } }, tone: { loud: { label: { $rtl: true, marginLeft: "3px" } } } },
+  compoundVariants: [{ size: "sm", tone: "loud", css: { label: { $rtl: true, marginLeft: "14px", [chip.label.is.on]: { left: "2px" } } } }],
+});
+const badge = recipe({
+  part: wideChip.acmeBadge,
+  base: { $rtl: true, left: "4px", [wideChip.acmeBadge.is.on]: { left: "2px" } },
+  variants: { size: { sm: { $rtl: true, right: "9px" } } },
+});
 const sides = {
   "every side": css({ $rtl: true, left: 1, right: 2, marginLeft: 3, marginRight: 4, paddingLeft: 5, paddingRight: 6, textAlign: "left" }),
   "one side": start,
@@ -52,6 +67,11 @@ const sides = {
   "a recipe with a compound variant, joined with a class": cx(button({ size: "sm", tone: "quiet" }), end),
   "a slot": card({ size: "lg" }).root,
   "another slot": card({ size: "lg" }).icon,
+  "a state of a part": css({ $rtl: true, left: "8px", textAlign: "left", [chip.label.is.on]: { left: "4px", paddingRight: "9px" } }),
+  "a state of a part, and out of it": css({ $rtl: true, [chip.label.is.on]: { marginLeft: "2px" }, [chip.label.not.on]: { marginLeft: "5px" } }),
+  "a state of a part around the element": css({ $rtl: true, marginLeft: "8px", [\`\${chip.root.when.near} &\`]: { marginLeft: "2px" } }),
+  "a slot recipe over parts, with a compound variant": chipStyles({ size: "sm", tone: "loud" }).label,
+  "a recipe over a part of an extension": badge({ size: "sm" }),
 };`;
 
 /** Styles in which a shorthand or a logical property wins by its place, which atoms do not have. */

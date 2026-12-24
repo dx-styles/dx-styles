@@ -189,6 +189,29 @@ export const alone = [recipe({ variants: { a: { b: {} } } }), slotRecipe({ slots
     ]);
   });
 
+  it("is the same with `$rtl` in the styles", async () => {
+    const body = (marker: string) => `${select}
+export const more = extendParts(select, { badge: { states: ["side"] } });
+export const badge = recipe({
+  part: more.badge,
+  base: { ${marker} left: 1, [more.badge.is.side.top]: { left: 2 } },
+  variants: { size: { sm: { ${marker} right: 3 } } },
+  variantAttributes: true,
+});
+export const styles = slotRecipe({
+  parts: select,
+  base: { trigger: { ${marker} textAlign: "left" } },
+  variants: { wide: { true: { trigger: { ${marker} paddingLeft: 4 } } } },
+  variantAttributes: ["trigger"],
+});`;
+
+    for (const output of ["semantic", "atomic"]) {
+      const plain = await declarationsOf(body(""), { output });
+      expect(plain).toHaveLength(4);
+      expect(await declarationsOf(body("$rtl: true,"), { output })).toStrictEqual(plain);
+    }
+  });
+
   it("is not made in a build that writes none, and changes neither JavaScript nor CSS", async () => {
     // Processors that hand their artifacts to the test, which WyW gives to nobody without metadata.
     const names = [
