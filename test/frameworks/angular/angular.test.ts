@@ -83,6 +83,13 @@ const KITS: Styles = {
   "#bound-global background-color": "rgb(190, 24, 93)",
 };
 
+/** A theme of one token, inside a theme that gives the token it leaves out, over the application's reset. */
+const DIM_THEME: Styles = {
+  "#dim color-scheme": "dark",
+  "#dim-button background-color": "rgb(94, 234, 212)",
+  "#dim-button color": "rgb(17, 24, 39)",
+};
+
 // `#borrowed-tag` is in the shell, on every route, and has the class of the component of /lazy that
 // carries its own CSS through `styleUrl`.
 const HOME: Styles = { ...KITS, "#borrowed-tag padding": "0px" };
@@ -311,6 +318,13 @@ describe.each([
       },
     );
   }
+
+  test("a named theme of the kit sets its values and its other declarations, over the application's reset", async () => {
+    await withPage(browser, server.url, false, async (page) => {
+      expect(await page.getAttribute("#dim", "class")).toBe("acme-dim");
+      expect(await readStyles(page, DIM_THEME)).toEqual(DIM_THEME);
+    });
+  });
 
   // docs: Angular removes the CSS of a `styleUrl` with the last instance of its component. An element
   // elsewhere that uses the class loses its style then; what the global stylesheet holds stays.

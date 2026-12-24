@@ -1,0 +1,14 @@
+{
+  "name": "northwind",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "acme": "*",
+    "dx-styles": "^2.0.0"
+  }
+}

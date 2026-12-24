@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import ts from "typescript";
 
 import { branchCopy } from "./kit-builds.ts";
 import { expectMarkedErrors } from "./marked-errors.ts";
@@ -8,8 +10,8 @@ import { typeScriptVersionNames } from "./typescript-versions.ts";
 import { projectRoot } from "./wyw-transform.ts";
 
 /**
- * The types of contracts, references and assignments, checked against the packed
- * declarations with every supported TypeScript and `skipLibCheck` off.
+ * The types of contracts, references, assignments, parts, recipes and style handles, checked
+ * against the packed declarations with every supported TypeScript and `skipLibCheck` off.
  *
  * Each program is an application with the packed dx-styles, one or two files of
  * `test/fixtures/contract-types`, and where they need it a kit that has the same
@@ -17,6 +19,11 @@ import { projectRoot } from "./wyw-transform.ts";
  * that must fail with `// error` or `// error TS<code>`; the test compares the
  * marks with the compiler's errors, so a line that fails or passes unexpectedly
  * fails the test.
+ *
+ * The declarations of a published library name these types, and an application installs any
+ * later 2.x beside it. So a line that compiles goes on compiling in 2.x: add lines, and
+ * change none of these. What fails today, a minor may take. `every-type.d.ts` names each
+ * exported type with its parameters, and the other files use the members.
  *
  * Run `bun run build:wyw`, `bun run build:js` and `bun run build:types` first.
  */
@@ -34,14 +41,52 @@ interface Program {
 }
 
 const programs: Readonly<Record<string, Program>> = {
-  "one copy": { files: ["contracts.ts"] },
+  "one copy": {
+    files: [
+      "contracts.ts",
+      "parts.ts",
+      "recipe-handles.ts",
+      "recipe-parts.ts",
+      "recipe-variants.ts",
+      "themes.ts",
+      "variant-attributes.ts",
+    ],
+  },
+  "a kit that names every type": {
+    files: ["every-type.ts"],
+    kit: { copy: "the application's", declarations: "every-type.d.ts" },
+  },
   "a kit with another version's types": {
     files: ["other-copy.ts"],
     kit: { copy: "another version", declarations: "kit.d.ts" },
   },
+  "a kit with another version's parts": {
+    files: ["other-copy-parts.ts"],
+    kit: { copy: "another version", declarations: "parts-kit.d.ts" },
+  },
+  "a kit with another version's recipes": {
+    files: ["other-copy-recipes.ts"],
+    kit: { copy: "another version", declarations: "recipes-kit.d.ts" },
+  },
+  "a kit with another version's style handles": {
+    files: ["other-copy-handles.ts"],
+    kit: { copy: "another version", declarations: "handles-kit.d.ts" },
+  },
+  "a kit with the recipes of 1.7.1": {
+    files: ["other-copy-recipes.ts", "handles-of-1x.ts"],
+    kit: { copy: "1.7.1", declarations: "recipes-kit.d.ts" },
+  },
   "a kit with the types of 1.7.1": {
     files: ["other-copy.ts"],
     kit: { copy: "1.7.1", declarations: "kit.d.ts" },
+  },
+  "a kit with another version's variant attributes": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "another version", declarations: "attributes-kit.d.ts" },
+  },
+  "a kit with variants of 1.7.1 as attributes": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "1.7.1", declarations: "attributes-kit.d.ts" },
   },
   "a kit with leaf keys of a later version": {
     files: ["later-leaf-keys.ts", "later-leaf-keys-themes.ts"],
@@ -161,3 +206,42 @@ for (const version of typeScriptVersionNames) {
     }
   });
 }
+
+/** The types that the entries of `exports` have, by their names. */
+async function exportedTypes(): Promise<readonly string[]> {
+  const { exports } = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8")) as {
+    readonly exports: Readonly<Record<string, { readonly types: string }>>;
+  };
+  const files = Object.values(exports).map((entry) => join(projectRoot, entry.types));
+  const program = ts.createProgram(files, {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true,
+    types: [],
+  });
+  const checker = program.getTypeChecker();
+  const isType = (symbol: ts.Symbol) => {
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    return (target.flags & ts.SymbolFlags.Type) !== 0;
+  };
+
+  const names = files.flatMap((file) => {
+    const source = program.getSourceFile(file);
+    const entry = source && checker.getSymbolAtLocation(source);
+    if (entry === undefined) throw new Error(`${file} is no module: run the builds first.`);
+    return checker.getExportsOfModule(entry).filter(isType).map(({ name }) => name);
+  });
+  return [...new Set(names)];
+}
+
+it("names every type that dx-styles exports in every-type.d.ts", async () => {
+  const names = await exportedTypes();
+  expect(names).toContain("CheckCascadeOptions");
+  expect(names).toContain("StylePart");
+
+  const declarations = (await readFile(join(sources, "every-type.d.ts"), "utf8")).replace(
+    /^import type \{[^}]*\}/gmu,
+    "",
+  );
+  expect(names.filter((name) => !new RegExp(`\\b${name}\\b`, "u").test(declarations))).toEqual([]);
+});

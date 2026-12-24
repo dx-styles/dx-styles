@@ -16,16 +16,18 @@ import {
 } from "../../hosts/hosts.ts";
 import { outsideVitest, type Fixtures } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   readContracts,
   readLayers,
   readStyles,
+  withoutSublayers,
   withPage,
   type Styles,
 } from "../shared/pages.ts";
 import {
   buildKit,
   CARDS,
+  DIM_THEME,
   expectPublishedNames,
   expectStyleModules,
   publishedContracts,
@@ -34,15 +36,16 @@ import {
 
 const vite = join(import.meta.dirname, "node_modules/vite/bin/vite.js");
 
-/** The statement in `solid/src/Document.tsx`, and the ones of @acme/styles and @acme/solid. */
+/** The statement in `solid/src/Document.tsx`, and the one of @acme/solid. */
 const APP_LAYERS = ["reset", "acme", "acme-solid", "app", "acme-final"];
-const STYLES_LAYERS = ["acme.tokens", "acme.themes", "acme.components"];
 const KIT_LAYERS = [
   "acme",
   "acme-solid.tokens",
   "acme-solid.themes",
   "acme-solid.components",
 ];
+/** The layers that the library's statement declares. */
+const KIT_DECLARED = ["acme", "acme-solid", ...KIT_LAYERS.slice(1)];
 
 /** The one page of the application. The cards are in a component that it loads lazily. */
 const PAGE: Styles = { ...STYLES, ...CARDS };
@@ -100,14 +103,20 @@ describe("the component library", () => {
 
 test("the application's build ranks the layers of every stylesheet as a statement does", () => {
   const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
-    declaredLayers(css),
+    declaredLayerOrder(css),
   );
   // The stylesheet of the lazy component, and the entry's, which starts with @acme/styles.
   expect(sheets).toHaveLength(2);
-  for (const layers of sheets) {
-    const statement = layers[0] === "acme" ? KIT_LAYERS : STYLES_LAYERS;
-    expect(layers.slice(0, statement.length)).toEqual(statement);
-  }
+  expect(sheets).toContainEqual(KIT_DECLARED);
+  expect(sheets).toContainEqual([
+    "acme",
+    "acme.tokens",
+    "acme.themes",
+    "acme.components",
+    "acme-final",
+    "reset",
+    "app",
+  ]);
 });
 
 test("the application's build loads the card's stylesheet with the lazy component only", () => {
@@ -141,13 +150,20 @@ describe.each([
       await page.click("#click");
       const expected = { ...PAGE, "#click background-color": row.clicked };
       await expect.poll(() => readStyles(page, expected)).toEqual(expected);
-      expect((await readLayers(page)).slice(0, 5)).toEqual(APP_LAYERS);
+      expect(withoutSublayers(await readLayers(page))).toEqual(APP_LAYERS);
       await expectPublishedNames(page);
       // The server's values, or the client's, which writes them after the click.
       expect(await readContracts(page)).toEqual({
         ...(await publishedContracts(join(kit(), "source"))),
         saved: row.javaScript,
       });
+    });
+  });
+
+  test("a named theme of the library sets its values and its other declarations, over the application's reset", async () => {
+    await withPage(browser, server.url, true, async (page) => {
+      await expect.poll(() => readStyles(page, DIM_THEME)).toEqual(DIM_THEME);
+      expect(await page.getAttribute("#dim", "class")).toBe("acme-solid-dim");
     });
   });
 });
@@ -184,8 +200,8 @@ describe("docs: the first paint in development", () => {
     const server = await serve("dev");
     try {
       await withPage(browser, server.url, false, async (page) => {
-        expect((await readLayers(page)).slice(0, 5)).toEqual([
-          ...KIT_LAYERS,
+        expect((await readLayers(page)).slice(0, 6)).toEqual([
+          ...KIT_DECLARED,
           "reset",
         ]);
         expect(await readStyles(page, { "#card padding": "" })).toEqual({

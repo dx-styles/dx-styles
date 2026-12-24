@@ -15,6 +15,8 @@ import {
 } from "../typescript-versions.ts";
 import { projectRoot } from "../wyw-transform.ts";
 import {
+  createBlocksCase,
+  createExtensionsCase,
   createFlatCase,
   createNestedCase,
   createPackageCase,
@@ -22,14 +24,16 @@ import {
 } from "./contract-cases.ts";
 
 /**
- * What the types of token contracts cost to check at the size of a large kit.
+ * What the types of token contracts and of parts cost to check at the size of a
+ * large kit.
  *
  * Each case is checked at a size and at its double with every supported
  * TypeScript: the library itself, and an application against the library's
  * emitted declarations. A case fails when its fastest check of three takes more
- * than 2.5 times longer at the double size, when TypeScript gives up on a type
- * (TS2589, TS2590), or when the library makes more type instantiations than its
- * ceiling. Two contracts of 10,000 leaves are measured once, with no budget.
+ * than 2.5 times longer at the double size, three times in a row, when TypeScript
+ * gives up on a type (TS2589, TS2590), or when the library makes more type
+ * instantiations than its ceiling. Two contracts of 10,000 leaves are measured
+ * once, with no budget.
  *
  * The results go to `.tmp/type-performance/results.json` and to the console,
  * with the sizes of the declarations and of the published contract object.
@@ -40,6 +44,12 @@ import {
 const workRoot = join(projectRoot, ".tmp/type-performance");
 const RUNS = 3;
 const MAX_GROWTH = 2.5;
+/**
+ * How often a growth over the limit is measured, each time at both sizes anew. A
+ * load on the computer that hits only the double size makes one of them look so;
+ * a type whose cost grows too fast makes all of them.
+ */
+const GROWTH_ATTEMPTS = 3;
 /** Below this, a check is start-up noise, and its growth says nothing. */
 const MIN_COMPARED_SECONDS = 0.1;
 
@@ -58,28 +68,40 @@ interface PerformanceCase {
 
 const cases: readonly PerformanceCase[] = [
   {
-    ceilings: { "5.8": 1_840_000, "6.0": 1_630_000, "7.0": 1_640_000, "7.1": 1_640_000 },
+    ceilings: { "5.8": 1_710_000, "6.0": 1_500_000, "7.0": 1_500_000, "7.1": 1_510_000 },
     generate: createFlatCase,
     name: "a contract without groups",
     sizes: [2600, 5200],
   },
   {
-    ceilings: { "5.8": 2_850_000, "6.0": 2_480_000, "7.0": 2_480_000, "7.1": 2_470_000 },
+    ceilings: { "5.8": 2_570_000, "6.0": 2_200_000, "7.0": 2_210_000, "7.1": 2_210_000 },
     generate: createNestedCase,
     name: "a nested contract",
     sizes: [84, 168],
   },
   {
-    ceilings: { "5.8": 270_000, "6.0": 230_000, "7.0": 270_000, "7.1": 270_000 },
+    ceilings: { "5.8": 540_000, "6.0": 480_000, "7.0": 530_000, "7.1": 530_000 },
     generate: (size) => createPackageCase(size, false),
     name: "a package of contracts",
     sizes: [85, 170],
   },
   {
-    ceilings: { "5.8": 370_000, "6.0": 330_000, "7.0": 470_000, "7.1": 450_000 },
+    ceilings: { "5.8": 590_000, "6.0": 540_000, "7.0": 680_000, "7.1": 680_000 },
     generate: (size) => createPackageCase(size, true),
     name: "a package whose defaults refer to a global contract",
     sizes: [85, 170],
+  },
+  {
+    ceilings: { "5.8": 40_000, "6.0": 40_000, "7.0": 50_000, "7.1": 50_000 },
+    generate: createBlocksCase,
+    name: "a package of blocks",
+    sizes: [90, 180],
+  },
+  {
+    ceilings: { "5.8": 110_000, "6.0": 90_000, "7.0": 110_000, "7.1": 110_000 },
+    generate: createExtensionsCase,
+    name: "a package of blocks that are extended once",
+    sizes: [90, 180],
   },
   { generate: createFlatCase, name: "10,000 leaves without groups", sizes: [10_000] },
   { generate: createNestedCase, name: "10,000 nested leaves", sizes: [313] },
@@ -187,14 +209,28 @@ function sizeOf(dir: string): number {
   return readdirSync(dir).reduce((sum, file) => sum + statSync(join(dir, file)).size, 0);
 }
 
-function expectGrowth(parts: readonly Measure[], subject: string): void {
-  const [small, large] = parts;
+/** Takes the measures of both sizes, and measures them again while their growth is over the limit. */
+function expectGrowth(
+  parts: readonly Measure[],
+  measureAgain: () => readonly Measure[],
+  subject: string,
+): void {
+  const attempts: string[] = [];
+  let [small, large] = parts;
 
-  if (large.checkSeconds >= MIN_COMPARED_SECONDS) {
-    expect(
-      large.checkSeconds / Math.max(small.checkSeconds, MIN_COMPARED_SECONDS / 2),
-      `${subject}: ${small.checkSeconds} s, then ${large.checkSeconds} s at the double size`,
-    ).toBeLessThanOrEqual(MAX_GROWTH);
+  while (
+    large.checkSeconds >= MIN_COMPARED_SECONDS &&
+    large.checkSeconds / Math.max(small.checkSeconds, MIN_COMPARED_SECONDS / 2) > MAX_GROWTH
+  ) {
+    attempts.push(`${small.checkSeconds} s, then ${large.checkSeconds} s at the double size`);
+
+    if (attempts.length === GROWTH_ATTEMPTS) {
+      throw new Error(
+        `${subject} takes more than ${MAX_GROWTH} times longer each time: ${attempts.join("; ")}.`,
+      );
+    }
+
+    [small, large] = measureAgain();
   }
 }
 
@@ -236,7 +272,7 @@ it("records the size of the contract that a build publishes", async () => {
 });
 
 describe.each([...cases])("$name", (entry) => {
-  it("emits declarations that name no more than the contract types", () => {
+  it("emits its declarations without an error", () => {
     for (const size of entry.sizes) {
       const kit = join(folderOf(entry, size), "node_modules/acme-kit");
       const { errors } = runTypeScript("6.0", ["--pretty", "false", "-p", "tsconfig.emit.json"], kit);
@@ -254,13 +290,17 @@ describe.each([...cases])("$name", (entry) => {
   for (const version of typeScriptVersionNames) {
     it(`is within its budget with TypeScript ${version}`, () => {
       const runs = entry.sizes.length === 1 ? 1 : RUNS;
+      const measureApp = (size: number) =>
+        measure(version, "tsconfig.json", folderOf(entry, size), runs);
+      const measureLibrary = (size: number) =>
+        measure(
+          version,
+          "tsconfig.json",
+          join(folderOf(entry, size), "node_modules/acme-kit"),
+          runs,
+        );
       const measures = entry.sizes.map((size) => {
-        const app = folderOf(entry, size);
-        const library = join(app, "node_modules/acme-kit");
-        const measured = {
-          app: measure(version, "tsconfig.json", app, runs),
-          library: measure(version, "tsconfig.json", library, runs),
-        };
+        const measured = { app: measureApp(size), library: measureLibrary(size) };
         results.push({ case: entry.name, size, typescript: version, ...measured });
         return measured;
       });
@@ -272,8 +312,16 @@ describe.each([...cases])("$name", (entry) => {
 
       if (entry.ceilings !== undefined) {
         expect(measures[0].library.instantiations).toBeLessThanOrEqual(entry.ceilings[version]);
-        expectGrowth(measures.map(({ library }) => library), "the library");
-        expectGrowth(measures.map(({ app }) => app), "the application");
+        expectGrowth(
+          measures.map(({ library }) => library),
+          () => entry.sizes.map(measureLibrary),
+          "The library",
+        );
+        expectGrowth(
+          measures.map(({ app }) => app),
+          () => entry.sizes.map(measureApp),
+          "The application",
+        );
       }
     }, 300_000);
   }

@@ -5,6 +5,27 @@ Status: Proposed (2026-12-23).
 Amended: 2026-12-23, `$rtl` writes the sides of a style under their flow-relative names, in place of a second rule under
 `:dir(rtl)`.
 
+Amended: 2026-12-24, with `defineParts()`, `extendParts()`, states on attributes and on selectors, and `localStates`,
+which are now in the repository. The Evidence names their tests. `internal`, `stability`, `deprecated` and `description`
+wait for a reader of the styling manifest, and the types check states and values and leave the other rules to the build.
+Two states on one attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a
+state value holds no text that a build changes in a string, and the grammar of a selector state also reads what stands
+in brackets and has a list of the pseudo-classes that it takes, without `:dir()`. The rules that compare the classes of
+selector states wait for a report that a library asks for. The handles of an extension stand on its value, where this
+record had them under `parts`: blocks and extensions then read alike, and a spread joins them. An extension publishes
+the parts that it adds apart from those of the block that it lists, where this record had one list, since a recipe of
+the extension would write the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are
+in the repository too, with the types of any other recipe, `Recipe` and `SlotRecipe`, where this record had two of their
+own. Their `defaultVariants` and compound variants may name only values that `variants` has. The error about two recipes
+over one part and `PartClassNames` are not built yet. The handles of recipes are typed: by what the recipe takes, and by
+its slots.
+
+Amended: 2026-12-24, with the styling manifest: what its collector compares across files, and what it does not.
+
+Amended: 2026-12-24, with `variantAttributes`, which is in the repository for recipes over parts. The config of a slot
+recipe takes a list of parts only, and not `true` or one key. A recipe that does not declare the option is an error of
+the call and not of the types. Two recipes that write one attribute on one part are not reported.
+
 ## Context
 
 Users of a library built with dx-styles who style it with another tool need stable names for the parts of a
@@ -95,72 +116,108 @@ export const select = defineParts(
     root: { states: ["disabled"] },
     trigger: { states: ["open", "closed", "disabled", "focus-ring"] },
     value: {},
-    popup: { states: ["open", "closed", "side"], description: "The list of options, portaled out of the root." },
+    popup: { states: ["open", "closed", "side"] }, // portaled out of the root
     item: { states: ["selected", "disabled", "hovered"], localStates: { highlighted: true } },
-    itemIndicator: { stability: "experimental" },
+    itemIndicator: {},
   },
   { states: acmeStates },
 );
 ```
 
-- `defineParts(block, parts, options)` declares a block. Its options are `states` (the vocabulary that its parts may
-  use), `internal`, `stability` and `deprecated`; they are closed, so an unknown option is an error. A block without
-  shared states passes no `states`.
-- TypeScript rejects an unknown option key both in an inline literal and in an options object passed by name. Each
-  function infers the whole options argument and maps every key it does not know to a rule; the vocabulary is still
-  inferred from `states`, and the declarations that a library emits do not change. This costs two things. An inline
-  misspelled key is reported as a mismatch against the rule (TS2322), without TypeScript's "Did you mean" suggestion.
-  A helper generic over the whole options object does not compile, so a helper that forwards options types its
-  parameter `DefinePartsOptions` over a fixed vocabulary type. A union of option types whose members differ in their
-  keys passes the types, and the build reports it.
+- `defineParts(block, parts, options)` declares a block. Its option is `states`, the vocabulary that its parts may use;
+  an unknown option is an error. A block without shared states passes no `states`.
+- `internal` for a block, and `stability`, `deprecated` (`true`, or a message that names the replacement) and
+  `description` for a block, a part or a state, come when a reader of the styling manifest needs them. Until then they
+  are unknown keys, so nobody writes one that does nothing. An internal block then says `internal: true` in
+  its published `$block`, since another package's extension sees nothing else of it; the other three go into the
+  metadata of the build, and the literal stays as it is.
+- TypeScript checks the states that a part lists and the values that a handle has. An unknown option in a literal is a
+  type error, and so is an unknown key that stands alone in a part or an entry; beside a known key, or in an options
+  object passed by name, the build reports it. The build also has the rules for names, classes, attributes and values.
+  Types that repeat all of them took almost five times the instantiations in a run over 90 blocks of ten parts, for
+  errors that the build gives too.
 - A vocabulary entry is one of: `true`, the presence of `data-<kebab name>`; a list of values, a valued state on
   `data-<kebab name>`; `{ selector }`, a selector state; `{ attribute }`, the presence of a named attribute;
-  `{ attribute?, value }`, the attribute with that value; `{ attribute?, values }`, a valued state on a named
-  attribute. An entry with none of `attribute`, `value`, `values` or `selector` means the presence of
-  `data-<kebab name>`. The object forms may carry `description`, `stability` and `deprecated`, and no other key: an
-  unknown key is an error that names the known forms. A vocabulary is plain data, so a package can hold it without
-  depending on dx-styles (then without `satisfies StateVocabulary`); `defineParts` checks it.
-- Presence is for `data-*` attributes, for the attributes that the HTML Standard marks as boolean (`disabled`, `open`,
-  `inert`, `checked`, `selected` and the rest of its list), and for `hidden`; for all of these, absence means false.
-  An ARIA attribute is present when it is false (`aria-selected="false"` is what tabs and options render), so
-  `{ attribute: "aria-expanded" }` without a value is an error that asks for a value or a selector state. A component
-  renders `data-x="false"` for a false value in common frameworks, which `[data-x]` matches too: the documentation says
-  to leave the attribute out, or to give the state a value.
+  `{ attribute?, value }`, the attribute with that value; `{ attribute?, values }`, a valued state on a named attribute.
+  An empty object is an error, and so is an unknown key; both messages name the known forms or keys. A vocabulary is
+  plain data, so a package can hold it without depending on dx-styles (then without `satisfies StateVocabulary`);
+  `defineParts` checks it, also the states that no part of the block lists.
+- Presence is for any attribute but an ARIA one, which is present when it is false (`aria-selected="false"` is what tabs
+  and options render): `{ attribute: "aria-expanded" }` without a value is an error that asks for a value or for
+  `{ selector: "[aria-expanded]" }`. This record first allowed only `data-*` attributes and the boolean attributes of
+  HTML, from a list in the code. That list refused what a custom element reflects, such as `opened`, and needed an
+  update with each new HTML attribute. A component renders `data-x="false"` for a false value in common frameworks,
+  which `[data-x]` matches too, and `draggable` and `contenteditable` take `"false"`: the documentation says to leave
+  the attribute out, or to give the state a value.
 - A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
-  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. The rule reads CSS tokens:
-  quoted strings, escapes and comments are opaque, so `[data-label="a&b"]` holds no `&`; `::x`, and the single-colon
-  `:before`, `:after`, `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. The arguments of
-  `:is()`, `:where()`, `:not()` and `:has()`, and the `of S` list of `:nth-child()` and `:nth-last-child()`, are free
-  selector lists, so compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`.
-  A file of accepted and rejected selector states, which the implementing pull request adds with the strings each
-  accepted one gives, binds the build, the functions without the plugin, the test helpers and every reader of published
-  values; TypeScript may accept a string that the build rejects, never the reverse. A selector state's class tokens need
-  no escaping and equal no part class and no theme name, and no two states of one block use one class outside `:not()`;
-  as with attributes, a part's local states are compared only with the states its declaration sees and with that part's
-  other local states. A valued attribute whose absence means one value is a selector state too:
+  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. What a state value may not hold
+  is an error in a quoted string too, for the reasons that the rule for values below gives. A comment is an error, since
+  stylis 4.3 also drops the space after one. `::x`, and the single-colon `:before`, `:after`, `:first-line` and
+  `:first-letter` of CSS 2, are pseudo-elements at any depth. An attribute selector is `[name]` or `[name="value"]`,
+  with any operator of CSS, and with `i` after the value; a value that is a name needs no quotes. The flag `s` is an
+  error: Chromium does not know it, and Lightning CSS joins its rule with others, which Chromium then drops too. The
+  brackets of `:is()`, `:where()`, `:not()` and `:has()` hold a list of whole selectors with their combinators, so
+  compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. Only an item of
+  `:has()` starts with a combinator, and no `:has()` stands in another, which CSS forbids. This record first left the
+  brackets free; then `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops at it.
+- The grammar takes the pseudo-classes of a list in the code. They describe the state or the place of an element,
+  Chromium, Firefox and WebKit know them, and no build is known to change what their rules match. The alternative was to
+  take every name and to refuse those that are wrong after a build. Such a list has to be complete before the first
+  release that has it, since refusing one more name later breaks libraries, and a misspelled name passes. One more name
+  in the list of those that are taken breaks nobody. So a new pseudo-class of CSS needs a new version of dx-styles before
+  a block can publish it; a key of `css()` takes it at once. Not in the list:
+  - `:read-only` and `:read-write`. The prefixer of WyW, which is on by default, copies the rule with a `-moz-` name and
+    moves both to the end of the style, where they win over a state that is written after them.
+  - `:placeholder-shown`, which Autoprefixer copies as `:-moz-placeholder`. Firefox before 156 knows that name and
+    matches nothing with it, so the copy of `:not(:placeholder-shown)` matches an empty field.
+  - `:any-link` and `:fullscreen`, which Autoprefixer copies with a vendor prefix. In `:is()` and `:where()` a browser
+    skips a name that it does not know, so the copy of `:not(:is(:fullscreen, .x))` matches an element in fullscreen. On
+    their own both are right, so a later version can take them there. The copy of `:autofill` matches what `:autofill`
+    does.
+  - A name with a vendor prefix. Autoprefixer takes a rule for outdated if a rule with the standard name follows it: a
+    Next.js build with webpack drops `is` of `:is(:autofill, :-webkit-autofill)`.
+  - `:dir()`, which a default Vite 8 production build turns into a list of languages, in the application, where the
+    library that publishes the state cannot stop it. `$rtl` and the keys of `css()` cover it.
+  - `:lang()`, whose lists Chromium does not know, and `of S` in `:nth-child()`, until a library needs them.
+  - `:global` and `:local`, which CSS Modules read, and the pseudo-elements with one colon.
+- A selector that holds `[object Object]` or the class `undefined` is an error with a text of its own. TypeScript takes
+  both in a template string. A class of a CSS module is `undefined` in the build, and the block would publish it.
+- `test/selector-states.json` holds accepted and refused selector states, with the strings that each accepted one gives.
+  It binds the build, the functions without the plugin and the test helpers. TypeScript takes any string. A reader of
+  published values takes a selector as it is: a later version may have built it, with a longer list.
+- Nothing compares the classes of selector states: such a class should equal no part class and no theme name, and no two
+  states of one block should use one class outside `:not()`. The manifest's collector sees them all and can report them
+  later, when a library asks for it; an error would break builds that work.
+- A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
-- A state value is a non-empty string with no quote, backslash, control character or line terminator, no space at
-  either end and no leading `$`, and is never `any` or `__proto__`, which an object literal cannot hold as a key of its
-  own. It keeps its case and is always written double-quoted, so it never needs escaping in a selector
-  (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values, part keys
-  and state names.
+- A state value is a non-empty string with no double quote, backslash, `&`, `{`, `/*`, `</`, control character or line
+  terminator, and no `:` or `@` before a letter, `-` or `:`; it has no space at either end and no leading `$`, and is
+  never `any` or `__proto__`, which an object literal cannot hold as a key of its own. Also in a string, stylis 4.3
+  replaces an `&` inside `:not()`, stylis copies and moves a rule with `::placeholder` or `:read-only`, Autoprefixer
+  copies one with `:placeholder-shown`, WyW drops a rule with `:global(`, and its loader for Turbopack ends a selector at
+  a `{`. Vite 8 writes an empty style sheet for an `@charset` in a string and stops at an `@import` or an open comment
+  there, and a style sheet that Astro writes into the page ends at a `</style>`. A value keeps its case and is always
+  written double-quoted, so it never needs escaping in a selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such
+  as `constructor` and `toString` are ordinary values, part keys and state names.
 - The class of a part is derived by default, and declarable per part. Without `className`, the root's class is the
   block name and another part's is `<block>__<kebab key>` (`itemIndicator` → `acme-select__item-indicator`, by the
   kebab rule of the record on custom property contracts). With `className`, the part takes that class:
   `{ className: "AcmeSelect-trigger" }`. Every produced class is one CSS identifier that needs no escaping, is never
   the shape of a generated atom class, and is unique in its block and its extensions, compared ASCII
   case-insensitively, as class selectors match in quirks mode.
-- Part keys, and the variant axes of recipes with parts, match `^[a-z][a-zA-Z0-9]*$`; state names match that or
-  `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not `linkURLColor`).
+- Part keys match `^[a-z][a-zA-Z0-9]*$`; state names, and the variant axes of recipes that declare variant attributes,
+  match that or `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not
+  `linkURLColor`).
 - A block need not have a `root` part; nothing is made up for a missing one.
-- `localStates` declares attributes of one part (`data-highlighted` on an item). Local state names belong to their
-  part: two parts may each declare a local state of one name, a local state may not shadow a state that its part
-  lists, and its attribute and its classes are compared with the states that the part's declaration sees and with
-  that part's other local states, never with another part's. So two parts may each declare a local state on
-  `.is-current`.
-- `stability`, `deprecated` (`true`, or a message that names the replacement) and `description` reach the manifest. An
-  internal block (`internal: true`) gives typed state selectors to elements that the library does not publish, and stays
-  out of the manifest unless the manifest's collector is asked to include it.
+- `localStates` declares states of one part, in the forms of the vocabulary (`data-highlighted` on an item). Local state
+  names belong to their part: two parts may each declare a local state of one name, a local state may not have the name
+  of a state that its part lists, and its attribute is compared with the states that its part lists and with that part's
+  other local states, never with another part's. So the root and the options of a select may each have a `disabled` on a
+  class of its own, and two parts may each declare a local state on `.is-current`. The alternative was one shared state
+  on `:is()` of both classes. Such a state cannot have a list of values, and a reader of an earlier version would refuse
+  the field if it came later.
+- An internal block gives typed state selectors to elements that the library does not publish, and stays out of the
+  manifest.
 
 ### Blocks extended by other modules
 
@@ -184,21 +241,18 @@ export const editorMentions = extendParts(
     mentionList: { states: ["side"] },
     mention: { states: ["selected"] },
   },
-  { name: "mentions", states: { suggesting: true } },
+  { states: { suggesting: true } },
 );
 
 // The tables module uses the states of the vocabulary.
-export const editorTables = extendParts(
-  editor,
-  {
-    table: { localStates: { layout: ["fixed", "auto"] } },
-    tableCell: { localStates: { header: true } },
-    columnResizer: { states: ["hovered", "focus-ring"], stability: "experimental" },
-  },
-  { name: "tables" },
-);
+export const editorTables = extendParts(editor, {
+  table: { localStates: { layout: ["fixed", "auto"] } },
+  tableCell: { localStates: { header: true } },
+  columnResizer: { states: ["hovered", "focus-ring"] },
+});
 
 // An internal block: typed state handles for elements that the library does not publish.
+// `internal` is not built yet.
 export const editorInternals = defineParts(
   "acme-editor-internals",
   { dropCursor: { states: ["side"] } },
@@ -225,35 +279,59 @@ export const northwindSelect = extendParts(
   select,
   {
     trigger: { states: ["northwindLoading"] },
-    northwindBadge: { className: "northwind-select__badge", description: "The number of selected options." },
+    northwindBadge: { className: "northwind-select__badge" }, // the number of selected options
   },
-  { name: "northwind", states: { northwindLoading: { selector: '[aria-busy="true"]' } } },
+  { states: { northwindLoading: { selector: '[aria-busy="true"]' } } },
 );
 ```
 
-- `extendParts(base, parts, options)` adds parts to a block and places states on its parts. Its options are `name`, a
-  label for messages with no default, and `states`, the states it defines; they are closed too. Its base is a block,
-  never an extension or a composition: extensions do not extend each other.
+- `extendParts(base, parts, options)` adds parts to a block and places states on its parts. Its option is `states`, the
+  states it defines; an unknown one is an error. Its base is a block as `defineParts()` gives it, whole: an extension,
+  also one spread into the block, a block without one of its parts, and a listed part whose handle has other states than
+  the block declares, as one taken from an extension, are errors.
 - The rules hold for any library. One declaration per part key, and `root` only in `defineParts`. One definition per
   state name in a block: a repeat that gives the same selectors merges, and descriptive fields conflict only when both
-  are given and differ. Two state names on one attribute are an error unless both give explicit values and their values
-  are disjoint. Produced classes are unique, and no theme name equals one. The states placed on a part form a union,
-  so two modules may place one state on one part. An extension that lists a part of its block places states and local
-  states there, and sets no `className`, `description`, `stability` or `deprecated` on it.
-- The rules run within each call, with and without the build plugin; between extensions in `composeParts`; and across
-  files in the manifest collector. TypeScript checks what a literal shows (keys, entry forms, class literals, the states
-  a part may use, local states, repeats within one call, fields on another declaration's part); the attribute rule,
-  class uniqueness and conflicts between extensions are build errors.
-- The manifest records which files declare each block and part and which place each state on a part, as lists. A
-  library that wants one writer per state turns on the collector's `exclusiveStates` option.
-- An extension sees the block's vocabulary and its own states, and its `parts` holds the parts it lists, seen with
-  those states. The block alone and other extensions do not see an extension's states.
+  are given and differ. Two states of one part on one attribute are an error unless both give explicit values and their
+  values are disjoint. The rule reads one part, not the whole vocabulary: otherwise a state that `acme` adds to its
+  vocabulary would break a kit that uses the same attribute on another part. This is looser than the rule that this
+  record first had, and it may still change before 2.0.0. Produced classes are unique, and no theme name equals one. The
+  states placed on a part form a union, so two modules may place one state on one part. An extension that lists a part
+  of its block places states and local states there, and sets no `className`, `description`, `stability` or `deprecated`
+  on it.
+- A state that the block has is listed, not defined again. An equal definition merges, and the extension does not
+  publish it: a block may add a state that an extension has already, and that build goes on. The block's definition
+  counts, also where states of one part are compared.
+- The rules run within each call, with and without the build plugin. Across files the manifest collector reports a part
+  with two classes, a class on two parts of a block, a state of a part in two ways, and two states of a part that one
+  value of an attribute may match. TypeScript reports an entry of a wrong type, an unknown key that stands alone in an
+  entry, and a state that a part may not use, local ones included; the other rules are build errors, an empty entry or
+  list and `value` beside `values` among them.
+- The manifest joins the block and its extensions of one build into one entry, and does not record which module declares
+  a part or places a state.
+- An extension sees the block's vocabulary and its own states, and has a handle for each part that it lists, with the
+  states that the block and the extension put there. The block alone and other extensions do not see an extension's
+  states.
 - An extension of a block that another package declares prefixes the part keys and the state names it adds, and gives
-  the parts it adds classes in its own namespace; the build warns when one has no class. The class keeps the classes
-  apart, not the keys: the prefix is what keeps a part or state that the base adds later from meeting the extension's
-  (see Consequences).
+  the parts it adds classes in its own namespace. The class keeps the classes apart, not the keys: the prefix is what
+  keeps a part or state that the base adds later from meeting the extension's (see Consequences). Without `className` a
+  new part has the class that `defineParts()` would give it, in the namespace of the block, and nothing reports it:
+  modules of one library leave `className` out on purpose, and the literal of a block does not say which package it is
+  from.
 - TypeScript reports one failing argument per call, so a parts error hides a vocabulary error in the same call until
   it is fixed.
+
+This record first had more in 2.0. What can come in a minor, and what brings it:
+
+- `composeParts(block, ...extensions)` with the types `ComposeParts` and `Composition`, when an application or a package
+  joins several extensions and wants their conflicts reported. Until then `{ ...select, ...northwindSelect }` joins a
+  block with one extension; of two extensions that list one part, the last one wins, and nothing compares them.
+- An extension as a base, when a module extends the parts of another module. Until then a style writes the selector of
+  such a state.
+- The option `name`, a label for messages, with `composeParts()` or the manifest's collector, which read it.
+- A build warning for a new part without `className` on a block of another package, once the build knows the package.
+- `PartClassNames`, with the components that take one class per part.
+- Types that reject a `className` on a part of the block, which the build reports, and names for the options of
+  `extendParts()` and for the specs that it takes, when a declaration has to write them.
 
 ### Using
 
@@ -268,8 +346,9 @@ select.item.when.selected; // '.acme-select__item[aria-selected="true"]'
 select.item.is.highlighted; // "&[data-highlighted]"
 select.popup.is.side.top; // '&[data-side="top"]'
 select.popup.is.side.any; // '&:is([data-side="top"], [data-side="bottom"], [data-side="left"], [data-side="right"])'
-editorMentions.parts.content.is.suggesting; // "&[data-suggesting]"
-northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
+editorMentions.content.is.suggesting; // "&[data-suggesting]"
+northwindSelect.trigger.is.open; // '&[data-state="open"]', copied from the block
+northwindSelect.northwindBadge.className; // "northwind-select__badge"
 ```
 
 - `is.x` is `&` followed by a condition, `not.x` is `&:not(` and the condition and `)`, and `when.x` is the part's
@@ -306,9 +385,8 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
 - Parts are elements. A pseudo-element (`::before`, `::placeholder`, `::backdrop`, `::picker(select)`, a range thumb,
   `::scroll-marker`, …) is styled from its originating part: the part's handle, then the pseudo-element
   (`${part.is.open}::backdrop`). A pseudo-element's own state is a pseudo-class written after it, where the browser
-  accepts one there. Pseudo-elements have no handle and no manifest entry; declarations on them are recorded on their
-  part, with the pseudo-element. A native customizable select styles its popup from its root part: with
-  `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
+  accepts one there. Pseudo-elements have no handle and no manifest entry. A native customizable select styles its popup
+  from its root part: with `open: { selector: ":open" }`, the key is `${nativeSelect.root.is.open}::picker(select)`.
 - `$rtl` writes the physical sides of a style under their flow-relative names, in the same rule and in the same order:
   `left` as `inset-inline-start`, `marginRight` as `margin-inline-end`, `paddingLeft` as `padding-inline-start`,
   `textAlign: "left"` as `text-align: start`. 1.7 wrote a second rule under `:dir(rtl)` that set the other side and
@@ -368,36 +446,33 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   own build, whose published CSS keeps a rewrite that its applications cannot undo, and in every application that
   imports the kit's CSS.
 - `$rtl` and logical properties also serve kits that switch to right-to-left by a class that sets `direction`, or by
-  `direction` alone. For what `$rtl` does not write, such a kit uses its condition as a declared
-  selector state (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`, or `":where(:dir(rtl))"`
-  for a weight of (0,1,0)); raw keys (`":where(.acme-rtl) &"`); or a direction-sign custom property set by global
-  themes on mutually exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element
-  follows the handle string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
-- Each module exports its extension, and an application styles a module's parts through that export and the other
-  parts through the block's. An application that wants one object, or a package that bundles chosen modules, composes
-  them:
+  `direction` alone. For what `$rtl` does not write, such a kit uses its condition as a declared selector state
+  (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`); raw keys (`":where(.acme-rtl) &"`, or
+  `"&:where(:dir(rtl))"` for a weight of (0,1,0)); or a direction-sign custom property set by global themes on mutually
+  exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element follows the handle
+  string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
+- Each module exports its extension, and an application styles a module's parts through that export and the other parts
+  through the block's. An application that wants one object with the parts of a block and of one extension spreads both:
+  `{ ...select, ...northwindSelect }`.
 
-  ```ts
-  export const editorParts = composeParts(editor, editorMentions, editorTables);
-  type MentionsEditorParts = ComposeParts<typeof editor, [typeof editorMentions]>;
-  ```
-
-TypeScript rejects a state that a part does not have, a value that a state does not have, a state that only an
-extension adds when that extension is not composed, a part that an extension's view does not hold, and keys, entries,
-classes or values outside the rules above. A raw key that selects the attribute of a known state that the part does
-not declare is a build warning.
+TypeScript rejects a state that a part does not have, a value that a state does not have, a state that only an extension
+adds on the block's own handle, and a part that an extension does not list. Keys, classes, attributes and values outside
+the rules above are build errors. A build warning for a raw key that selects the attribute of a known state that the
+part does not declare may come later.
 
 ### Recipes
 
 `slotRecipe({ parts: select, base: {…} })` puts the readable class before the hashed classes of every part that its
-block or extension declares, also parts without styles; a recipe of an extension gives the block's parts hashed
-classes only. `recipe({ part })` takes any part, of a block or of an extension, and puts that part's readable class
-first. A slot recipe takes a block or an extension; a composition declares nothing, so passing one is a type error and
-a build error. Two recipes that both put one part's readable class are an error of the manifest collector, which names
-both and the two ways out: a local state of that part, or an axis of the slot recipe that targets it.
+block declares, also parts without styles. `recipe({ part })` takes any part, of a block or of an extension, and puts
+that part's readable class first. `parts` takes the block alone: an extension, or a spread of a block and another
+object, is an error. A slot recipe of an extension can come later: it gives the block's parts hashed classes only, which
+is why `$extension` holds the parts that the extension adds apart from those of the block. Two recipes should not both
+put one part's readable class. Two ways avoid it: a local state of that part, or an axis of the slot recipe that targets
+it. Nothing reports it.
 
-A slot recipe with parts may also list private slots: internal elements that get hashed classes only, no readable
-class and no manifest entry. Base styles, variants and compound variants may span parts and private slots:
+A slot recipe with parts may also list private slots: internal elements that get hashed classes only, no readable class
+and no manifest entry. A private slot may not have the name of a part. Base styles, variants and compound variants may
+span parts and private slots:
 
 ```ts
 slotRecipe({ parts: select, slots: ["scrollFade"], base: {…}, variants: {…} });
@@ -407,13 +482,19 @@ slotRecipe({ parts: select, slots: ["scrollFade"], base: {…}, variants: {…} 
 class may not take the atom class shape. The hashed classes stay, and a 1.7 runtime reads a 2.0 recipe definition,
 since the readable classes are prepended to its class strings.
 
-A readable class is a known class with no style, as a style handle's class is: the declarations and the recipes with
-parts register it. So without the build plugin, as in tests, `css()` composes a recipe's part with more styles and
-`resolveStyle` returns the part's style, where 1.7 throws on a class it does not know. In a build a recipe's result
-never reaches `css()`, because a recipe is not callable while the build evaluates. Without the build plugin (tests,
-server rendering) the functions return the same readable part classes, handle strings, contract property names and named
-theme classes as the build. Hashed names differ from the build's, because these functions hash their arguments, and
-`createVar()` numbers its properties. The test helpers return what the runtime returns.
+A recipe with parts checks its own choices: a default or a compound variant with a value that `variants` does not have
+is an error. `true` and `false` need only one of the two in the axis. Other recipes keep the behavior of 1.x, which adds
+no class and reports nothing.
+
+Without the build plugin, a recipe with parts registers the readable classes as known classes with no style, as a style
+handle's class is. So in tests `css()` composes a recipe's part with more styles and `resolveStyle` returns the part's
+style. A readable class that no recipe has registered is an error of `css()`, as any class it does not know, and in a
+build it always is: a component joins it with `cx()`. A part handle in the place of a style, nested ones included, is an
+error everywhere. A style handle of a recipe with parts brings the readable class to the element that it styles. In a
+build a recipe's result never reaches `css()`, because a recipe is not callable while the build evaluates. Without the
+build plugin (tests, server rendering) the functions return the same readable part classes, handle strings, contract
+property names and named theme classes as the build. Hashed names differ from the build's, because these functions hash
+their arguments, and `createVar()` numbers its properties. The test helpers return what the runtime returns.
 
 Rules of one recipe that apply to one element compete as CSS rules do: importance first, then layer (a nested `@layer`
 block ranks below the recipe's other rules), then specificity. Where those tie, the later node wins: the base, then
@@ -441,61 +522,93 @@ const selectRecipe = slotRecipe({
 variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" }, spread on the root and on the popup
 ```
 
-- `variantAttributes: true` targets the root of a slot recipe, or the part of `recipe({ part })`; over a block without a
-  `root`, `true` is an error, and the recipe names the parts; a part key or a list names the parts that carry the
-  attributes, never a private slot. Left out, the option is off, and `variantAttributes()` on such a recipe is a type
-  error and a run-time error that says to add `variantAttributes: true`.
+- A slot recipe lists the parts that carry the attributes, never a private slot, and in `recipe({ part })` the option is
+  `true`. A recipe without parts cannot declare it. Left out, the option is off, and `variantAttributes()` on such a
+  recipe is an error that says to add it. The function takes a recipe of another copy of dx-styles too, so the types do
+  not mark a recipe that declares: they would refuse the recipes of a kit that was built before the mark.
 - Each axis writes `data-` and the axis in kebab case, with the selected value or the default. An axis whose values are
   `"true"` and `"false"` (or one of them) is boolean: present (`""`) or absent. Any other axis writes its value, so a
-  tri-state `checked` axis gives `data-checked="false"` rather than no attribute. The recipe's definition carries the
-  attribute strings that the build computed, so an older 2.x runtime writes what a newer library declared.
-- An axis whose attribute is a state attribute of a part that carries the attributes, two axes with one attribute, an
-  axis key outside the rule, or a value outside the value rule fails the build of a recipe with parts. Two recipes whose
-  targets include one part may not write one attribute there. A recipe without parts keeps its 1.x axes, and
-  `variantAttributes` runs the same checks when it is called with that recipe.
+  tri-state `checked` axis gives `data-checked="false"` rather than no attribute.
+- The recipe's definition carries what the build computed for each value,
+  `"variantAttributes": { "size": { "small": { "data-size": "small" } } }`, and the function copies it. So an older 2.x
+  runtime writes what a newer library declared, whatever form a later version gives an axis. A runtime of 1.7 ignores the
+  field. A recipe that does not declare the option keeps its definition, and a page that does not call the function does
+  not load it.
+- An axis is read as a state is, with the rules for its name and its values. An axis whose attribute is a state attribute
+  of a part that carries the attributes, and two axes with one attribute, fail the build. A state on a selector that
+  holds the attribute counts too, at any place in it: `:is([data-size="sm"])` is about the element of the part, and the
+  other element of `:has([data-size="sm"])` may be a part that carries the attributes of the same recipe, which would
+  switch the state. A later release may let some of these pass, and could not add an error. The build of a recipe knows
+  the states of the parts that it was given. A state that an extension in another module adds is found by the collector
+  of the styling manifest.
+- Two recipes over one part may write one attribute there, and nothing reports it: the build of one does not know the
+  other, and an error of the collector would refuse kits whose elements have the classes of only one of them. An element
+  with the classes of both has one value of the attribute, so the guide says to declare it in one recipe, or to rename
+  the axis.
+- In the styling manifest each value has the selector that a reader copies: `[data-size="small"]`, and for a boolean axis
+  `[data-full-width]` and `:not([data-full-width])`. An axis without a default gives no attribute and no class where
+  nothing is chosen, and there `:not([data-full-width])` matches. So the `false` of such an axis has no selector. A
+  selector may be added in a later release, and not taken back.
 - Selections are strings, plus booleans for axes with `"true"` or `"false"` values. A string that an axis does not
-  declare selects no class and writes no attribute. Objects and arrays are reserved for a later form of values per
-  breakpoint: they are type errors, and select nothing at run time.
+  declare selects no class and writes no attribute. So does `null`, and on a boolean axis the selector of `false`, the
+  absence of the attribute, matches it; the types report `null`, and the guide names the case. Objects and arrays are
+  reserved for a later form of values per breakpoint: they are type errors, and select nothing at run time.
 - Across two kits, the later kit's layer wins over the base recipe's whole precedence for normal declarations; a
   base's `!important` beats them (see "A kit built on another kit" in the record on cascade layers). To rank later, a
   kit built on another builds with `cascade.after` naming the layers of the kits it is built on, which each publishes
   in its `package.json`, and lists those kits as peer dependencies (the record on cascade layers). A kit meant to be
   extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute
   clashes across packages are not checked.
+- An attribute is public API: each part that carries it is a promise. A first value other than `true` and `false`
+  changes the attribute and the selectors of an axis, so it breaks applications as a new name does. The guide says so,
+  and that a style of the library itself is a variant and needs no attribute.
 
 ### Published values
 
-`defineParts`, `extendParts` and `composeParts` are WyW tags. In a library's build their calls become plain object
-literals, so an application's build reads them from `node_modules` statically, without running the library; without
-the plugin (tests, server rendering) they are plain functions that return equal data and throw the same errors. The
-vocabulary is plain data and needs no tag; it is an option of `defineParts` rather than closed over by a factory,
-because WyW recognizes tags by their import.
+`defineParts` and `extendParts` are WyW tags. In a library's build their calls become plain object literals, so an
+application's build reads them from `node_modules` statically, without running the library; without the plugin (tests,
+server rendering) they are plain functions that return equal data and throw the same errors. The vocabulary is plain
+data and needs no tag; it is an option of `defineParts` rather than closed over by a factory, because WyW recognizes
+tags by their import.
 
 - The literals have string keys only, and no call: no `Object.freeze` and no symbol key, either of which makes a
   static build fail and a default build run the library in Node. `readonly` types carry the immutability.
-- A block carries its metadata under `$block` (`version`, `name`, `internal`, the vocabulary, the part specs), an
-  extension under `$extension` (`version`, `block`, `name`, its states and the parts it lists), and a part handle
-  `kind: "dx-styles/part"` and `version` next to `block`, `key`, `className`, `selector`, `is`, `not` and `when`. Part
-  keys start with a lowercase letter, so no part takes a `$` key. A composition is an object of part handles without
-  metadata.
-- Readers (`extendParts`, `composeParts`, recipes with parts) copy the strings that a published handle carries and
-  never rebuild them; they build only the strings that their own declaration adds. They look up published records by
-  own properties only, as the runtime and the test helpers do, so a part key, state name or value such as
-  `constructor` or `toString` reads right. They skip `description`, `stability`, `deprecated` and a part's declared
-  `className`, and stop with an error at any other field, entry form or `version` they do not know: the message names
-  the value and the reader's own version, and says that the value was built by a later 2.x. `version` stays `1`
-  through 2.x, and a minor writes a new field or form into a literal only when a declaration uses it. An application
-  on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless they use a field or form added after 2.y.
-  An application that only puts handle strings into its own styles runs no reader.
+- A block carries its metadata under `$block` (`version`, `name`, the vocabulary and the part specs as declared, without
+  the fields that are `undefined`, which a static build cannot read; later `internal: true` when it is given), an
+  extension under `$extension`: `version`, `block`, the `states` that the block does not have, and the specs as
+  declared, in `parts` those of the parts it adds and in `blockParts` those of the block's parts that it lists. A part
+  handle has `kind: "dx-styles/part"` and `version` next to `block`, `key`, `className`, `selector`, `is`, `not` and
+  `when`. Part keys start with a lowercase letter, so no part takes a `$` key.
+- Readers (`extendParts`, recipes with parts) copy the strings that a published handle carries and never rebuild them;
+  they build only the strings that their own declaration adds. They look up published records by own properties only, as
+  the runtime and the test helpers do, so a part key, state name or value such as `constructor` or `toString` reads
+  right.
+- A reader looks at the fields of the block, and of a part or a state only when the call uses it. There it stops at a
+  `kind`, a field, a form of a state or of a part's declaration, or a `version` that it does not know. A `$` key beside
+  `$block` counts as a field of the block, since only dx-styles writes one. The message names the value and says that
+  another version of dx-styles built it, and the ways out: update dx-styles, or build both packages with one version. It
+  passes over `internal`, which a later minor writes.
+- Of a state that is published, a reader checks the form: the keys of the entry and their types. It takes the texts, a
+  selector, a value, an attribute and the name, as they are. The version that built the block has checked them, and the
+  rules may differ from the reader's: the list of pseudo-classes grows, and a rule may become stricter for new
+  declarations. Checking them again would refuse a state on a pseudo-class that a kit's older dx-styles does not know,
+  although the kit copies the selector. So a later version that reads a text in another way gives it another form.
+- `version` stays `1` through 2.x, and a minor writes a new field or form into a literal only when a declaration uses
+  it. An application on 2.y reads values built with 2.x when x ≤ y, and also when x > y unless it uses a part or a state
+  with a field or form added after 2.y. An application that only puts handle strings into its own styles runs no reader.
 - A library's styling entry, and a package that re-exports it, use named exports (`export { select } from …`): the
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
-- The types are structural, with string brand keys, and exported from the package's root entry. Public functions
-  return a few stable aliases (`Block`, `Extension`, `Composition`, `Part`, `PartRecipe`, `PartsSlotRecipe` and the
-  types they name), so a library's declaration emit names only them (`import("dx-styles").Block<…>`); `ComposeParts`,
-  `PartClassNames`, `ListedBaseSpecs`, `PartSpec` and `StateVocabulary` serve annotations and inputs. Their names,
-  type parameters and meaning are frozen for 2.x; a minor may add only a trailing parameter with a default. An
-  application whose copy of dx-styles has another version accepts the library's blocks and extensions. A package whose
-  declarations name these types depends on dx-styles; one that only re-exports with `export { … } from` does not.
+- The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
+  a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name, such as the
+  `VariantDefinitions` of a recipe that takes a `RecipeConfig`), so a library's declaration emit names only them
+  (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
+  annotations and inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing
+  parameter with a default. The same holds for `StyleHandle`, `RecipeStyleHandles`, `SlotRecipeStyleHandles`,
+  `VariantDefinitions` and `SlotVariantDefinitions`. An application whose copy of dx-styles has another version accepts
+  the library's blocks, extensions, recipes and handles. A package whose declarations name these types depends
+  on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
+  an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
+  the base that an application has, and the published object holds those of the version it was built with.
 
 `type PartClassNames<P>` types a `classNames` prop from a block's parts, for components that take one class per
 part, and leaves out the `$` metadata keys.
@@ -514,13 +627,11 @@ part, and leaves out the `$` metadata keys.
   would have to edit the block's declaration or declare a block of its own.
 - **States defined only in a block's vocabulary.** A module that adds a state would have to edit the block's
   declaration.
-- **One writer per state, always.** Two modules that place one state on one part do not conflict in CSS; a library
-  that wants the policy turns it on in the collector.
+- **One writer per state, always.** Two modules that place one state on one part do not conflict in CSS.
 - **A factory that closes over the vocabulary, or a tag for the vocabulary.** A factory's function is not a WyW tag,
   so published values would stay calls that an application's build can only evaluate by running the library; a
   vocabulary is static data and needs no tag.
-- **Presence for any attribute.** Silently wrong for ARIA attributes, which components render as `"false"`, and for
-  `data-*` attributes that a component renders from a boolean.
+- **Presence for ARIA attributes too.** Silently wrong, since components render them as `"false"`.
 - **A class entry form for states** (`{ class: "is-open" }`). Classes in selector states give the same strings
   (`&.is-open`, `&:not(.is-open)`) and the same specificity with no new form. A shorthand may come later, published as
   a selector state.
@@ -558,21 +669,44 @@ them. Of the browser tests that the table names, `test/browser/fit/rtl-probe.tes
 `test/browser/cascade-rtl.test.ts` and `test/browser/rtl-mirror.test.ts` on CSS that the tests build with this version
 of dx-styles. They ran in Chromium 160, Firefox 162 and WebKit 27.2, and each browser result names the engines that ran
 it. The Test column names the test that shows a row, or says that the implementing pull request adds it. What a row
-gives as "expected" or "not run" comes from no run. Static reading of published parts is one of these: this record
-cites it only from the repository's cross-package test under `eval.strategy: "static"`, which the implementing pull
-request adds, and until that test has run its row gives the expected result.
+gives as "expected" or "not run" comes from no run.
 
 | Case | Result | Test |
 | --- | --- | --- |
-| Types at the scale of large kits: many blocks over a shared vocabulary of every entry form, one large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error; the type-performance check that the implementing pull request adds will state the sizes, set a ceiling per compiler and give the numbers | to come: the implementing pull request adds it |
+| Types at the scale of large kits: 90 and 180 blocks of ten parts over one vocabulary of 50 states on attributes, four states on a part, checked in the library and in an application against its declarations | the smaller library takes 22,000 to 32,000 instantiations with TypeScript 5.8, 6.0, 7.0 and 7.1, and the double size at most 1.7 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
+| The same package with each block extended once: two parts of the block listed, one added, two states defined | the smaller library takes 57,000 to 72,000 instantiations, and the double size at most 1.9 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
+| One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come with `composeParts()` |
 | Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
-| The type-level kebab case against the runtime rule, on random keys that the key rule accepts | equal | to come: the implementing pull request adds it |
-| Unknown option keys of `defineParts` and `extendParts`, inline and in options objects passed by name, `as const` and plain; a helper that forwards options | rejected inline and by name; a helper generic over the whole options object does not compile, one typed with `DefinePartsOptions` over a fixed vocabulary does; the check adds a small cost, which that type-performance check will measure | to come: the implementing pull request adds it |
-| An application style reading parts from a published ESM file of plain object literals, with the metadata under string keys, through a named re-export, under `eval.strategy: "static"` | expected: compiled without running the library; the cross-package test that the implementing pull request adds will show it | to come: the implementing pull request adds the cross-package test under `eval.strategy: "static"` |
-| The same values wrapped in `Object.freeze`, under a `Symbol.for` key, or re-exported with `export *`, under `eval.strategy: "static"` | not statically analyzable | to come: the implementing pull request adds it |
-| A library that exports blocks, extensions, compositions and recipes with parts, built with declaration emit, and an application with another version of dx-styles that type-checks against the emitted declarations | the declarations name only the exported aliases; the application accepts the library's values, extends the library's block with classes of its own, and the negative cases still fail | to come: the implementing pull request adds it |
+| Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, selectors, listed and local states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
+| Every rule for a call of `extendParts()`: the block, a part and a state of the block and of the extension, their classes and attributes, and a block with a version, a kind, a field or a form that this version does not know, used by the call and not used | the same: one message in both outputs and both entries; what the call does not use passes, and so do a selector and a value of the block that `defineParts()` refuses | `test/extend-parts.test.ts` |
+| Accepted and refused selector states | each accepted one gives the recorded `is`, `not` and `when` in a build and without the plugin, and stylis 4.3.0 and 4.4.0 leave all three as they are; each refused one gives one message in every entry; Chromium, Firefox and WebKit know the selectors of each accepted one, all listed pseudo-classes among them | `test/parts.test.ts` and `test/browser/selector-states.test.ts`, on `test/selector-states.json` |
+| What TypeScript reports in a call of `defineParts()` or `extendParts()` and in a handle | a state that a part does not list and does not have as a local one, a base that is no block, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
+| An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
+| The styles of a library that reads its own extension, with the block, the extension and the style in one module and in three files, under `eval.strategy` `static` and `hybrid` | the same CSS in each | `test/extend-parts.test.ts` |
+| An application style reading the extension that a second kit, built against the packed library, publishes, alone and spread with the block | the same; the kit's published module has no import left | `test/consumer-harness.test.ts` |
+| The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |
+| A library that exports an inferred, an annotated and a spread block, the same of an extension, and contracts with a part of each in `declaredOn`, built with declaration emit; an application that type-checks against the declarations | the declarations name `Block`, `BlockMeta`, `Extension`, `ExtensionMeta` and `Part`; the application reads states, values, names and declared classes with their types, and the negative cases fail | `test/published-declarations.test.ts` |
+| An application with another version of dx-styles than the library | it reads the library's block and extension, extends the block with a class of its own, and the negative cases still fail | `test/contract-types.test.ts` |
+| Every rule for the `part` of `recipe()` and the `parts` and `slots` of `slotRecipe()`: a value of another kind, an extension, a changed or incomplete block, a slot with the name of a part, a default or a compound variant without its value, and a handle or a block with a version, a kind or a field that this version does not know | one message in both outputs and both entries | `test/recipe-parts.test.ts` |
+| The classes of a recipe with parts, in the semantic and the atomic output, with `minifyClassNames` and under a cascade layer, compared with the same recipe without parts | the readable class stands first and whole, on parts without styles too; the other classes and the CSS are equal | `test/recipe-parts.test.ts` |
+| A recipe over the parts of a published package and of another module, under `eval.strategy` `static` and `hybrid` | the same definition; the built module does not import the parts | `test/recipe-parts.test.ts` |
+| The definitions that this version builds, in the runtime of 1.7.1 | it returns the readable classes and makes style handles of them | `test/cross-major.test.ts` |
+| A library that exports recipes with parts, with and without variants, built with declaration emit; an application that type-checks against the declarations | the declarations name only types that the root entry exports; the negative cases fail | `test/published-declarations.test.ts` |
+| What TypeScript reports in a recipe with parts | a misspelled part, slot, axis value or key, an extension or one part as `parts`, a block or a class as `part`; recipes without parts and wrappers over `SlotRecipeConfig` compile as before; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| An application with another version of dx-styles than the library | it reads the library's recipes and makes a recipe over the library's block, and the negative cases still fail | `test/contract-types.test.ts` |
+| What TypeScript reports in the handles of a recipe, and in the props that `splitRecipeProps()` takes apart | a misspelled axis, value or slot, also of a recipe written in the call and of one over parts, and any axis of a recipe without variants; an annotation with a name that the recipe does not have; other props keep their literal types; a value under a numeric key is its text; `{}`, a map of classes, a style, a class and a part are no `StyleHandle`. One mistake compiles: the handles of a recipe without variants, annotated as those of another recipe; a value read there stops the build. TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| The same with the recipes and the handles of a library that has another 2.x, and with the recipes of 1.7.1 | the same errors and types; `css()` takes the handles of 1.7.1, an annotation with `StyleHandle` or `RecipeStyleHandles` does not | `test/contract-types.test.ts` |
+| What an editor offers after the dot of a handle, and in the variants of a slot recipe with and without parts | the axes, the values and the slots; in a slot, the CSS properties | `test/completions.test.ts` |
+| A library that exports recipes without variants and handles, annotated and inferred, built with declaration emit | the declarations name only types of the root entry, and the handles print no style | `test/published-declarations.test.ts` |
+| A library that names each exported type with its parameters, once without those that have a default, and variants of a form that this version does not write | it compiles, and each type that an entry of the package exports is in it; a lost name or parameter, a default that is lost or changed, a constraint to this version's variants and another key of `StyleHandle` fail | `test/contract-types.test.ts` |
+| Every rule for `variantAttributes` in the config, for the axes and for their values, in the build, without the plugin and in `dx-styles/test-support` | one text in all three | `test/variant-attributes.test.ts` |
+| What `variantAttributes()` gives for a recipe that the build compiled and for one without the plugin: defaults, boolean and valued axes, a value that the axis does not have, `null`, lists and `"constructor"` | equal attributes; nothing for a value that is not there | `test/variant-attributes.test.ts` |
+| A definition with `variantAttributes` in the runtime of 1.7.1 | the classes are those of a recipe without the field | `test/cross-major.test.ts` |
+| A kit that writes the attributes on a trigger and on a popup in a portal, and an application that selects them in plain CSS with the selectors of the kit's manifest | each rule applies where the kit's variant does, in the semantic and the atomic output, with and without `minifyClassNames`; run in Chromium | `test/browser/variant-attributes.test.ts` |
+| The type of the attributes of a recipe, of one of another copy and of one of 1.7.1 | the names of the attributes for its axes; a misspelled axis or value is an error; TypeScript 5.8, 6.0, 7.0 and 7.1 | `test/contract-types.test.ts` |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
-| A kit's extension of a base kit's block that adds a part with a class in the kit's own namespace, built against the base and then against a base minor that adds a part with the same key | against the first base it compiles; against the minor, the same source fails: its entry is read as a placement on the base's new part, where `className` and `description` are type errors. Only a renamed key compiles, which renames the kit's published handle; a prefixed key passes against both. A composition of the minor with the extension built on the first base passes the types; expected: the composition's conflict check rejects it, and the cross-version test that the implementing pull request adds will show it | to come: the implementing pull request adds it |
+| A kit's extension of a base kit's block, built against the base and then against a base minor that adds a part or a state | an added part with the kit's key stops the build if the kit gives its part a class; without one the kit's entry becomes a placement on the base's part. A state with the kit's name and other selectors stops it, and so does one that the base puts on a part and that reads an attribute of a state that the kit has there. An equal state passes and leaves the kit's `states`. Prefixed keys and names, with a selector state on the attribute, give the same declaration and new part against both | `test/extend-parts.test.ts` |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
 | The element form (`.x:dir(rtl)`) of an authored key against 1.7's form of `$rtl` (`:dir(rtl) .x`) in hand-written CSS: light-DOM cases with left-to-right islands, a `dir=auto` ancestor and `dir=auto` on the element, and the top element of a shadow tree and an element below it | 1.7's form disagrees with the element's own directionality in 6 of 13 light-DOM cases and misses the top element of a shadow tree whose host is right-to-left; the element form fails none of them, at the same specificity, (0,2,0); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
 | An element with its own `dir="rtl"` or `dir="ltr"`, a root element with its own `dir="rtl"`, and a direction set by the `direction` property, in hand-written CSS in both forms | in hand-written CSS, with its own `dir`, the element form follows the element's direction and 1.7's form does not; under the `direction` property neither form follows it, and a logical property does; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
@@ -609,8 +743,8 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
 
 ## Consequences
 
-- New tags: `defineParts`, `extendParts` and `composeParts`, which emit no CSS; the changelog lists them, and lists
-  which exports emit CSS.
+- New tags: `defineParts` and `extendParts`, which emit no CSS; the changelog lists them, and lists which exports emit
+  CSS.
 - Readable classes are global: two copies of a library on one page share them, and rules written with `when` apply to
   both. Two copies of a kit built from the same file paths share their hashed classes as well as their readable ones.
 - Hashed names are salted per package by default. Without a salt, two kits get equal hashed names with different rules
@@ -654,25 +788,30 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
   cases.
 - Readable classes, states and their attributes become part of a library's semver contract; the manifest shows a
   rename.
-- Adding a part key, or a state name with another definition, to a published block is an error in every extension that
-  already declares it; the error names both declarations. A kit that extends another package's block finds such a clash
-  at its next build, so it names the part keys and the state names it adds apart from the base's, with a prefix of its
-  own (`northwindBadge`, `northwindLoading`), as well as its parts' classes and its attributes. Without a prefix, a part
-  key or a state name that a base adds in a minor is an error at the downstream's next build, whatever class the
-  downstream declared: its entry for that key becomes a placement on the base's part, where `className` is an error. The
-  downstream can then fix it only by renaming a published handle (`parts.badge` becomes `parts.northwindBadge`), a break
-  for its own users. The same error hits an application that composes the base with the downstream's published
-  extension, since the composition checks part keys again. The same holds when a base's minor defines a state on an
-  attribute value that an extension's state already uses: an error at the downstream's next build. ARIA and HTML
-  attributes have standard names that cannot be named apart, so for an attribute of a base part a downstream uses the
-  base's own state when it has one, and otherwise writes a selector state under a prefixed name
-  (`northwindLoading: { selector: '[aria-busy="true"]' }`), which gives the same handle strings and does not meet the
-  attribute rule. A base's changelog names the part keys and state names it adds to blocks that others extend.
+- Adding a state name with another definition to a published block is an error in every extension that already declares
+  it, and adding a part key is one in every extension that gives its part of that key a `className`; the error names
+  both declarations. A kit that extends another package's block finds such a clash at its next build, so it names the
+  part keys and the state names it adds apart from the base's, with a prefix of its own (`northwindBadge`,
+  `northwindLoading`), as well as its parts' classes and its attributes. Without a prefix, the downstream's entry for a
+  part key that a base adds in a minor becomes a placement on the base's part, where `className` is an error. The
+  downstream can then fix it only by renaming a published handle (`badge` becomes `northwindBadge`), a break for its own
+  users. If its part has no `className`, there is no error: both elements then have one class. An application that
+  spreads the base and the downstream's published extension gets the downstream's part under that key, also without an
+  error. A build stops too when a base's minor puts a state on a part whose attribute and value an extension's state on
+  that part already uses: an error at the downstream's next build. ARIA and HTML attributes have standard names that
+  cannot be named apart, so for an attribute of a base part a downstream uses the base's own state when it has one, and
+  otherwise writes a selector state under a prefixed name (`northwindLoading: { selector: '[aria-busy="true"]' }`),
+  which gives the same handle strings and does not meet the attribute rule. A base's changelog names the part keys and
+  state names it adds to blocks that others extend.
 - An extension's literal holds the parts it lists, so a module's export styles that module's parts; the block's other
-  parts come from the block's export or from a composition.
+  parts come from the block's export. Its handles of the block's parts are copies from the version of the block that it
+  was built with. An application that updates only the base finds a new state or value in the block's handles and not in
+  the extension's, also in a spread of both. TypeScript reports the missing key where the extension has an inferred
+  type, and nothing reports that `any` lacks a new value. The guide says to take each owner's states from its own
+  export.
 - The shape of published parts values and the exported parts types become part of dx-styles' 2.x contract: fields and
   types are only added within 2.x. A library that publishes a field or form added in a later 2.x needs that version in
-  applications that extend or compose its parts or style them with recipes.
+  applications that extend its parts or style them with recipes.
 - Later forms that change what readers build force such an upgrade, and are accepted as such: new state forms (a
   default on a valued attribute, sets of classes, open values; 2.0's route is a selector state), extensions of
   extensions, new handle fields, host-rooted blocks and part names, pseudo-element parts, a relaxed conflict rule, a
@@ -683,22 +822,22 @@ pseudo-classes and pseudo-elements may follow, never a class or attribute select
 ## Verification
 
 Class order with and without `minifyClassNames` and in atomic output; parts without styles; private slots; declared and
-derived classes and their checks; the conflict rules within a call, between extensions and across two files, with
-messages that name both declarations; extension states seen only by the extension and the compositions that include it;
-every entry form through `is`, `not` and `when`, with golden selectors, `.any` and `not.any` over the declared values
-included; the presence, value, selector, class and key errors; a block keyed by an external union; a block without a
-root; a nested block; the combining forms and pseudo-element keys built by an application under `eval.strategy` `static`
-and `hybrid`; `$rtl`: the names of the sides, authored right-to-left keys, `":global()"` blocks, the build errors for
-vertical writing, `direction` and `::first-letter` and of the atomic output, and, on 2.0's own output in Chromium,
-Firefox and WebKit, whole styles compared between the two directions, elements that have their own `dir` and authored
-right-to-left keys; readable classes in `css()` and `resolveStyle`; the same readable names and data without the plugin;
-`@ts-expect-error` tests and a type-performance check of generated kit-scale compositions; declaration emit of blocks,
-extensions, compositions and recipes, which names only the exported aliases, with an application on another version of
-dx-styles type-checking against it, and a library type-checked against one newer copy; readers of a value from a later
-2.x; a base built later that adds a part key an extension already uses, against the extension's unprefixed key (an error
-at the downstream's build and in a composition of the two) and its prefixed key (passes); a 1.7 runtime reading a 2.0
-definition; a published library read by an application build with `eval.strategy` `static` and `hybrid`;
-`variantAttributes` on declaring recipes, default values, boolean and valued axes, carrying parts and collisions.
+derived classes and their checks; the conflict rules within a call and across two files, with messages that name both
+declarations; extension states seen only by the extension; every entry form through `is`, `not` and `when`, with golden
+selectors, `.any` and `not.any` over the declared values included; the presence, value, selector, class and key errors;
+a block keyed by an external union; a block without a root; a nested block; the combining forms and pseudo-element keys
+built by an application under `eval.strategy` `static` and `hybrid`; `$rtl`: the names of the sides, authored
+right-to-left keys, `":global()"` blocks, the build errors for vertical writing, `direction` and `::first-letter` and of
+the atomic output, and, on 2.0's own output in Chromium, Firefox and WebKit, whole styles compared between the two
+directions, elements that have their own `dir` and authored right-to-left keys; readable classes in `css()` and
+`resolveStyle`; the same readable names and data without the plugin; `@ts-expect-error` tests and a type-performance
+check of generated kit-scale packages; declaration emit of blocks, extensions and recipes, which names only the exported
+aliases, with an application on another version of dx-styles type-checking against it, and a library type-checked
+against one newer copy; readers of a value from a later 2.x; a base built later that adds a part key an extension
+already uses, against the extension's unprefixed key (an error at the downstream's build) and its prefixed key (passes);
+a 1.7 runtime reading a 2.0 definition; a published library read by an application build with `eval.strategy` `static`
+and `hybrid`; `variantAttributes` on declaring recipes, default values, boolean and valued axes, carrying parts and
+collisions.
 
 ## Follow-up
 
@@ -708,6 +847,8 @@ definition; a published library read by an application build with `eval.strategy
   stylis handles it are evaluated while recipes with parts are implemented; it is not part of 2.0 and may be added
   after it.
 - Readable classes for variant values on recipes with parts: not in 2.0; may come in a 2.x minor.
+- `variantAttributes` for recipes without parts, and `true` or one key in the config of a slot recipe.
+- A type error for a recipe that does not declare `variantAttributes`, as a mark on that recipe.
 - A readable output target for markup that is rendered without the library's JavaScript, with both hook forms,
   classes and attributes; until then such markup carries the classes that a recipe call returns.
 - Custom elements: blocks styled from inside their own shadow root, part names and host states. They rest on a WyW

@@ -9,9 +9,11 @@ import {
   collectDependencies,
   type ContractDefinition,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   getCallExpressions,
   resolveExpressionValue,
+  writesMetadata,
 } from "./shared.js";
 
 interface FileContract {
@@ -102,14 +104,17 @@ export default class CreateTokenContractProcessor extends BaseProcessor {
   build(values: ValueCache): void {
     assertDxStylesOptions(this.options, this.context);
     const shape = resolveExpressionValue(this.expressions[0], values);
-    const options =
-      this.expressions.length < 2
-        ? undefined
-        : resolveExpressionValue(this.expressions[1], values);
+    const options = resolveExpressionValue(this.expressions[1], values);
     const definition = buildContract(shape, options);
 
     assertOwnNames(this.context, this.idx, { bindingName: this.displayName, definition });
     this.definition = definition;
+
+    if (writesMetadata(this.options)) {
+      const { internal, leaves } = definition;
+      const contract = (options as { readonly prefix: string }).prefix.trim();
+      this.artifacts.push(createManifestArtifact({ contract, internal, kind: "contract", leaves }));
+    }
   }
 
   doEvaltimeReplacement(): void {

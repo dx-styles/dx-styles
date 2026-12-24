@@ -23,6 +23,13 @@ import {
   type STYLE_HANDLE_DESCRIPTOR_KIND,
   type StyleObject,
 } from "../style-primitives.js";
+import {
+  type ManifestArtifact,
+  type ManifestDeclaration,
+  readRecipePart,
+  readRecipeSlots,
+  type RecipeAttributes,
+} from "../src/parts-core.js";
 import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
 import {
   type DxStylesExplainArtifactName,
@@ -37,12 +44,10 @@ import {
 import { type CascadePart, checkAtomicCascade } from "./atomic-cascade.js";
 import {
   type CascadeConfig,
-  type CascadeRole,
   cascadeStatement,
   checkCascadeStyleKeys,
   isCssLayerName,
   parseCascadeOption,
-  roleLayer,
   type RtlState,
 } from "./cascade.js";
 import { resolveCascadeAfter } from "./cascade-after.js";
@@ -64,7 +69,6 @@ export {
   assertDeclaredName,
   buildContract,
   createRuntimeClassName,
-  flattenThemeAssignments,
   isPlainObject,
   mergeStyleObjects,
   stableStringify,
@@ -121,10 +125,18 @@ interface LooseRecipeConfig {
   readonly base?: unknown;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
+  readonly attributes?: RecipeAttributes;
+  readonly part?: { readonly block: string; readonly key: string };
+  /** The class of the part that the recipe styles. */
+  readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface LooseSlotRecipeConfig {
+  readonly attributes?: RecipeAttributes;
+  /** The classes of the parts among the slots. */
+  readonly partClassNames?: ReadonlyMap<string, string>;
+  readonly parts?: { readonly $block: { readonly name: string } };
   readonly slots: readonly string[];
   readonly base?: Readonly<Record<string, unknown>>;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
@@ -335,6 +347,14 @@ export function checkStylePart(
   part: unknown,
   context: string,
 ): void {
+  const composedStyle = readCssDescriptorStyle(part);
+
+  // The style of another module may have no build of its own: WyW removes an import that only styles read.
+  if (composedStyle !== null) {
+    assertStyleDeclarations(`${context} composes a css() style that`, composedStyle);
+    return;
+  }
+
   if (
     !hasDefinedStylePart(part) ||
     hasCssDescriptorMarker(part) ||
@@ -552,17 +572,16 @@ function splitTopLevelStatements(cssText: string): string[] {
 /**
  * Puts the CSS text of a rule into the cascade layer. Top-level @keyframes
  * stay after the layer: WyW scopes keyframes inline in a style, and the
- * references to them, only among the top-level statements of the rule. A
- * statement, when given, goes directly before the layer block.
+ * references to them, only among the top-level statements of the rule.
  */
-function wrapInLayer(layer: string, cssText: string, statement = ""): string {
+function wrapInLayer(layer: string, cssText: string): string {
   const statements = splitTopLevelStatements(cssText);
   const keyframes = statements.filter((statement) => KEYFRAMES_STATEMENT_PATTERN.test(statement));
   const layered = statements
     .filter((statement) => !KEYFRAMES_STATEMENT_PATTERN.test(statement))
     .join("");
 
-  return `${layered.trim().length > 0 ? `${statement}@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+  return `${layered.trim().length > 0 ? `@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
 }
 
 /** The file a processor compiles, as WyW gives it. */
@@ -588,11 +607,12 @@ function readCascadeStatement(cascade: CascadeConfig, context: ProcessorFileCont
 /**
  * The css artifact of the rules.
  *
- * With `cascade`, each rule goes into the sublayer of its role, written in full
- * with dots (`@layer acme.components{…}`); the order statement comes first,
- * as a verbatim rule of its own and, with `cascade.preprocessor: "stylis"`,
- * also directly before each layer block. `keyframes()` passes the role
- * `"none"`: its rules stay outside layers and carry the verbatim statement.
+ * With `cascade`, each rule goes into the given sublayer, written in full
+ * with dots (`@layer acme.components{…}`), and the order statement is the first
+ * rule, printed verbatim. WyW prints the equal rules of a module once, where the
+ * first of them stands, so the statement opens the module's CSS. `keyframes()`
+ * passes `null`: its rules stay outside layers, behind the same statement. Rules
+ * without text get no statement.
  *
  * With the 1.x `layer` option each rule goes into that cascade layer, so that
  * unlayered application styles override it whatever their specificity and the
@@ -602,13 +622,18 @@ export function createCssArtifact(
   options: unknown,
   context: ProcessorFileContext,
   rules: Record<string, ICSSRule>,
-  role: CascadeRole,
+  sublayer: null | string,
 ): CssArtifact {
   const cascade = readCascade(options);
 
   if (cascade !== undefined) {
     const statement = readCascadeStatement(cascade, context);
-    const target = roleLayer(cascade, role);
+
+    if (Object.values(rules).every((rule) => rule.cssText.trim() === "")) {
+      return ["css", [rules, []]];
+    }
+
+    const target = sublayer === null ? null : `${cascade.layer}.${sublayer}`;
     const [first] = Object.values(rules);
     const statementRule: ICSSRule = {
       atom: true,
@@ -617,19 +642,18 @@ export function createCssArtifact(
       displayName: first?.displayName ?? "",
       start: first?.start ?? { column: 0, line: 1 },
     };
-    const carrier = cascade.preprocessor === "stylis" ? statement : "";
 
     return [
       "css",
       [
         {
           [statement]: statementRule,
-          ...(target === undefined
+          ...(target === null
             ? rules
             : Object.fromEntries(
                 Object.entries(rules).map(([selector, rule]) => [
                   selector,
-                  { ...rule, cssText: wrapInLayer(target, rule.cssText, carrier) },
+                  { ...rule, cssText: wrapInLayer(target, rule.cssText) },
                 ]),
               )),
         },
@@ -640,7 +664,7 @@ export function createCssArtifact(
 
   const layer = readCssLayer(options);
 
-  if (layer === undefined || role === "none") {
+  if (layer === undefined || sublayer === null) {
     return ["css", [rules, []]];
   }
 
@@ -668,6 +692,16 @@ export function createExplainArtifact(
       version: 1,
     },
   ];
+}
+
+/** Whether the build writes metadata files. WyW passes the option on, and its type leaves it out. */
+export function writesMetadata(options: object): boolean {
+  return Boolean((options as { readonly outputMetadata?: unknown }).outputMetadata);
+}
+
+/** What a call declares, for the metadata files. A build that writes none makes no such artifact. */
+export function createManifestArtifact(declaration: ManifestDeclaration): [...ManifestArtifact] {
+  return ["dx-styles:manifest", { version: 1, ...declaration }];
 }
 
 export function collectStringMatches(
@@ -744,10 +778,6 @@ function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig
     return false;
   }
 
-  if (!Array.isArray(value.slots) || !value.slots.every((slot) => typeof slot === "string")) {
-    return false;
-  }
-
   if (value.base !== undefined && !isPlainObject(value.base)) {
     return false;
   }
@@ -774,12 +804,27 @@ function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig
   return true;
 }
 
-export function resolveExpressionValue(expression: ExpressionValue, values: ValueCache): unknown {
+/** The value of an argument; undefined for one that the call leaves out. */
+export function resolveExpressionValue(
+  expression: ExpressionValue | undefined,
+  values: ValueCache,
+): unknown {
+  if (expression === undefined) {
+    return undefined;
+  }
+
   if ("value" in expression) {
     return expression.value;
   }
 
-  return values.get(expression.ex.name);
+  const value = values.get(expression.ex.name);
+
+  // WyW hands over what an expression throws at build time as its value.
+  if (value instanceof Error) {
+    throw value;
+  }
+
+  return value;
 }
 
 export function createPreevalArgumentNode(
@@ -827,7 +872,22 @@ export function collectDependencies(
   });
 }
 
+/**
+ * Leaves a chain such as `css({ … }).concat(" z")` or `recipe({ … })()` to its
+ * inner call. WyW offers both to the processor, and the chain replaced by the
+ * value of the inner call would lose what follows it.
+ */
+export function skipCallOnResult(params: ProcessorParams[0]): void {
+  if (params[1]?.[0] === "call" && params.length > 2) {
+    // WyW's sentinel for a usage that is not the processor's: it is compared by identity.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    throw DxStylesBaseProcessor.SKIP;
+  }
+}
+
 export function getCallExpressions(params: ProcessorParams[0]): ExpressionValue[] {
+  skipCallOnResult(params);
+
   const callParam = params.find((param): param is CallParam => param[0] === "call");
   if (!callParam) {
     throw new Error("dx-styles processors require call expressions.");
@@ -907,7 +967,11 @@ function expectCompoundVariantEntry(
   };
 }
 
-export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
+export function expectRecipeConfig(config: unknown): LooseRecipeConfig {
+  const value: unknown = isPlainObject(config)
+    ? { ...config, ...readRecipePart(config) }
+    : config;
+
   if (!isLooseRecipeConfig(value)) {
     throw new Error("dx-styles recipe() requires a statically analyzable recipe config object.");
   }
@@ -924,7 +988,9 @@ export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
   return value;
 }
 
-export function expectSlotRecipeConfig(value: unknown): LooseSlotRecipeConfig {
+export function expectSlotRecipeConfig(config: unknown): LooseSlotRecipeConfig {
+  const value: unknown = isPlainObject(config) ? { ...config, ...readRecipeSlots(config) } : config;
+
   if (!isLooseSlotRecipeConfig(value)) {
     throw new Error(
       "dx-styles slotRecipe() requires a statically analyzable slot recipe config object.",

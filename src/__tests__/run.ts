@@ -677,7 +677,7 @@ function testRuntimeHelpers() {
           color: "blue",
         },
       }),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\.\[object Object\] &", which holds an object or undefined/u,
   );
 
   assert.throws(
@@ -794,7 +794,7 @@ function testRuntimeHelpers() {
   assert.throws(() => {
     // @ts-expect-error Intentional runtime validation check.
     return createTheme(runtimeThemeContract, partialThemeValues);
-  }, /Missing value for "muted"\./u);
+  }, /Missing value for "color\.muted"\./u);
 
   assert.throws(() => {
     // @ts-expect-error Intentional runtime validation check.
@@ -1230,7 +1230,7 @@ function testRuntimeKeyframes() {
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Intentional: an interpolated object stringifies to "[object Object]", which is exactly what this guard rejects.
         from: { [`color${String({})}`]: "red" },
       }),
-    /dx-styles keyframes\(\) key "color\[object Object\]" contains "\[object Object\]"/u,
+    /dx-styles keyframes\(\) frame "from" has the key "color\[object Object\]", which holds an object or undefined/u,
   );
 
   assert.throws(
@@ -1549,11 +1549,6 @@ function testPreevalRuntimeHelpers() {
   assert.throws(
     () => preevalCss({ __dxStyles: { kind: "css", style: undefined } }),
     /style objects and previously declared css\(\) results/u,
-  );
-
-  assert.throws(
-    () => preevalCss({ ".[object Object] &": { color: "blue" } }),
-    /class values cannot be interpolated into selector keys/u,
   );
 
   assert.throws(
@@ -2331,7 +2326,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "css-class-value-in-selector-key.ts",
       ),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\.\[object Object\] &", which holds an object or undefined/u,
   );
 
   await assert.rejects(
@@ -2350,7 +2345,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "recipe-class-value-in-selector-key.ts",
       ),
-    /class values cannot be interpolated into selector keys/u,
+    /dx-styles css\(\) has the key "\[object Object\] &", which holds an object or undefined/u,
   );
 }
 
@@ -2898,6 +2893,20 @@ async function testKeyframesTransform() {
 }
 
 async function testKeyframesTransformRejectsInvalidConfigs() {
+  await assert.rejects(
+    () =>
+      runWywTransform(
+        `
+          import { keyframes } from "dx-styles";
+
+          const palette = () => undefined;
+          export const bad = keyframes({ from: { color: palette().brand } });
+        `,
+        "keyframes-value-throws.ts",
+      ),
+    /undefined \(reading 'brand'\)|palette\(\)\.brand/u,
+  );
+
   await assert.rejects(
     () =>
       runWywTransform(
@@ -4154,7 +4163,7 @@ async function testThemeTransformRejectsPartialContract() {
         `,
         "theme-invalid.js",
       ),
-    /Missing value for "muted"\./u,
+    /Missing value for "color\.muted"\./u,
   );
 }
 
@@ -4355,6 +4364,7 @@ async function testExplainMetadataTransform() {
 
   assert.equal(themeExplain.entries.length, 1);
   assert.equal(themeExplain.entries[0].kind, "theme");
+  assert.equal(themeExplain.entries[0].node, "theme");
   assert.deepEqual(themeExplain.entries[0].variables, ["--explain-metadata-color-accent"]);
   assert.equal(typeof themeExplain.entries[0].preevalClassName, "string");
 
@@ -5883,6 +5893,15 @@ async function testAtomicOrderErrors() {
     "atomic-errors/font-resets-kerning.ts",
     /"font-kerning: none".*"font: 16px serif".*a longhand wins over its shorthand/su,
   );
+  // A checked and required box that is not enabled matches both.
+  await assertAtomicBuildFails(
+    `export const box = css({
+      "&:checked:required": { color: "green" },
+      "&:not(:is(:checked, :indeterminate):enabled)": { color: "red" },
+    });`,
+    "atomic-errors/negated-compound.ts",
+    /"color: green" under "&:checked:required".*"color: red".*no order rule/su,
+  );
   // Two spellings of one attribute value are one condition.
   await assertAtomicBuildFails(
     `export const escaped = css({
@@ -6258,6 +6277,10 @@ async function testAtomicAllowedOrders() {
       export const negation = css({
         "&:checked": { color: "green" },
         "&:not(:checked)": { color: "red" },
+      });
+      export const negatedList = css({
+        "&:checked": { color: "green" },
+        "&:not(:is(:checked, :indeterminate))": { color: "red" },
       });
       export const tags = css({
         "button&": { color: "green" },

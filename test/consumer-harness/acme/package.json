@@ -5,10 +5,13 @@
   "type": "module",
   "files": [
     "dist",
+    "styling-manifest.json",
     "!dist/**/*.wyw-in-js.json"
   ],
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/theme.ts",
+    "./dist/theme.js"
   ],
   "exports": {
     ".": {
@@ -21,6 +24,12 @@
       "import": "./dist/tokens.js",
       "default": "./dist/tokens.js"
     },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
+    },
+    "./styling-manifest.json": "./styling-manifest.json",
     "./button": {
       "types": "./dist/button.d.ts",
       "import": "./dist/button.js",

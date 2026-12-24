@@ -1,16 +1,11 @@
+import { isSublayerName, ROLE_SUBLAYERS } from "../src/theme-core.js";
 import { isPlainObject, isStyleObject, type StyleObject } from "../style-primitives.js";
 
 /**
- * The `cascade` option of the processors: its parsing and errors, the roles and
- * their ranges, the order statement, and the checks of the keys of a style that
- * a build under `cascade` cannot carry. Only the build reads it.
+ * The `cascade` option of the processors: its parsing and errors, the order
+ * statement, and the checks of the keys of a style that a build under `cascade`
+ * cannot carry. Only the build reads it.
  */
-
-/** The roles that dx-styles fixes, in ascending priority. */
-export const ROLE_SUBLAYERS: readonly string[] = ["tokens", "themes", "components"];
-
-/** The sublayer a call routes to, by role name; `"none"` for calls outside layers. */
-export type CascadeRole = "components" | "none" | "themes";
 
 export type CascadePreprocessor = "none" | "stylis";
 
@@ -24,24 +19,9 @@ export interface CascadeConfig {
 const KNOWN_CASCADE_KEYS = ["layer", "sublayers", "after", "preprocessor"];
 const APPLICATION_LAYER_KEYS = new Set(["anchors", "placement"]);
 
-// Dot-separated CSS identifiers, without escapes.
-const IDENTIFIER_PATTERN = /^(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[\w\u0080-\u{10FFFF}-]*$/u;
-// A CSS-wide keyword in a layer name makes the whole @layer rule invalid, and
-// the browser would drop every style inside it.
-const CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "revert", "revert-layer", "revert-rule", "unset"]);
-
-function isLayerSegment(value: string): boolean {
-  return IDENTIFIER_PATTERN.test(value) && !CSS_WIDE_KEYWORDS.has(value.toLowerCase());
-}
-
 /** A CSS layer name: CSS identifiers joined by dots, none a CSS-wide keyword. */
 export function isCssLayerName(value: unknown): value is string {
-  return typeof value === "string" && value.split(".").every(isLayerSegment);
-}
-
-/** A sublayer name: one CSS identifier without dots, not a CSS-wide keyword. */
-export function isSublayerName(value: unknown): value is string {
-  return typeof value === "string" && isLayerSegment(value);
+  return typeof value === "string" && value.split(".").every(isSublayerName);
 }
 
 function describe(value: unknown): string {
@@ -186,56 +166,21 @@ export function parseCascadeOption(
   };
 }
 
-/** The full names of a build's own sublayers, in their order. */
-export function sublayerNames(cascade: Pick<CascadeConfig, "layer" | "sublayers">): string[] {
-  return cascade.sublayers.map((sublayer) => `${cascade.layer}.${sublayer}`);
-}
-
 /**
  * The order statement of a build: every library layer below this kit (its
- * chain), base first, then the build's own sublayers in full.
+ * chain), base first, then the build's own sublayers, inside a block of its
+ * layer. The block matters where CSS files are joined: cssnano may move the
+ * rules after it into an earlier block, and what then ends the file has to end
+ * by itself. PostCSS prints a statement at the end of a file without its
+ * semicolon, which breaks the next file.
  */
 export function cascadeStatement(
   cascade: Pick<CascadeConfig, "layer" | "sublayers">,
   chain: readonly string[],
 ): string {
-  return `@layer ${[...chain, ...sublayerNames(cascade)].join(", ")};`;
-}
+  const below = chain.length > 0 ? `@layer ${chain.join(", ")}; ` : "";
 
-/** The layer a call of a role routes to, in full; undefined outside layers. */
-export function roleLayer(cascade: Pick<CascadeConfig, "layer">, role: CascadeRole): string | undefined {
-  return role === "none" ? undefined : `${cascade.layer}.${role}`;
-}
-
-export type ThemeCall = "createGlobalTheme" | "createTheme";
-
-/**
- * The range rule of the theme calls: `createGlobalTheme()` may name any
- * declared sublayer before `components`; `createTheme()` may name `themes` or
- * a declared sublayer between `themes` and `components`. Throws an error that
- * names the range otherwise.
- */
-export function checkSublayerRange(
-  call: ThemeCall,
-  sublayer: string,
-  sublayers: readonly string[] = ROLE_SUBLAYERS,
-): void {
-  const themes = sublayers.indexOf("themes");
-  const components = sublayers.indexOf("components");
-  const range =
-    call === "createGlobalTheme"
-      ? sublayers.slice(0, components)
-      : sublayers.slice(themes, components);
-
-  if (!range.includes(sublayer)) {
-    const description =
-      call === "createGlobalTheme"
-        ? `a sublayer declared before "components"`
-        : `"themes", or a sublayer declared between "themes" and "components"`;
-    throw new Error(
-      `dx-styles: ${call}() names the sublayer ${JSON.stringify(sublayer)}, outside its range: ${description} (here: ${range.join(", ")}).`,
-    );
-  }
+  return `${below}@layer ${cascade.layer} { @layer ${cascade.sublayers.join(", ")}; }`;
 }
 
 // ---------------------------------------------------------------------------
@@ -506,20 +451,15 @@ function isGlobalSelectorItem(item: string): boolean {
 }
 
 /** Whether a quote or a round bracket in a comment inside `:global(…)` moves the end of the brackets. */
-function isBrokenByComment(item: string, global: GlobalItem): boolean {
-  const text = global.closed ? global.inner : item.trim().slice(global.before.length + ":global(".length);
-  const rest = stripLiterals(text);
-
-  if (rest.includes("/*")) {
+function isBrokenByComment(global: GlobalItem): boolean {
+  // A key whose bracket is open without a comment never gets here: no style may hold it.
+  if (!global.closed) {
     return true;
   }
 
-  if (!global.closed) {
-    return (text.match(SELECTOR_LITERAL_PATTERN) ?? []).some((literal) => /^\/\*.*["'()]/su.test(literal));
-  }
-
+  const rest = stripLiterals(global.inner);
   // The brackets closed with the comments read as text: without them the quotes and brackets must still pair.
-  return findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
+  return rest.includes("/*") || findClosingBracket(`(${rest})`, 0) !== rest.length + 2;
 }
 
 /** Checks a selector key inside a `":global()"` block, where WyW reads `&` only at the start of a nested key. */
@@ -594,15 +534,9 @@ function checkGlobalKey(
       continue;
     }
 
-    if (isBrokenByComment(item, global)) {
+    if (isBrokenByComment(global)) {
       throw new Error(
         `dx-styles: ${check.place} uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`,
-      );
-    }
-
-    if (!global.closed) {
-      throw new Error(
-        `dx-styles: ${check.place} uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`,
       );
     }
 

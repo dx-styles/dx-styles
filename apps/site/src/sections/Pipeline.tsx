@@ -42,7 +42,7 @@ export const Pipeline = (): JSX.Element => {
             <h3 className={stageTitle}>WyW-in-JS transform</h3>
             <p className={stageBody}>
               Tagged calls are evaluated at build time. Variant matrices compile to deterministic
-              class groups; RTL-flippable sides become logical properties.
+              class groups; RTL-flippable rules emit their mirrored sibling.
             </p>
             <span className={stageHint}>processors/recipe.cts</span>
             <span className={arrow} aria-hidden="true">

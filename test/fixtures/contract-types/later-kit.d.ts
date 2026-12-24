@@ -41,4 +41,7 @@ export declare const functionDefault: TokenContract<{
   readonly bg: { readonly $default: () => string };
   readonly fg: null;
 }>;
+export declare const nestedFunctionDefault: TokenContract<{
+  readonly color: { readonly bg: { readonly $default: () => string }; readonly fg: null };
+}>;
 export declare const untyped: TokenContract<{ readonly any: any; readonly unknown: unknown }>;

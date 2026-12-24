@@ -6,6 +6,16 @@ Amended: 2026-12-23, with the contracts, which are now in the repository: the Ev
 inside a default must be a reference too, `varName()`, `setVar()` and `assignVars()` read the name of a reference alone,
 the rule for a path that starts with `--` covers `case` and `naming`, and WyW's `static` strategy needs a `const`.
 
+Amended: 2026-12-23, with the options of `createTheme()`: it takes the contract in two forms too, and the counts of the
+type check are measured again.
+
+Amended: 2026-12-23, with `createGlobalTheme()`: the counts of the type check include its calls.
+
+Amended: 2026-12-24, with the styling manifest: it has the labels, and nothing checks `declaredOn` yet.
+
+Amended: 2026-12-24, with one reader for styles, themes and references: the grammar of a fallback has the address in
+`url()`, and an escape of hex digits takes one white space after it, a line break included.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
@@ -95,8 +105,8 @@ createTokenContract(shape, {
 
 - `internal` marks a contract as private to the library. Its default follows `naming`, and it can be set either way, so
   a readable private contract is possible. Like an internal block (see the record on parts and states), a private
-  contract stays out of the manifest unless the collector is asked to include internal entries. A property that is
-  documented but unstable is `stability: "experimental"` and not internal.
+  contract stays out of the manifest. A property that is documented but unstable is `stability: "experimental"` and not
+  internal.
 - `category` sets a label for every leaf, and `$category` on a leaf replaces it, as `$stability` does; a leaf can
   replace the label but not clear it. The value is a non-empty string, or the build fails, and the functions throw the
   same error without the build plugin. `category` is the heading under which reference docs list the property;
@@ -113,8 +123,9 @@ createTokenContract(shape, {
 
 ### Where the library declares a property
 
-Part handles are defined in the record on parts and states; `strict` is an option of the collector. `declaredOn` on the
-contract, and `$declaredOn` on a leaf, take a list of part handles and the word `"themes"`, on any contract:
+Part handles are defined in the record on parts and states. The manifest has the list, and the check that this section
+describes, with the collector's option `strict`, is not built yet. `declaredOn` on the contract, and `$declaredOn` on a
+leaf, take a list of part handles and the word `"themes"`, on any contract:
 
 > `declaredOn` lists where the library's dx-styles rules may declare the property: the rules that `css()`, recipes
 > and theme calls emit in the build whose metadata the collector reads. A part handle allows rules whose subject is
@@ -138,8 +149,8 @@ export const toolbarVars = createTokenContract(
 ```
 
 The toolbar's root sets `--acme-toolbar-gap` in its compact variant, and the items read it. A declaration of it in a
-rule whose subject is an item, or in a theme, is reported. A part handle names its block, so two blocks that have a
-part of the same key never mix, and the manifest writes an item as `"themes"` or
+rule whose subject is an item, or in a theme, is against the list. A part handle names its block, so two blocks that
+have a part of the same key never mix, and the manifest writes an item as `"themes"` or
 `{ "block": "acme-toolbar", "part": "root" }`. Anything else in the list, a bare part key among them, fails the build.
 A leaf's list replaces the contract's.
 
@@ -181,8 +192,8 @@ release.
   and readable names keeps the 1.x behaviour.
 - **Collisions across contracts**: two contracts in one file that give one custom-property name, at least one of them
   hashed, are a build error that names both contracts and the name. Contracts with readable names only build as in
-  1.x. The manifest collector reports one name from two contracts across all its input files, private contracts
-  included, whether or not it is asked to put private contracts into its output.
+  1.x. The manifest collector reports one name that two contracts across all its input files declare in different ways,
+  or that a public and a private contract share.
 
 Every name these rules give is one that `parseVarRef()` reads. None may be `--dx-styles-empty`, which is reserved (see
 "Empty values and numbers").
@@ -215,23 +226,30 @@ name-char = ? an ASCII letter or digit ? | "-" | "_" | ? a non-ASCII ident code 
 ws        = ws-char, {ws-char};
 ws-char   = " " | ? tab ? | ? line feed ? | ? carriage return ? | ? form feed ?;
 fallback  = {top-item};                                  (* may be empty *)
-top-item  = string | comment | escape | block
+top-item  = string | comment | escape | address | block
           | ? any character except ( ) [ ] { } " ' \ ; ! and a "/" that starts a comment ?;
 block     = "(", {item}, ")" | "[", {item}, "]" | "{", {item}, "}";
-item      = string | comment | escape | block
+item      = string | comment | escape | address | block
           | ? any character except ( ) [ ] { } " ' \ and a "/" that starts a comment ?;
 string    = '"', {? any character except " \ and a line break ? | escape}, '"'
           | "'", {? any character except ' \ and a line break ? | escape}, "'";
-escape    = "\", ? any character except a line break ?;
+address   = ("u" | "U"), ("r" | "R"), "l(", {? any character except ( ) " ' and \ ? | escape}, ")";
+escape    = "\", hex, {hex}, [ws-char | ? carriage return, line feed ?]          (* one to six digits *)
+          | "\", ? any character except a hex digit and a line break ?;
+hex       = ? an ASCII hex digit ?;
 comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 ```
 
 - The fallback is the text after the first comma, up to the closing parenthesis, trimmed; it is `""` for
   `var(--a,)`. `var(--a, url("a)b.png"))` reads as `--a` with the fallback `url("a)b.png")`; `var(--a b)`,
   `var(--a, b; c)` and ` var(--a)` read as `null`.
+- An `address` is read before a `block`, where `url` is a whole name: no letter, digit, `-`, `_`, `@`, `#`, escape or
+  character outside ASCII stands before it. So `var(--a, url(/a/*.png))` reads as `--a` with the fallback
+  `url(/a/*.png)`, and `var(--a, url(/*)*/))` as `null`. The bracket of any other `url(`, such as `url("a.png")` or
+  `URL(a.png)`, starts a `block`.
 - The grammar follows CSS in the function name's case, whitespace around the name, an empty fallback, and strings,
-  escapes, comments and nested blocks in the fallback. It rejects a comment or an escape in or around the name, a `;`
-  or `!` outside blocks in the fallback, and any text around the reference.
+  escapes, comments, addresses and nested blocks in the fallback. It rejects a comment or an escape in or around the
+  name, a `;` or `!` outside blocks in the fallback, and any text around the reference.
 - `parseVarRef()`, `createTheme()`, `$default` and `fallbackVar()` use the whole grammar. A leaf that has a value in a
   theme and that the grammar does not read is a build error.
 - `varName()`, `setVar()` and `assignVars()` need the name alone and run on every render of a page, so one expression
@@ -264,11 +282,12 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
   prop, object spreads and `css()` accept it, as they accept 1.7's `Record<string, string | number>`, and so does the
   `extra` option of a theme call (see the record on themes) next to an `@media` block, where 1.7's type fails.
 - `assignVars()` and `createTheme()` take the contract in two forms. The first is typed from the contract value
-  (`assignVars<const C extends ContractObject>(contract: C, values: PartialValuesOf<C>)`), so a contract typed by
-  another version of dx-styles still type-checks, and a nested one still rejects an unknown key. The second is the
-  1.7 signature, so helpers generic over `TokenContract<T>` keep compiling. A call that the first rejects falls
-  through to the second, so across versions a contract without groups still accepts unknown keys, as in 1.7.
-  `createTheme()` gets the first form with the other theme calls (see the record on themes).
+  (`assignVars<const C extends object>(contract: C & ContractObject, values: PartialValuesOf<C>)`), so a contract typed
+  by another version of dx-styles still type-checks, and a nested one still rejects an unknown key. Its type parameter
+  is any object, so that code that gives the shape as the type argument, such as `typeof assignVars<Shape>`, compiles as
+  with 1.7. The second is the 1.7 signature, so helpers generic over `TokenContract<T>` keep compiling. A call that the
+  first rejects falls through to the second, so across versions a contract without groups still accepts unknown keys, as
+  in 1.7. `createTheme()` has the first form twice, for a full and for a partial theme (see the record on themes).
 - Every type that contracts, references and themes use is exported from the root entry, so that a library's
   declaration emit can name it. The types are structural: no `unique symbol`.
 
@@ -370,13 +389,13 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | `test/browser/empty-values.test.ts` |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71) |
 | The same 100 modules reading the contract, the contract with a default on every third leaf, and a plain object of the same references | five alternating runs on Node 24.4.1, on one machine: medians of 170, 172 and 166 ms; the CSS from the plain object is byte-identical to that from the contract | measured once, with no test |
-| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()` and the 1.7 form of `createTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.11, 2.04, 0.15 and 0.22 million instantiations against ceilings of 1.63, 2.48, 0.23 and 0.33 million | `test/type-performance/contract-cases.test.ts` |
+| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()`, `createTheme()` and `createGlobalTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.00, 1.47, 0.31 and 0.36 million instantiations against ceilings of 1.50, 2.20, 0.48 and 0.54 million | `test/type-performance/contract-cases.test.ts` |
 | `style={assignVars(…)}` when the result type carries a brand property, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 with @types/react 19.2 | a type error for an optional and for a required property; ``Record<`--${string}`, string \| number>`` compiles, also in spreads | `test/contract-types.test.ts` |
 | A nested contract typed by another version of dx-styles, passed to a function typed from the shape alone, and to `assignVars()` | rejected by the first; accepted by `assignVars()`, which still rejects an unknown key | `test/contract-types.test.ts`, and `test/cross-major.test.ts` for a library built with 1.7.1 |
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |
 | `emptyValue` as a declaration and as a default under `eval.strategy: "static"` with WyW 2.7.2 | read from the published dx-styles | `test/consumer-harness.test.ts` |
 | A leaf with the default `var(acme-fg)` whose own property is set, in a `color` declaration | the declaration is dropped; with the default `var(--acme-fg)` it takes the property's value; checked in Chromium only | measured once, with no test; the error that prevents it: `test/naming-vectors.test.ts` |
-| What the reading of references costs a page that calls the functions at run time, against 1.7.1: minified and gzipped with Vite 8.1.7, and timed on Node 24.4.1 | `assignVars()` 1.1 → 1.8 kB, `setVar()` 0.9 → 1.3 kB, `varName()` 0.9 → 1.2 kB, and `createTokenContract()`, which a build replaces, 1.2 → 4.6 kB; `cx()` is unchanged. `varName()` of `var(--name)` 26 → 31 ns and of a leaf with a default 44 ns, which 1.7.1 does not read; `setVar()` 0.13 → 0.15 µs; `assignVars()` of three leaves 0.3 → 0.5 µs and of 1,000 leaves 0.19 → 0.27 ms, with defaults 0.28 ms | measured once, on one machine; that a page with only the first three functions loads no parser: `test/published-package.test.ts` |
+| What the reading of references costs a page that calls the functions at run time, against 1.7.1: minified and gzipped with Vite 8.1.7, and timed on Node 24.4.1 | `assignVars()` 1.1 → 1.8 kB, `setVar()` 0.9 → 1.3 kB, `varName()` 0.9 → 1.2 kB, and `createTokenContract()`, which a build replaces, 1.2 → 4.6 kB; `cx()` is unchanged. Both sides of each size hold 0.6 to 0.7 kB of the runtime of `css()`, which such a page no longer loads. `varName()` of `var(--name)` 26 → 31 ns and of a leaf with a default 44 ns, which 1.7.1 does not read; `setVar()` 0.13 → 0.15 µs; `assignVars()` of three leaves 0.3 → 0.5 µs and of 1,000 leaves 0.19 → 0.27 ms, with defaults 0.28 ms | measured once, on one machine; that a page with only the first three functions loads no parser: `test/published-package.test.ts` |
 
 Prior art:
 
@@ -430,7 +449,7 @@ The shared vectors of names, references and defaults through the processor, pree
 reference cases also through the 1.7 patch release: name characters by code point, a three-level `$default` chain, the
 defaults that fail, `fallbackVar()` into the innermost reference, two contracts with one prefix and one key path that
 give one hashed name; the build error for two contracts in one file that give one name, and the collector's report of
-one name from two contracts, private ones included; every leaf form through every helper, at build time and at run time;
+one name that two contracts declare in two ways; every leaf form through every helper, at build time and at run time;
 numbers in `$default` and `fallbackVar()`; `category`, `stability`, `deprecated`, `internal` and `declaredOn`, with
 their errors, with and without the build plugin; `emptyValue` through stylis 4.3–4.4, `preprocessor: "none"`, Lightning
 CSS, esbuild and cssnano, in library and application builds, and in Chromium, Firefox and WebKit, also set at run time;

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { compile, serialize, stringify } from "stylis";
 
 import { dxStylesProcessors } from "dx-styles";
 import { dxStylesProcessors as testSupportProcessors } from "dx-styles/test-support";
 
-import { checkSublayerRange } from "../processors/cascade.ts";
+import { checkSublayerRange } from "../src/theme-core.ts";
 import {
   hasStatementInsideStyleRule,
   layerOfDeclaration,
@@ -17,7 +20,7 @@ type Preprocessor = "none" | "stylis";
 
 const fixture = (name: string) => join(projectRoot, "test/fixtures/cascade", `${name}.styles.ts`);
 
-const header = `import { createTheme, createTokenContract, createVar, css, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
+const header = `import { createGlobalTheme, createTheme, createTokenContract, createVar, css, defineParts, extendParts, keyframes, recipe, slotRecipe } from "dx-styles";\n`;
 
 function build(
   body: string,
@@ -65,6 +68,7 @@ async function styleKeyError(
 
 const plainStyle = `export const root = css({ color: "red" });\n`;
 const roleList = ["tokens", "themes", "components"];
+const orderStatement = "@layer acme { @layer tokens, themes, components; }";
 
 describe("dxStylesProcessors()", () => {
   it("returns the options under dxStyles, from the root entry and from test-support", () => {
@@ -206,9 +210,12 @@ describe("cascade option errors", () => {
 
 describe("the closed processor options", () => {
   const calls: Record<string, string> = {
+    createGlobalTheme: `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\ncreateGlobalTheme(":root", tokens, { color: { fg: "gray" } });\n`,
     createTheme: `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\nexport const theme = createTheme(tokens, { color: { fg: "red" } });\n`,
     createTokenContract: `export const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\n`,
     createVar: `export const size = createVar();\n`,
+    defineParts: `export const box = defineParts("acme-box", { root: {} });\n`,
+    extendParts: `const box = defineParts("acme-box", { root: {} });\nexport const more = extendParts(box, {});\n`,
     css: plainStyle,
     keyframes: `export const fade = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });\n`,
     recipe: `export const button = recipe({ base: { color: "red" }, variants: { tone: { brand: { color: "blue" } } } });\n`,
@@ -239,6 +246,7 @@ describe("the closed processor options", () => {
 
 describe("sublayers and routing", () => {
   const everyCall = `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
+createGlobalTheme(":root", tokens, { color: { fg: "gray" } });
 export const theme = createTheme(tokens, { color: { fg: "red" } });
 export const root = css({ color: "blue" });
 export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } }, compoundVariants: [{ tone: "brand", css: { color: "navy" } }] });
@@ -249,7 +257,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
   it("declares the roles by default", async () => {
     const { cssText } = await buildCascade(plainStyle, "default-list");
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
   });
 
   for (const sublayers of [
@@ -266,6 +274,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
       });
 
       expect(layerStatements(cssText)[0]).toEqual(sublayers.map((name) => `acme.${name}`));
+      expect(layerOfDeclaration(cssText, "--acme-color-fg", "gray")).toBe("acme.tokens");
       expect(layerOfDeclaration(cssText, "--acme-color-fg", "red")).toBe("acme.themes");
       for (const color of ["blue", "green", "teal", "navy", "olive", "maroon", "purple"]) {
         expect(layerOfDeclaration(cssText, "color", color)).toBe("acme.components");
@@ -276,7 +285,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
       // Names other than the roles get no call.
       const layered = [...cssText.matchAll(/@layer ([\w.-]+)\{/gu)].map((match) => match[1]);
-      expect(new Set(layered)).toEqual(new Set(["acme.themes", "acme.components"]));
+      expect(new Set(layered)).toEqual(new Set(["acme.tokens", "acme.themes", "acme.components"]));
     });
   }
 
@@ -307,47 +316,63 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
 describe("the range rule of the theme calls", () => {
   it("lets a global theme name any declared sublayer before components", () => {
-    expect(() => checkSublayerRange("createGlobalTheme", "tokens")).not.toThrow();
-    expect(() => checkSublayerRange("createGlobalTheme", "themes")).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "base", ["tokens", "base", "themes", "components"]),
-    ).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "first", ["first", "tokens", "themes", "components"]),
-    ).not.toThrow();
-    expect(() => checkSublayerRange("createGlobalTheme", "components")).toThrow(
-      `dx-styles: createGlobalTheme() names the sublayer "components", outside its range: a sublayer declared before "components" (here: tokens, themes).`,
-    );
-    expect(() =>
-      checkSublayerRange("createGlobalTheme", "utilities", ["tokens", "themes", "components", "utilities"]),
-    ).toThrow(/outside its range/u);
+    const list = ["first", "tokens", "base", "themes", "components", "utilities"];
+
+    for (const sublayer of ["first", "tokens", "base", "themes"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer, list)).not.toThrow();
+    }
+    for (const sublayer of ["components", "utilities", "other"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer, list)).toThrow(
+        `dx-styles: createGlobalTheme() names the sublayer "${sublayer}", outside its range: a sublayer declared before "components" (here: first, tokens, base, themes).`,
+      );
+    }
   });
 
   it("lets a theme class name themes or a declared sublayer between themes and components", () => {
-    expect(() => checkSublayerRange("createTheme", "themes")).not.toThrow();
-    expect(() =>
-      checkSublayerRange("createTheme", "contrast", ["tokens", "themes", "contrast", "components"]),
-    ).not.toThrow();
-    expect(() => checkSublayerRange("createTheme", "tokens")).toThrow(
-      `dx-styles: createTheme() names the sublayer "tokens", outside its range: "themes", or a sublayer declared between "themes" and "components" (here: themes).`,
+    const list = ["first", "tokens", "base", "themes", "contrast", "components", "utilities"];
+
+    for (const sublayer of ["themes", "contrast"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer, list)).not.toThrow();
+    }
+    for (const sublayer of ["first", "tokens", "base", "components", "utilities", "other"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer, list)).toThrow(
+        `dx-styles: createTheme() names the sublayer "${sublayer}", outside its range: "themes", or a sublayer declared between "themes" and "components" (here: themes, contrast).`,
+      );
+    }
+  });
+
+  it("checks the roles and the form of a name where the declared list is not known", () => {
+    for (const sublayer of ["tokens", "themes", "contrast"]) {
+      expect(() => checkSublayerRange("createGlobalTheme", sublayer)).not.toThrow();
+    }
+    expect(() => checkSublayerRange("createGlobalTheme", "components")).toThrow(
+      `dx-styles: createGlobalTheme() names the sublayer "components", outside its range: a sublayer declared before "components".`,
     );
-    expect(() =>
-      checkSublayerRange("createTheme", "base", ["tokens", "base", "themes", "components"]),
-    ).toThrow(/outside its range/u);
-    expect(() =>
-      checkSublayerRange("createTheme", "first", ["first", "tokens", "themes", "components"]),
-    ).toThrow(/outside its range/u);
-    expect(() => checkSublayerRange("createTheme", "components")).toThrow(/outside its range/u);
+    for (const sublayer of ["tokens", "components", "a.b", "inherit"]) {
+      expect(() => checkSublayerRange("createTheme", sublayer)).toThrow(
+        `dx-styles: createTheme() names the sublayer "${sublayer}", outside its range: "themes", or a sublayer declared between "themes" and "components".`,
+      );
+    }
   });
 });
 
 describe("the order statement", () => {
-  const layeredCalls = `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
-export const theme = createTheme(tokens, { color: { fg: "red" } });
-export const root = css({ color: "blue", "&:hover": { color: "navy" } });
-export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } } });
-export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive" } } });
-`;
+  const contract = `export const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\n`;
+  const calls = [
+    `createGlobalTheme(":root", tokens, { color: { fg: "gray" } });`,
+    `export const theme = createTheme(tokens, { color: { fg: "red" } });`,
+    `export const root = css({ color: "blue", "&:hover": { color: "navy" } });`,
+    `export const button = recipe({ base: { color: "green" }, variants: { size: { 1: { color: "teal" } } } });`,
+    `export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive" } } });`,
+    `export const fade = keyframes({ from: { opacity: 0 } });`,
+    `export const empty = css({});`,
+  ];
+  const layeredCalls = `${contract}${calls.join("\n")}\n`;
+  /** Where the statements and the layer blocks of the calls stand in a module's CSS. */
+  const orderOf = (cssText: string) => ({
+    blocks: [...cssText.matchAll(/@layer acme\.(?:tokens|themes|components)\{/gu)].map(({ index }) => index),
+    statements: [...cssText.matchAll(/@layer [^{};]+;/gu)].map(({ index }) => index),
+  });
 
   it("names the declared list in full, with an extra name", async () => {
     const { cssText } = await buildCascade(plainStyle, "statement-extra", {
@@ -355,23 +380,61 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       sublayers: ["tokens", "themes", "contrast", "components"],
     });
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.contrast, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith("@layer acme { @layer tokens, themes, contrast, components; }\n")).toBe(true);
   });
 
-  it("precedes every layered rule of every call kind with the statement under stylis", async () => {
-    const { cssText } = await buildCascade(layeredCalls, "carrier-stylis");
-    const blocks = [...cssText.matchAll(/@layer acme\.(?:themes|components)\{/gu)];
+  // Every call puts the statement in front of its rules, and WyW prints equal rules once, where the first
+  // stands. The order of the sublayers relies on that, with every preprocessor that WyW takes.
+  const preprocessors = {
+    "a function": ["stylis", (selector: string, text: string) => serialize(compile(`${selector}{${text}}`), stringify)],
+    none: ["none", "none"],
+    stylis: ["stylis", "stylis"],
+  } as const;
 
-    expect(blocks.length).toBe(5);
-    for (const block of blocks) {
-      expect(cssText.slice(0, block.index)).toEndWith("@layer acme.tokens,acme.themes,acme.components;");
-    }
+  for (const [name, [preprocessor, wywPreprocessor]] of Object.entries(preprocessors)) {
+    it(`stands once in a module, before every layer block, whichever call is first, with ${name}`, async () => {
+      for (const [index] of calls.entries()) {
+        const turned = [...calls.slice(index), ...calls.slice(0, index)];
+        const { cssText } = await transformStyles(`${header}${contract}${turned.join("\n")}\n`, fixture("statement-once"), {
+          dxStyles: { cascade: { layer: "acme", preprocessor } },
+          preprocessor: wywPreprocessor,
+        });
+        const { blocks, statements } = orderOf(cssText);
+
+        expect(blocks.length).toBe(6);
+        expect(statements.length).toBe(1);
+        expect(statements[0]).toBeLessThan(Math.min(...blocks));
+        expect(layerStatements(cssText)).toEqual([roleList.map((role) => `acme.${role}`)]);
+      }
+    });
+  }
+
+  it("opens a module that uses the styles of another one", async () => {
+    const dir = join(projectRoot, ".tmp/cascade-option");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "base.styles.ts"), `${header}${layeredCalls}`);
+    const { cssText } = await transformStyles(
+      `${header}import { button, fade, root, tokens } from "./base.styles.ts";
+export const card = css(root, { animation: \`\${fade} 1s\`, color: tokens.color.fg });
+export const link = recipe({ base: { color: "pink" } });
+export { button };
+`,
+      join(dir, "card.styles.ts"),
+      { dxStyles: { cascade: { layer: "acme" } } },
+    );
+
+    expect(cssText.startsWith(`${orderStatement}\n@layer acme.components{`)).toBe(true);
+    expect(orderOf(cssText).statements.length).toBe(1);
+  });
+
+  it("is left out of a module whose rules have no text", async () => {
+    expect((await buildCascade(`export const empty = css({});\n`, "no-text")).cssText.trim()).toBe("");
   });
 
   it("puts no statement inside a style rule under none", async () => {
     const { cssText } = await buildCascade(layeredCalls, "carrier-none", { layer: "acme" }, "none");
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     expect(hasStatementInsideStyleRule(cssText)).toBe(false);
     expect(layerStatements(cssText)).toEqual([roleList.map((role) => `acme.${role}`)]);
     expect(layerOfDeclaration(cssText, "color", "blue")).toBe("acme.components");
@@ -386,7 +449,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
         preprocessor,
       );
 
-      expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+      expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     }
   });
 
@@ -396,7 +459,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       "keyframes-only",
     );
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     expect(layerOfDeclaration(cssText, "opacity", "0")).toBeNull();
   });
 
@@ -417,7 +480,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       readonly sources: readonly string[];
     };
 
-    expect(cssText.split("\n")[0]).toBe("@layer acme.tokens, acme.themes, acme.components;");
+    expect(cssText.split("\n")[0]).toBe(orderStatement);
     expect(map.sources).toEqual([fixture("source-map")]);
     // The first segment of the first generated line: column 0 of source 0, at
     // the line of the css() call (the fourth line, 0-based 3, of the module).
@@ -735,8 +798,6 @@ describe(":global() keys under cascade with stylis", () => {
     `dx-styles: css() "probe" uses "${key}" below "${parent}" in a style with $rtl. $rtl reads ":dir(rtl) &" as "&:dir(rtl)" only in a ":global()" block; here WyW drops the text before &, so the right-to-left rule also applies in left-to-right. Write "&:dir(rtl)".`;
   const ampersandInside = (key: string) =>
     `dx-styles: css() "probe" uses "${key}". WyW leaves & inside :global(…) as text, and browsers read it there as the root element, so the rule styles the wrong element. Write & outside the brackets: ".acme-dark &" for a condition on an ancestor of this style's element, "&.acme-on" for a state of it.`;
-  const unclosed = (key: string) =>
-    `dx-styles: css() "probe" uses "${key}", whose :global( has no closing bracket. WyW then drops the whole style or leaves the bracket open in the CSS, and the rules after it are lost. Close the bracket (":global(.acme-chip)").`;
   const signInComment = (key: string) =>
     `dx-styles: css() "probe" uses "${key}". WyW reads a quote or a round bracket in a comment inside :global(…) as part of the selector, so it drops the whole style or writes CSS that does not parse and breaks the rules after it. Remove the comment from the brackets, or the quote or bracket from the comment.`;
   const probe = (style: string) => `export const probe = css(${style});\n`;
@@ -802,16 +863,9 @@ describe(":global() keys under cascade with stylis", () => {
     "& alone inside :global()": [`{ ":global(&)": { color: "red" } }`, ampersandInside(":global(&)")],
     "& inside :is() inside :global()": [`{ ":global(:is(.acme-a, &))": { color: "red" } }`, ampersandInside(":global(:is(.acme-a, &))")],
     "& inside & :global()": [`{ "& :global(.acme-a &)": { color: "red" } }`, ampersandInside("& :global(.acme-a &)")],
-    "an unclosed :global(": [`{ ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
-    "an unclosed :global( after an own declaration": [`{ color: "blue", ":global(.acme-a": { color: "red" } }`, unclosed(":global(.acme-a")],
-    "an unclosed & :global(": [`{ "& :global(.acme-a": { color: "red" } }`, unclosed("& :global(.acme-a")],
-    "an unclosed :global( with a selector list": [`{ ":global(.acme-a, .acme-b": { color: "red" } }`, unclosed(":global(.acme-a, .acme-b")],
-    "an unclosed :global( that ends in another bracket": [`{ ":global(:not(.acme-a)": { color: "red" } }`, unclosed(":global(:not(.acme-a)")],
-    "an unclosed :global( with a comment": [`{ "& :global(.acme-a /* x */": { color: "red" } }`, unclosed("& :global(.acme-a /* x */")],
     "a single quote in a comment inside & :global()": [`{ "& :global(.acme-a /* it's */)": { color: "red" } }`, signInComment("& :global(.acme-a /* it's */)")],
     "a double quote in a comment inside & :global()": [`{ '& :global(.acme-a /* " */)': { color: "red" } }`, signInComment(`& :global(.acme-a /* " */)`)],
     "an opening bracket in a comment inside :global()": [`{ ":global(.acme-a /* ( */)": { color: "red" } }`, signInComment(":global(.acme-a /* ( */)")],
-    "an opening bracket in a comment and a closing one after it inside & :global()": [`{ "& :global(.acme-a /* ( */ ) .acme-b)": { color: "red" } }`, signInComment("& :global(.acme-a /* ( */ ) .acme-b)")],
     "quotes in comments around a quoted bracket inside :global()": [`{ ":global(.acme-a /* ' */ [title='x)'] /* ' */)": { color: "red" } }`, signInComment(":global(.acme-a /* ' */ [title='x)'] /* ' */)")],
     "a closing bracket in a comment inside & :global()": [`{ "& :global(.acme-a /* ) */)": { color: "red" } }`, signInComment("& :global(.acme-a /* ) */)")],
     "a closing bracket in a comment inside :global()": [`{ ":global(.acme-a /* ) */)": { color: "red" } }`, signInComment(":global(.acme-a /* ) */)")],
@@ -877,12 +931,7 @@ describe(":global() keys under cascade with stylis", () => {
   }
 
   /** The failing forms that WyW drops whole, so the 1.x build has no error and no rule. */
-  const droppedWhole = [
-    "an unclosed :global(",
-    "an unclosed :global( with a selector list",
-    "an unclosed :global( that ends in another bracket",
-    "an opening bracket in a comment inside :global()",
-  ];
+  const droppedWhole = ["an opening bracket in a comment inside :global()"];
 
   it("keeps the failing forms building, with no error, under the 1.x layer option and without cascade", async () => {
     for (const dxStyles of [{}, { layer: "dx" }]) {
@@ -900,6 +949,16 @@ describe(":global() keys under cascade with stylis", () => {
     }
   });
 
+  it("leaves an unclosed :global( to the check of every style, which no option turns off", async () => {
+    const body = probe('{ ":global(.acme-a": { color: "red" } }');
+    const message = 'dx-styles css() has the key ":global(.acme-a", which is not complete';
+
+    for (const dxStyles of [{}, { layer: "dx" }, { cascade: { layer: "acme" } }]) {
+      expect(await errorOf(() => build(body, "global-open", dxStyles))).toContain(message);
+    }
+    expect(await cascadeError(body, "global-open", { layer: "acme" }, "none")).toContain(message);
+  });
+
   it("does not check :global() keys under none", async () => {
     const names = [
       ...Object.keys(failing).slice(0, 5),
@@ -907,7 +966,6 @@ describe(":global() keys under cascade with stylis", () => {
       "a second & below :global() .acme-a",
       ":dir(rtl) & below :global() .acme-a with $rtl",
       "& at the end inside :global()",
-      "an unclosed :global(",
       "a single quote in a comment inside & :global()",
     ];
 

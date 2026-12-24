@@ -57,19 +57,29 @@ The workflows and the versions they pin:
   - `ci` (Bun 1.4.3, Node 24.22.0) installs with `bun install --frozen-lockfile` and runs
     `bun run ci`: lint, typecheck, tests and build.
   - `browser` (Bun 1.4.3, Node 24.22.0) runs the browser tests in Chromium, Firefox and WebKit,
-    and the pipeline matrix.
+    and the pipeline matrix. It runs in Playwright's image, which has the three engines; the tag of
+    the image is the version of `playwright` in the lockfile, and both move together.
   - `frameworks` (Bun 1.4.3, Node 24.22.0) builds the kits and applications of `test/frameworks`
     with their frameworks' own compilers and reads their pages in Chromium.
   - `type-performance` (Bun 1.4.3, Node 24.22.0) checks the type cost of generated token contracts
     with every supported TypeScript. `bun run test:type-performance` runs the same check.
   - `mixed-mock-minimum-bun` (Bun 1.4.0) runs the mixed-mock test on the oldest Bun that
     `dx-styles/test-support` supports under `mock.module`.
+- `host-mistakes.yml`, on pull requests and pushes to `main` that change an application of
+  `test/frameworks/statement`, a helper of its tests, or the lockfile or `package.json` of the
+  repository or of `test/hosts`. A change of dx-styles' own sources alone does not start it;
+  `drift.yml` covers that daily.
+  - `host-mistakes` (Bun 1.4.3, Node 24.22.0) runs
+    `test/frameworks/statement/host-mistakes.test.ts`: what each host does when an application puts
+    its layer statement in a wrong place or leaves out a setting. `bun run test:host-mistakes` runs
+    the same tests, and `bun run test:frameworks` leaves them out.
 - `drift.yml`, daily, on dispatch and on the version pull request, runs on versions that change
   without a commit. Other pull requests skip it.
   - `mixed-mock-latest-bun` runs the mixed-mock test on the latest Bun.
   - `newest-wyw` (Bun 1.4.3, Node 24.22.0) installs without the frozen lockfile, moves to the
     newest WyW packages in dx-styles' ranges and the newest Lightning CSS, and runs the published
-    package tests, the pipeline matrix, and the CLI and Rollup builds.
+    package tests, the pipeline matrix, the CLI and Rollup builds, and the host rows and the tests
+    of `host-mistakes.yml` with the hosts of the lockfile.
 - `release.yml`, on pushes to the branch of its line: `version` (Bun 1.4.3) and `publish`
   (Bun 1.4.3, Node 24.22.0), see [Publishing](#publishing).
 - `site.yml` (Bun 1.4.3), see [The site](#the-site).

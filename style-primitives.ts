@@ -1,9 +1,8 @@
 import {
-  assertDeclaration,
-  flattenContractAssignments as flattenContractValues,
+  assertStyleDeclarations,
+  assertStyleText,
   hashString,
   isPlainObject,
-  parseVarRef,
   stableStringify,
 } from "./src/contract-core.js";
 import {
@@ -103,12 +102,6 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 }
 
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration.`,
-    );
-  }
-
   if (isRtlMarkerKey(key)) {
     if (value !== true) {
       throw new Error(`dx-styles ${key} marker only accepts true.`);
@@ -381,23 +374,6 @@ export function createRuntimeClassName(prefix: string, value: unknown): string {
   return `${prefix}_${hashString(stableStringify(value))}`;
 }
 
-/**
- * Flattens the values of `createTheme()` against a contract at build time (the
- * processor and `preevalCreateTheme`).
- */
-export function flattenThemeAssignments(
-  contract: unknown,
-  values: unknown,
-): Record<string, StylePrimitive> {
-  return flattenContractValues(contract, values, {
-    call: "createTheme()",
-    invalidValue: (key) => `Invalid value for "${key}".`,
-    isBuildTime: true,
-    isPartial: false,
-    readReference: parseVarRef,
-  });
-}
-
 export type KeyframesFrames = Record<
   string,
   Record<string, readonly StylePrimitive[] | StylePrimitive>
@@ -406,12 +382,6 @@ export type KeyframesFrames = Record<
 function assertValidKeyframeKey(key: string): void {
   if (key === "$rtl" || key === "$noflip") {
     throw new Error(`dx-styles keyframes() does not support the ${key} marker inside frames.`);
-  }
-
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles keyframes() key "${key}" contains "[object Object]"; class values cannot be interpolated into keyframe keys.`,
-    );
   }
 }
 
@@ -442,6 +412,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
 
   return Object.entries(value).reduce((acc, [frame, frameValue]) => {
     assertValidKeyframeKey(frame);
+    assertStyleText("dx-styles keyframes()", frame);
 
     if (!isPlainObject(frameValue) || hasDxStylesDescriptorKey(frameValue)) {
       throw new Error(
@@ -477,7 +448,7 @@ export function expectKeyframesConfig(value: unknown): KeyframesFrames {
       }
 
       assertFiniteKeyframeValue(frame, property, propertyValue);
-      assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
+      assertStyleDeclarations(`keyframes() frame "${frame}"`, { [property]: propertyValue });
 
       setRecordEntry(
         declarations,

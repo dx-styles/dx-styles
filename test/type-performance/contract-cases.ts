@@ -1,7 +1,7 @@
 /**
  * Writes the sources of the type-performance cases: a library with token
- * contracts of a stated size and the calls that kits make over them, and an
- * application that reads the library through its emitted declarations.
+ * contracts or blocks of a stated size and the calls that kits make over them, and
+ * an application that reads the library through its emitted declarations.
  *
  * The sizes are round numbers for a large kit, not the counts of one kit. The
  * ceilings in `contract-cases.test.ts` hold for these sources only: a change
@@ -11,6 +11,7 @@
 export interface GeneratedCase {
   /** The application's one module. */
   readonly app: string;
+  /** The leaves of the contracts, or the parts of the blocks. */
   readonly leafCount: number;
   /** The library's modules by file name; `index.ts` is its entry. */
   readonly library: ReadonlyMap<string, string>;
@@ -89,13 +90,15 @@ function createContractCase(leaves: readonly Leaf[], group: readonly string[] = 
     .filter((leaf) => group.every((key, index) => leaf.path[index] === key))
     .slice(0, 2)
     .map((leaf) => ({ ...leaf, path: leaf.path.slice(group.length) }));
-  const names = `{ assignVars, createTheme, createTokenContract, type ContractShape, type ContractValues, type TokenContract }`;
+  const names = `{ assignVars, createGlobalTheme, createTheme, createTokenContract, type ContractShape, type ContractValues, type TokenContract }`;
   const library = [
     `import ${names} from "dx-styles";`,
     "",
     `export const tokens = createTokenContract(${shapeOf(leaves)}, { prefix: "acme" });`,
     ...Array.from({ length: 10 }, (_, index) => `export const theme${index} = createTheme(tokens, ${all});`),
     `export const shortTheme = createTheme(tokens, ${valuesOf(withoutDefaults(leaves))});`,
+    `export const partialTheme = createTheme(tokens, ${valuesOf(firstTwo)}, { name: "acme-dark", partial: true });`,
+    `export const defaults: typeof tokens = createGlobalTheme(":root", tokens, ${all});`,
     `export const assigned = assignVars(tokens, ${valuesOf(firstTwo)});`,
     ...(group.length === 0
       ? []
@@ -170,7 +173,8 @@ const GLOBAL_LEAVES = 160;
 /**
  * A package with one contract per module, most of them under 50 leaves and a
  * few of 150 to 380, and a global contract. A module sets some values of its
- * contract, and one module writes a theme over every tenth contract. With
+ * contract, and writes a global and a partial theme of it, and one module writes
+ * more themes over every tenth contract. With
  * `refersToGlobal`, every leaf takes its default from a leaf of the global contract.
  */
 export function createPackageCase(contractCount: number, refersToGlobal: boolean): GeneratedCase {
@@ -223,15 +227,19 @@ export function createPackageCase(contractCount: number, refersToGlobal: boolean
     library.set(
       `c${contract}.ts`,
       [
-        'import { assignVars, createTokenContract } from "dx-styles";',
+        'import { assignVars, createGlobalTheme, createTheme, createTokenContract } from "dx-styles";',
         ...(refersToGlobal ? ['import { globalTokens } from "./global";'] : []),
         "",
         `export const ${name} = createTokenContract(${shape}, { prefix: "acme-c${contract}" });`,
         `export const c${contract}Dark = assignVars(${name}, ${valuesOf(leaves.slice(0, 3))});`,
+        `export const c${contract}Theme = createTheme(${name}, ${valuesOf(leaves.slice(0, 3))}, { name: "acme-c${contract}", partial: true });`,
+        `export const c${contract}Defaults: typeof ${name} = createGlobalTheme(".acme-c${contract}-root", ${name}, ${valuesOf(leaves)});`,
         "",
       ].join("\n"),
     );
-    index.push(`export { ${name}, c${contract}Dark } from "./c${contract}";`);
+    index.push(
+      `export { ${name}, c${contract}Dark, c${contract}Defaults, c${contract}Theme } from "./c${contract}";`,
+    );
     themes.push(`import { ${name} } from "./c${contract}";`);
     calls.push(
       `export const compact${contract} = assignVars(${name}, ${valuesOf(leaves.slice(0, 2))});`,
@@ -267,4 +275,133 @@ export function createPackageCase(contractCount: number, refersToGlobal: boolean
   app.push('export const palette: PartialValuesOf<typeof kit.c1Tokens> = { c1Token0: "1px" };');
 
   return { app: `${app.join("\n")}\n`, leafCount, library };
+}
+
+const STATES = 50;
+const PARTS = 10;
+
+/**
+ * A package with one block of ten parts per module, over one vocabulary of 50
+ * states. A part lists four of them, and its module uses the selector of one in a
+ * style. The application does so for every fifth block.
+ */
+export function createBlocksCase(blockCount: number): GeneratedCase {
+  const stateEntry = (state: number) =>
+    [
+      '["a", "b", "c"]',
+      `{ attribute: "aria-s${state}", value: "true" }`,
+      `{ attribute: "data-s${state}" }`,
+      `{ attribute: "aria-s${state}", values: ["a", "b"] }`,
+      "true",
+    ][state % 5];
+  const library = new Map([
+    [
+      "states.ts",
+      [
+        'import type { StateVocabulary } from "dx-styles";',
+        "",
+        "export const states = {",
+        ...Array.from({ length: STATES }, (_, state) => `  state${state}: ${stateEntry(state)},`),
+        "} as const satisfies StateVocabulary;",
+        "",
+      ].join("\n"),
+    ],
+  ]);
+  const index = ['export { states } from "./states";'];
+  const app = ['import { css } from "dx-styles";', 'import * as kit from "acme-kit";', ""];
+
+  for (let block = 0; block < blockCount; block += 1) {
+    const parts = Array.from({ length: PARTS }, (_, part) => ({
+      key: part === 0 ? "root" : `part${part}`,
+      states: [0, 6, 12, 18].map((step) => (block * 7 + part * 11 + step) % STATES),
+    }));
+    const usesOf = (blockSource: string) =>
+      parts
+        .map(({ key, states: [, state] }) => {
+          const choice = state % 5 === 0 || state % 5 === 3 ? ".any" : "";
+          return `  [${blockSource}.${key}.is.state${state}${choice}]: { order: "${state}" },`;
+        })
+        .join("\n");
+
+    library.set(
+      `b${block}.ts`,
+      [
+        'import { css, defineParts } from "dx-styles";',
+        'import { states } from "./states";',
+        "",
+        `export const block${block} = defineParts("acme-b${block}", {`,
+        ...parts.map(
+          ({ key, states }) =>
+            `  ${key}: { states: [${states.map((state) => `"state${state}"`).join(", ")}] },`,
+        ),
+        "}, { states });",
+        `export const style${block} = css({\n${usesOf(`block${block}`)}\n});`,
+        "",
+      ].join("\n"),
+    );
+    index.push(`export { block${block} } from "./b${block}";`);
+
+    if (block % 5 === 0) {
+      app.push(`export const style${block} = css({\n${usesOf(`kit.block${block}`)}\n});`);
+    }
+  }
+
+  library.set("index.ts", `${index.join("\n")}\n`);
+  app.push("// @ts-expect-error a state that the part does not list", "kit.block0.root.is.state1;");
+
+  return { app: `${app.join("\n")}\n`, leafCount: blockCount * PARTS, library };
+}
+
+/**
+ * The package of blocks, with an extension of each in a module of its own, which puts
+ * states of both on two parts of the block and adds a part. The module uses three of
+ * their selectors in a style, and the application does so for every fifth extension.
+ */
+export function createExtensionsCase(blockCount: number): GeneratedCase {
+  const blocks = createBlocksCase(blockCount);
+  const library = new Map(blocks.library);
+  const index = [library.get("index.ts") ?? ""];
+  const app = [blocks.app];
+
+  for (let block = 0; block < blockCount; block += 1) {
+    const listed = `state${(block * 7 + 1) % STATES}`;
+    const styleOf = (extension: string) =>
+      [
+        `export const extensionStyle${block} = css({`,
+        `  [${extension}.root.is.busy]: { order: "1" },`,
+        `  [${extension}.part1.not.tone.any]: { order: "2" },`,
+        `  [${extension}.badge.when.busy + " &"]: { order: "3" },`,
+        "});",
+        "",
+      ].join("\n");
+
+    library.set(
+      `e${block}.ts`,
+      [
+        'import { css, extendParts } from "dx-styles";',
+        `import { block${block} } from "./b${block}";`,
+        "",
+        `export const extension${block} = extendParts(block${block}, {`,
+        `  root: { states: ["${listed}", "busy"] },`,
+        `  part1: { states: ["${listed}", "tone"] },`,
+        `  badge: { states: ["${listed}", "busy"] },`,
+        '}, { states: { busy: { value: "true" }, tone: ["calm", "loud"] } });',
+        styleOf(`extension${block}`),
+      ].join("\n"),
+    );
+    index.push(`export { extension${block} } from "./e${block}";\n`);
+
+    if (block % 5 === 0) {
+      app.push(styleOf(`kit.extension${block}`));
+    }
+  }
+
+  library.set("index.ts", index.join(""));
+  app.push(
+    "// @ts-expect-error a state that neither the block nor the extension puts on the part",
+    "kit.extension0.root.is.tone;",
+    "",
+  );
+
+  return { app: app.join("\n"), leafCount: blocks.leafCount + blockCount, library };
 }

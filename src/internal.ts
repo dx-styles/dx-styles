@@ -1,34 +1,54 @@
-import type { PropertiesFallback } from "csstype";
+import type { Properties, PropertiesFallback } from "csstype";
 
 import {
-  assertDeclaration,
   assertDeclaredName,
   assertStyleDeclarations,
+  assertStyleText,
   buildContract,
+  type ContractObject,
   emptyValue as EMPTY_VALUE,
   fallbackVar as buildFallbackVar,
   flattenContractAssignments,
   hashString,
   isPlainObject,
-  parseVarRef,
   readNameAlone,
   readReferenceName,
   type Stability,
   stableStringify,
 } from "./contract-core.js";
 import {
+  buildExtension,
+  buildParts,
+  readRecipePart,
+  readRecipeSlots,
+  type RecipeAttributes,
+} from "./parts-core.js";
+import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
-import { createStyleHandleRegistry, normalizeStyleHandleClassName } from "./style-handle-support.js";
+import {
+  addHandleClassName,
+  createStyleHandleRegistry,
+  normalizeStyleHandleClassName,
+  type StyleHandleRegistry,
+} from "./style-handle-support.js";
+import {
+  assertSelector,
+  buildTheme,
+  buildThemeClassName,
+  checkSublayerRange,
+  readThemeOptions,
+  type ThemeCall,
+  type ThemeRules,
+} from "./theme-core.js";
 
 export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-handle-contract.js";
 
 const WYW_META_KEY = "__wyw_meta";
 const RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.recipeDefinition");
 const SLOT_RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.slotRecipeDefinition");
-const STYLE_HANDLE_BRAND: unique symbol = Symbol("dx-styles.styleHandle");
 const CSS_CLASS_NAME_PREFIX = "dxs";
 const KEYFRAMES_NAME_PREFIX = "dxk";
 
@@ -89,8 +109,12 @@ export interface KeyframesConfig {
   readonly [frame: string]: KeyframeFrame;
 }
 
-export interface StyleHandle extends StyleDescriptorCarrier {
-  readonly [STYLE_HANDLE_BRAND]: "dx-styles-style-handle";
+/**
+ * A class of a library that `css()` takes as a style. Its one key is a string, so that a
+ * handle passes between copies of dx-styles.
+ */
+export interface StyleHandle {
+  readonly __dxStyles: unknown;
 }
 
 export type StylePart =
@@ -114,6 +138,123 @@ export interface AnyPart {
   readonly version: 1;
   readonly when: object;
 }
+
+/**
+ * How an element shows a state. `true` is the presence of an attribute named `data-`
+ * and the state in kebab case, `data-focus-ring` for `focusRing`, and a list is one of
+ * the values of that attribute. An object names another attribute, one value, or both,
+ * or an attribute with a list of values. `selector` is one compound of classes,
+ * pseudo-classes and attribute selectors, such as `:focus-visible`.
+ */
+export type StateEntry =
+  | true
+  | readonly string[]
+  | { readonly attribute?: string; readonly value?: string }
+  | { readonly attribute?: string; readonly values: readonly string[] }
+  | { readonly selector: string };
+
+/** The states of a library by their names. The components of a library share one. */
+export interface StateVocabulary {
+  readonly [name: string]: StateEntry;
+}
+
+export interface PartSpec<TState extends string = string> {
+  /** The class of the part, as written, in place of the one from the block and the key. */
+  readonly className?: string;
+  /** States of this part alone. Another part may have a state of the same name. */
+  readonly localStates?: StateVocabulary;
+  /** The states that the part shows, by their names in the option `states`. */
+  readonly states?: readonly TState[];
+}
+
+/** The parts of a component by their keys. The part `root` has the class of the block. */
+export interface PartSpecs<TState extends string = string> {
+  readonly [key: string]: PartSpec<TState>;
+}
+
+type ListedStates<TSpec> = TSpec extends {
+  readonly states: readonly (infer TState extends string)[];
+}
+  ? TState
+  : never;
+
+/** The handle of a part. A local state goes before a state of its name that the part does not list. */
+type PartOf<TVocab, TSpec> = TSpec extends { readonly localStates: infer TLocal extends object }
+  ? Part<TLocal & Omit<TVocab, keyof TLocal>, ListedStates<TSpec> | (keyof TLocal & string)>
+  : Part<TVocab, ListedStates<TSpec>>;
+
+type ValuesOf<TEntry> = TEntry extends readonly (infer TValue extends string)[]
+  ? TValue
+  : TEntry extends { readonly values: readonly (infer TValue extends string)[] }
+    ? TValue
+    : never;
+
+/** A selector for each state, and for a state with a list of values one per value and `any`. */
+export type StateSelectors<TVocab, TNames extends string> = {
+  readonly [TName in TNames]: [ValuesOf<TVocab[TName & keyof TVocab]>] extends [never]
+    ? string
+    : { readonly [TValue in "any" | ValuesOf<TVocab[TName & keyof TVocab]>]: string };
+};
+
+/** The handle of a part. Each of its strings is one compound selector or a class. */
+export interface Part<TVocab, TNames extends string> {
+  readonly block: string;
+  /** The class to put on the element. */
+  readonly className: string;
+  /** The keys of a style of the part itself: `&[data-side="top"]`. */
+  readonly is: StateSelectors<TVocab, TNames>;
+  readonly key: string;
+  readonly kind: "dx-styles/part";
+  /** The keys of a style of the part itself where the state does not hold. */
+  readonly not: StateSelectors<TVocab, TNames>;
+  /** The class as a selector: `.acme-select__popup`. */
+  readonly selector: string;
+  readonly version: 1;
+  /** The part in the state, for a style of another element: `.acme-select[disabled]`. */
+  readonly when: StateSelectors<TVocab, TNames>;
+}
+
+/** The declaration of a block, as other calls of dx-styles read it. */
+export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
+  readonly name: TBlock;
+  readonly parts: TSpecs;
+  readonly states: TVocab;
+  readonly version: 1;
+}
+
+/** The value of `defineParts()`: a handle for each part, and the declaration under `$block`. */
+export type Block<TBlock extends string, TVocab, TSpecs> = {
+  readonly [TKey in keyof TSpecs & string]: PartOf<TVocab, TSpecs[TKey]>;
+} & { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> };
+
+/** The declaration of an extension, as other calls of dx-styles read it. */
+export interface ExtensionMeta<TBlock extends string> {
+  readonly block: TBlock;
+  /** The declarations of the parts of the block that the extension lists. */
+  readonly blockParts: object;
+  /** The declarations of the parts that it adds. */
+  readonly parts: object;
+  /** The states that the block does not have. */
+  readonly states: object;
+  readonly version: 1;
+}
+
+/**
+ * The value of `extendParts()`: a handle for each part that the call lists, with the
+ * states of the block and its own, and the declaration under `$extension`.
+ *
+ * Let TypeScript infer it. An annotation with `typeof` a block of another package changes
+ * with the version that an application installs, and the published value does not.
+ */
+export type Extension<
+  TBase extends { readonly $block: BlockMeta<string, unknown, unknown> },
+  TSpecs,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
+  TStates = {},
+> = {
+  readonly [TKey in keyof TSpecs & string]: (TKey extends keyof TBase ? TBase[TKey] : unknown) &
+    PartOf<TBase["$block"]["states"] & TStates, TSpecs[TKey]>;
+} & { readonly $extension: ExtensionMeta<TBase["$block"]["name"]> };
 
 /**
  * A leaf of a contract shape: `null` takes its name from its keys, a string is
@@ -205,13 +346,17 @@ type DefaultedKeys<TShape> = {
       : never;
 }[keyof TShape];
 
-/** The values of a theme: every leaf, except that a leaf with a default may be left out. */
+/**
+ * The values of a theme: a string or 0 for every leaf, except that a leaf with a
+ * default may be left out. Values that change at run time, where a number is
+ * allowed, are `PartialContractValues`.
+ */
 export type ContractValues<TShape> = {
   [TKey in Exclude<keyof TShape, DefaultedKeys<TShape>>]: IsGroup<TShape[TKey]> extends true
     ? ContractValues<TShape[TKey]>
-    : CssValue;
+    : 0 | string;
 } & {
-  [TKey in DefaultedKeys<TShape>]?: CssValue;
+  [TKey in DefaultedKeys<TShape>]?: 0 | string;
 };
 
 export type PartialContractValues<TShape> = {
@@ -230,21 +375,85 @@ export type PartialValuesOf<TContract> = {
 /** A value of a custom property at run time. */
 export type CssValue = number | string;
 
-/** Custom properties and their values, for `style`, `css()` and theme values. */
+/** Custom properties and their values, for `style`, `css()` and the `extra` of a theme. */
 export type VarAssignments = Record<`--${string}`, CssValue>;
+
+/** The values of a theme, typed from the contract itself: a string or 0 for every leaf. */
+export type ThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]: TContract[TKey] extends string
+    ? 0 | string
+    : ThemeValuesOf<TContract[TKey]>;
+};
+
+/** The values of a partial theme, typed from the contract itself: a string or 0 for some leaves. */
+export type PartialThemeValuesOf<TContract> = {
+  [TKey in keyof TContract]?: TContract[TKey] extends string
+    ? 0 | string
+    : PartialThemeValuesOf<TContract[TKey]>;
+};
+
+/** A value that `extra` leaves out, as `css()` does: `isDark && "dark"`. */
+type Skipped = false | null | undefined;
+
+/** The CSS properties that a theme may set on its element, such as `colorScheme`. */
+export type ThemeProperties = {
+  readonly [TProperty in keyof Properties<CssValue>]?: Properties<CssValue>[TProperty] | Skipped;
+};
+
+/** The conditions under which a theme may declare more. */
+export type ThemeAtRules = {
+  readonly [TRule in `@container ${string}` | `@media ${string}` | `@supports ${string}`]?:
+    | Skipped
+    | ThemeExtra;
+};
+
+/**
+ * More declarations of a theme: custom properties, such as a result of
+ * `assignVars()` or `setVar()`, CSS properties, and `@media`, `@supports` and
+ * `@container` blocks of the same, nested to any depth.
+ */
+export type ThemeExtra = ThemeAtRules &
+  ThemeProperties & { readonly [TName in `--${string}`]?: CssValue | Skipped };
+
+export interface ThemeOptions {
+  /** More declarations of the theme's rule. They follow the values, and at-rule blocks come last. */
+  readonly extra?: ThemeExtra;
+  /** The class name of the theme, as written: applications may use it in their markup. */
+  readonly name?: string;
+  /** Lets the theme leave out any leaf. It declares only what it is given. */
+  readonly partial?: true;
+  /**
+   * The sublayer of the plugin option `cascade` that holds the theme: `"themes"`,
+   * the default, or one that the build declares between `"themes"` and `"components"`.
+   */
+  readonly sublayer?: string;
+}
+
+export interface GlobalThemeOptions {
+  /** More declarations of the rule. They follow the values, and at-rule blocks come last. */
+  readonly extra?: ThemeExtra;
+  /**
+   * The sublayer of the plugin option `cascade` that holds the rule: `"tokens"`,
+   * the default, or one that the build declares before `"components"`.
+   */
+  readonly sublayer?: string;
+}
 
 /** The type of `emptyValue`. */
 export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
+// A numeric key is its text, `"2"` for `{ 2: … }`. The other keys stay out of the template, since
+// TypeScript assigns no `keyof TAxis & string` to a template over an open `TAxis`.
 type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | (keyof TAxis & string)
+  | `${keyof TAxis & number}`
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
 
 type VariantAxisSelection<TVariants extends Record<string, Record<string, unknown>>> = {
   [TAxis in keyof TVariants]?: VariantAxisValue<TVariants[TAxis]>;
 };
 export type VariantDefinitions = Record<string, Record<string, StylePart>>;
-export type VariantSelection<TVariants extends VariantDefinitions> =
+export type VariantSelection<TVariants extends Record<string, Record<string, unknown>>> =
   VariantAxisSelection<TVariants>;
 export type SlotVariantSelection<TVariants extends Record<string, Record<string, unknown>>> =
   VariantAxisSelection<TVariants>;
@@ -254,9 +463,13 @@ type CompoundVariantConfig<
 > = Readonly<VariantAxisSelection<TVariants> & { css: TCss }>;
 
 export interface RecipeConfig<TVariants extends VariantDefinitions = VariantDefinitions> {
+  /** The part of a component that the recipe styles. Its class stands before those of the styles. */
+  readonly part?: AnyPart;
   readonly base?: StylePart;
   readonly compoundVariants?: readonly CompoundVariantConfig<TVariants, StylePart>[];
   readonly defaultVariants?: VariantSelection<TVariants>;
+  /** Declares that the part carries what `variantAttributes()` gives for the recipe. */
+  readonly variantAttributes?: true;
   readonly variants?: TVariants;
 }
 
@@ -277,12 +490,54 @@ export interface SlotRecipeConfig<
   readonly variants?: TVariants;
 }
 
+/**
+ * What an editor offers in `variants`, and the check of those of `slotRecipe<"root">(…)`:
+ * `TVariants` is its default there, which has no axis. An inferred `TVariants` was checked by
+ * its constraint, and a second type would double the time.
+ */
+type OfferedVariants<TVariants, TDefinitions> = [keyof TVariants] extends [never]
+  ? TDefinitions
+  : unknown;
+
+/** The argument of `recipe()`. */
+export type RecipeArgument<TVariants extends VariantDefinitions> = RecipeConfig<TVariants> & {
+  readonly variants?: OfferedVariants<TVariants, VariantDefinitions>;
+};
+
+/** The keys of the parts of a block. */
+export type PartKey<TParts> = Exclude<keyof TParts & string, "$block">;
+
+/** The argument of `slotRecipe()`: the parts of a block, slots of the recipe, or both. */
+export type SlotRecipeArgument<
+  TSlot extends string,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>>,
+  TParts extends { readonly $block: object },
+> = Omit<SlotRecipeConfig<NoInfer<TSlot | PartKey<TParts>>, TVariants>, "slots"> &
+  {
+    // Over parts the check stays, for a misspelled part beside a right one.
+    readonly variants?: [PartKey<TParts>] extends [never]
+      ? OfferedVariants<TVariants, SlotVariantDefinitions<NoInfer<TSlot>>>
+      : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
+  } & (
+    | {
+        readonly parts: TParts;
+        readonly slots?: readonly TSlot[];
+        /** The parts that carry what `variantAttributes()` gives for the recipe. */
+        readonly variantAttributes?: readonly PartKey<NoInfer<TParts>>[];
+      }
+    | {
+        readonly parts?: undefined;
+        readonly slots: readonly TSlot[];
+        readonly variantAttributes?: undefined;
+      }
+  );
+
 interface RuntimeRecipeCompoundVariant {
   readonly className: string;
   readonly matches: Record<string, string>;
 }
 
-export interface RuntimeRecipeDefinition {
+export interface RuntimeRecipeDefinition extends RecipeAttributes {
   readonly baseClassName?: string;
   readonly compoundVariants: readonly RuntimeRecipeCompoundVariant[];
   readonly defaultVariants: Record<string, string>;
@@ -295,7 +550,8 @@ interface RuntimeSlotRecipeCompoundVariant<TSlot extends string> {
   readonly matches: Record<string, string>;
 }
 
-export interface RuntimeSlotRecipeDefinition<TSlot extends string = string> {
+export interface RuntimeSlotRecipeDefinition<TSlot extends string = string>
+  extends RecipeAttributes {
   readonly baseClassNames: Record<TSlot, string>;
   readonly compoundVariants: readonly RuntimeSlotRecipeCompoundVariant<TSlot>[];
   readonly defaultVariants: Record<string, string>;
@@ -304,24 +560,15 @@ export interface RuntimeSlotRecipeDefinition<TSlot extends string = string> {
   readonly variants: Record<string, Record<string, Record<TSlot, string>>>;
 }
 
-interface RuntimeRecipeDefinitionCarrier {
-  readonly [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition;
-}
-
-interface RuntimeSlotRecipeDefinitionCarrier<TSlot extends string = string> {
-  readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition<TSlot>;
-}
-
-export type Recipe<TVariants extends VariantDefinitions = VariantDefinitions> = ((
-  selection?: VariantSelection<TVariants>,
-) => string) &
-  RuntimeRecipeDefinitionCarrier;
+// The declarations of a library print its variants. The constraint takes any value in an axis,
+// so that an application reads variants of a form that a later dx-styles takes.
+export type Recipe<TVariants extends Record<string, Record<string, unknown>> = VariantDefinitions> =
+  (selection?: VariantSelection<TVariants>) => string;
 
 export type SlotRecipe<
   TSlot extends string = string,
-  TVariants extends SlotVariantDefinitions<TSlot> = SlotVariantDefinitions<TSlot>,
-> = ((selection?: SlotVariantSelection<TVariants>) => Record<TSlot, string>) &
-  RuntimeSlotRecipeDefinitionCarrier<TSlot>;
+  TVariants extends Record<string, Record<string, unknown>> = SlotVariantDefinitions<TSlot>,
+> = (selection?: SlotVariantSelection<TVariants>) => Record<TSlot, string>;
 
 export type RecipeVariantProps<TRecipe> = TRecipe extends (selection?: infer TSelection) => unknown
   ? NonNullable<TSelection>
@@ -332,16 +579,36 @@ export interface SplitRecipePropsResult<TVariantProps extends object, TProps ext
   readonly variantProps: TVariantProps;
 }
 
-export interface RecipeStyleHandles {
+/**
+ * The style handles of a recipe. `TSelection` is what the recipe takes,
+ * `RecipeVariantProps<typeof button>` and not `typeof button`. Without it every axis and
+ * value compiles.
+ */
+export interface RecipeStyleHandles<TSelection = Record<string, string>> {
   readonly root: StyleHandle;
-  readonly variants: Readonly<Record<string, Readonly<Record<string, StyleHandle>>>>;
+  readonly variants: {
+    readonly [TAxis in keyof TSelection]-?: {
+      readonly [TValue in Extract<TSelection[TAxis], string>]: StyleHandle;
+    };
+  };
 }
 
-export interface SlotRecipeStyleHandles {
-  readonly slots: Readonly<Partial<Record<string, StyleHandle>>>;
-  readonly variants: Readonly<
-    Record<string, Readonly<Record<string, Readonly<Partial<Record<string, StyleHandle>>>>>>
-  >;
+/**
+ * The style handles of a slot recipe. A slot has one where the recipe gives it a class, so
+ * each may be `undefined`, which `css()` takes.
+ */
+export interface SlotRecipeStyleHandles<
+  TSlot extends string = string,
+  TSelection = Record<string, string>,
+> {
+  readonly slots: Readonly<Record<TSlot, StyleHandle | undefined>>;
+  readonly variants: {
+    readonly [TAxis in keyof TSelection]-?: {
+      readonly [TValue in Extract<TSelection[TAxis], string>]: Readonly<
+        Record<TSlot, StyleHandle | undefined>
+      >;
+    };
+  };
 }
 
 interface PreevalMetadata {
@@ -358,17 +625,6 @@ interface PreevalCssDescriptorPayload {
 
 export interface PreevalCssValue {
   readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalCssDescriptorPayload;
-  readonly [WYW_META_KEY]: PreevalMetadata;
-}
-
-interface PreevalThemeDescriptorPayload {
-  readonly assignments: Record<string, string | number>;
-  readonly className: string;
-  readonly kind: "theme";
-}
-
-export interface PreevalThemeValue {
-  readonly [DX_STYLES_DESCRIPTOR_KEY]: PreevalThemeDescriptorPayload;
   readonly [WYW_META_KEY]: PreevalMetadata;
 }
 
@@ -435,12 +691,6 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 }
 
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration.`,
-    );
-  }
-
   if (key === "$rtl" || key === "$noflip") {
     if (value !== true) {
       throw new Error(`dx-styles ${key} marker only accepts true.`);
@@ -609,25 +859,44 @@ function resolveStylePart(
   );
 }
 
-const runtimeStyleHandleRegistry = createStyleHandleRegistry<StyleObject>({
-  cloneStyle: cloneStyleObject,
-  createEmptyStyle: () => ({}),
-  normalizeStyleParts(parts, readToken) {
-    return parts.reduce<StyleObject>(
-      (acc, part) => mergeStyleObjects(acc, resolveStylePart(part, readToken)),
-      {},
-    );
-  },
-  readCssDescriptorClassNameRefs,
-  readStyleHandleClassName,
-});
+/**
+ * The class tokens of the style handles that this copy of dx-styles knows. They
+ * are kept apart from the registry, so that a page that makes handles and does
+ * not call `css()` does not load its runtime.
+ */
+const runtimeHandleClassNames = new Set<string>();
+
+let runtimeStyleHandleRegistry: StyleHandleRegistry<StyleObject> | undefined;
+
+/**
+ * The styles that this copy of dx-styles knows. The registry is made on the
+ * first use: a call at the top level of the module would keep the runtime of
+ * `css()` in every page, one that imports only `cx()` or `varName()` too.
+ */
+function getRuntimeStyleHandleRegistry(): StyleHandleRegistry<StyleObject> {
+  runtimeStyleHandleRegistry ??= createStyleHandleRegistry<StyleObject>({
+    cloneStyle: cloneStyleObject,
+    createEmptyStyle: () => ({}),
+    handleClassNames: runtimeHandleClassNames,
+    normalizeStyleParts(parts, readToken) {
+      return parts.reduce<StyleObject>(
+        (acc, part) => mergeStyleObjects(acc, resolveStylePart(part, readToken)),
+        {},
+      );
+    },
+    readCssDescriptorClassNameRefs,
+    readStyleHandleClassName,
+  });
+
+  return runtimeStyleHandleRegistry;
+}
 
 export function normalizeStyleParts(parts: readonly StylePart[]): StyleObject {
-  return runtimeStyleHandleRegistry.normalizeStyleParts(parts);
+  return getRuntimeStyleHandleRegistry().normalizeStyleParts(parts);
 }
 
 export function collectStyleHandleClassNames(parts: readonly StylePart[]): string[] {
-  return runtimeStyleHandleRegistry.collectStyleHandleClassNames(parts);
+  return getRuntimeStyleHandleRegistry().collectStyleHandleClassNames(parts);
 }
 
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
@@ -651,12 +920,6 @@ export function createRuntimeClassName(prefix: string, value: unknown): string {
 function assertValidKeyframeKey(key: string): void {
   if (key === "$rtl" || key === "$noflip") {
     throw new Error(`dx-styles keyframes() does not support the ${key} marker inside frames.`);
-  }
-
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles keyframes() key "${key}" contains "[object Object]"; class values cannot be interpolated into keyframe keys.`,
-    );
   }
 }
 
@@ -684,6 +947,7 @@ function expectKeyframesFrames(
   return recordEntries(value).reduce<Record<string, Record<string, StyleLeafValue>>>(
     (frames, [frame, frameValue]) => {
       assertValidKeyframeKey(frame);
+      assertStyleText("dx-styles keyframes()", frame);
 
       if (!isPlainObject(frameValue) || hasDxStylesDescriptorKey(frameValue)) {
         throw new Error(
@@ -720,7 +984,7 @@ function expectKeyframesFrames(
           }
 
           assertFiniteKeyframeValue(frame, property, propertyValue);
-          assertDeclaration(`dx-styles keyframes() frame "${frame}"`, property, propertyValue);
+          assertStyleDeclarations(`keyframes() frame "${frame}"`, { [property]: propertyValue });
 
           return {
             ...acc,
@@ -746,10 +1010,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
   ) as KeyframesName;
 }
 
-export function getDescriptorClassName(value: PreevalCssValue): CssClassName;
-export function getDescriptorClassName(value: PreevalThemeValue): string;
-export function getDescriptorClassName(value: PreevalCssValue | PreevalThemeValue): string {
-  return value[WYW_META_KEY].className;
+function getDescriptorClassName(value: PreevalCssValue): CssClassName {
+  return value[WYW_META_KEY].className as CssClassName;
 }
 
 /** Checks the declarations of a style object; `call` names the call and the part of it that holds the object. */
@@ -767,7 +1029,7 @@ export function createCssDescriptor(...parts: StylePart[]): PreevalCssValue {
   });
   const className = toCssClassName(createRuntimeClassName(CSS_CLASS_NAME_PREFIX, style));
 
-  runtimeStyleHandleRegistry.registerStyle(className, style);
+  getRuntimeStyleHandleRegistry().registerStyle(className, style);
 
   return {
     [DX_STYLES_DESCRIPTOR_KEY]: {
@@ -788,31 +1050,14 @@ function normalizeHandleClassName(className: string): string {
 }
 
 export function createStyleHandle(className: string): StyleHandle {
-  const handle: StyleHandle = {
-    [STYLE_HANDLE_BRAND]: "dx-styles-style-handle",
-  };
   const descriptor: StyleHandlePayload = Object.freeze({
     className: normalizeHandleClassName(className),
     kind: STYLE_HANDLE_DESCRIPTOR_KIND,
   });
 
-  Object.defineProperty(handle, STYLE_HANDLE_BRAND, {
-    configurable: false,
-    enumerable: false,
-    value: "dx-styles-style-handle",
-    writable: false,
-  });
+  addHandleClassName(runtimeHandleClassNames, descriptor.className);
 
-  Object.defineProperty(handle, DX_STYLES_DESCRIPTOR_KEY, {
-    configurable: false,
-    enumerable: true,
-    value: descriptor,
-    writable: false,
-  });
-
-  runtimeStyleHandleRegistry.registerStyleHandleClassName(descriptor.className);
-
-  return Object.freeze(handle);
+  return Object.freeze({ [DX_STYLES_DESCRIPTOR_KEY]: descriptor });
 }
 
 export function attachRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
@@ -826,7 +1071,7 @@ export function attachRuntimeRecipeDefinition<TVariants extends VariantDefinitio
     writable: false,
   });
 
-  return recipe as Recipe<TVariants>;
+  return recipe;
 }
 
 export function attachRuntimeSlotRecipeDefinition<
@@ -843,14 +1088,16 @@ export function attachRuntimeSlotRecipeDefinition<
     writable: false,
   });
 
-  return recipe as SlotRecipe<TSlot, TVariants>;
+  return recipe;
 }
 
 function readRuntimeRecipeDefinition(
-  recipe: RuntimeRecipeDefinitionCarrier,
+  recipe: object,
   operation = "recipe style handles",
 ): RuntimeRecipeDefinition {
-  const definition = recipe[RECIPE_DEFINITION_KEY];
+  const definition = (recipe as { [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition })[
+    RECIPE_DEFINITION_KEY
+  ];
   if (definition === undefined) {
     throw new Error(`dx-styles ${operation} requires a dx-styles recipe.`);
   }
@@ -858,11 +1105,13 @@ function readRuntimeRecipeDefinition(
   return definition;
 }
 
-function readRuntimeSlotRecipeDefinition<TSlot extends string>(
-  recipe: RuntimeSlotRecipeDefinitionCarrier<TSlot>,
+function readRuntimeSlotRecipeDefinition(
+  recipe: object,
   operation = "slot recipe style handles",
-): RuntimeSlotRecipeDefinition<TSlot> {
-  const definition = recipe[SLOT_RECIPE_DEFINITION_KEY];
+): RuntimeSlotRecipeDefinition {
+  const definition = (recipe as { [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition })[
+    SLOT_RECIPE_DEFINITION_KEY
+  ];
   if (definition === undefined) {
     throw new Error(`dx-styles ${operation} requires a dx-styles slotRecipe.`);
   }
@@ -912,37 +1161,35 @@ function splitPropsByVariantOrder<TVariantProps extends object, TProps extends o
   };
 }
 
-export function splitRecipeProps<TVariants extends VariantDefinitions, TProps extends object>(
-  recipe: Recipe<TVariants>,
-  props: TProps & VariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<VariantSelection<TVariants>, TProps> {
+// The functions below read the call signature: from a recipe of another copy of dx-styles,
+// TypeScript infers what it takes, and not its variants.
+export function splitRecipeProps<TSelection extends object, TProps extends object>(
+  recipe: (selection?: TSelection) => string,
+  props: TProps,
+): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeRecipeDefinition(recipe, "splitRecipeProps()");
-  return splitPropsByVariantOrder<VariantSelection<TVariants>, TProps>(
+  return splitPropsByVariantOrder<TSelection, TProps>(
     props,
     definition.variantOrder,
     "splitRecipeProps()",
   );
 }
 
-export function splitSlotRecipeProps<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
-  TProps extends object,
->(
-  recipe: SlotRecipe<TSlot, TVariants>,
-  props: TProps & SlotVariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<SlotVariantSelection<TVariants>, TProps> {
+export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
+  recipe: (selection?: TSelection) => Record<string, string>,
+  props: TProps,
+): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeSlotRecipeDefinition(recipe, "splitSlotRecipeProps()");
-  return splitPropsByVariantOrder<SlotVariantSelection<TVariants>, TProps>(
+  return splitPropsByVariantOrder<TSelection, TProps>(
     props,
     definition.variantOrder,
     "splitSlotRecipeProps()",
   );
 }
 
-export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
-  recipe: Recipe<TVariants>,
-): RecipeStyleHandles {
+export function createRecipeStyleHandles<TSelection = Record<string, string>>(
+  recipe: (selection?: TSelection) => string,
+): RecipeStyleHandles<TSelection> {
   const definition = readRuntimeRecipeDefinition(recipe);
   if (definition.baseClassName === undefined || definition.baseClassName.length === 0) {
     throw new Error("dx-styles recipe style handles require a base style.");
@@ -957,14 +1204,16 @@ export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
           Object.entries(values).map(([value, className]) => [value, createStyleHandle(className)]),
         ),
       ]),
-    ),
+    ) as RecipeStyleHandles<TSelection>["variants"],
   };
 }
 
 export function createSlotRecipeStyleHandles<
   TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(recipe: SlotRecipe<TSlot, TVariants>): SlotRecipeStyleHandles {
+  TSelection = Record<string, string>,
+>(
+  recipe: (selection?: TSelection) => Record<TSlot, string>,
+): SlotRecipeStyleHandles<TSlot, TSelection> {
   const definition = readRuntimeSlotRecipeDefinition(recipe);
   const slots: Partial<Record<string, StyleHandle>> = {};
   const variants: Record<string, Record<string, Partial<Record<string, StyleHandle>>>> = {};
@@ -995,38 +1244,49 @@ export function createSlotRecipeStyleHandles<
     setRecordEntry(variants, axis, handlesByValue);
   });
 
-  return {
-    slots,
-    variants,
-  };
+  return { slots, variants } as SlotRecipeStyleHandles<TSlot, TSelection>;
 }
 
-const invalidValue = (key: string) => `Invalid variable value for "${key}".`;
+/** The options of a theme call, with the check of the sublayer that needs no build. */
+function readRuntimeThemeOptions(call: ThemeCall, options: unknown): ThemeRules {
+  const rules = readThemeOptions(call, options);
 
-export function createThemeDescriptor<TShape extends ContractShape>(
-  contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
-): PreevalThemeValue {
-  const assignments = flattenContractAssignments(contract, values, {
-    call: "createTheme()",
-    invalidValue,
-    isBuildTime: true,
-    isPartial: false,
-    readReference: parseVarRef,
-  });
-  const className = createRuntimeClassName("dxt", assignments);
+  if (rules.sublayer !== undefined) {
+    checkSublayerRange(call, rules.sublayer);
+  }
 
-  return {
-    [DX_STYLES_DESCRIPTOR_KEY]: {
-      assignments,
-      className,
-      kind: "theme",
-    },
-    [WYW_META_KEY]: {
-      className,
-      extends: null,
-    },
-  };
+  return rules;
+}
+
+/** The class of a theme without the build plugin. */
+export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  const rules = readRuntimeThemeOptions("createTheme", options);
+
+  return buildThemeClassName(buildTheme(contract, values, rules), rules);
+}
+
+/**
+ * Gives values to leaves of a token contract on a selector of your own, such as
+ * `:root` for the defaults of a library or `[data-theme="dark"]` for a theme, and
+ * returns the contract.
+ *
+ * It declares only the leaves it is given. The build writes the rule and leaves
+ * the contract in place of the call, so the contract is a name, such as `tokens`
+ * or `kit.tokens`. It also removes an import that only styles read, so import the
+ * module bare, `import "./tokens"`, and list it in `sideEffects` of a library's
+ * `package.json`: a bundler drops the rule otherwise.
+ */
+export function createGlobalTheme<const TContract extends object>(
+  selector: string,
+  contract: TContract & ContractObject,
+  values: PartialThemeValuesOf<TContract>,
+  options?: GlobalThemeOptions,
+): TContract {
+  const rules = readRuntimeThemeOptions("createGlobalTheme", options);
+  buildTheme(contract, values, rules);
+  assertSelector(selector);
+
+  return contract;
 }
 
 export function createTokenContract<const TShape extends ContractShape>(
@@ -1036,12 +1296,60 @@ export function createTokenContract<const TShape extends ContractShape>(
   return buildContract(shape, options).contract as TokenContract<TShape>;
 }
 
+/**
+ * Declares the parts of a component and the states that they show, and returns a
+ * handle for each part: its class, and the selectors of its states.
+ *
+ * The classes are public names, `acme-select` for the part `root` and
+ * `acme-select__item-indicator` for `itemIndicator`, unless a part has a
+ * `className`. The call writes no CSS. The build leaves the handles in its place
+ * as a plain object, so that an application reads them without running the library.
+ */
+export function defineParts<
+  const TBlock extends string,
+  const TSpecs extends PartSpecs<keyof TVocab & string>,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the published states of a block without any
+  const TVocab extends StateVocabulary = {},
+>(
+  block: TBlock,
+  parts: TSpecs,
+  options?: { readonly states?: TVocab },
+): Block<TBlock, TVocab, TSpecs> {
+  return buildParts(block, parts, options) as unknown as Block<TBlock, TVocab, TSpecs>;
+}
+
+/**
+ * Adds parts to a block that another module or package declares, and states to the
+ * parts that it has. Returns a handle for each part that the call lists.
+ *
+ * The result holds a copy of the parts of the block that it lists. In an application
+ * `{ ...select, ...northwindSelect }` joins the block and the extension. As with
+ * `defineParts()`, the call writes no CSS, and the build leaves a plain object in its
+ * place.
+ */
+export function extendParts<
+  const TBlock extends string,
+  TVocab,
+  TSpecs,
+  const TMore extends PartSpecs<(keyof TStates | keyof TVocab) & string>,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
+  const TStates extends StateVocabulary = {},
+>(
+  block: { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> },
+  parts: TMore,
+  options?: { readonly states?: TStates },
+): Extension<
+  Block<TBlock, TVocab, { readonly [TKey in keyof TMore & keyof TSpecs]: TSpecs[TKey] }>,
+  TMore,
+  TStates
+> {
+  return buildExtension(block, parts, options) as never;
+}
+
 export function assignVars(contract: object, values: object): VarAssignments {
   return flattenContractAssignments(contract, values, {
     call: "assignVars()",
-    invalidValue,
-    isBuildTime: false,
-    isPartial: true,
+    invalidValue: (path) => `Invalid variable value for "${path[path.length - 1]}".`,
     readReference: readNameAlone,
   });
 }
@@ -1103,13 +1411,8 @@ export function css(...parts: StylePart[]): CssClassName {
   return toCssClassName(cx(...styleHandleClassNames, ownStyleClassName));
 }
 
-export type StylePartClassNameFactory = (part: StylePart) => string;
-
-function toOptionalClassNameWithFactory(
-  part: false | null | StylePart | undefined,
-  classNameFactory: StylePartClassNameFactory,
-): string | undefined {
-  return part === undefined || part === null || part === false ? undefined : classNameFactory(part);
+function toOptionalClassName(part: false | null | StylePart | undefined): string | undefined {
+  return part === undefined || part === null || part === false ? undefined : css(part);
 }
 
 function expectSlotStylePart(value: unknown): StylePart | undefined {
@@ -1166,8 +1469,8 @@ function createSlotClassRecord<TSlot extends string>(
   slots: readonly TSlot[],
   styles: unknown,
   place: string,
-  classNameFactory: StylePartClassNameFactory,
   context = place,
+  partClassNames?: ReadonlyMap<string, string>,
 ): Record<TSlot, string> {
   const slotStyles = expectSlotStyleMap(styles, slots, context);
   const result: Partial<Record<TSlot, string>> = {};
@@ -1175,7 +1478,7 @@ function createSlotClassRecord<TSlot extends string>(
   slots.forEach((slot) => {
     const slotStyle = slotStyles[slot];
     checkStylePart(`slotRecipe() ${place} slot "${slot}"`, slotStyle);
-    setRecordEntry(result, slot, toOptionalClassNameWithFactory(slotStyle, classNameFactory) ?? "");
+    setRecordEntry(result, slot, cx(partClassNames?.get(slot), toOptionalClassName(slotStyle)));
   });
 
   if (!hasAllSlots(slots, result)) {
@@ -1241,16 +1544,42 @@ function expectCompoundVariantEntry<TCss>(
   };
 }
 
-export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
+/** What `variantAttributes()` reads of a recipe or a slot recipe. */
+export function readVariantAttributes(
+  recipe: object,
+): Required<Pick<RuntimeRecipeDefinition, "defaultVariants" | "variantAttributes">> {
+  const carrier = recipe as {
+    readonly [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition;
+    readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition;
+  };
+  const definition = carrier[RECIPE_DEFINITION_KEY] ?? carrier[SLOT_RECIPE_DEFINITION_KEY];
+
+  if (definition === undefined) {
+    throw new Error("dx-styles variantAttributes() requires a dx-styles recipe.");
+  }
+
+  const { defaultVariants, variantAttributes } = definition;
+
+  if (variantAttributes === undefined) {
+    throw new Error(
+      "dx-styles variantAttributes() got a recipe that does not declare them. Add variantAttributes to its config.",
+    );
+  }
+
+  return { defaultVariants, variantAttributes };
+}
+
+export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
-  classNameFactory: StylePartClassNameFactory,
 ): RuntimeRecipeDefinition {
+  const { attributes, partClassName } = readRecipePart(config);
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
   checkStylePart("recipe() base", config.base);
 
-  return {
-    baseClassName: toOptionalClassNameWithFactory(config.base, classNameFactory),
+  const definition = {
+    ...attributes,
+    baseClassName: cx(partClassName, toOptionalClassName(config.base)),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: style, matches } = expectCompoundVariantEntry(
         entry,
@@ -1261,7 +1590,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       checkStylePart(`recipe() compound variant #${index}`, style);
 
       return {
-        className: classNameFactory(style),
+        className: css(style),
         matches,
       };
     }),
@@ -1275,7 +1604,7 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       const nextAxisValues = recordEntries(axisValues).reduce<Record<string, string>>(
         (axisAcc, [value, style]) => {
           checkStylePart(`recipe() variant "${axis}.${value}"`, style);
-          setRecordEntry(axisAcc, value, classNameFactory(style));
+          setRecordEntry(axisAcc, value, css(style));
           return axisAcc;
         },
         {},
@@ -1285,27 +1614,30 @@ export function compileRecipeDefinition<TVariants extends VariantDefinitions>(
       return acc;
     }, {}),
   };
+
+  // `css()` of a test composes what the recipe returns, and stops at a class that it does not know.
+  if (partClassName !== undefined) {
+    addHandleClassName(runtimeHandleClassNames, partClassName);
+  }
+
+  return definition;
 }
 
-export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
-  config: RecipeConfig<TVariants>,
-): RuntimeRecipeDefinition {
-  return compileRecipeDefinition(config, css);
-}
-
-export function compileSlotRecipeDefinition<
+export function compileRuntimeSlotRecipeDefinition<
   TSlot extends string,
   TVariants extends SlotVariantDefinitions<TSlot>,
 >(
-  config: SlotRecipeConfig<TSlot, TVariants>,
-  classNameFactory: StylePartClassNameFactory,
+  config: Omit<SlotRecipeConfig<TSlot, TVariants>, "slots">,
 ): RuntimeSlotRecipeDefinition<TSlot> {
+  const { attributes, partClassNames, slots: names } = readRecipeSlots(config);
+  const slots = names as readonly TSlot[];
   const variants: SlotVariantDefinitions<TSlot> =
     config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
 
-  return {
-    baseClassNames: createSlotClassRecord(config.slots, config.base, "base", classNameFactory),
+  const definition = {
+    ...attributes,
+    baseClassNames: createSlotClassRecord(slots, config.base, "base", "base", partClassNames),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: styles, matches } = expectCompoundVariantEntry(
         entry,
@@ -1316,10 +1648,9 @@ export function compileSlotRecipeDefinition<
 
       return {
         classNames: createSlotClassRecord(
-          config.slots,
+          slots,
           styles,
           `compound variant #${index}`,
-          classNameFactory,
           `compound variant #${index} css`,
         ),
         matches,
@@ -1329,7 +1660,7 @@ export function compileSlotRecipeDefinition<
       config.defaultVariants === undefined
         ? {}
         : normalizeDefaultVariants({ ...config.defaultVariants }),
-    slots: config.slots,
+    slots,
     variantOrder,
     variants: variantOrder.reduce<Record<string, Record<string, Record<TSlot, string>>>>(
       (acc, axis) => {
@@ -1340,12 +1671,7 @@ export function compileSlotRecipeDefinition<
           setRecordEntry(
             axisAcc,
             value,
-            createSlotClassRecord(
-              config.slots,
-              styles,
-              `variant "${axis}.${value}"`,
-              classNameFactory,
-            ),
+            createSlotClassRecord(slots, styles, `variant "${axis}.${value}"`),
           );
           return axisAcc;
         }, {});
@@ -1356,11 +1682,10 @@ export function compileSlotRecipeDefinition<
       {},
     ),
   };
-}
 
-export function compileRuntimeSlotRecipeDefinition<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(config: SlotRecipeConfig<TSlot, TVariants>): RuntimeSlotRecipeDefinition<TSlot> {
-  return compileSlotRecipeDefinition(config, css);
+  partClassNames?.forEach((className) => {
+    addHandleClassName(runtimeHandleClassNames, className);
+  });
+
+  return definition;
 }

@@ -39,6 +39,7 @@ export const probe: NotAny = null as unknown as StyleHandle;
 const PUBLIC_ENTRIES = `${STYLE_HANDLE_PROBE}
 export { cx } from "dx-styles";
 export { checkCascade } from "dx-styles/diagnostics";
+export { collectStylingManifest, type StylingManifest } from "dx-styles/manifest";
 export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
 `;
@@ -46,7 +47,7 @@ export { css } from "dx-styles/test-support";
 const SAME =
   "type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;";
 
-// The types of token contracts, which a module and its replacement for tests name alike.
+// The types of token contracts and parts, which a module and its replacement for tests name alike.
 const CONTRACT_TYPES = `import type * as root from "dx-styles";
 import type * as testSupport from "dx-styles/test-support";
 
@@ -56,6 +57,13 @@ interface Shape {
   readonly gap: { readonly $default: "4px" };
 }
 type Contract = root.TokenContract<Shape>;
+interface States {
+  readonly open: true;
+  readonly side: readonly ["top", "bottom"];
+}
+interface Specs {
+  readonly root: { readonly states: readonly ["open", "side"] };
+}
 export const same: [
   Same<root.AnyPart, testSupport.AnyPart>,
   Same<root.ContractLeaf, testSupport.ContractLeaf>,
@@ -65,17 +73,52 @@ export const same: [
   Same<root.CssEmptyValue, testSupport.CssEmptyValue>,
   Same<root.CssValue, testSupport.CssValue>,
   Same<root.CssVar, testSupport.CssVar>,
+  Same<root.GlobalThemeOptions, testSupport.GlobalThemeOptions>,
   Same<root.PartialContractValues<Shape>, testSupport.PartialContractValues<Shape>>,
+  Same<root.PartialThemeValuesOf<Contract>, testSupport.PartialThemeValuesOf<Contract>>,
   Same<root.PartialValuesOf<Contract>, testSupport.PartialValuesOf<Contract>>,
   Same<root.Stability, testSupport.Stability>,
+  Same<root.ThemeAtRules, testSupport.ThemeAtRules>,
+  Same<root.ThemeExtra, testSupport.ThemeExtra>,
+  Same<root.ThemeOptions, testSupport.ThemeOptions>,
+  Same<root.ThemeProperties, testSupport.ThemeProperties>,
+  Same<root.ThemeValuesOf<Contract>, testSupport.ThemeValuesOf<Contract>>,
   Same<Contract, testSupport.TokenContract<Shape>>,
   Same<root.TokenContractOptions, testSupport.TokenContractOptions>,
   Same<root.VarAssignments, testSupport.VarAssignments>,
+  Same<root.Block<"acme", States, Specs>, testSupport.Block<"acme", States, Specs>>,
+  Same<root.BlockMeta<"acme", States, Specs>, testSupport.BlockMeta<"acme", States, Specs>>,
+  Same<root.Part<States, "open">, testSupport.Part<States, "open">>,
+  Same<root.PartSpec, testSupport.PartSpec>,
+  Same<root.PartSpecs, testSupport.PartSpecs>,
+  Same<root.StateEntry, testSupport.StateEntry>,
+  Same<root.StateSelectors<States, "side">, testSupport.StateSelectors<States, "side">>,
+  Same<root.StateVocabulary, testSupport.StateVocabulary>,
+  Same<
+    root.Extension<root.Block<"acme", States, Specs>, Specs, States>,
+    testSupport.Extension<testSupport.Block<"acme", States, Specs>, Specs, States>
+  >,
+  Same<root.ExtensionMeta<"acme">, testSupport.ExtensionMeta<"acme">>,
+  Same<typeof root.defineParts, typeof testSupport.defineParts>,
+  Same<typeof root.extendParts, typeof testSupport.extendParts>,
+  Same<typeof root.createGlobalTheme, typeof testSupport.createGlobalTheme>,
+  Same<typeof root.createTheme, typeof testSupport.createTheme>,
   Same<typeof root.createTokenContract, typeof testSupport.createTokenContract>,
   Same<typeof root.assignVars, typeof testSupport.assignVars>,
   Same<typeof root.fallbackVar, typeof testSupport.fallbackVar>,
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
+  Same<typeof root.recipe, typeof testSupport.recipe>,
+  Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
+  Same<typeof root.splitRecipeProps, typeof testSupport.splitRecipeProps>,
+  Same<typeof root.splitSlotRecipeProps, typeof testSupport.splitSlotRecipeProps>,
+  Same<typeof root.createRecipeStyleHandles, typeof testSupport.createRecipeStyleHandles>,
+  Same<typeof root.createSlotRecipeStyleHandles, typeof testSupport.createSlotRecipeStyleHandles>,
+  Same<typeof root.variantAttributes, typeof testSupport.variantAttributes>,
+  Same<root.VariantAttributes<{ size: "sm" }>, testSupport.VariantAttributes<{ size: "sm" }>>,
 ] = [
+  true, true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
 ];
@@ -247,7 +290,7 @@ describe("published declarations", () => {
     }
   });
 
-  it("name the types of token contracts alike in the root entry and in test-support", async () => {
+  it("name the types of token contracts, parts and recipes alike in the root entry and in test-support", async () => {
     for (const lib of [["ES2022", "DOM"], ["ES2022"]]) {
       expect(
         await typeCheckConsumer(CONTRACT_TYPES, { lib, module: "nodenext", skipLibCheck: false }),
@@ -294,15 +337,17 @@ describe("published declarations", () => {
 });
 
 /**
- * A library with token contracts emits its declarations with `tsc -b`, and an
+ * A library with token contracts, parts and recipes emits its declarations with `tsc -b`, and an
  * application checks against them. The declarations of a library name types of
  * dx-styles, and a later version may not rename them.
  */
-describe("the declarations of a library with token contracts", () => {
+describe("the declarations of a library with token contracts, parts and recipes", () => {
   const workRoot = join(projectRoot, ".tmp", "library-declarations");
   const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
   const appOf = (version: TypeScriptVersion) => join(workRoot, version);
-  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "node_modules", "acme-kit");
+  // Outside `node_modules`: inside, TypeScript writes a path into `dx-styles/dist` for a type
+  // that dx-styles does not export, and reports nothing.
+  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "acme-kit");
 
   beforeAll(async () => {
     await rm(workRoot, { force: true, recursive: true });
@@ -314,6 +359,7 @@ describe("the declarations of a library with token contracts", () => {
       await cp(fixture, kitOf(version), { recursive: true });
       await cp(join(fixture, "app.ts"), join(appOf(version), "app.ts"));
       await symlink(packed, join(appOf(version), "node_modules", "dx-styles"), "junction");
+      await symlink(kitOf(version), join(appOf(version), "node_modules", "acme-kit"), "junction");
       await writeFile(
         join(appOf(version), "tsconfig.json"),
         JSON.stringify({
@@ -346,12 +392,14 @@ describe("the declarations of a library with token contracts", () => {
 
         const dist = join(kitOf(version), "dist");
         const names = new Set<string>();
+        const packages = new Set<string>();
         let text = "";
         for (const file of listFiles(dist).filter((name) => name.endsWith(".d.ts"))) {
           const declarations = await readFile(join(dist, file), "utf8");
           text += declarations;
-          for (const [, name] of declarations.matchAll(/import\("dx-styles"\)\.(\w+)/gu)) {
-            names.add(name);
+          for (const [, name, type] of declarations.matchAll(/import\("([^"]*)"\)\.(\w+)/gu)) {
+            packages.add(name);
+            names.add(type);
           }
           for (const [, list] of declarations.matchAll(/import \{([^}]*)\} from "dx-styles"/gu)) {
             list.split(",").forEach((name) => names.add(name.replace("type", "").trim()));
@@ -359,13 +407,27 @@ describe("the declarations of a library with token contracts", () => {
         }
 
         expect([...names].sort()).toEqual([
+          "Block",
+          "BlockMeta",
           "ContractShape",
           "CssEmptyValue",
           "CssVar",
+          "Extension",
+          "ExtensionMeta",
+          "Part",
           "PartialContractValues",
+          "Recipe",
+          "RecipeStyleHandles",
+          "RecipeVariantProps",
+          "SlotRecipe",
+          "SlotRecipeStyleHandles",
+          "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
+          "VariantAttributes",
+          "VariantDefinitions",
         ]);
+        expect([...packages]).toEqual(["dx-styles"]);
         expect(text).toContain("/** The page's background. */");
         expect(text).toContain("by default. */");
       },

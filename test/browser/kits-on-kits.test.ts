@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { classOf, cssOf, inFrameAsync } from "./cascade-frame";
+import { classOf, cssOf, inFrameAsync, property } from "./cascade-frame";
 import type { Frame } from "./render";
 
 // Kits built on kits with cascade.after, built by WyW with preserveModules and this checkout's
@@ -100,7 +100,8 @@ describe("the chain acme ← northwind ← contoso, contoso built with cascade.a
   });
 
   test("documentation: a kit built against its base's old chain, parsed first, ranks the base above it", async () => {
-    const stale = sheetOf("contoso").replaceAll("@layer acme, northwind, contoso.", "@layer northwind, contoso.");
+    const stale = sheetOf("contoso").replaceAll("@layer acme, northwind; @layer contoso {", "@layer northwind; @layer contoso {");
+    expect(stale).not.toBe(sheetOf("contoso"));
     for (const rest of permutations(["northwind", "acme"])) {
       const found = await readPage([stale, ...rest.map(sheetOf)], classes(), CHAIN, chainRank);
       expect(found["acme.components|contoso.components"]).toBe("acme.components");
@@ -141,6 +142,14 @@ describe("the chain and the diamond packed, installed from tarballs and built in
           });
         }
       }
+    }
+  });
+
+  test("a downstream's global theme on the name of its base's theme wins over it in every import order", async () => {
+    for (const order of permutations(["acme", "northwind", "contoso"])) {
+      await inFrameAsync([appCss("chain", order)], '<div id="probe" class="acme-dark"></div>', (frame) => {
+        expect(property(frame, "#probe", "--acme-chip-bg")).toBe("rgb(4, 4, 4)");
+      });
     }
   });
 });

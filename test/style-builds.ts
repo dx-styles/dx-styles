@@ -11,7 +11,7 @@ import { checkoutRoot, cssFiles } from "./pipeline/builds";
 
 /** A style module that imports every call it may use. */
 export const module = (body: string) =>
-  `import { createTheme, createTokenContract, css, keyframes, recipe, slotRecipe } from "dx-styles";\n${body}\n`;
+  `import { createGlobalTheme, createTheme, createTokenContract, css, keyframes, recipe, slotRecipe } from "dx-styles";\n${body}\n`;
 
 export interface StyleBuild {
   readonly cascade?: Readonly<Record<string, unknown>>;

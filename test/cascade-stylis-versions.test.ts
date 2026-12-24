@@ -12,8 +12,8 @@ import { projectRoot, transformStyles } from "./wyw-transform.ts";
 // Every case runs through WyW's real transform on both stylis versions that
 // WyW allows (`^4.3.0`): the copy that the lock gives WyW (4.4.0), and WyW's
 // own stylis preprocessor pointed at stylis 4.3.6. Both meet one expectation.
-const header = `import { createTheme, createTokenContract, css, recipe, slotRecipe } from "dx-styles";\n`;
-const statement = "@layer acme.tokens,acme.themes,acme.components;";
+const header = `import { createGlobalTheme, createTheme, createTokenContract, css, recipe, slotRecipe } from "dx-styles";\n`;
+const statement = "@layer acme { @layer tokens, themes, components; }";
 
 const copies = [
   { name: "stylis 4.4.0", preprocessor: () => Promise.resolve(undefined) },
@@ -94,10 +94,11 @@ describe("an empty custom property", () => {
 
 for (const copy of copies) {
   describe(`cascade on ${copy.name}`, () => {
-    it("precedes every layered rule of every call kind with the statement", async () => {
+    it("opens a module of every call kind with the statement, and writes it once", async () => {
       const { cssText } = await buildOn(
         copy,
         `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
+createGlobalTheme(":root", tokens, { color: { fg: "gray" } });
 export const theme = createTheme(tokens, { color: { fg: "red" } });
 export const root = css({ color: "blue", "&:hover": { color: "navy" }, "@layer reset": { "& > *": { margin: 0 } } });
 export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } } });
@@ -105,13 +106,12 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
 `,
         "every-call",
       );
-      const blocks = [...cssText.matchAll(/@layer acme\.(?:themes|components)\{/gu)];
 
-      expect(blocks.length).toBe(5);
-      for (const block of blocks) {
-        expect(cssText.slice(0, block.index)).toEndWith(statement);
-      }
-      expect(layerStatements(cssText)[0]).toEqual(["acme.tokens", "acme.themes", "acme.components"]);
+      expect(cssText.startsWith(`${statement}\n@layer acme.tokens{`)).toBe(true);
+      expect([...cssText.matchAll(/@layer acme\.(?:tokens|themes|components)\{/gu)].length).toBe(6);
+      expect(layerStatements(cssText)).toEqual([["acme.tokens", "acme.themes", "acme.components"]]);
+      // Its rule key ends in a comment, which each stylis takes out.
+      expect(cssText).toContain("@layer acme.tokens{:root{--acme-color-fg:gray;}}");
       expect(layerOfDeclaration(cssText, "--acme-color-fg", "red")).toBe("acme.themes");
       expect(layerOfDeclaration(cssText, "color", "navy")).toBe("acme.components");
       expect(layerOfDeclaration(cssText, "margin", "0")).toBe("acme.components.reset");

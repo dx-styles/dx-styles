@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "dx-styles/extendParts",
+  "implementation": "./extendParts.js",
+  "tags": ["extendParts"],
+  "semantics": {
+    "kind": "preeval-call",
+    "module": "../preeval-runtime.js",
+    "export": "preevalExtendParts"
+  }
+}

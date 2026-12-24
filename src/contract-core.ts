@@ -61,11 +61,16 @@ const RESERVED_NAME = "--dx-styles-empty";
  * The empty value of a custom property: a reference to a property that nobody
  * declares, with an empty fallback. stylis, Lightning CSS, esbuild and cssnano
  * keep it as an ordinary value, where some versions of stylis drop `--x: ;`.
+ *
+ * It is written out, since esbuild keeps a template with a name in it in every
+ * page that loads this module.
  */
-export const emptyValue = `var(${RESERVED_NAME},)`;
+export const emptyValue =
+  "var(--dx-styles-empty,)" satisfies `var(${typeof RESERVED_NAME},)`;
 
 const CALL = "dx-styles createTokenContract()";
-const NAME_ADVICE =
+/** The characters that `isNameCharacter` accepts, for a message. */
+export const NAME_ADVICE =
   'letters, digits, "-", "_" and the non-ASCII characters that a CSS identifier allows';
 
 // The first value of each option is its default.
@@ -92,9 +97,8 @@ const LEAF_KEYS: readonly string[] = [
   "$declaredOn",
 ];
 
-// A part handle as a library publishes it. The last three fields only describe
-// the part.
-const PART_KIND = "dx-styles/part";
+// A part handle as a library publishes it.
+export const PART_KIND = "dx-styles/part";
 const PART_VERSION = 1;
 const PART_FIELDS: readonly string[] = [
   "kind",
@@ -106,9 +110,6 @@ const PART_FIELDS: readonly string[] = [
   "is",
   "not",
   "when",
-  "description",
-  "stability",
-  "deprecated",
 ];
 
 type ContractCase = (typeof CASES)[number];
@@ -187,7 +188,7 @@ export function hashString(source: string): string {
 }
 
 /** A value in an error message: a string in quotes, any other primitive as text. */
-function describeValue(value: unknown): string {
+export function describeValue(value: unknown): string {
   if (typeof value === "string") {
     return JSON.stringify(value);
   }
@@ -199,7 +200,7 @@ function describeValue(value: unknown): string {
   return typeof value === "object" && value !== null ? "an object" : String(value);
 }
 
-function describePath(path: readonly string[]): string {
+export function describePath(path: readonly string[]): string {
   return JSON.stringify(path.join("."));
 }
 
@@ -223,7 +224,7 @@ function findForeignCharacter(text: string): null | string {
 }
 
 /** Digits never split a key (`step10`); a run of capitals splits before its last one (`URLColor`). */
-function toKebabCase(key: string): string {
+export function toKebabCase(key: string): string {
   return key
     .replace(/([a-z0-9])([A-Z])/gu, "$1-$2")
     .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1-$2")
@@ -261,6 +262,54 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/**
+ * The error for a value that a package publishes and this version cannot read: `noun`
+ * names the value, and `what` is new in it.
+ */
+export function createUnreadableError(
+  subject: string,
+  noun: string,
+  what: string,
+  options?: ErrorOptions,
+): Error {
+  return new Error(
+    `${subject} holds ${noun} with ${what}, which this version of dx-styles does not know. Another version built it: update dx-styles, or build both packages with one version.`,
+    options,
+  );
+}
+
+/** Stops at a published value of another version, or with a field that is not in `fields`. */
+export function assertReadable(
+  subject: string,
+  noun: string,
+  value: Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+  version = value.version,
+): void {
+  const unknownField = Object.keys(value).find((field) => !fields.includes(field));
+
+  if (version !== PART_VERSION) {
+    throw createUnreadableError(subject, noun, `version ${String(version)}`);
+  }
+
+  if (unknownField !== undefined) {
+    throw createUnreadableError(subject, noun, `the field ${JSON.stringify(unknownField)}`);
+  }
+}
+
+/** Stops at a part handle that this version cannot read. Another kind may use its fields in another way. */
+export function assertPartHandle(
+  subject: string,
+  noun: string,
+  handle: Readonly<Record<string, unknown>>,
+): void {
+  if (handle.kind !== PART_KIND) {
+    throw createUnreadableError(subject, noun, `the kind ${JSON.stringify(handle.kind)}`);
+  }
+
+  assertReadable(subject, noun, handle, PART_FIELDS);
+}
+
 /** Reads one item of a `declaredOn` list; `subject` starts the message. */
 function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace {
   if (item === "themes") {
@@ -273,19 +322,8 @@ function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace 
     );
   }
 
-  const { block, key, version } = item;
-  const unknownField = Object.keys(item).find((field) => !PART_FIELDS.includes(field));
-
-  if (version !== PART_VERSION || unknownField !== undefined) {
-    const reason =
-      version === PART_VERSION
-        ? `the field ${JSON.stringify(unknownField)}`
-        : `version ${version}`;
-
-    throw new Error(
-      `${subject} holds a part handle with ${reason}, which this version of dx-styles does not know. A later 2.x built the handle: update dx-styles.`,
-    );
-  }
+  assertPartHandle(subject, "a part handle", item);
+  const { block, key } = item;
 
   if (!isText(block) || !isText(key)) {
     throw new Error(
@@ -658,7 +696,7 @@ export function assertDeclaredName(subject: string, name: string): void {
  * Throws for a number that has no unit on a custom property of build-time CSS:
  * 1.x added `px` to it. `subject` starts the message.
  */
-function assertHasUnit(subject: string, value: unknown): void {
+export function assertHasUnit(subject: string, value: unknown): void {
   if (typeof value === "number" && value !== 0 && Number.isFinite(value)) {
     throw new Error(
       `${subject} to the number ${value}, which 1.x wrote as ${value}px. ${adviseUnit(value)}`,
@@ -690,40 +728,87 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 }
 
 /**
- * Checks the declarations of a style object with `assertDeclaration`, nested
- * keys included. `call` names the call and the part of it that holds the style,
- * such as `recipe() base`.
+ * Checks a key of a style, or a value with the `property` that it is for. Both go into
+ * the CSS as written, so one that takes the CSS after it along is an error, and so is
+ * one that holds what an interpolation leaves of an object, or a selector for the tag
+ * `undefined`, which no page has. As a class or a value, such as the name of an animation,
+ * `undefined` may be meant. `subject` starts the message.
+ */
+export function assertStyleText(subject: string, text: string, property?: string): void {
+  // Any other text is right: most leave here.
+  if (!/["'()[\]{}\\/]|undefined/u.test(text)) {
+    return;
+  }
+
+  const outline = readText(text, true);
+  // `[data-x= undefined]` and `@container undefined` are right: the tag stands outside brackets.
+  const isLost =
+    text.includes("[object Object]") ||
+    (property === undefined &&
+      /^(?:[^@]*[\s>+~,])?undefined(?![-\w\\]|\P{ASCII}|[^([]*[)\]])/u.test(outline));
+
+  if (!isLost && outline.length === text.length && !/\/\/|\/\s*\*|\{[^}]*;/u.test(outline)) {
+    return;
+  }
+
+  const holder = property === undefined ? "has the key" : `sets "${property}" to`;
+  const problem = isLost
+    ? 'holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.'
+    : 'is not complete, so it can take the CSS after it along. Close every bracket and comment, and every string in the line where it opens. Put an address with a quote or a bracket in quotes. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+  throw new Error(`${subject} ${holder} ${JSON.stringify(text)}, which ${problem}`);
+}
+
+/**
+ * Checks the keys and the declarations of a style object with `assertStyleText`
+ * and `assertDeclaration`, nested ones included, and stops at a part handle, whose
+ * fields read as declarations. `call` names the call and the part of it that holds
+ * the style, such as `recipe() base`.
  */
 export function assertStyleDeclarations(
   call: string,
   style: Readonly<Record<string, unknown>>,
   path: readonly string[] = [],
 ): void {
+  const subject = `dx-styles ${call}${path.length === 0 ? "" : ` at "${path.join(" ")}"`}`;
+
+  if (style.kind === PART_KIND) {
+    throw new Error(
+      `${subject} has a part handle in the place of a style. Join the class of the part with cx(), or pass the part to recipe() as "part".`,
+    );
+  }
+
   for (const [key, value] of Object.entries(style)) {
+    if (value === undefined || value === null || value === false) {
+      continue;
+    }
+
+    assertStyleText(subject, key);
+
     if (isPlainObject(value)) {
       assertStyleDeclarations(call, value, [...path, key]);
-    } else if (value !== undefined && value !== null && value !== false) {
-      const place = path.length === 0 ? "" : ` at "${path.join(" ")}"`;
-      assertDeclaration(`dx-styles ${call}${place}`, key, value);
+      continue;
+    }
+
+    assertDeclaration(subject, key, value);
+
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (typeof entry === "string") {
+        assertStyleText(subject, entry, key);
+      }
     }
   }
-}
-
-/** Whether a value of a contract is a leaf with a default, which a theme may leave out. */
-function hasFallback(contractValue: unknown, read: ReferenceReader): boolean {
-  return typeof contractValue === "string" && read(contractValue)?.fallback !== undefined;
 }
 
 /** How a call assigns values to the leaves of a contract. */
 export interface AssignmentRules {
   /** The call, as messages name it: `createTheme()`. */
   readonly call: string;
-  /** The message for a value whose kind does not fit its key: not an object for a group, not a string or number for a leaf. */
-  readonly invalidValue: (key: string) => string;
-  /** Whether the call writes build-time CSS, where a number needs a unit. */
-  readonly isBuildTime: boolean;
-  /** Whether every leaf may have no value; otherwise only a leaf with a default may. */
-  readonly isPartial: boolean;
+  /** Checks a leaf or a group without a value; every one may have none otherwise. */
+  readonly checkMissing?: (contractValue: unknown, path: readonly string[]) => void;
+  /** Checks a value beyond its kind; `subject` starts the message. */
+  readonly checkValue?: (subject: string, value: number | string) => void;
+  /** The message for a value whose kind does not fit its place: not an object for a group, not a string or number for a leaf. */
+  readonly invalidValue: (path: readonly string[]) => string;
   /**
    * How the call reads a leaf: with `parseVarRef`, or with `readNameAlone`, which
    * does not check the fallback. A page loads only the reader that its calls name.
@@ -733,8 +818,9 @@ export interface AssignmentRules {
 
 /**
  * Flattens values against a contract into custom property assignments. A key
- * that the contract does not have is ignored. A leaf that `readReference` of the
- * rules does not read throws where it has a value.
+ * that the contract does not have is ignored, and a contract or values that are
+ * no object assign nothing. A leaf that `readReference` of the rules does not
+ * read throws where it has a value.
  */
 export function flattenContractAssignments(
   contract: unknown,
@@ -742,20 +828,8 @@ export function flattenContractAssignments(
   rules: AssignmentRules,
   path: readonly string[] = [],
 ): Record<`--${string}`, number | string> {
-  if (!isPlainObject(contract)) {
-    if (rules.isPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme contract must be an object.");
-  }
-
-  if (!isPlainObject(values)) {
-    if (rules.isPartial) {
-      return {};
-    }
-
-    throw new Error("dx-styles theme values must be an object.");
+  if (!isPlainObject(contract) || !isPlainObject(values)) {
+    return {};
   }
 
   const assignments: Record<`--${string}`, number | string> = {};
@@ -766,16 +840,13 @@ export function flattenContractAssignments(
     const nextPath = [...path, key];
 
     if (value === undefined || value === null) {
-      if (!rules.isPartial && !hasFallback(contractValue, rules.readReference)) {
-        throw new Error(`Missing value for "${key}".`);
-      }
-
+      rules.checkMissing?.(contractValue, nextPath);
       continue;
     }
 
     if (isPlainObject(contractValue)) {
       if (!isPlainObject(value)) {
-        throw new Error(rules.invalidValue(key));
+        throw new Error(rules.invalidValue(nextPath));
       }
 
       Object.assign(assignments, flattenContractAssignments(contractValue, value, rules, nextPath));
@@ -790,39 +861,37 @@ export function flattenContractAssignments(
     );
 
     if (typeof value !== "number" && typeof value !== "string") {
-      throw new Error(rules.invalidValue(key));
+      throw new Error(rules.invalidValue(nextPath));
     }
 
     assertDeclaredName(`dx-styles ${rules.call} ${leaf}`, name);
-
-    if (rules.isBuildTime) {
-      assertHasUnit(`dx-styles ${rules.call} sets ${leaf}`, value);
-    }
-
+    rules.checkValue?.(`dx-styles ${rules.call} sets ${leaf}`, value);
     assignments[name] = value;
   }
 
   return assignments;
 }
 
-const WHITESPACE = new Set([" ", "\t", "\n", "\r", "\f"]);
-const LINE_BREAKS = new Set(["\n", "\r", "\f"]);
-const BLOCK_CLOSERS = new Map([
-  ["(", ")"],
-  ["[", "]"],
-  ["{", "}"],
-]);
+// No `Set` or `Map` here: webpack keeps a `new` call at the top level in every
+// page that loads this module.
+const WHITESPACE: readonly string[] = [" ", "\t", "\n", "\r", "\f"];
+const LINE_BREAKS = "\n\r\f";
+const BLOCK_CLOSERS: Readonly<Partial<Record<string, string>>> = {
+  "(": ")",
+  "[": "]",
+  "{": "}",
+};
 
 /** Trims the whitespace of CSS at both ends: space, tab, line feed, carriage return and form feed. */
 function trimWhitespace(text: string): string {
   let start = 0;
   let end = text.length;
 
-  while (WHITESPACE.has(text[start])) {
+  while (WHITESPACE.includes(text[start])) {
     start += 1;
   }
 
-  while (end > start && WHITESPACE.has(text[end - 1])) {
+  while (end > start && WHITESPACE.includes(text[end - 1])) {
     end -= 1;
   }
 
@@ -834,7 +903,7 @@ function trimWhitespace(text: string): string {
  * or digit, `-`, `_`, or a non-ASCII ident code point of CSS Syntax Level 3
  * (https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point).
  */
-function isNameCharacter(character: string): boolean {
+export function isNameCharacter(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;
 
   return (
@@ -861,90 +930,136 @@ function isNameCharacter(character: string): boolean {
   );
 }
 
-function isLoneSurrogate(character: string): boolean {
-  const codePoint = character.codePointAt(0) ?? 0;
-  return codePoint >= 0xd800 && codePoint <= 0xdfff;
-}
+// An escape. One of hex digits takes the white space after it.
+const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
 
-/** Whether `characters[index]` is a backslash followed by a character that may be escaped. */
-function isEscape(characters: readonly string[], index: number): boolean {
-  const escaped = characters[index + 1];
-  return characters[index] === "\\" && escaped !== undefined && !LINE_BREAKS.has(escaped);
+/**
+ * Reads a text once, from left to right, as browsers and stylis read it. Returns it with
+ * another character in the place of each that means nothing there: in a string, an
+ * address in `url()` without quotes, an escape or a comment, and in brackets that stylis
+ * writes as they are.
+ *
+ * The result is shorter than the text where the text ends early: at a closing bracket that
+ * nothing opened or, outside a style, at a `;` or a `!` outside brackets. It is longer where
+ * a bracket, a string or a comment stays open; a line break leaves a string open.
+ *
+ * Browsers read an address without quotes that holds a quote or a `(` to its first `)`,
+ * stylis to the one that closes it. In a style it counts as open, elsewhere it leaves a `{`.
+ *
+ * `isStyle` is for a key or a value of a style object. Users have styles with a comment, `;`,
+ * `!`, `@`, `{}` or an escape at the end that a build writes right, so there only what takes
+ * CSS along counts, as `//` does, which stylis reads as a comment to the end of the line.
+ */
+function readText(text: string, isStyle = false): string {
+  const marks: string[] = [];
+  const closers: string[] = [];
+  // For each number of open brackets: 1 where `{}@;/` mean nothing, and 2 where that is so
+  // because stylis writes the brackets as they are.
+  const modes = [0];
+  const open = text.length + 1;
+  let end = 0;
+
+  function readEscape(): void {
+    ESCAPE.lastIndex = end;
+    end =
+      ESCAPE.test(text) && (isStyle || !LINE_BREAKS.includes(text[end + 1]))
+        ? ESCAPE.lastIndex
+        : open;
+  }
+
+  function readLiteral(closer: string, stops: string): void {
+    while (end < text.length && text[end] !== closer) {
+      if (text[end] === "\\") {
+        readEscape();
+      } else {
+        end = stops.includes(text[end]) ? open : end + 1;
+      }
+    }
+
+    end += end < open ? 1 : 0;
+  }
+
+  while (end < text.length) {
+    const index = end;
+    const character = text[index];
+    const blockCloser = BLOCK_CLOSERS[character];
+    const mode = modes[closers.length];
+    let mark = mode > 0 && "{}@;/".includes(character) ? "&" : character;
+
+    if (
+      ")]}".includes(character)
+        ? closers.pop() !== character
+        : !isStyle && closers.length === 0 && ";!".includes(character)
+    ) {
+      break;
+    }
+
+    if (character === "\\") {
+      readEscape();
+      // stylis takes the character after a short escape such as `\e900` into it, even a `;`.
+      mark = mode < 1 && /^\\[\da-f]{1,5}$/iu.test(text.slice(index, end)) ? mark : "_";
+    } else if (
+      character === "/" &&
+      (text[end + 1] === "*" || (text[end + 1] === "/" && isStyle && mode < 2))
+    ) {
+      const closer = text[end + 1] === "*" ? "*/" : "\n";
+      const last = text.indexOf(closer, index + 2);
+      end = last < 0 ? open : last + closer.length;
+      // In brackets that stylis writes as they are, it reads a quote or a bracket in a comment.
+      // A style may hold such a comment, which is right without stylis.
+      mark = isStyle ? "&" : character;
+    } else {
+      end += 1;
+
+      if ("\"'".includes(character)) {
+        readLiteral(character, LINE_BREAKS);
+      } else if (blockCloser !== undefined) {
+        const name = marks.slice(-4).join("") + character;
+        const isAddress = /[uU][rR]l\($/u.test(name);
+        const start = end;
+
+        // `my-url(` is a function.
+        if (
+          /(?:^|[^-\w\\@#\u{80}-\u{10ffff}])url\($/iu.test(name) &&
+          !/^[ \t\n\r\f]*["']/u.test(text.slice(end))
+        ) {
+          readLiteral(")", "\"'(");
+        }
+
+        const isBroken = end === open;
+
+        // After a capital `L` stylis reads an address as any other text: it has to pass as one too.
+        if (isBroken ? isStyle : isAddress && end > start) {
+          mark = '"';
+        } else {
+          // stylis writes these as they are: `[]`, the `()` of a name that ends in "l", such as
+          // `url()`, and any `()` of an at-rule.
+          const isRaw = isStyle
+            ? /l\($|\[$/u.test(name) || (character === "(" && text.startsWith("@"))
+            : isAddress;
+          mark = isBroken ? "{" : mark;
+          end = start;
+          closers.push(blockCloser);
+          modes[closers.length] = isRaw ? 2 : mode || Number(isStyle && character !== "{");
+        }
+      }
+    }
+
+    marks.push(mark.padEnd(end - index, mark));
+  }
+
+  return marks.join("").padEnd(closers.length > 0 ? open : 0);
 }
 
 /**
- * Reads the fallback of a reference from `start`, the character after its
- * comma. Returns the index of the reference's closing `)`, or -1 when the text
- * up to it is not a fallback: an unclosed string, comment or block, an
- * unmatched closing bracket, a bad escape, a line break in a string, or a `;`
- * or `!` outside blocks.
+ * Whether a text closes every bracket, string and comment that it opens and no
+ * other, does not end in a backslash, has no `;` and no `!` outside them, and holds
+ * nothing of `refused` where it means something. In a browser such a text takes
+ * nothing that stands after it in a stylesheet along.
  */
-function readFallbackEnd(characters: readonly string[], start: number): number {
-  const closers: string[] = [];
-  let index = start;
-
-  while (index < characters.length) {
-    const character = characters[index];
-
-    if (character === "\\") {
-      if (!isEscape(characters, index)) {
-        return -1;
-      }
-
-      index += 2;
-    } else if (character === '"' || character === "'") {
-      index += 1;
-
-      while (characters[index] !== character) {
-        if (index >= characters.length || LINE_BREAKS.has(characters[index])) {
-          return -1;
-        }
-
-        if (characters[index] === "\\") {
-          if (!isEscape(characters, index)) {
-            return -1;
-          }
-
-          index += 1;
-        }
-
-        index += 1;
-      }
-
-      index += 1;
-    } else if (character === "/" && characters[index + 1] === "*") {
-      index += 2;
-
-      while (!(characters[index] === "*" && characters[index + 1] === "/")) {
-        if (index >= characters.length) {
-          return -1;
-        }
-
-        index += 1;
-      }
-
-      index += 2;
-    } else if (BLOCK_CLOSERS.has(character)) {
-      closers.push(BLOCK_CLOSERS.get(character) ?? "");
-      index += 1;
-    } else if (character === ")" || character === "]" || character === "}") {
-      if (closers.length === 0) {
-        return character === ")" ? index : -1;
-      }
-
-      if (closers.pop() !== character) {
-        return -1;
-      }
-
-      index += 1;
-    } else if (closers.length === 0 && (character === ";" || character === "!")) {
-      return -1;
-    } else {
-      index += 1;
-    }
-  }
-
-  return -1;
+export function isComplete(text: string, refused?: RegExp): boolean {
+  const outline = readText(text);
+  return outline.length === text.length && refused?.test(outline) !== true;
 }
 
 /**
@@ -960,59 +1075,24 @@ function readFallbackEnd(characters: readonly string[], start: number): number {
 export function parseVarRef(
   ref: string,
 ): { fallback?: string; name: `--${string}` } | null {
-  // The common form, `var(--name)` in ASCII, needs no reading by character.
-  const plainName = /^var\((?<name>--[\w-]+)\)$/u.exec(ref)?.groups?.name;
+  const [head = "", name, comma] =
+    /^var\([ \t\n\r\f]*(--[-\w\u{80}-\u{10ffff}]+)[ \t\n\r\f]*(,)?/iu.exec(ref) ?? [];
+  const fallback = ref.slice(head.length, -1);
 
-  if (plainName !== undefined) {
-    return { name: plainName as `--${string}` };
-  }
-
-  const characters = Array.from(ref);
-
-  if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
+  if (
+    name === undefined ||
+    !Array.from(name).every(isNameCharacter) ||
+    /[\ud800-\udfff]/u.test(ref) ||
+    !ref.endsWith(")") ||
+    !(comma === undefined ? fallback === "" : isComplete(fallback))
+  ) {
     return null;
   }
 
-  let index = 4;
-  while (WHITESPACE.has(characters[index])) {
-    index += 1;
-  }
-
-  const nameStart = index;
-  if (characters[index] !== "-" || characters[index + 1] !== "-") {
-    return null;
-  }
-
-  index += 2;
-  while (index < characters.length && isNameCharacter(characters[index])) {
-    index += 1;
-  }
-
-  if (index === nameStart + 2) {
-    return null;
-  }
-
-  const name = characters.slice(nameStart, index).join("") as `--${string}`;
-
-  while (WHITESPACE.has(characters[index])) {
-    index += 1;
-  }
-
-  if (characters[index] === ")") {
-    return index === characters.length - 1 ? { name } : null;
-  }
-
-  if (characters[index] !== ",") {
-    return null;
-  }
-
-  const fallbackStart = index + 1;
-  const fallbackEnd = readFallbackEnd(characters, fallbackStart);
-  if (fallbackEnd !== characters.length - 1) {
-    return null;
-  }
-
-  return { fallback: trimWhitespace(characters.slice(fallbackStart, fallbackEnd).join("")), name };
+  return {
+    ...(comma === undefined ? {} : { fallback: trimWhitespace(fallback) }),
+    name: name as `--${string}`,
+  };
 }
 
 /**
@@ -1028,21 +1108,15 @@ function isFallback(text: string): boolean {
  * Whether every `var()` inside a fallback that the grammar reads is a reference
  * that it reads too, with a fallback that passes `isFallback`. CSS drops a
  * declaration with a broken one, such as `var(acme-fg)`, even where the outer
- * property is set. The tokens are strings, comments and names, so that
- * `"var(x)"` and `my-var(x)` are no `var()`.
+ * property is set. `"var(x)"` and `my-var(x)` are no `var()`.
  */
 function hasReadableReferences(fallback: string): boolean {
-  const tokens =
-    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/|(?:\\.|[\w-]|\P{ASCII})+\(?/gsu;
+  const calls = readText(fallback).matchAll(/(?:^|[^-\w\\\u{80}-\u{10ffff}])var\(/giu);
 
-  return Array.from(fallback.matchAll(tokens)).every((token) => {
-    if (token[0].toLowerCase() !== "var(") {
-      return true;
-    }
-
-    const characters = Array.from(fallback.slice(token.index));
-    const end = readFallbackEnd(characters, token[0].length);
-    const reference = parseVarRef(characters.slice(0, end + 1).join(""));
+  return Array.from(calls).every((match) => {
+    const start = match.index + match[0].length;
+    const end = start + readText(fallback.slice(start)).length;
+    const reference = parseVarRef(fallback.slice(start - 4, end + 1));
     return reference !== null && isFallback(reference.fallback ?? "");
   });
 }

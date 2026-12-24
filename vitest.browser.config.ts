@@ -71,6 +71,8 @@ const processorByTag: Record<string, string> = {
   createTheme: "createTheme",
   createTokenContract: "createTokenContract",
   createVar: "createVar",
+  defineParts: "defineParts",
+  extendParts: "extendParts",
 };
 
 // The browser suite. Chromium, Firefox and WebKit run in CI; locally run one engine with

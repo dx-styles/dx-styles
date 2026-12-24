@@ -107,6 +107,7 @@ const namesAlone: Readonly<Record<string, `--${string}`>> = {
   "var(--a, [)])": "--a",
   "var(--a, b; c)": "--a",
   "var(--a, b !important)": "--a",
+  "var(--a, url(/*)*/))": "--a",
   'var(--a, "x\\\ny")': "--a",
   "var(--a, 1px) var(--b, 2px)": "--a",
   "var(--a\u00d7b)": "--a\u00d7b",
@@ -462,24 +463,21 @@ describe("references", () => {
 describe("value errors", () => {
   const cases = [
     {
-      build: 'dx-styles createTheme() leaf "k" is 5, which is not one var() reference.',
+      assignVars: 'dx-styles assignVars() leaf "k" is 5, which is not one var() reference.',
       contract: { k: 5 },
-      runtimeAssignVars: 'dx-styles assignVars() leaf "k" is 5, which is not one var() reference.',
-      runtimeCreateTheme: 'dx-styles createTheme() leaf "k" is 5, which is not one var() reference.',
+      createTheme: 'dx-styles createTheme() leaf "k" is 5, which is not one var() reference.',
       values: { k: "1px" },
     },
     {
-      build: 'Invalid value for "k".',
+      assignVars: 'Invalid variable value for "k".',
       contract: { k: "var(--a)" },
-      runtimeAssignVars: 'Invalid variable value for "k".',
-      runtimeCreateTheme: 'Invalid variable value for "k".',
+      createTheme: 'dx-styles createTheme(): Invalid value for "k".',
       values: { k: true },
     },
     {
-      build: 'Invalid value for "g".',
+      assignVars: 'Invalid variable value for "g".',
       contract: { g: { k: "var(--a)" } },
-      runtimeAssignVars: 'Invalid variable value for "g".',
-      runtimeCreateTheme: 'Invalid variable value for "g".',
+      createTheme: 'dx-styles createTheme(): Invalid value for "g".',
       values: { g: "1px" },
     },
   ] as const;
@@ -487,8 +485,8 @@ describe("value errors", () => {
   for (const [index, entry] of cases.entries()) {
     const label = `${JSON.stringify(entry.contract)} with ${JSON.stringify(entry.values)}`;
 
-    it(`keep the build text for ${label}`, async () => {
-      expect(() => preevalCreateTheme(entry.contract, entry.values)).toThrow(entry.build);
+    it(`have one text in the build for ${label}`, async () => {
+      expect(() => preevalCreateTheme(entry.contract, entry.values)).toThrow(entry.createTheme);
       const error = await rejectionOf(
         transformModule(
           [
@@ -499,16 +497,16 @@ describe("value errors", () => {
         ),
       );
       expect(error).toBeInstanceOf(Error);
-      expect((error as Error).message).toContain(entry.build);
+      expect((error as Error).message).toContain(entry.createTheme);
     });
 
-    it(`keep the run-time texts for ${label}`, () => {
+    it(`have that text without the plugin, and assignVars its own, for ${label}`, () => {
       for (const module of [root, testSupport]) {
         const createTheme = module.createTheme as AnyCall;
         const assignVars = module.assignVars as AnyCall;
 
-        expect(() => createTheme(entry.contract, entry.values)).toThrow(entry.runtimeCreateTheme);
-        expect(() => assignVars(entry.contract, entry.values)).toThrow(entry.runtimeAssignVars);
+        expect(() => createTheme(entry.contract, entry.values)).toThrow(entry.createTheme);
+        expect(() => assignVars(entry.contract, entry.values)).toThrow(entry.assignVars);
       }
     });
   }

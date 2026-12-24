@@ -17,6 +17,8 @@ import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
 import { buildError, buildLibrary, module, type StyleBuild } from "../style-builds";
 import { buildMirrorCases, type MirrorCases } from "./rtl-mirror-cases";
 
+import { buildSelectApp, type SelectApp } from "./select-app";
+
 const root = join(checkoutRoot, ".tmp", "browser-cascade");
 
 export interface BrowserFixtures {
@@ -28,6 +30,8 @@ export interface BrowserFixtures {
   readonly errors: Record<string, string>;
   /** The styles whose values are compared between the two directions, by output. */
   mirrored: MirrorCases;
+  /** The application of `variant-attributes.test.ts`, by the output of its kit. */
+  readonly selectApps: Record<string, SelectApp>;
 }
 
 declare module "vitest" {
@@ -36,7 +40,7 @@ declare module "vitest" {
   }
 }
 
-const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {}, mirrored: {} };
+const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {}, mirrored: {}, selectApps: {} };
 
 async function library(name: string, files: Readonly<Record<string, string>>, options: StyleBuild = {}): Promise<void> {
   const built = await buildLibrary(root, name, files, { cssMinify: false, ...options });
@@ -44,10 +48,20 @@ async function library(name: string, files: Readonly<Record<string, string>>, op
   fixtures.classes[name] = built.classes;
 }
 
+/** A library's CSS after each minifier, as fixtures of their own. */
+async function minified(name: string, target: readonly string[]): Promise<void> {
+  for (const minifier of minifiers) {
+    fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
+    fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
+  }
+}
+
 const FONT = readFileSync(join(checkoutRoot, "node_modules/next/dist/next-devtools/server/font/geist-latin.woff2")).toString("base64");
 
-/** The order of two modules, a theme and a component, and the reset of a part. */
+/** The order of two modules, a theme and a component, and the reset of a part, as built and after each minifier. */
 async function orderCases(): Promise<void> {
+  // Without stylis a layer block is nested in its style rule, and at this target every minifier leaves it there.
+  const target = ["chrome130", "edge130", "firefox132", "safari18"];
   for (const preprocessor of ["stylis", "none"] as const) {
     const options: StyleBuild = {
       cascade: { layer: "acme", preprocessor },
@@ -61,6 +75,31 @@ export const theme = createTheme(tokens, { probe: "themes" });`),
       "index.ts": module(`export const box = css({ "--acme-probe": "components" });
 export const part = css({ color: "rgb(1, 2, 3)", "@layer reset": { "& > *": { marginTop: "7px" }, "& > *:not(#acme-never)": { "--acme-probe": "reset" } } });
 export const child = css({ "--acme-probe": "components" });`),
+    }, options);
+    await minified(`order-themes-${preprocessor}`, target);
+    await minified(`order-components-${preprocessor}`, target);
+  }
+}
+
+/** Defaults, an attribute theme, a theme under a media condition and a theme class, a module each. */
+async function globalThemeCases(): Promise<void> {
+  const contract = 'const tokens = createTokenContract({ probe: null }, { prefix: "acme" });';
+  const theme = `${contract}\nexport const dark = createTheme(tokens, { probe: "class" }, { name: "acme-dark" });`;
+  const cascade = { layer: "acme", sublayers: ["tokens", "themes", "contrast", "components"] };
+  const modules = {
+    attribute: `${contract}\ncreateGlobalTheme('[data-acme-theme="dark"]', tokens, { probe: "attribute" }, { sublayer: "themes" });`,
+    class: theme,
+    defaults: `${contract}\ncreateGlobalTheme(":root", tokens, { probe: "defaults" });`,
+    media: `${contract}\ncreateGlobalTheme(":root", tokens, {}, { sublayer: "contrast", extra: { "@media (min-width: 300px)": { "--acme-probe": "media" } } });`,
+  };
+  for (const [name, body] of Object.entries(modules)) {
+    await library(`global-${name}`, { "index.ts": module(body) }, { cascade });
+  }
+
+  for (const [option, options] of Object.entries({ layer: { layer: "acme" }, none: {} })) {
+    await library(`global-class-${option}`, { "index.ts": module(theme) }, options);
+    await library(`global-where-${option}`, {
+      "index.ts": module(`${contract}\ncreateGlobalTheme(":where(:root)", tokens, { probe: "defaults" });`),
     }, options);
   }
 }
@@ -84,10 +123,7 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
     for (const [targetName, target] of Object.entries(targets)) {
       const name = `row-${row}-${targetName}`;
       await library(name, { "index.ts": module(body) }, { cascade: { layer: "acme" }, cssTarget: target });
-      for (const minifier of minifiers) {
-        fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
-        fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
-      }
+      await minified(name, target);
     }
   }
 
@@ -99,10 +135,7 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
       cssTarget: target,
       wywPreprocessor: "none",
     });
-    for (const minifier of minifiers) {
-      fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
-      fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
-    }
+    await minified(name, target);
   }
 
   // The same module under none, built with Vite's defaults and at a nesting-capable target.
@@ -493,9 +526,25 @@ async function tailwindPages(): Promise<void> {
   }
 }
 
+/** An application on a kit that writes the chosen variants of its recipe as attributes. */
+async function selectAppCases(): Promise<void> {
+  for (const [name, dxStyles] of Object.entries({
+    atomic: { output: "atomic" },
+    "atomic, minified": { minifyClassNames: true, output: "atomic" },
+    semantic: {},
+    "semantic, minified": { minifyClassNames: true },
+  })) {
+    fixtures.selectApps[name] = await buildSelectApp(
+      join(root, `select-app-${name.replaceAll(/\W+/gu, "-")}`),
+      dxStyles,
+    );
+  }
+}
+
 export default async function setup(project: TestProject): Promise<void> {
   await rm(root, { force: true, recursive: true });
   await orderCases();
+  await globalThemeCases();
   await atRuleCases();
   await newerCssCases();
   await rtlCases();
@@ -504,5 +553,6 @@ export default async function setup(project: TestProject): Promise<void> {
   await twoInstancesCases();
   await kitResetCases();
   await tailwindPages();
+  await selectAppCases();
   project.provide("cascadeFixtures", fixtures);
 }

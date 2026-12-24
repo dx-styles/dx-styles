@@ -19,7 +19,7 @@ import {
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   leavesOf,
   openingStatement,
   readContracts,
@@ -31,8 +31,7 @@ import {
 const root = import.meta.dirname;
 const vite = join(root, "node_modules/vite/bin/vite.js");
 
-/** `analog/src/styles.css`, and the statement that WyW gives the CSS of every style module. */
-const APP_LAYERS = ["reset", "app", "utilities"];
+/** The statement that WyW gives the CSS of every style module. */
 const MODULE_LAYERS = ["app.tokens", "app.themes", "app.components"];
 
 /** `/`, a route in the application's entry. */
@@ -55,6 +54,12 @@ const HOME: Styles = {
 
 /** `/lazy`, a file route, which Analog loads lazily. */
 const LAZY: Styles = { "#panel padding": "24px" };
+
+/** A theme with a name on a card: its value for the card's contract, and its font size over the reset. */
+const ROOMY_CARD: Styles = {
+  "#roomy-card>section padding": "24px",
+  "#roomy-card font-size": "20px",
+};
 
 /** The same elements with the application's reset alone. */
 const HOME_WITHOUT_STYLES: Styles = {
@@ -99,12 +104,17 @@ test("the place of WyW's plugin in `plugins` does not change the build", () => {
 
 test("every stylesheet of the build names its layers in the order of the statements", () => {
   const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
-    declaredLayers(css),
+    declaredLayerOrder(css),
   );
   // The entry's, which starts with the application's statement, and the lazy route's.
   expect(sheets).toHaveLength(2);
-  expect(sheets).toContainEqual([...APP_LAYERS, ...MODULE_LAYERS]);
-  expect(sheets).toContainEqual(MODULE_LAYERS);
+  expect(sheets).toContainEqual([
+    "reset",
+    "app",
+    ...MODULE_LAYERS,
+    "utilities",
+  ]);
+  expect(sheets).toContainEqual(["app", ...MODULE_LAYERS]);
 });
 
 test("the stylesheets and the JavaScript of the build have the references that a plain run of the contracts gives", () => {
@@ -173,6 +183,15 @@ describe.each([
       });
     },
   );
+
+  test("a named theme of the application sets its values and its other declarations, over the reset", async () => {
+    await withPage(browser, server.url, true, async (page) => {
+      await expect.poll(() => readStyles(page, ROOMY_CARD)).toEqual(ROOMY_CARD);
+      expect(await page.getAttribute("#roomy-card", "class")).toBe(
+        "app-roomy-cards",
+      );
+    });
+  });
 
   test("client navigation loads the styles of the lazy route", async () => {
     await withPage(browser, server.url, true, async (page) => {

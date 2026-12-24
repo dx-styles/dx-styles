@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 
+import { describeRecipe, type RecipeAttributes } from "../src/parts-core.js";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
@@ -14,10 +15,12 @@ import {
   collectDependencies,
   collectStringMatches,
   collectStyleHandleClassNames,
+  composeClassNames,
   createAtomicRecipeNodes,
   createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   createSlotRecipeRuntimeDefinition,
   createStylePartRuntimeClassName,
@@ -32,10 +35,15 @@ import {
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
   toCascadeCSSStyle,
+  writesMetadata,
 } from "./shared.js";
 
 export default class SlotRecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
+
+  private attributes: RecipeAttributes | undefined;
+
+  private partClassNames: ReadonlyMap<string, string> | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createSlotRecipeRuntimeDefinition>;
 
@@ -65,6 +73,18 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.attributes = config.attributes;
+    this.partClassNames = config.partClassNames;
+
+    if (config.parts && config.partClassNames && writesMetadata(this.options)) {
+      const { name } = config.parts.$block;
+      this.artifacts.push(
+        createManifestArtifact(
+          describeRecipe(name, config.partClassNames, config, config.attributes),
+        ),
+      );
+    }
+
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
       this.className,
       config,
@@ -467,7 +487,20 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles slotRecipe() runtime definition is not available.");
     }
-    const { runtimeDefinition } = this;
+    const { attributes, partClassNames, runtimeDefinition } = this;
+    const definition =
+      partClassNames === undefined
+        ? runtimeDefinition
+        : {
+            ...runtimeDefinition,
+            ...attributes,
+            baseClassNames: Object.fromEntries(
+              Object.entries(runtimeDefinition.baseClassNames).map(([slot, className]) => [
+                slot,
+                composeClassNames(partClassNames.get(slot), className),
+              ]),
+            ),
+          };
 
     const createRuntimeSlotRecipeImport = this.astService.addNamedImport(
       "createRuntimeSlotRecipe",
@@ -478,7 +511,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     this.replacer(
       () =>
         this.astService.callExpression(createRuntimeSlotRecipeImport, [
-          createValueNode(this.astService, runtimeDefinition),
+          createValueNode(this.astService, definition),
         ]),
       true,
     );

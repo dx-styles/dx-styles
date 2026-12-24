@@ -7,9 +7,12 @@ import { classOf, cssOf, element, fixtures, inFrameAsync, property } from "./cas
 
 const bothOrders = <T>(sheets: readonly T[]) => [sheets, [...sheets].reverse()];
 
-describe.each(["stylis", "none"] as const)("the roles under cascade, built with %s", (preprocessor) => {
-  const themes = `order-themes-${preprocessor}`;
-  const components = `order-components-${preprocessor}`;
+const minifiers = ["lightningcss-vite", "lightningcss-latest", "esbuild", "cssnano"];
+const builds = ["stylis", "none"].flatMap((build) => [build, ...minifiers.map((minifier) => `${build}-${minifier}`)]);
+
+describe.each(builds)("the roles under cascade, built with %s", (build) => {
+  const themes = `order-themes-${build}`;
+  const components = `order-components-${build}`;
 
   test("a component rule beats a theme rule for any load order of the two modules", async () => {
     for (const sheets of bothOrders([cssOf(themes), cssOf(components)])) {
@@ -101,6 +104,34 @@ describe("the reach of & :where(<element>) in a reset", () => {
     await inFrameAsync(kits, `<div class="${northwind("childReset")}"><button id="base" class="${acme("button")}">a</button></div>`, (frame) => {
       expect(property(frame, "#base", "border-top-width")).toBe("0px");
     });
+  });
+});
+
+describe("global themes on the element that has a theme class or attribute", () => {
+  const read = async (sheets: readonly string[], html: string, width = 400) =>
+    inFrameAsync(sheets, "<p></p>", (frame) => property(frame, "html", "--acme-probe"), { html, width });
+
+  test("an attribute theme in themes beats the defaults for any load order of the two modules", async () => {
+    for (const sheets of bothOrders([cssOf("global-defaults"), cssOf("global-attribute")])) {
+      expect(await read(sheets, "")).toBe("defaults");
+      expect(await read(sheets, 'data-acme-theme="dark"')).toBe("attribute");
+    }
+  });
+
+  test("a theme under a media condition in a later sublayer beats a theme class while the condition holds", async () => {
+    for (const sheets of bothOrders([cssOf("global-class"), cssOf("global-media")])) {
+      expect(await read(sheets, 'class="acme-dark"')).toBe("media");
+      expect(await read(sheets, 'class="acme-dark"', 200)).toBe("class");
+    }
+  });
+
+  test("a theme class beats defaults on :where(:root) with the option layer and with no option", async () => {
+    for (const option of ["layer", "none"]) {
+      for (const sheets of bothOrders([cssOf(`global-where-${option}`), cssOf(`global-class-${option}`)])) {
+        expect(await read(sheets, "")).toBe("defaults");
+        expect(await read(sheets, 'class="acme-dark"')).toBe("class");
+      }
+    }
   });
 });
 

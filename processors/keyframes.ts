@@ -60,7 +60,7 @@ export default class KeyframesProcessor extends BaseProcessor {
         this.options,
         this.context,
         ruleForKeyframes(this.className, this.displayName, toCSS(frames), this.location),
-        "none",
+        null,
       ),
     );
     this.artifacts.push(

@@ -547,13 +547,21 @@ function areAttributeValuesDifferent(left: AttributeValue, right: AttributeValue
     : left.value.toLowerCase() !== right.value.toLowerCase();
 }
 
+function readArguments(compound: readonly SimpleSelector[], pseudoClass: string): string[] {
+  return compound.flatMap((simple) =>
+    simple.kind === "pseudo-class" && simple.name === pseudoClass
+      ? splitSelectorList(simple.argument ?? [])
+      : [],
+  );
+}
+
+/** The selectors that a compound negates. `:not(:is(a, b))` negates `a` and `b`, as `:not(a, b)` does. */
 function readNegations(compound: readonly SimpleSelector[]): Set<string> {
   return new Set(
-    compound.flatMap((simple) =>
-      simple.kind === "pseudo-class" && simple.name === "not"
-        ? splitSelectorList(simple.argument ?? [])
-        : [],
-    ),
+    readArguments(compound, "not").flatMap((negated) => {
+      const simples = parseComplexSelector(negated).compounds.flat();
+      return simples.length === 1 ? [negated, ...readArguments(simples, "is")] : [negated];
+    }),
   );
 }
 

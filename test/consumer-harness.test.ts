@@ -13,9 +13,11 @@ import { errorOf, transformStyles } from "./wyw-transform";
  * applications that install the packed library and the packed dx-styles.
  *
  * - `acme`: Vite library mode with `preserveModules` and WyW's `outputMetadata`,
- *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out.
+ *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out and
+ *   has the styling manifest that the package makes of it.
  * - `app`: builds with WyW, reads the library's values in its own styles and
  *   type-checks against the emitted declarations.
+ * - `northwind`: a kit on the packed library that extends one of its blocks.
  * - `jest-app` and `vitest-app`: render the library's component under Jest
  *   (jsdom, CommonJS mode) and Vitest (jsdom), and replace `dx-styles` with
  *   `dx-styles/test-support` for a component module.
@@ -24,7 +26,7 @@ import { errorOf, transformStyles } from "./wyw-transform";
  *   a DOM and calls every value export.
  * - `vue-kit`: a kit of Vue single-file components, built in library mode.
  *
- * `shared/contracts.js` declares token contracts and references. The application
+ * `shared/contracts.js` declares token contracts, references, parts and an extension. The application
  * builds it, every other consumer loads it without the plugin, and all of them
  * must give the same names and values.
  *
@@ -127,10 +129,13 @@ function expectBuiltContracts(consumer: string, results: ContractResults): void 
     expect.stringContaining('leaf "gap" has an unknown key "$defualt"'),
     expect.stringContaining('has an unknown option "catgory". Known options: prefix, '),
     expect.stringContaining('option "declaredOn" holds "root", which is not a part handle'),
+    expect.stringContaining('part "root" lists the state "opne", which the option states does not have.'),
+    expect.stringContaining('extendParts() argument 1 is an object. Pass a block, the result of defineParts().'),
     expect.stringContaining('assignVars() leaf "gap" is "var(--a b)", which is not one var() reference'),
     expect.stringContaining('setVar() argument is "--gap", which is not one var() reference'),
     expect.stringContaining('varName() argument is "var(--dx styles)", which is not one var() reference'),
     expect.stringContaining("fallbackVar() argument 3 follows a fallback that is a value"),
+    expect.stringContaining('createGlobalTheme() got the selector ":root{", which is not'),
   ]);
 }
 
@@ -152,6 +157,8 @@ beforeAll(async () => {
     acmeRoot,
   );
   run("node", [bin.tsc, "-b", join(acmeRoot, "tsconfig.json")], acmeRoot);
+  await rm(join(acmeRoot, "styling-manifest.json"), { force: true });
+  run("node", [join(acmeRoot, "write-manifest.mjs")], acmeRoot);
   acmeTarball = packPackage(acmeRoot, workRoot);
 }, 180_000);
 
@@ -179,6 +186,16 @@ describe("consumer harness", () => {
     expect(button).toMatch(/from "dx-styles\/runtime"/u);
   });
 
+  it("collects the styling manifest that the fixture library commits", () => {
+    const manifest = readFileSync(join(acmeRoot, "styling-manifest.json"), "utf8");
+
+    // Other packages hold this file, so a later 2.x may add to it, and never change or remove anything.
+    expect(manifest).toBe(
+      readFileSync(join(fixturesRoot, "acme", "styling-manifest.json"), "utf8"),
+    );
+    expect(listPackedFiles(acmeRoot)).toContain("styling-manifest.json");
+  });
+
   it("builds an application that reads the library's values and type-checks against its declarations", async () => {
     const appRoot = await setUpFixture(
       "app",
@@ -195,14 +212,20 @@ describe("consumer harness", () => {
     // The names come from the values the built application exports, as a caller reads them.
     const values = readBuiltModule(
       join(appRoot, "dist", "main.js"),
-      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, keyframes: m.keyframesName, panel: m.panel }",
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupAttributes: m.popupAttributes, popupClassName: m.popupClassName }",
       appRoot,
     ) as {
       assignments: Record<string, unknown>;
       button: string;
-      contracts: { buttonVars: unknown; internals: { ring: { width: string } }; tokens: unknown };
+      contracts: Record<"buttonVars" | "defaults" | "tokens", unknown> & {
+        internals: { ring: { width: string } };
+      };
+      dark: string;
       keyframes: string;
       panel: string;
+      popup: string;
+      popupAttributes: unknown;
+      popupClassName: string;
     };
     const appCss = readCss(join(appRoot, "dist"));
     const buttonClassNames = values.button.split(" ");
@@ -218,6 +241,30 @@ describe("consumer harness", () => {
     const panelRule = appCss.split(`.${values.panel}{`)[1]?.split("}")[0];
     expect(panelRule).toContain("border-color:var(--acme-color-brand)");
     expect(panelRule).toContain(`animation-name:${values.keyframes}`);
+
+    // The library's parts give their classes and the selectors of their states.
+    expect(values.popupClassName).toBe(`acme-select__popup ${values.popup}`);
+    for (const rule of [
+      `.${values.popup}[data-side="top"]{color:red;}`,
+      `.${values.popup}:not(:is([data-side="top"], [data-side="bottom"])){color:green;}`,
+      `.acme-select[disabled] .${values.popup}{opacity:0.5;}`,
+      `.acme-menu[data-state="open"] .${values.popup}{opacity:0;}`,
+    ]) {
+      expect(appCss).toContain(rule);
+    }
+
+    expect(values.popupAttributes).toEqual([
+      { "data-size": "md" },
+      { "data-modal": "", "data-size": "sm" },
+    ]);
+
+    // The theme module gives the library's own contract and a class that an application may write.
+    expect(values.contracts.defaults).toEqual(values.contracts.tokens);
+    expect(values.dark).toBe("acme-dark");
+    expect(appCss).toMatch(/:root\{--acme-color-brand:navy;--acme-color-surface:white;\}/u);
+    for (const selector of [".acme-dark", '[data-acme-theme="dark"]']) {
+      expect(appCss).toContain(`${selector}{--acme-color-surface:black;`);
+    }
 
     // A default is in every reference, and a leaf that refers to another one keeps both.
     const { buttonVars, internals, tokens } = values.contracts;
@@ -297,6 +344,7 @@ describe("consumer harness", () => {
     for (const runtime of ["node", process.execPath]) {
       const results = JSON.parse(run(runtime, [script], plainRoot)) as Record<string, unknown>;
       expect(results.assignVars, runtime).toEqual({ "--plain-color-fg": "black" });
+      expect(results.variantAttributes, runtime).toEqual({ "data-wide": "" });
       expect(results.varName, runtime).toMatch(/^--/u);
 
       expectBuiltContracts(
@@ -352,6 +400,108 @@ describe("consumer harness", () => {
     expect(await errorOf(() => build("./frozen.js"))).toContain(`${failure} ./frozen.js`);
     expect(await errorOf(() => build("./var.js"))).toContain(`${failure} ./var.js`);
   }, 60_000);
+
+  it("reads the packed library's parts through a second package, with and without evaluation", async () => {
+    const appRoot = join(workRoot, "parts-app");
+    const northwindRoot = join(appRoot, "node_modules", "northwind");
+    await mkdir(northwindRoot, { recursive: true });
+    await installTarball(acmeTarball, join(appRoot, "node_modules"), "acme");
+    await installTarball(dxStylesTarball, join(appRoot, "node_modules"), "dx-styles");
+    await writeFile(
+      join(northwindRoot, "package.json"),
+      JSON.stringify({
+        exports: { ".": "./index.js", "./all": "./all.js" },
+        name: "northwind",
+        type: "module",
+      }),
+    );
+    await writeFile(join(northwindRoot, "index.js"), 'export { menu, select } from "acme";\n');
+    await writeFile(join(northwindRoot, "all.js"), 'export * from "acme";\n');
+    const build = (from: string, strategy: string) =>
+      transformStyles(
+        [
+          'import { css } from "dx-styles";',
+          `import { menu, select } from ${JSON.stringify(from)};`,
+          "export const box = css({",
+          '  [select.popup.is.side.top]: { color: "red" },',
+          '  [`${select.root.when.disabled} &`]: { color: "green" },',
+          '  [`${menu.root.not.open} > span`]: { color: "blue" },',
+          '  [select.popup.not.focused]: { color: "navy" },',
+          '  [`${menu.root.when.current} &`]: { color: "teal" },',
+          "});",
+        ].join("\n"),
+        join(appRoot, "entry.ts"),
+        { classNameSlug: "[title]", pluginOptions: { eval: { strategy } }, root: appRoot },
+      );
+
+    for (const strategy of ["static", "hybrid"]) {
+      expect((await build("northwind", strategy)).cssText.trim(), strategy).toBe(
+        [
+          '.box[data-side="top"]{color:red;}',
+          ".acme-select[disabled] .box{color:green;}",
+          '.box:not([data-state="open"])>span{color:blue;}',
+          ".box:not(:is(:focus-visible, .acme-focused *)){color:navy;}",
+          ".acme-menu.acme-menu-current .box{color:teal;}",
+        ].join(""),
+      );
+    }
+
+    expect(await errorOf(() => build("northwind/all", "static"))).toContain(
+      'eval.strategy: "static" cannot fall back to the build-time evaluator',
+    );
+  }, 60_000);
+
+  it("reads a second kit's extension of the packed library, with and without evaluation", async () => {
+    const northwindRoot = await setUpFixture("northwind", {
+      acme: acmeTarball,
+      "dx-styles": dxStylesTarball,
+    });
+    run(
+      "node",
+      [bin.vite, "build", "--config", join(northwindRoot, "vite.config.mjs"), northwindRoot],
+      northwindRoot,
+    );
+    expect(readFileSync(join(northwindRoot, "dist", "index.js"), "utf8")).not.toMatch(/\bimport\b/u);
+
+    const appRoot = join(workRoot, "extension-app");
+    for (const [name, tarball] of Object.entries({
+      acme: acmeTarball,
+      "dx-styles": dxStylesTarball,
+      northwind: packPackage(northwindRoot, workRoot),
+    })) {
+      await installTarball(tarball, join(appRoot, "node_modules"), name);
+    }
+
+    for (const strategy of ["static", "hybrid"]) {
+      const { cssText } = await transformStyles(
+        [
+          'import { select } from "acme";',
+          'import { css } from "dx-styles";',
+          'import { northwindSelect } from "northwind";',
+          "const parts = { ...select, ...northwindSelect };",
+          "export const box = css({",
+          '  [northwindSelect.popup.is.side.top]: { color: "red" },',
+          '  [northwindSelect.popup.is.northwindLoading]: { color: "green" },',
+          '  [`${northwindSelect.northwindBadge.when.open} &`]: { color: "blue" },',
+          '  [`${parts.root.when.disabled} &`]: { color: "navy" },',
+          '  [parts.popup.not.disabled]: { color: "teal" },',
+          "});",
+        ].join("\n"),
+        join(appRoot, "entry.ts"),
+        { classNameSlug: "[title]", pluginOptions: { eval: { strategy } }, root: appRoot },
+      );
+
+      expect(cssText.trim(), strategy).toBe(
+        [
+          '.box[data-side="top"]{color:red;}',
+          '.box[aria-busy="true"]{color:green;}',
+          '.northwind-select__badge[data-state="open"] .box{color:blue;}',
+          ".acme-select[disabled] .box{color:navy;}",
+          ".box:not([disabled]){color:teal;}",
+        ].join(""),
+      );
+    }
+  }, 120_000);
 
   it("reads emptyValue of the packed dx-styles without evaluation", async () => {
     const libraryRoot = join(workRoot, "static-library");

@@ -370,6 +370,27 @@
         "flattenContractAssignments": null,
         "VAR_REFERENCE": null
       }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, https://acme.example)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "https://acme.example"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, https://acme.example",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, url(/*)*/))",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
     }
   ],
   "names": [
@@ -1676,15 +1697,12 @@
               "is": {},
               "not": {},
               "when": {},
-              "description": "The bar.",
-              "stability": "experimental",
-              "deprecated": true
+              "description": "The bar."
             }
           ]
         }
       },
-      "path": ["bg"],
-      "name": "--acme-bg"
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with the field \"description\", which this version of dx-styles does not know"
     },
     {
       "line": "2.0",
@@ -1935,7 +1953,7 @@
           ]
         }
       },
-      "error": "$declaredOn of leaf \"bg\" holds a part handle with version 2, which this version of dx-styles does not know"
+      "error": "$declaredOn of leaf \"bg\" holds a part handle with version 2, which this version of dx-styles does not know. Another version built it: update dx-styles, or build both packages with one version."
     },
     {
       "line": "2.0",
@@ -2208,6 +2226,26 @@
       "line": "2.0",
       "default": "var(--b, a\\\\ ) var(--c,)",
       "reference": "var(--acme-bg, var(--b, a\\\\ ) var(--c,))"
+    },
+    {
+      "line": "2.0",
+      "default": "url(/a/*.png) url(a{b[c.png)",
+      "reference": "var(--acme-bg, url(/a/*.png) url(a{b[c.png))"
+    },
+    {
+      "line": "2.0",
+      "default": "\"\\31\nb\"",
+      "reference": "var(--acme-bg, \"\\31\nb\")"
+    },
+    {
+      "line": "2.0",
+      "default": "url(var(--b))",
+      "reference": "var(--acme-bg, url(var(--b)))"
+    },
+    {
+      "line": "2.0",
+      "default": "\\31var(b)",
+      "reference": "var(--acme-bg, \\31var(b))"
     }
   ],
   "fallbacks": [
