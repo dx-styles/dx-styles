@@ -1,37 +1,23 @@
 // Generates llms.txt, llms-full.txt, and markdown doc copies under dist/llms/
 // so AI assistants and agents can consume the docs at well-known paths
 // (https://llmstxt.org convention). Runs after the client build.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
-const SITE_ORIGIN = "https://dx-styles.dev";
-const REPO_ROOT = new URL("../../../", import.meta.url);
+import { SITE_ORIGIN } from "./blog-lib.js";
+import { DOC_GROUPS, readSource, toPlainCopy } from "./docs-lib.js";
+
 const DIST_DIR = new URL("../dist/", import.meta.url);
 
-// Curated, ordered doc set: slug → [source path, one-line description].
+const MIGRATION_GROUP = "Move to dx-styles";
+
 const DOCS = [
   ["readme", "README.md", "Package overview, quick example, and library comparison"],
-  ["using-a-library", "docs/using-a-library.md", "For applications: the @layer statement by framework, restyling components, tests"],
-  ["getting-started", "docs/getting-started.md", "Install and bundler setup"],
-  ["authoring", "docs/authoring.md", "css() style objects, nesting, composition, cx()"],
-  ["recipes", "docs/recipes.md", "recipe(): variant-driven styling for one element"],
-  ["slot-recipes", "docs/slot-recipes.md", "slotRecipe(): multipart components"],
-  ["keyframes", "docs/keyframes.md", "keyframes(): animation names that styles share"],
-  ["publishing-a-library", "docs/publishing-a-library.md", "For library authors: the build, package.json, fonts, and what to tell applications"],
-  ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract(), createTheme() and createGlobalTheme()"],
-  ["parts", "docs/parts.md", "defineParts(), extendParts() and variantAttributes(): public classes, states and variants of a component"],
-  ["manifest", "docs/manifest.md", "collectStylingManifest(): one JSON file of what a library lets others style"],
-  ["runtime-values", "docs/runtime-values.md", "assignVars(): dynamic values via CSS custom properties"],
-  ["rtl", "docs/rtl.md", "Compile-time RTL: logical properties and $rtl markers"],
-  ["wyw-integration", "docs/wyw-integration.md", "How processors plug into wyw-in-js"],
-  ["diagnostics", "docs/diagnostics.md", "checkCascade(): a development check of the page's cascade layers"],
-  ["atomic-output", "docs/atomic-output.md", "One shared class per declaration, and when to use it"],
+  ...DOC_GROUPS.filter(({ title }) => title !== MIGRATION_GROUP).flatMap(({ docs }) => docs),
 ];
 
-const MIGRATIONS = [
-  ["migration-from-styled-components", "docs/migration/from-styled-components.md", "Pattern map and incremental plan"],
-  ["migration-from-linaria", "docs/migration/from-linaria.md", "Same engine, file-by-file migration"],
-  ["migration-from-pigment-css", "docs/migration/from-pigment-css.md", "API mapping from Pigment CSS"],
-];
+const MIGRATIONS = DOC_GROUPS.filter(({ title }) => title === MIGRATION_GROUP).flatMap(
+  ({ docs }) => docs,
+);
 
 const NOTES = `Key facts for generated code:
 
@@ -40,8 +26,6 @@ const NOTES = `Key facts for generated code:
 - Truly dynamic values go through \`assignVars(...)\` (CSS custom properties), never new rules at runtime.
 - Variants belong in \`recipe(...)\` / \`slotRecipe(...)\`; theming goes through \`createTokenContract(...)\` + \`createTheme(...)\`.
 - Prefer logical CSS properties; mark safely mirrorable physical declarations with \`$rtl: true\`.`;
-
-const readSource = async (path) => readFile(new URL(path, REPO_ROOT), "utf8");
 
 const linkList = (entries) =>
   entries
@@ -58,7 +42,7 @@ const main = async () => {
 
   const contents = new Map();
   for (const [slug, path] of [...DOCS, ...MIGRATIONS]) {
-    const text = await readSource(path);
+    const text = toPlainCopy(await readSource(path), path);
     const heading = text.match(/^# (.+)$/m);
     titles.set(slug, heading ? heading[1].trim() : slug);
     contents.set(slug, text);

@@ -19,6 +19,19 @@ Styles are written in TypeScript, and the build extracts them into static CSS.
 - [RTL authoring](./rtl.md): right-to-left styles
 - [Atomic output](./atomic-output.md): one class for each declaration
 
+## Style a UI kit
+
+What a component library promises to applications that restyle it, in plain CSS and with `dx-styles`.
+
+- [Decide what is public before the first release](./ui-kit/public-names.md)
+- [One layer for the kit, placed by the application](./ui-kit/one-layer.md)
+- [Show a state as an attribute](./ui-kit/states.md)
+- [Give people a variable, not just a property](./ui-kit/variables.md)
+- [Let a component work without a theme](./ui-kit/defaults.md)
+- [Let a theme set text and background, and reach the popup](./ui-kit/themes.md)
+- [Export the public names as code](./ui-kit/exported-names.md)
+- [Review public names like any other API](./ui-kit/review-names.md)
+
 ## Publish a library
 
 - [Publish a library](./publishing-a-library.md): the build, `package.json`, and what to tell applications

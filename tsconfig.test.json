@@ -20,6 +20,8 @@
     "preeval-runtime.ts",
     "style-primitives.ts",
     "worker.ts",
+    "apps/site/src/theme/contract.ts",
+    "apps/site/src/ui-kit/*.ts",
     "test/**/*.ts",
     "tooling/**/*.ts"
   ],
