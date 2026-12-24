@@ -1711,7 +1711,14 @@ export function resolveExpressionValue(
     return expression.value;
   }
 
-  return values.get(expression.ex.name);
+  const value = values.get(expression.ex.name);
+
+  // WyW hands over what an expression throws at build time as its value.
+  if (value instanceof Error) {
+    throw value;
+  }
+
+  return value;
 }
 
 export function createPreevalArgumentNode(

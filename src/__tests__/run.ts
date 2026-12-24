@@ -2919,6 +2919,20 @@ async function testKeyframesTransformRejectsInvalidConfigs() {
         `
           import { keyframes } from "dx-styles";
 
+          const palette = () => undefined;
+          export const bad = keyframes({ from: { color: palette().brand } });
+        `,
+        "keyframes-value-throws.ts",
+      ),
+    /undefined \(reading 'brand'\)|palette\(\)\.brand/u,
+  );
+
+  await assert.rejects(
+    () =>
+      runWywTransform(
+        `
+          import { keyframes } from "dx-styles";
+
           export const bad = keyframes("spin");
         `,
         "keyframes-invalid-string.ts",
