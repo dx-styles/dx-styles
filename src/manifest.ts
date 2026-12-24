@@ -57,7 +57,7 @@ export interface StylingManifest {
   }[];
   /** The custom properties that each theme sets on its target. The entries of one target add up. */
   readonly themes: readonly {
-    /** The target: a class of `createTheme()`, or the selector of `createGlobalTheme()`. */
+    /** The target: a class, or any other selector. */
     readonly className?: string;
     readonly selector?: string;
     /** The sublayer of a build with `cascade`. A later one wins. */
@@ -84,6 +84,7 @@ export interface StylingManifest {
 
 const CALL = "dx-styles collectStylingManifest()";
 const IMPORTANT = /!\s*important\s*$/iu;
+const ONE_CLASS = /^\.[-\w\u{80}-\u{10ffff}]+$/u;
 
 /** A declaration, and the module that holds it. */
 interface Declared<TKind extends ManifestDeclaration["kind"]> {
@@ -384,14 +385,15 @@ function collectThemes(
     string,
     StylingManifest["themes"][number] & { readonly variables: Record<string, string> }
   >();
-  const readTarget = ({ data }: Declared<"theme">) => data.selector ?? `.${data.className}`;
+  const readTarget = ({ data }: Declared<"theme">) =>
+    (data.selector ?? `.${data.className}`).trim();
 
   for (const theme of [...declared].sort(
     (left, right) =>
       (left.data.place ?? 0) - (right.data.place ?? 0) ||
       compareCodePoints(readTarget(left), readTarget(right)),
   )) {
-    const { assignments, className, extra, selector, sublayer } = theme.data;
+    const { assignments, className, extra, sublayer } = theme.data;
     const call = className === undefined ? "createGlobalTheme()" : "createTheme()";
     const target = readTarget(theme);
     const place = sublayer === undefined ? target : `${target} in the sublayer ${quote(sublayer)}`;
@@ -411,8 +413,8 @@ function collectThemes(
     for (const { condition, variables } of rules) {
       const id = JSON.stringify([place, condition]);
       const entry = themes.get(id) ?? {
-        className,
-        selector,
+        // One target has one spelling, in the files of all libraries.
+        ...(ONE_CLASS.test(target) ? { className: target.slice(1) } : { selector: target }),
         sublayer,
         condition: condition.length === 0 ? undefined : condition,
         variables: {},
@@ -432,8 +434,8 @@ function collectThemes(
 }
 
 /**
- * Makes the styling manifest of a library from the `.wyw-in-js.json` files of one build, parsed. The
- * order and the names of the files change nothing. Throws where a name stands for two things.
+ * Makes the styling manifest of a library from the `.wyw-in-js.json` files of one build, parsed, in
+ * any order. Throws one error that lists the names that are declared twice.
  */
 export function collectStylingManifest(metadata: readonly unknown[]): StylingManifest {
   const read = readDeclarations(metadata);

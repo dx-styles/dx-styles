@@ -675,18 +675,6 @@ export const dark = createTheme(tokens, { bg: "#000", fg: "" }, {
       { className: "acme-dark", variables: { "--acme-bg": "#000", "--acme-gap": "1px" } },
       { className: "acme-dark", condition: ["@media print"], variables: { "--acme-fg": "#000" } },
     ]);
-    // The entry has the class, whatever the two calls set.
-    expect(
-      (
-        await manifestOf({
-          "tokens.ts": tokens,
-          "a.ts": theme('{ fg: "#fff" }', 'name: "acme-dark"'),
-          "b.ts": globalTheme(".acme-dark", '{ bg: "#000" }'),
-        })
-      ).themes,
-    ).toStrictEqual([
-      { className: "acme-dark", variables: { "--acme-fg": "#fff", "--acme-bg": "#000" } },
-    ]);
     // Under another condition, and with one value, the order of the style sheet still decides.
     expect(await problemsOf(files(".acme-dark", '{ bg: "#000", fg: "#111" }'))).toEqual([
       "- the property --acme-fg on .acme-dark: createTheme() in src/a.ts and createGlobalTheme() in src/b.ts",
@@ -704,6 +692,32 @@ export const dark = createTheme(tokens, { bg: "#000", fg: "" }, {
       }),
     ).toEqual([
       '- the property --acme-bg on .acme-dark in the sublayer "themes": createTheme() in src/a.ts and createGlobalTheme() in src/b.ts',
+    ]);
+  });
+
+  it("give one target one spelling, whichever call writes it", async () => {
+    const files = {
+      "tokens.ts": tokens,
+      "a.ts": theme('{ bg: "#000" }', 'name: "acme-dark"'),
+      "b.ts": globalTheme(
+        ".acme-dark ",
+        "{}",
+        '{ extra: { "@media print": { "--acme-fg": "#000" } } }',
+      ),
+      "c.ts": globalTheme(".acme-dark.acme-dim", '{ bg: "#111" }'),
+      "d.ts": globalTheme(".acme-grün", '{ bg: "#222" }'),
+    };
+
+    expect((await manifestOf(files)).themes).toStrictEqual([
+      { className: "acme-dark", variables: { "--acme-bg": "#000" } },
+      { className: "acme-dark", condition: ["@media print"], variables: { "--acme-fg": "#000" } },
+      { selector: ".acme-dark.acme-dim", variables: { "--acme-bg": "#111" } },
+      { className: "acme-grün", variables: { "--acme-bg": "#222" } },
+    ]);
+    expect(
+      await problemsOf({ ...files, "b.ts": globalTheme(" .acme-dark", '{ bg: "#fff" }') }),
+    ).toEqual([
+      "- the property --acme-bg on .acme-dark: createTheme() in src/a.ts and createGlobalTheme() in src/b.ts",
     ]);
   });
 
