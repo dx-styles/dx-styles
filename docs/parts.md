@@ -276,6 +276,70 @@ const { itemIndicator, root, scrollFade } = selectStyles({ size: "sm" });
 - The type `SlotRecipeConfig` has no `parts`. Write the config in the call, or in a constant with
   `as const` and no annotation.
 
+## Variants as attributes
+
+The class of a part says which element it is, and not which variant it has. A recipe over parts can also
+give its variants as attributes, so that an application selects one in plain CSS:
+
+```tsx
+import { slotRecipe, variantAttributes } from "dx-styles";
+import { createPortal } from "react-dom";
+import { select } from "./parts";
+
+export const selectStyles = slotRecipe({
+  parts: select,
+  variants: {
+    size: { sm: { popup: { padding: "4px" } }, md: { popup: { padding: "8px" } } },
+    fullWidth: { true: { root: { width: "100%" } } },
+  },
+  defaultVariants: { size: "md" },
+  variantAttributes: ["root", "popup"],
+});
+
+function Select({ size, fullWidth }: SelectProps) {
+  const classes = selectStyles({ size, fullWidth });
+  const attributes = variantAttributes(selectStyles, { size, fullWidth });
+  // { "data-size": "md", "data-full-width": "" } for <Select fullWidth />
+
+  return (
+    <div {...attributes} className={classes.root}>
+      {createPortal(<div {...attributes} className={classes.popup} />, document.body)}
+    </div>
+  );
+}
+```
+
+```css
+.acme-select__popup[data-size="md"] {
+  max-height: 20rem;
+}
+```
+
+`variantAttributes` in the config lists the parts that carry the attributes, and with
+`recipe({ part })` it is `true`. It writes nothing on an element: the component puts what the function
+returns on each part of the list. An element in a portal needs its own, since no selector reaches it
+from the root. The [styling manifest](./manifest.md) of the library has the selectors to copy.
+
+| Values of the axis | Attribute | Selectors |
+| --- | --- | --- |
+| Only `true`, only `false`, or both | `data-full-width=""` for `true`, none for `false` | `[data-full-width]`, `:not([data-full-width])` |
+| Any others, also beside `true` and `false` | `data-size="md"` | `[data-size="md"]` |
+
+- An axis without a choice has the attribute of its default. Without a default it has none, so
+  `:not([data-full-width])` also matches where neither `true` nor `false` is chosen.
+- A value that the axis does not have gives no attribute, as it gives no class. TypeScript reports it.
+- The name of the attribute is `data-` and the name of the axis with hyphens. The rules for the names
+  and the values are those of [states](#states). Two axes with one attribute, and an axis with the
+  attribute of a state of a part in the list, are errors: rename the axis or the state.
+- Two recipes over one part may write one attribute, and nothing reports it. Give the attributes of one
+  of them to the element.
+- The type of the result is `VariantAttributes`.
+
+An attribute is public API: each part in the list is a promise that later versions keep, and to rename an
+axis or a value is then a breaking change. So list only the parts that applications have a reason to
+style by variant. A style of the library itself needs no attribute. Write it in `variants`, where it
+follows the choice without one.
+
 ## Add to a block of another module
 
 `extendParts()` adds parts to a block that another module or package declares, and states to the

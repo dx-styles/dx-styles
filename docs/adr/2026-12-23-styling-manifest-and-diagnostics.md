@@ -12,6 +12,8 @@ Amended: 2026-12-24, with `collectStylingManifest()`: the record describes the m
 than the one designed first, and it has the values and the conditions of themes, which that one left out. The rest of
 the design is under Follow-up.
 
+Amended: 2026-12-24, with `variantAttributes` for recipes over parts: `recipes` has its entries.
+
 ## Context
 
 A library's public styling surface (parts, states, variant attributes, custom properties, themes, layers) should be
@@ -53,14 +55,15 @@ compositions, variant attributes and `$rtl` (the record on parts and states).
 ### Manifest
 
 - When the build writes WyW metadata (`outputMetadata`), each call that declares surface (`createTokenContract()`,
-  `defineParts()`, `extendParts()`, `createTheme()` and `createGlobalTheme()`) pushes a `dx-styles:manifest` artifact
-  next to `dx-styles:explain`, and WyW writes both into the metadata file of the module. The WyW CLI and Vite
-  integrations write these files.
+  `defineParts()`, `extendParts()`, `createTheme()`, `createGlobalTheme()`, and `recipe()` and `slotRecipe()` over parts)
+  pushes a `dx-styles:manifest` artifact next to `dx-styles:explain`, and WyW writes both into the metadata file of the
+  module. The WyW CLI and Vite integrations write these files.
 - The artifact is `{ version: 1, kind, … }` with the literal that the call has made anyway: the value of a block or an
   extension, the leaves of a contract with its prefix and `internal`, the values and the `extra` of a theme with its
   target and, under `cascade`, its sublayer and the place of that in the order. An extension adds the declaration of its
-  block, which may be another library's and then has no metadata in this build. A build without metadata makes no such
-  artifact, and its CSS and JS are the same with and without.
+  block, which may be another library's and then has no metadata in this build. That of a recipe is its entry in the
+  file, with the attribute of each axis for the collector. A build without metadata makes no such artifact, and its CSS
+  and JS are the same with and without.
 - `collectStylingManifest(files)` from `dx-styles/manifest` takes the metadata files of one build, parsed, and returns
   the manifest. The library writes it as JSON, commits it, and may publish it with its package. A package that publishes
   it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it at `<package>/styling-manifest.json`.
@@ -95,8 +98,12 @@ Beside `version: 1` there are four lists.
   is always there, also with no variables, since a theme may set regular properties alone. Calls on one target and
   sublayer share their entries. A theme's properties of an internal contract are there: a value of a public one may refer
   to them.
-- `recipes`: recipes over parts, with their variants. The list is empty until recipes over parts can declare variant
-  attributes, and its type is there already.
+- `recipes`: `block`, `parts` and `variants` of each recipe over parts. A part has its `key` and its `className`, since
+  the block may be another library's, and `variantAttributes: true` where it carries the variants as attributes. A
+  variant has its `axis`, its `default` and its `values`, a list of `{ value, selector }`. A recipe without parts is left
+  out: an application has no class for its elements. A recipe that does not declare variant attributes is there without
+  selectors, since a reference page lists the variants of a component. A `default` that is none of the values, such as
+  `false` beside `true` alone, is left out.
 
 `category` is the heading under which reference docs list the property; dx-styles gives it no meaning, and it is
 independent of the contract's groups. `stability` has two values, `experimental` and `stable`, and `deprecated` is
@@ -109,19 +116,21 @@ property, and an empty list does not mean "set by applications". Nothing checks 
 
 - **Text.** One library gives one text, whatever tool built it, on whatever machine, and in whatever order the files
   come. Blocks are sorted by name, contracts by prefix and first property, themes by the sublayers of the build and then
-  by target, and ties by the JSON text of the declaration, all in code-point order: the locale's collation would sort
-  differently on another machine, and a committed file would change with it. Inside a declaration the declared order
-  stays. The file has no field for a module or a binding. A generated name holds the name of its constant and a hash
-  of the path of its module and of its place there, and changes with each of them: the class of a theme without a
-  `name`, and the names of `keyframes()` and `createVar()` in values.
-- **Selectors are copied.** A state's `selector` is what its handle appends after `&`: for a state with a list of
-  values, the condition that matches any of them. Readers copy these strings and never build a selector from an
-  attribute and its values, so a later form of state whose strings differ reads right in every reader. The values are a
-  list, since JavaScript puts integer-like keys of an object first.
+  by target, recipes by block, and ties by the JSON text of the declaration, all in code-point order: the locale's
+  collation would sort differently on another machine, and a committed file would change with it. Inside a declaration
+  the declared order stays. The file has no field for a module or a binding. A generated name holds the name of its
+  constant and a hash of the path of its module and of its place there, and changes with each of them: the class of a
+  theme without a `name`, and the names of `keyframes()` and `createVar()` in values.
+- **Selectors are copied.** The selector of a variant is made of the attribute that the recipe's definition writes, and
+  a boolean axis without a default has none for `false`, as the record on parts and states says. A state's `selector` is
+  what its handle appends after `&`: for a state with a list of values, the condition that matches any of them. Readers
+  copy these strings and never build a selector from an attribute and its values, so a later form of state whose strings
+  differ reads right in every reader. The values are a list, since JavaScript puts integer-like keys of an object first.
 - **Left out is not recorded.** An absent field says that the file does not record something, so a later release can
   start to. Some absences have a meaning, which is as fixed as that of a field: a property without `stability` is stable,
   an entry of a theme without `condition` always holds, a state without `attribute` is one on a selector, a state with
-  an `attribute` alone is its presence, and a block or a part without `extension` is the library's own.
+  an `attribute` alone is its presence, a variant without `default` has none of its values where none is chosen, and a
+  block or a part without `extension` is the library's own.
 - **Open format.** The manifest is informational: no dx-styles API reads it. Readers ignore fields they do not know and
   keep values of enumerated fields that they do not know as strings, and the type `StylingManifest` is open in the same
   way. Within 2.x, `version` stays `1`, fields are only added, and enumerated fields may gain values; a breaking change
@@ -145,6 +154,8 @@ things, since the file could state only one. One error lists every such name wit
   parts; a state of a part in two ways; two states of a part that one value of an attribute may match. Repeats that give
   the same selectors are one state, whatever their form. A state name may differ between two parts, as the local states
   of one call may;
+- an axis of a recipe that writes the attribute of a state on a part that carries the attributes, where an extension in
+  another module puts the state there. The build of the recipe reports the states that it knows;
 - a custom property that two theme calls set on one target and sublayer, under any conditions and also with one value:
   no order between calls is promised, an at-rule adds no specificity, and conditions overlap, so the later rule would
   win without a word. `createTheme()` with the name `acme-dark` and `createGlobalTheme(".acme-dark")` have one target.
@@ -153,8 +164,8 @@ things, since the file could state only one. One error lists every such name wit
   collects each set of files alone.
 
 These are not reported. An error for them would break builds that work today, so they can only come as a report that a
-library asks for: two blocks with one class, a part that two extensions add alike, a class in a state's selector or the
-name of a theme that is the class of a part, and a regular property that two themes set.
+library asks for: two blocks with one class, two recipes over one part, a part that two extensions add alike, a class in
+a state's selector or the name of a theme that is the class of a part, and a regular property that two themes set.
 
 ### Diagnostics
 
@@ -298,8 +309,11 @@ names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
   format and each error above.
 - The fixture library of `test/consumer-harness.test.ts` collects its manifest from its own build with the packed
   package. The file is committed, `test/consumer-harness/acme/styling-manifest.json`, and holds the format: a later 2.x
-  may add to it, and never change or remove. It has no `extension` and no `sublayer`, which `test/manifest.test.ts`
-  holds.
+  may add to it, and never change or remove. A recipe over parts has joined it without another change. It has no
+  `extension` and no `sublayer`, which `test/manifest.test.ts` holds.
+- `test/browser/variant-attributes.test.ts` writes the CSS of an application with the selectors of `recipes`, and each
+  rule applies where the kit's variant does; checked in Chromium. `test/manifest.test.ts` compares each selector with the
+  classes that the recipe gives, for each value of each axis.
 - Pseudo-elements, for the facts under Follow-up: a part named `Label` matches `::part(Label)` and not `::part(label)`,
   a `:before` rule styles `::before` and reads back as `::before`, and `::BACKDROP` reads back as `::backdrop`; checked
   in Chromium, Firefox and WebKit. Whitespace at an argument's ends is dropped (`select::picker( select )` reads back as
@@ -349,8 +363,9 @@ Prior art:
 - The artifact of each call, and none without metadata; the CSS and the JS of a kit with and without it.
 - The collector: one text for Vite and the CLI, for any order of the files and for renamed ones, with a pair of names
   whose code-point order differs from the locale's; an extension with and without its block; the forms of one state; the
-  conditions, the numbers, the empty and the `!important` values of themes; every error with both modules; two inputs
-  with one source, inputs without a declaration and inputs of another form.
+  conditions, the numbers, the empty and the `!important` values of themes; recipes with and without variant attributes,
+  over the parts of the library and of another one, and each selector against the element; every error with both
+  modules; two inputs with one source, inputs without a declaration and inputs of another form.
 - The committed manifest of a fixture library, collected with the packed package.
 - Diagnostics in Chromium, Firefox and WebKit for each misordered case, a cross-origin stylesheet, adopted
   stylesheets, `@import … layer()`, a shadow root, a dotted layer, a layer declared only inside an unmatched `@media`
@@ -365,7 +380,6 @@ Prior art:
 
 ## Follow-up
 
-- `variantAttributes` for recipes over parts, with the entries of `recipes`.
 - **Facts about rules**, designed and not built: for each custom property the parts that read it (`readBy`) and declare
   it (`declaredBy`), and the uses that name no part (`unattributed`); for each part the files that style it and the
   states that its rules use; every `!important` declaration with its property and subject. `readBy` comes first: a
