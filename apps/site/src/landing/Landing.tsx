@@ -8,7 +8,18 @@ import { COMPARISON_URL, STARTER_NEXT_URL, STARTER_VITE_URL, WYW_URL } from "../
 import { PostCards, type PostSummary } from "../pages/PostCards";
 import { Separation } from "../separation/Separation";
 import { band, heading, keep, lead, textLink, wrap } from "../styles/layout.styles";
-import { darkLink, feature, features, flow, hero, news, start, toolbox } from "./Landing.styles";
+import {
+  darkLink,
+  feature,
+  features,
+  flow,
+  hero,
+  library,
+  newBand,
+  news,
+  start,
+  toolbox,
+} from "./Landing.styles";
 import * as samples from "./samples";
 
 type FeatureInk = "blue" | "key" | "pink" | "yellow";
@@ -106,16 +117,64 @@ const FEATURES: readonly Feature[] = [
   },
 ];
 
+interface LibraryFunction {
+  readonly name: string;
+  readonly body: string;
+  readonly more: readonly [label: string, href: string];
+  readonly code: string;
+  readonly language?: string;
+}
+
+const LIBRARY: readonly LibraryFunction[] = [
+  {
+    name: "css()",
+    body: "The styles of one element. Selectors and at-rules nest, and a style can start from another one.",
+    more: ["Authoring styles", "/docs/authoring/"],
+    code: samples.CSS,
+  },
+  {
+    name: "recipe()",
+    body: "An element with variants, such as size or tone, with defaults and with styles for a combination of variants. A value that the recipe doesn’t have is a type error.",
+    more: ["Recipes", "/docs/recipes/"],
+    code: samples.RECIPE,
+  },
+  {
+    name: "slotRecipe()",
+    body: "Variants for a component of several elements. One call gives the classes of all of them.",
+    more: ["Slot recipes", "/docs/slot-recipes/"],
+    code: samples.SLOT_RECIPE,
+  },
+  {
+    name: "createTheme()",
+    body: "A contract names the tokens of a design system, and each theme gives them values. A theme that forgets a token is a type error.",
+    more: ["Tokens and themes", "/docs/tokens-and-themes/"],
+    code: samples.TOKENS,
+  },
+  {
+    name: "assignVars()",
+    body: "A value that is known only in the browser goes into a CSS variable. No rule is added to the page.",
+    more: ["Runtime values", "/docs/runtime-values/"],
+    code: samples.ASSIGN_VARS,
+    language: "tsx",
+  },
+  {
+    name: "keyframes()",
+    body: "An animation that styles, recipes and themes can share. The build gives it a stable name.",
+    more: ["Keyframes", "/docs/keyframes/"],
+    code: samples.KEYFRAMES,
+  },
+];
+
 const TOOLBOX = [
   [
-    "Recipes",
-    "Variants, defaults and compound variants, for one element or for several slots. Props get their types from the recipe.",
-    "/docs/recipes/",
+    "No style runtime",
+    "Nothing injects styles in the browser, and there is no provider. Components work in React Server Components as they are.",
+    "/docs/runtime-values/",
   ],
   [
-    "Token contracts",
-    "A theme that forgets a token is a type error. One property can change at runtime without a new rule.",
-    "/docs/tokens-and-themes/",
+    "Styles to build on",
+    "A library can publish the styles of a recipe. An application adds its own to them with css(), without a copy of the component.",
+    "/docs/authoring/#style-handles",
   ],
   [
     "Right-to-left",
@@ -146,6 +205,7 @@ export interface LandingProps {
 export const Landing = ({ posts }: LandingProps): JSX.Element => {
   const top = hero();
   const steps = flow();
+  const catalogue = library();
   const tools = toolbox();
   const begin = start();
   return (
@@ -158,15 +218,15 @@ export const Landing = ({ posts }: LandingProps): JSX.Element => {
               <h1 className={top.title}>CSS in TypeScript, printed at build time</h1>
               <p className={top.lead}>
                 dx-styles compiles typed styles, recipes and themes into plain CSS files. The
-                browser gets a stylesheet and class names. Version 2.0 gives component libraries a
-                styling API that applications can build on.
+                browser gets a stylesheet and class names, and no style runtime. It is made for
+                design systems and component libraries.
               </p>
               <div className={top.actions}>
                 <a className={top.primary} href="/docs/getting-started/">
                   Get started
                 </a>
-                <a className={textLink} href="#new">
-                  What’s new in 2.0
+                <a className={textLink} href="#library">
+                  What’s in the library
                 </a>
               </div>
               <CodeBlock className={top.install} language="sh">
@@ -205,7 +265,43 @@ export const Landing = ({ posts }: LandingProps): JSX.Element => {
           </div>
         </section>
 
-        <section className={`${wrap} ${band}`} aria-labelledby="new">
+        <section className={`${wrap} ${band}`} aria-labelledby="library">
+          <h2 className={heading} id="library">
+            What’s in the library
+          </h2>
+          <p className={lead}>
+            You write the styles of a design system with these functions. The build turns them into
+            CSS, and what is left in the browser only picks class names and sets variables.
+          </p>
+          <div className={catalogue.root}>
+            {LIBRARY.map(({ name, body, more, code, language }) => (
+              <article key={name} className={catalogue.item}>
+                <div className={catalogue.text}>
+                  <h3 className={catalogue.name}>{name}</h3>
+                  <p className={catalogue.body}>{body}</p>
+                  <a className={cx(textLink, catalogue.more)} href={more[1]}>
+                    {more[0]}
+                  </a>
+                </div>
+                <CodeBlock language={language}>{code}</CodeBlock>
+              </article>
+            ))}
+          </div>
+          <div className={tools.root}>
+            {TOOLBOX.map(([title, body, href]) => (
+              <div key={title}>
+                <h3 className={tools.title}>
+                  <a className={textLink} href={href}>
+                    {title}
+                  </a>
+                </h3>
+                <p className={tools.body}>{body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={cx(wrap, newBand)} aria-labelledby="new">
           <h2 className={heading} id="new">
             New in 2.0: styles that others can change
           </h2>
@@ -236,24 +332,6 @@ export const Landing = ({ posts }: LandingProps): JSX.Element => {
                 </article>
               );
             })}
-          </div>
-        </section>
-
-        <section className={wrap} aria-labelledby="toolbox">
-          <h2 className={heading} id="toolbox">
-            The rest of the toolbox
-          </h2>
-          <div className={tools.root}>
-            {TOOLBOX.map(([title, body, href]) => (
-              <div key={title} className={tools.item}>
-                <h3 className={tools.title}>
-                  <a className={textLink} href={href}>
-                    {title}
-                  </a>
-                </h3>
-                <p className={tools.body}>{body}</p>
-              </div>
-            ))}
           </div>
         </section>
 

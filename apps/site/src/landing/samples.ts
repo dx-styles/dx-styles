@@ -43,6 +43,70 @@ export const PAGE = `<button
   Cancel
 </button>`;
 
+export const CSS = `const focusRing = css({
+  "&:focus-visible": { outline: "2px solid", outlineOffset: "2px" },
+});
+
+const card = css(focusRing, {
+  padding: "24px",
+  "&:hover": { boxShadow: "0 2px 12px #0003" },
+  "@media (width < 600px)": { padding: "16px" },
+});`;
+
+export const RECIPE = `const badge = recipe({
+  base: { fontWeight: 600 },
+  variants: {
+    size: { sm: { fontSize: "12px" }, md: { fontSize: "14px" } },
+  },
+  defaultVariants: { size: "md" },
+});
+
+// in the component
+badge({ size: "sm" });
+badge({ size: "xl" }); // Type '"xl"' is not assignable to type …`;
+
+export const SLOT_RECIPE = `const field = slotRecipe({
+  slots: ["root", "control", "message"],
+  base: { root: { display: "grid", gap: "6px" } },
+  variants: {
+    invalid: {
+      true: {
+        control: { borderColor: "crimson" },
+        message: { color: "crimson" },
+      },
+    },
+  },
+});
+
+// in the component
+const { root, control, message } = field({ invalid: true });`;
+
+export const TOKENS = `const tokens = createTokenContract(
+  { accent: null, radius: null },
+  { prefix: "acme" },
+);
+
+const dark = createTheme(tokens, {
+  accent: "#7aa7ff",
+  radius: "8px",
+});
+
+css({ color: tokens.accent }); // color: var(--acme-accent);`;
+
+export const ASSIGN_VARS = `<section style={assignVars(tokens, { accent: user.color })}>
+  …
+</section>
+
+// <section style="--acme-accent:teal">`;
+
+export const KEYFRAMES = `const spin = keyframes({
+  to: { transform: "rotate(360deg)" },
+});
+
+const spinner = css({
+  animation: \`\${spin} 1s linear infinite\`,
+});`;
+
 export const CASCADE = `// The library builds with one name.
 dxStylesProcessors({ cascade: { layer: "acme" } });`;
 
