@@ -11,7 +11,6 @@ import {
   flattenContractAssignments,
   hashString,
   isPlainObject,
-  PART_KIND,
   readNameAlone,
   readReferenceName,
   type Stability,
@@ -803,7 +802,7 @@ function resolveStylePart(
     );
   }
 
-  if (isStyleObject(part) && part.kind !== PART_KIND) {
+  if (isStyleObject(part)) {
     return cloneStyleObject(part);
   }
 

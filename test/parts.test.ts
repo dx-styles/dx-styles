@@ -727,17 +727,35 @@ describe("a wrong selector of a state", () => {
 });
 
 describe("a part handle in the place of a style", () => {
-  for (const expression of [
-    "css(acmeSelect.trigger, { gap: 1 })",
-    'css({ color: "red" }, acmeSelect.trigger)',
-    "recipe({ base: acmeSelect.trigger })",
-    "recipe({ variants: { size: { sm: acmeSelect.trigger } } })",
-    'recipe({ variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: acmeSelect.trigger }] })',
-    'slotRecipe({ slots: ["trigger"], base: { trigger: acmeSelect.trigger } })',
+  const variants = 'variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css:';
+
+  for (const [expression, place] of [
+    ["css(acmeSelect.trigger, { gap: 1 })", "css()"],
+    ['css({ color: "red" }, acmeSelect.trigger)', "css()"],
+    ['css({ "@media print": { "& > a": acmeSelect.trigger } })', 'css() at "@media print & > a"'],
+    ["recipe({ base: acmeSelect.trigger })", "recipe() base"],
+    ["recipe({ variants: { size: { sm: acmeSelect.trigger } } })", 'recipe() variant "size.sm"'],
+    [`recipe({ ${variants} acmeSelect.trigger }] })`, "recipe() compound variant #0"],
+    [
+      "slotRecipe({ parts: acmeSelect, base: { note: acmeSelect.note } })",
+      'slotRecipe() base slot "note"',
+    ],
+    [
+      'slotRecipe({ slots: ["a"], base: { a: { "&:hover": acmeSelect.note } } })',
+      'slotRecipe() base slot "a" at "&:hover"',
+    ],
+    [
+      'slotRecipe({ slots: ["a"], variants: { size: { sm: { a: acmeSelect.note } } } })',
+      'slotRecipe() variant "size.sm" slot "a"',
+    ],
+    [
+      `slotRecipe({ slots: ["a"], ${variants} { a: acmeSelect.note } }] })`,
+      'slotRecipe() compound variant #0 slot "a"',
+    ],
   ]) {
     itFails(
       expression,
-      "dx-styles css() supports only style objects and previously declared css() results.",
+      `dx-styles ${place} has a part handle in the place of a style. Join the class of the part with cx(), or pass the part to recipe() as "part".`,
     );
   }
 });

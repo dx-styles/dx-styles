@@ -2,7 +2,6 @@ import {
   assertDeclaration,
   hashString,
   isPlainObject,
-  PART_KIND,
   stableStringify,
 } from "./src/contract-core.js";
 import {
@@ -286,7 +285,7 @@ export function resolveStylePartWith(
     );
   }
 
-  if (isStyleObject(part) && part.kind !== PART_KIND) {
+  if (isStyleObject(part)) {
     return cloneStyleObject(part);
   }
 
