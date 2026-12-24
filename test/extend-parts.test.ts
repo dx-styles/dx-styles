@@ -326,6 +326,44 @@ describe("an extension under each strategy of evaluation", () => {
       });
     }
 
+    it(`gives its handles to the styles of its own library, with ${strategy}`, async () => {
+      const select =
+        'export const select = defineParts("acme-select", { trigger: { states: ["open"] } }, { states: { open: true } });';
+      const extension = `export const northwindSelect = ${northwind("select")};`;
+      const style = [
+        "export const card = css({",
+        "  [northwindSelect.trigger.is.open]: { opacity: 1 },",
+        '  [northwindSelect.trigger.is.northwindLoading]: { cursor: "progress" },',
+        '  [`${northwindSelect.northwindBadge.selector} &`]: { color: "red" },',
+        "});",
+      ].join("\n");
+      const imported = (names: string, from = "dx-styles") =>
+        `import { ${names} } from "${from}";\n`;
+
+      for (const [module, files] of [
+        [`${imported("css, defineParts, extendParts")}${select}\n${extension}\n${style}`, {}],
+        [
+          `${imported("css")}${imported("northwindSelect", "./northwind")}${style}`,
+          {
+            "../northwind.ts": `${imported("extendParts")}${imported("select", "./select")}${extension}`,
+            "../select.ts": `${imported("defineParts")}${select}`,
+          },
+        ],
+      ] as const) {
+        const { cssText } = await buildModule(module, strategy, files, {
+          classNameSlug: "[title]",
+        });
+
+        expect(cssText.trim()).toBe(
+          [
+            ".card[data-open]{opacity:1;}",
+            '.card[aria-busy="true"]{cursor:progress;}',
+            ".northwind-select__badge .card{color:red;}",
+          ].join(""),
+        );
+      }
+    });
+
     it(`gives its handles to an application, alone and joined with the block, with ${strategy}`, async () => {
       const { cssText } = await buildModule(
         [

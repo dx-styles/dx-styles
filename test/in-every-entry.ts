@@ -117,8 +117,8 @@ export async function valueOf(expression: string): Promise<unknown> {
 let packageIndex = 0;
 
 /**
- * Builds the modules of an application in a folder of its own. `files` holds the
- * packages that it imports, by their paths in `node_modules`.
+ * Builds a module in a folder of its own. `files` holds what it imports by the path in
+ * `node_modules`: of a package `acme/index.js`, of a module beside it `../parts.ts`.
  */
 export function buildModule(
   source: string,
