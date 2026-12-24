@@ -398,6 +398,8 @@ describe("the declarations of a library with token contracts and parts", () => {
           "ContractShape",
           "CssEmptyValue",
           "CssVar",
+          "Extension",
+          "ExtensionMeta",
           "Part",
           "PartialContractValues",
           "TokenContract",
