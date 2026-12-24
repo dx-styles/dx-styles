@@ -85,7 +85,7 @@ The workflows and the versions they pin:
 - `site.yml` (Bun 1.4.3), see [The site](#the-site).
 
 A move of the pinned Bun changes every 1.4.3 together, on both release lines, and the
-`BUN_VERSION` of the site's preview builds (see [The site](#the-site)). The 1.4.0 of
+`BUN_VERSION` of the site's builds in Cloudflare (see [The site](#the-site)). The 1.4.0 of
 `mixed-mock-minimum-bun` follows the minimum that dx-styles states. A move of Node changes every
 24.22.0 together.
 
@@ -230,28 +230,39 @@ and `--target <version commit>`.
 ## The site
 
 dx-styles.dev, css-in-js.dev and the `llms` docs come from the Cloudflare Worker `dx-styles`
-(`wrangler.jsonc`), which Cloudflare Workers Builds builds and deploys from the Worker's production
-branch. That branch follows `latest`: `release/1.x` while `latest` installs 1.x, `main` from 2.0.0.
+(`wrangler.jsonc`). Cloudflare Workers Builds builds and deploys it from the branch `latest`, and
+from no other branch. A merge into `main` or `release/1.x` does not change the site.
+
+The branch follows npm's `latest`, so the site describes the version that an install gets. When the
+`publish` job on `main` has published a version that is not a prerelease, its last step moves the
+branch to the release commit. If that step fails, move it by hand:
+
+```sh
+git push --force origin <release commit>:refs/heads/latest
+```
+
+Until 2.0.0 is published, the branch stands on a commit of `main`: the site already describes 2.0,
+while `latest` on npm installs 1.x. Releases from `release/1.x` do not move it.
+
+A change that the site needs between two releases, such as a blog post or a corrected typo, merges
+into `main` first and then goes onto `latest`:
+
+```sh
+git fetch origin
+git switch --detach origin/latest
+git cherry-pick -x -m 1 <merge commit on main>
+git push origin HEAD:refs/heads/latest
+```
+
+The next release overwrites the branch, so a commit that is only there is lost. Docs of something
+that is not released yet wait for the release.
+
+Two settings of the Worker are only in the Cloudflare dashboard, under Settings > Build > Branch
+control: the production branch is `latest`, and "Enable Preview Builds" is off. With preview builds
+on, the build of a pull request once replaced dx-styles.dev.
 
 `site.yml` deploys only the GitHub Pages copy, whose github.io address redirects to dx-styles.dev.
-On `main` it keeps only `workflow_dispatch` while `latest` installs 1.x; on `release/1.x` it runs
-on pushes to that branch.
-
-While builds of other branches are on, each pull request gets a preview build of the Worker on a
-preview address, with `BUN_VERSION` set to the pinned Bun.
-
-After 2.0.0 is published and `latest` shows it:
-
-1. The Worker's production branch is switched to `main`. Switching the branch alone deploys
-   nothing.
-2. A pull request without a changeset that restores the push trigger of `site.yml` on `main`
-   merges. Its push to `main` deploys the 2.0 site through the Worker, and the github.io copy
-   through the restored trigger.
-3. From then on, pushes to `release/1.x` build preview versions only, and the site workflow of
-   `release/1.x` keeps only `workflow_dispatch`.
-
-Until 2.0.0, site content not tied to the API (blog posts, under `apps/site/content/blog/`) lands
-on `release/1.x`, with a twin pull request on `main`.
+On `main` it runs by hand, on `release/1.x` on pushes to that branch.
 
 ## Fixes for both lines
 
