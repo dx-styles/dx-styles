@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
+import { describeRecipe, type RecipeAttributes } from "../src/parts-core.js";
 import { createValueNode } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -12,10 +13,12 @@ import {
   collectDependencies,
   collectStringMatches,
   collectStyleHandleClassNames,
+  composeClassNames,
   createAtomicRecipeNodes,
   createCssArtifact,
   createExplainArtifact,
   createImportedPreevalCallNode,
+  createManifestArtifact,
   createPreevalCallNode,
   createRecipeRuntimeDefinition,
   createStylePartRuntimeClassName,
@@ -29,10 +32,15 @@ import {
   shouldEmitLocalStyleRule,
   shouldMinifyClassNames,
   toCascadeCSSStyle,
+  writesMetadata,
 } from "./shared.js";
 
 export default class RecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
+
+  private attributes: RecipeAttributes | undefined;
+
+  private partClassName: string | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createRecipeRuntimeDefinition>;
 
@@ -62,6 +70,17 @@ export default class RecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.attributes = config.attributes;
+    this.partClassName = config.partClassName;
+
+    if (config.part && config.partClassName && writesMetadata(this.options)) {
+      const { block, key } = config.part;
+      const parts = new Map([[key, config.partClassName]]);
+      this.artifacts.push(
+        createManifestArtifact(describeRecipe(block, parts, config, config.attributes)),
+      );
+    }
+
     const localRuntimeDefinition = createRecipeRuntimeDefinition(
       this.className,
       config,
@@ -337,7 +356,15 @@ export default class RecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles recipe() runtime definition is not available.");
     }
-    const { runtimeDefinition } = this;
+    const { attributes, partClassName, runtimeDefinition } = this;
+    const definition =
+      partClassName === undefined
+        ? runtimeDefinition
+        : {
+            ...runtimeDefinition,
+            ...attributes,
+            baseClassName: composeClassNames(partClassName, runtimeDefinition.baseClassName),
+          };
 
     const createRuntimeRecipeImport = this.astService.addNamedImport(
       "createRuntimeRecipe",
@@ -348,7 +375,7 @@ export default class RecipeProcessor extends BaseProcessor {
     this.replacer(
       () =>
         this.astService.callExpression(createRuntimeRecipeImport, [
-          createValueNode(this.astService, runtimeDefinition),
+          createValueNode(this.astService, definition),
         ]),
       true,
     );

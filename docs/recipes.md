@@ -48,6 +48,24 @@ Variant names and values are inferred from the recipe config, so invalid selecti
 An unknown key in the config of `recipe()` or `slotRecipe()`, such as `defaultVariant`, is an error,
 in the build and without the plugin.
 
+## A part of a component
+
+`part` puts the public class of a part before the classes of the styles. A part comes from
+`defineParts()` or `extendParts()`:
+
+```ts
+export const trigger = recipe({
+  part: select.trigger,
+  base: { cursor: "pointer" },
+});
+
+trigger(); // "acme-select__trigger trigger_1x2y3z__base"
+```
+
+A slot recipe takes all parts of a component with `parts`: see
+[recipes over parts](./parts.md#recipes-over-parts). With `variantAttributes: true`, an application can
+select a variant of the part: see [variants as attributes](./parts.md#variants-as-attributes).
+
 ## Exposing variants as component props
 
 Use `splitRecipeProps(...)` when a component accepts recipe variants alongside its ordinary props:

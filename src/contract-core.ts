@@ -760,8 +760,9 @@ export function assertStyleText(subject: string, text: string, property?: string
 
 /**
  * Checks the keys and the declarations of a style object with `assertStyleText`
- * and `assertDeclaration`, nested ones included. `call` names the call and the part
- * of it that holds the style, such as `recipe() base`.
+ * and `assertDeclaration`, nested ones included, and stops at a part handle, whose
+ * fields read as declarations. `call` names the call and the part of it that holds
+ * the style, such as `recipe() base`.
  */
 export function assertStyleDeclarations(
   call: string,
@@ -769,6 +770,12 @@ export function assertStyleDeclarations(
   path: readonly string[] = [],
 ): void {
   const subject = `dx-styles ${call}${path.length === 0 ? "" : ` at "${path.join(" ")}"`}`;
+
+  if (style.kind === PART_KIND) {
+    throw new Error(
+      `${subject} has a part handle in the place of a style. Join the class of the part with cx(), or pass the part to recipe() as "part".`,
+    );
+  }
 
   for (const [key, value] of Object.entries(style)) {
     if (value === undefined || value === null || value === false) {

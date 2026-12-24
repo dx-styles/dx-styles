@@ -8,17 +8,23 @@ checked, the Evidence names the tests of the diagnostics, and an argument that n
 Amended: 2026-12-24, with `defineParts()`: two states on one attribute are an error only on one part, as the record on
 parts and states says.
 
+Amended: 2026-12-24, with `collectStylingManifest()`: the record describes the manifest that is built. It is smaller
+than the one designed first, and it has the values and the conditions of themes, which that one left out. The rest of
+the design is under Follow-up.
+
+Amended: 2026-12-24, with `variantAttributes` for recipes over parts: `recipes` has its entries.
+
 ## Context
 
 A library's public styling surface (parts, states, variant attributes, custom properties, themes, layers) should be
 described in one machine-readable file, generated from its dx-styles declarations, so that reference documentation and
 snapshot tests are built from it and a rename shows up as a diff. Nothing in dx-styles 1.7 produces it.
 
-The file also has to say where the library uses each custom property: which part reads it, and so where an application
-sets it, and which parts declare it. The recipe slot that holds a rule does not answer that: a nested rule in one
-part's styles can declare a property on another part's element, such as a rule in a select's root styles that sets a
-property on the trigger while the select is open. Only the rule's selector names the element that receives a
-declaration.
+A reader also asks where the library uses each custom property: which part reads it, and so where an application sets
+it, and which parts declare it. The recipe slot that holds a rule does not answer that: a nested rule in one part's
+styles can declare a property on another part's element, such as a rule in a select's root styles that sets a property
+on the trigger while the select is open. Only the rule's selector names the element that receives a declaration. A
+library can answer without such facts, by the prefix of a component's contract and by `declaredOn`.
 
 The file is a contract that libraries commit and compare, and that other tools read: documentation generators,
 catalogs, editors. Its format has to be exact: which entry is which, in what order, and what a reader does with a field
@@ -48,264 +54,118 @@ compositions, variant attributes and `$rtl` (the record on parts and states).
 
 ### Manifest
 
-- When the build writes WyW metadata (`outputMetadata`), every processor that declares surface or emits rules pushes a
-  `dx-styles:manifest` artifact next to `dx-styles:explain`, and WyW writes both into its metadata files (the WyW CLI
-  and Vite integrations write these files). The facts per declaration need each rule's resolved selector, so
-  processors compute them only then: a build without metadata does no extra work, and its CSS and JS are the same. A
-  library that builds several times turns `outputMetadata` on only in the build whose metadata the collector reads.
-- `collectStylingManifest(inputs, options)` from `dx-styles/manifest` reads the metadata of one build, merges the
-  artifacts, attributes the rules' declarations to parts, sorts the lists, checks the package across files and returns
-  the manifest with its warnings. The library writes the manifest, snapshots it, and may publish it with its package. A
-  package that publishes it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it at
-  `<package>/styling-manifest.json`.
-- The collector's options are closed. An unknown option key throws a `TypeError` that names it and the known keys,
-  before any input is read. So a misspelled `strict` stops the run instead of giving a non-strict one.
+- When the build writes WyW metadata (`outputMetadata`), each call that declares surface (`createTokenContract()`,
+  `defineParts()`, `extendParts()`, `createTheme()`, `createGlobalTheme()`, and `recipe()` and `slotRecipe()` over parts)
+  pushes a `dx-styles:manifest` artifact next to `dx-styles:explain`, and WyW writes both into the metadata file of the
+  module. The WyW CLI and Vite integrations write these files.
+- The artifact is `{ version: 1, kind, … }` with the literal that the call has made anyway: the value of a block or an
+  extension, the leaves of a contract with its prefix and `internal`, the values and the `extra` of a theme with its
+  target and, under `cascade`, its sublayer and the place of that in the order. An extension adds the declaration of its
+  block, which may be another library's and then has no metadata in this build. That of a recipe is its entry in the
+  file, with the attribute of each axis for the collector. A build without metadata makes no such artifact, and its CSS
+  and JS are the same with and without.
+- `collectStylingManifest(files)` from `dx-styles/manifest` takes the metadata files of one build, parsed, and returns
+  the manifest. The library writes it as JSON, commits it, and may publish it with its package. A package that publishes
+  it exports it at the fixed subpath `./styling-manifest.json`, so a tool finds it at `<package>/styling-manifest.json`.
 - The inputs come from one build. A library that builds into one folder more than once, such as an ESM and a CommonJS
-  build, has a metadata file per build for each module. The library passes the files of the build that has every
-  module, and two inputs with the same source file are an error that names both. The collector does not compare their
-  content: after a watch rebuild, some copies are stale, and a comparison would report conflicts that are not there.
-- `dx-styles/manifest/schema.json` defines format version 1 (see "Format").
+  build, or that has several output folders in one build, has more than one metadata file for each module. Two inputs
+  with the same source file are an error that names the file. The collector does not compare their content: after a watch
+  rebuild, some copies are stale, and a comparison would report conflicts that are not there. The metadata of a module
+  that is gone looks like any other, so the library empties the output folder first.
+- Inputs without a declaration, with an artifact of another `version`, or of another form, such as paths or texts, are
+  an error too: an empty manifest would look like a library without a public surface.
 
-Content:
-
-- `version` and `generator`, the version of the format and the dx-styles release that wrote the file, and the cascade
-  option: the layer and its sublayers, or `null` without the option;
-- blocks and parts: the class of each part, the files that declare each block, part and state and the files that style
-  each part, stability, deprecation, description, the states placed on each part (form, attribute or selector, values
-  with the selector of each value, files, stability, deprecation, description), and the states used in the library's
-  selectors;
-- recipes with parts: the block, the declaring file and the name the recipe is bound to, and per axis the values and
-  the default; for a recipe that declares variant attributes, also the parts that carry them, and per axis the
-  attribute and the selector of each value; private slots are not listed;
-- custom properties: name, contract, naming, `category`, default, stability, deprecation, description, where the
-  library may declare it (`declaredOn`), the parts that read it (`readBy`) and declare it (`declaredBy`), and the uses
-  that name no part (`unattributed`);
-- themes: class or selector, named or hashed, sublayer, description, stability, deprecation, declaring files, and every
-  variable and property that the theme declares, also inside its at-rule blocks;
-- every `!important` declaration with its property, its block and part (or none), its subject and its source file,
-  theme rules included;
-- `vendor`, left empty for the library's own data.
-
-The cascade option is recorded as the layer and its sublayers only. The chain of layers that a library built on another
-follows lives in its `package.json`, in the published `"dx-styles".layers` field, so the manifest has no field for it.
-
-A theme entry records no condition. Readers read its lists of variables and properties as "declared by this theme,
-under some condition or none", since a name may be declared only inside an at-rule block. So the manifest cannot show
-where a value applies without a condition. A docs table that lists the themes setting a property also prints each
-theme's description, and a check that every contract leaf without a default gets a value outside any condition cannot
-be built on these entries.
-
-A custom property's descriptive fields follow the `cssProperties` items of the Custom Elements Manifest in name, type
-and meaning: `name` (with the leading `--`), `default` (a string, the CSS text of the default), `description`, and
-`deprecated` (`true`, or a message that names the replacement). An export to that format maps them one to one. There
-is no `syntax` field yet.
-
-`category` is the heading under which reference docs list the property; dx-styles gives it no meaning, and it is
-independent of the contract's groups. It is a free, non-empty string, set on the contract or on a leaf. `stability`
-has two values, `experimental` and `stable`, and `deprecated` is separate. Lifecycle words map onto them: alpha, beta,
-preview, labs, draft and prototype are experimental; ready, active and public are stable; a name that is not documented
-is internal, which is not a stability value. Descriptions and lifecycle fields come from the declarations
-(`$description` on a contract leaf, `description` on parts, states and themes), and they appear only on entries that
-the package declares, only when declared. On a block or part that another package declares, an absent `stability`
-means "not stated here", not `stable`.
-
-`declaredOn` lists where the library's dx-styles rules may declare the property: the rules that `css()`, recipes and
-theme calls emit in the build whose metadata the collector reads. A part allows rules whose subject is that part; a
-declaration on a pseudo-element of that part counts as on the part. `"themes"` allows `createTheme` and
-`createGlobalTheme`. An empty list allows none. No list means no check, and there is no implicit root: a library that
-declares the property at a block's root lists the root. The list says nothing about values set at run time or about
-who else sets the property, and an empty list does not mean "set by applications". It binds the rules of the
-contract's own package: a library built on another that sets one of its base's properties is a consumer. Its items are
-`"themes"` or a part, written `{ "block": "…", "part": "…" }`.
-
-Internal blocks (readable classes outside the public surface), their extensions and internal contracts are left out;
-`includeInternal: true` adds them, flagged as internal. Without it, a declaration attributed only to internal parts
-counts as unattributed. The option decides only what the manifest lists: the checks across files run over internal
-blocks and contracts either way, so two internal contracts that give one custom property name are an error with or
-without it. The manifest lists what the library's declarations declare: hooks that the library writes by hand and no
-part declares (a class added with `cx`, or named in a `:global()` rule) appear only as selector strings, or not at all.
-`variables` holds custom properties that are not scoped to an element; if properties scoped to one block come later,
-they go into a list in that block's entry. The manifest holds paths relative to the package and no line numbers, so an
-edit that moves lines does not change the file. Moving a declaration to another file, or renaming the binding of a
-recipe, does change it: files and bindings identify entries (see "Format").
-
-Part of the entries of a toolbar block `acme-toolbar`, whose root sets the spacing of its items, and of the popup of a
-select block `acme-select`, with a state that has values:
-
-```json
-{
-  "name": "--acme-toolbar-gap",
-  "contract": "acme-toolbar",
-  "declaredIn": "src/toolbar/contract.ts",
-  "naming": "readable",
-  "category": "Spacing & Sizing",
-  "default": "4px",
-  "description": "Space between the items of a toolbar.",
-  "declaredOn": [{ "block": "acme-toolbar", "part": "root" }],
-  "readBy": [{ "block": "acme-toolbar", "part": "item" }],
-  "declaredBy": [{ "block": "acme-toolbar", "part": "root" }],
-  "unattributed": []
-}
-```
-
-```json
-{
-  "name": "side",
-  "kind": "valued",
-  "attribute": "data-side",
-  "values": ["top", "bottom", "left", "right"],
-  "selector": ":is([data-side=\"top\"], [data-side=\"bottom\"], [data-side=\"left\"], [data-side=\"right\"])",
-  "valueSelectors": [
-    { "value": "top", "selector": "[data-side=\"top\"]" },
-    { "value": "bottom", "selector": "[data-side=\"bottom\"]" },
-    { "value": "left", "selector": "[data-side=\"left\"]" },
-    { "value": "right", "selector": "[data-side=\"right\"]" }
-  ],
-  "declaredIn": ["src/select/parts.ts"]
-}
-```
-
-A library built on another (`northwind` on `acme`) that extends one of the base's blocks gets an entry for that block
-with `declaredIn: []`. It holds only the parts and the placements of states that the downstream declares, with no other
-block-level field. A base part in it carries its key, its class as the published handle gives it, `declaredIn: []`, the
-downstream's placements, the files that style it and the states its rules use, and no descriptive field. Each library
-publishes its own manifest at `./styling-manifest.json`. A tool that joins the downstream's manifest to its bases'
-manifests resolves the manifest of each library it reads by that library's package name,
-`<package>/styling-manifest.json`: the downstream, the bases that it lists in its `peerDependencies` (or
-`dependencies`), and in turn theirs. The published `"dx-styles".layers` chain holds layer names, not package names, so a
-tool finds no manifest through it. It reads each library's chain from that library's `package.json` to order the
-libraries, and the last entry of a library's own field is its own layer. An application that documents both merges the
-two files and takes the order between the libraries from its own layer statement, or from the libraries' published
-`"dx-styles".layers`. Extensions are not entries of their own, and the 2.0 manifest does not record their names; a
-composition adds no entry.
+The manifest holds what has a reader today: a reference page, an editor, and a test that selects a part in a state or
+compares the colors of a theme. Everything else that this record designed before is under Follow-up, since a field can
+be added in any 2.x release and never taken back.
 
 ### Format
 
-- **Identity.** A block is identified by its name; a part by its block and key; a state of a part by block, part and
-  state name; a recipe with parts by its block, its declaring file and the name it is bound to, since recipes take no
-  name; a custom property by its name, and its contract by prefix and declaring file; a theme by its class, and a
-  global theme by its selector and sublayer; an `!important` entry by source file, subject and property; an item of
-  `readBy` or `declaredBy` by block, part and pseudo-element; an `unattributed` item by source file and subject.
-- **Provenance.** A block, a part and a state on a part carry `declaredIn`, a list of files: the file of the
-  declaration (`[]` for a block or part of another package), and for a state the files of every declaration that
-  places it on that part. A recipe and the contract of a custom property carry one file, which is part of their
-  identity. No entry names an owner module.
-- **Bindings.** The name a recipe is bound to is WyW's display name of the call: a variable name, an object property
-  key or a JSX element name. Without one, WyW falls back to the file name and an index, which moves when a call is
-  added above it; a recipe with parts then fails the build and asks for a variable or a property. Two recipes of one
-  block under one name in one file are an error that asks for distinct names.
-- **Duplicates.** Entries with one identity merge when every field except the provenance lists is equal, and the lists
-  are joined. Two that differ are an error that names both declarations. Global themes on one selector and sublayer
-  share one entry, with the variables, properties and files of all of them; where they give a description or a
-  lifecycle field, the values must agree. A property, custom or not, that two of them declare is an error, in their
-  rules or under any at-rule block: no order between calls is promised, an at-rule adds no specificity, and conditions
-  overlap, so the later rule would win without a word. The error names three ways out: one call for the base values
-  and the conditioned ones, a selector of its own that outranks the other, or a later sublayer.
-- **Order.** Every list is sorted by identity, in code-point order of the strings, except the lists whose order is
-  declared, which keep it: values and their selectors, `declaredOn`, the parts that carry variant attributes, and the
-  sublayers. The locale's collation would sort differently on another machine, and a committed snapshot would change
-  with it. Themes list class entries first, by class, then global themes, by selector and sublayer.
-- **Selectors are copied.** A state's `selector` is the condition that its handle appends after `&`: for a state with
-  values, the condition that matches any declared value. Such a state also carries `valueSelectors`, one condition per
-  value in declared order, and a variant entry with an attribute carries, per value, the condition that the attribute
-  written for that value matches on a carrying part. Readers copy these strings and never build a selector from an
-  attribute and its values, so a later form of state or variant whose strings differ reads right in every reader. The
-  list keeps the declared order, which an object keyed by value would lose: JavaScript puts integer-like keys first.
-- **Open format.** The manifest is informational: no dx-styles API reads it. Readers ignore fields they do not know
-  and keep values of enumerated fields that they do not know as strings, and the published types are open in the same
-  way, so a typed reader ends a switch with a default branch. Within 2.x, `version` stays `1`, fields are only added,
-  and enumerated fields may gain values; a breaking change of the format is version 2, in a major release.
-- **Schema.** Every object that dx-styles writes has `additionalProperties: false`, so a field written by mistake fails
-  dx-styles' own tests; `vendor` is free. A tool that validates the file uses the schema of the release that
-  `generator` names, or of a later 2.x release.
-- **Problems.** Each check below reports problems under one kebab-case code, their `kind`. A problem has a `kind`, a
-  `message` and the sorted `files` of the declarations it names, and a kind may add fields of its own. The collector
-  returns the warnings and throws one error that lists every error it found; two inputs with the same source file stop
-  it before any other check. An unknown option key is not a problem, since a problem names input files: it throws a
-  `TypeError` before any input is read (see "Manifest"). Callers end a switch on `kind` with a default branch that
-  prints `message`, since a minor release may add kinds.
+Beside `version: 1` there are four lists.
 
-### Attribution
+- `blocks`: `name` and `parts`. A part has its `key`, its `className` and its `states`; a state has its `name`, its
+  `selector`, the `attribute`, and `value` or `values`, a list of `{ value, selector }`. A block that another library
+  declares, and a part of it, carry `extension: true`. Such an entry has only the parts and states that this library
+  adds. The states of the block that the part had already are not among them. Where the build has the block too, the
+  extension's parts and states are in the entry of the block, without a mark.
+- `variables`: `name`, `contract` (the prefix), `default`, `description`, `category`, `stability`, `deprecated` and
+  `declaredOn`, whose items are `"themes"` or `{ block, part }`. Internal contracts are left out. `name`, `default`,
+  `description` and `deprecated` follow the `cssProperties` items of the Custom Elements Manifest in name, type and
+  meaning, so an export to that format maps them one to one.
+- `themes`: `className` or `selector`, `sublayer`, `condition` and `variables`, an object of values. An entry is what a
+  theme sets on one target under one list of at-rules, the outermost first. A target that is one class is a `className`,
+  whichever theme call writes it, so it has one spelling in the files of all libraries. The entry without a `condition`
+  is always there, also with no variables, since a theme may set regular properties alone. Calls on one target and
+  sublayer share their entries. A theme's properties of an internal contract are there: a value of a public one may refer
+  to them.
+- `recipes`: `block`, `parts` and `variants` of each recipe over parts. A part has its `key` and its `className`, since
+  the block may be another library's, and `variantAttributes: true` where it carries the variants as attributes. A
+  variant has its `axis`, its `default` and its `values`, a list of `{ value, selector }`. A recipe without parts is left
+  out: an application has no class for its elements. A recipe that does not declare variant attributes is there without
+  selectors, since a reference page lists the variants of a component. A `default` that is none of the values, such as
+  `false` beside `true` alone, is left out.
 
-For each declaration, the build takes the subject of its rule's selector: the last compound, after `&` and nesting are
-resolved, which is the element that receives the declaration. A selector list gives one subject per selector.
+`category` is the heading under which reference docs list the property; dx-styles gives it no meaning, and it is
+independent of the contract's groups. `stability` has two values, `experimental` and `stable`, and `deprecated` is
+separate. Lifecycle words map onto them: alpha, beta, preview, labs, draft and prototype are experimental; ready, active
+and public are stable; a name that is not documented is internal, which is not a stability value.
 
-- In a recipe with parts, the classes that the recipe generates for a slot stand for that slot's part; a private slot
-  stands for none.
-- The declaration is attributed to each part whose class appears in the subject. Classes inside `:not()` and `:has()`
-  do not count: they describe exclusions and other elements.
-- A declaration whose subject names no part is `unattributed`; the manifest keeps its subject and source file.
+`declaredOn` lists where the library's dx-styles rules may declare the property. An empty list allows none. No list
+means that the library does not say. The list says nothing about values set at run time or about who else sets the
+property, and an empty list does not mean "set by applications". Nothing checks the library's rules against it yet.
 
-When the last compound is followed by pseudo-elements, that compound is the subject, the originating element. The
-`readBy` and `declaredBy` items then carry `pseudoElement`: the pseudo-elements after that compound, each written as
-`::`, its name in lowercase and its argument as written, without whitespace at its ends and with each run of
-whitespace inside it written as one space (`::picker(select)`; `::part(Label)` keeps its case, since part names are
-case-sensitive), chained ones joined (`::before::marker`). A one-colon form of CSS 2 (`:before`, `:after`,
-`:first-line`, `:first-letter`) is written with two colons. A pseudo-class after a pseudo-element is not part of the
-field (`::scroll-marker:target-current` gives `::scroll-marker`) and never counts as a state of the part. The field is
-left out when the subject has no pseudo-element, and it is never empty. It is part of the item's identity, sorted in
-code-point order, and an item without it comes first among the items of its part. Every item names a part that has an
-entry in the same file; for a part of another package, that is its entry with `declaredIn: []` (see "Manifest"). An
-`!important` entry keeps the pseudo-element in its subject. A part's used states are those found in the originating
-compound only. Subjects are read before stylis's prefixer runs, so `::placeholder` is recorded once.
+- **Text.** One library gives one text, whatever tool built it, on whatever machine, and in whatever order the files
+  come. Blocks are sorted by name, contracts by prefix and first property, themes by the sublayers of the build and then
+  by target, recipes by block, and ties by the JSON text of the declaration, all in code-point order: the locale's
+  collation would sort differently on another machine, and a committed file would change with it. Inside a declaration
+  the declared order stays. The file has no field for a module or a binding. A generated name holds the name of its
+  constant and a hash of the path of its module and of its place there, and changes with each of them: the class of a
+  theme without a `name`, and the names of `keyframes()` and `createVar()` in values.
+- **Selectors are copied.** The selector of a variant is made of the attribute that the recipe's definition writes, and
+  a boolean axis without a default has none for `false`, as the record on parts and states says. A state's `selector` is
+  what its handle appends after `&`: for a state with a list of values, the condition that matches any of them. Readers
+  copy these strings and never build a selector from an attribute and its values, so a later form of state whose strings
+  differ reads right in every reader. The values are a list, since JavaScript puts integer-like keys of an object first.
+- **Left out is not recorded.** An absent field says that the file does not record something, so a later release can
+  start to. Some absences have a meaning, which is as fixed as that of a field: a property without `stability` is stable,
+  an entry of a theme without `condition` always holds, a state without `attribute` is one on a selector, a state with
+  an `attribute` alone is its presence, a variant without `default` has none of its values where none is chosen, and a
+  block or a part without `extension` is the library's own.
+- **Open format.** The manifest is informational: no dx-styles API reads it. Readers ignore fields they do not know and
+  keep values of enumerated fields that they do not know as strings, and the type `StylingManifest` is open in the same
+  way. Within 2.x, `version` stays `1`, fields are only added, and enumerated fields may gain values; a breaking change
+  of the format is version 2, in a major release.
 
-So a rule in the select root's styles that declares a property on the trigger is the trigger's, whichever slot holds
-it, and a `css()` rule needs no slot: a nested key that names a part's class is attributed to that part. A `:global()`
-rule is attributed the same way, so a library that styles markup rendered without its JavaScript through rules in
-`":global()"` blocks keyed on its part selectors gets the same facts. Declarations on a `css()` class itself are
-unattributed, because the build cannot know which element gets that class; a library that wants them attributed moves
-them into the part's slot or names the part in the selector. A custom property read in the value of another custom
-property is read where that one is declared, which is also where an application sets it. Theme rules are not
-attributed; their entries list what they declare.
-
-A part uses a state when a compound that stands for the part holds the state's condition, also inside `:not()`. A state
-written with classes is recognized by a class that its selector holds outside `:not()`: among the states that one part
-sees, no two share such a class.
-
-These facts come from the rules that `css()`, recipes and theme calls emit in the build whose metadata the collector
-reads. None of the following is a fact: declarations in hand-written or generated stylesheets; declarations made at
-run time (inline styles from `assignVars()`, `setVar()` or `style.setProperty()`, by the library or by a primitive it
-wraps, and stylesheets that a script creates); reads by script (`getComputedStyle`) or by a `var()` inside an inline
-style. An empty `readBy` does not mean unused.
+A library built on another publishes its own manifest. A tool that joins the two resolves each by its package name,
+`<package>/styling-manifest.json`: the downstream, the bases that it lists in its `peerDependencies` (or
+`dependencies`), and in turn theirs. The published `"dx-styles".layers` chain holds layer names, not package names, so a
+tool finds no manifest through it. The order between the libraries comes from that chain or from the application's own
+layer statement.
 
 ### Checks across files
 
-Errors. Where two declarations meet, the error names both and their files:
+A build checks one call, or the calls of one file. The collector sees all of them, and stops where a name stands for two
+things, since the file could state only one. One error lists every such name with both calls and their modules:
 
-- two inputs with the same source file, thrown before any other check;
-- inputs built with two different `cascade` options;
-- a block declared twice, or one part key declared by two declarations of one block;
-- one state name of a block, or one local state of a part, with two different definitions; repeats that give the same
-  selectors merge, and descriptions and lifecycle fields count only when both declarations give them;
-- two states of one part on one attribute, local ones included, unless both list their values and the two lists share
-  none;
-- two parts with one class, compared ASCII case-insensitively; a part class that needs escaping or has the shape of a
-  generated atomic class; a class in a state's selector that equals a part class, or that another state of the block
-  also holds outside `:not()`, with a part's local states compared only with the states its declaration sees and with
-  that part's other local states, never with another part's; a theme name equal to a part class or to a state's class;
-- a class, description or lifecycle field set on a part by a declaration that does not declare the part;
-- two named themes with one name; a property that two global themes on one selector and sublayer declare; merged
-  themes whose descriptions or lifecycle fields differ;
-- one custom property name from two contracts among the inputs, internal ones included, whatever `includeInternal`
-  says;
-- a part whose readable class two recipes emit; the message names the ways out: a local state of that part, or a
-  variant axis of the slot recipe that targets it;
-- two recipes that write one attribute on one part, or a variant attribute equal to the attribute of a state of a part
-  that carries it;
-- any other two entries with one identity that differ (see "Format").
+- a block declared twice, or two named themes with one name;
+- a property that two contracts declare in different ways, or that a public and an internal one share. Equal
+  declarations of two public contracts are one entry;
+- over the calls that add to one block: a part with two classes; a class, compared ASCII case-insensitively, on two
+  parts; a state of a part in two ways; two states of a part that one value of an attribute may match. Repeats that give
+  the same selectors are one state, whatever their form. A state name may differ between two parts, as the local states
+  of one call may;
+- an axis of a recipe that writes the attribute of a state on a part that carries the attributes, where an extension in
+  another module puts the state there. The build of the recipe reports the states that it knows;
+- a custom property that two theme calls set on one target and sublayer, under any conditions and also with one value:
+  no order between calls is promised, an at-rule adds no specificity, and conditions overlap, so the later rule would
+  win without a word. `createTheme()` with the name `acme-dark` and `createGlobalTheme(".acme-dark")` have one target.
+  The values of a media condition go into the `extra` of the call that sets the others, or into a later sublayer. A kit
+  whose themes are alternatives on one selector, of which an application loads one, gives each a selector of its own, or
+  collects each set of files alone.
 
-With `exclusiveStates: true`, a state name that two declarations of one block define, even alike, and a state that two
-declarations place on one part, are errors too: a library that wants one writer per state turns it on.
-
-Warnings; `strict: true` turns the first into an error:
-
-- a declaration of a custom property where its `declaredOn` list does not allow it: on a part that the list does not
-  name, on no part, or in a theme call when the list lacks `"themes"`;
-- a state placed on a part that no selector of the library uses;
-- a public part that no rule styles, which is allowed: a part can be a hook for applications only.
-
-Beyond these checks, where a custom property may be declared is the library's policy: dx-styles records the facts,
-and the library's own checks read them from the manifest.
+These are not reported. An error for them would break builds that work today, so they can only come as a report that a
+library asks for: two blocks with one class, two recipes over one part, a part that two extensions add alike, a class in
+a state's selector or the name of a theme that is the class of a part, and a regular property that two themes set.
 
 ### Diagnostics
 
@@ -376,13 +236,13 @@ that walked them would report a missing layer on a correct page and miss a real 
 nothing: it does not parse a probe sheet, and it does not ask `CSS.supports()` whether layers are supported, since some
 of these DOMs answer `true` to any query.
 
-The report has room to grow. Callers build the options of `checkCascade()` and of the collector, which are closed and
-gain only optional members within 2.x: a key that a minor adds was a `TypeError` before, so it changes no call that an
-earlier release accepted. Only dx-styles builds the report and its problems. Within 2.x, `CascadeReport`, each
-problem object, `StylingManifest` and its entry types gain only optional members. `CascadeProblem` may gain new kinds
-(union members), and every kind keeps `readonly kind: string` and `readonly message: string`. So callers end a switch
-with a default branch that prints `message`, and a minor release may report problems that an earlier release did not
-find. A check of the library's own sublayer order is the first planned kind.
+The report has room to grow. Callers build the options of `checkCascade()`, which are closed and gain only optional
+members within 2.x: a key that a minor adds was a `TypeError` before, so it changes no call that an earlier release
+accepted. Only dx-styles builds the report and its problems. Within 2.x, `CascadeReport`, each problem object and
+`StylingManifest` gain only optional members. `CascadeProblem` may gain new kinds (union members), and every kind keeps
+`readonly kind: string` and `readonly message: string`. So callers end a switch with a default branch that prints
+`message`, and a minor release may report problems that an earlier release did not find. A check of the library's own
+sublayer order is the first planned kind.
 
 The statement it reports keeps every top-level layer it found, in the order found, and moves only the library's layer:
 right after the `after` anchor that comes last in that order, or right before the first `before` anchor when no `after`
@@ -393,22 +253,31 @@ to ship its documented statement as a file, such as `layers.css`, writes that fi
 ## Alternatives
 
 - **Hand-written documentation of the surface.** Drifts from the code; a snapshot of a generated file does not.
-- **Attributing a declaration to the slot that holds it.** Simpler, but a nested rule in one slot often declares on
-  another part's element, and `css()` rules have no slot.
-- **Manifest facts in every build.** The facts need the resolved selector of every rule, a cost that builds without
-  metadata would pay for nothing.
+- **The artifact in every build.** WyW gives artifacts to nobody but its metadata files, so a build without them would
+  make it for nothing.
+- **Lists of values beside lists of selectors**, as in the first design: a reader has to pair them. The same holds for a
+  list of the parts that carry a mark, beside the list of parts.
+- **Names of a theme's properties without their values**, as in the first design. A test of the contrast of a theme
+  needs the values, and a condition added to such an entry later would leave older readers with an entry that reads as
+  unconditional.
+- **The class for `createTheme()`, and the selector for every global theme.** `acme-dark` and `.acme-dark` would be one
+  target with two spellings, and a reader that looks for the class would miss the entries of the other.
+- **The path of the module in an entry.** A move of a file would change the public description of the library. The
+  errors name the modules.
+- **Two entries for a property that two calls set on one target.** Right only for an application that loads one of the
+  two, and the file cannot say which.
+- **A theme without the properties of internal contracts.** A value that refers to one could not be resolved, and
+  nothing would say why. A reader tells them by their absence from `variables`.
 - **Comparing repeated inputs and merging equal ones.** Works on a fresh build, but after a watch rebuild some copies
   are stale, and the comparison reports conflicts that are not there; taking one build's metadata is exact.
 - **Kinds of custom properties with fixed rules.** Libraries name these groups differently and draw the lines
   differently. A free `category` gives reference docs their headings, and `declaredOn` lets each library state where
-  it declares a property, with one warning.
+  it declares a property.
 - **A fixed rule for where a custom property may be declared**, such as only on the part that reads it. A part may set
-  a property for its descendants, and a rule in one part's styles may set it on another part. dx-styles records the
-  facts and warns on the list that the library gives; the policy stays with the library.
-- **One owner per part and state.** Each part and state would name the one module that declared it, and a state placed
-  by two modules would be an error. A block's parts and states may come from several modules or packages, and the
-  states placed on a part form a union. The manifest records the files of every declaration that places a state, and a
-  library that wants one writer per state turns on `exclusiveStates`.
+  a property for its descendants, and a rule in one part's styles may set it on another part. The policy stays with the
+  library.
+- **One owner per part and state.** A state placed by two modules would be an error. A block's parts and states may come
+  from several modules or packages, and the states placed on a part form a union.
 - **The Custom Elements Manifest's names for the lists.** Its `cssParts` are `part` attribute names reached with
   `::part()`, its `cssStates` are custom states of a custom element, and its `cssProperties` belong to one element; it
   has no package-level property list (schema 2.1.0). Here parts are readable classes, states are selectors on part
@@ -416,19 +285,12 @@ to ship its documented statement as a file, such as `layers.css`, writes that fi
 - **Selectors that readers build from an attribute and its values.** A later state form or variant option that writes
   another string would print a wrong selector in every older reader, with no error, because readers ignore the fields
   they do not know. Copying the strings keeps them right.
-- **Conditions on theme entries.** A field would freeze a name and a type that typed conditioned values may need
-  later, and merged calls have no order to record. A theme whose condition matters says so in its description; a
-  breakdown per condition can come later.
-- **Internal blocks in the manifest by default.** Internal classes often have no styles, and a library that checks
-  that every listed part is styled would have to filter them out.
 - **Built-CSS checks in dx-styles.** They depend on the library's pipeline (minifiers rewrite layer statements), so
   dx-styles documents them and leaves them to the library.
 - **Anchors as a build option.** No build step would read them, and the library would write them a second time for
   the diagnostics.
-- **Options that ignore unknown keys.** A misspelled `strict` would give a non-strict run, a misspelled `anchors`
-  would turn the order check off without a word, and a key that a later minor adds would change what an accepted call
-  does. Reporting an unknown option as one of the collector's problems was weighed too, but a problem names input
-  files, and an option comes from none.
+- **Options that ignore unknown keys.** A misspelled `anchors` would turn the order check off without a word, and a key
+  that a later minor adds would change what an accepted call does.
 - **A diagnostics probe that inserts a test stylesheet**, to measure the order or to detect layer support. Exact, but
   it changes the page it inspects; reading the stylesheets is enough to find the order, and the CSSOM classes are
   enough to detect support.
@@ -442,30 +304,27 @@ The results come from runs made and sources read while this record was written; 
 them. Each item names the test that shows it, or says that the implementing pull request adds it. A browser result
 names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
 
-- Two readers that build on the format, a reference-docs table and an export to the Custom Elements Manifest's
-  `cssProperties`, ran on version-1 files written by hand for a library and a library built on it. Three rules of the
-  format come from those runs: a block entry records where the block is declared, a state or a variant records one
-  selector per value, and descriptive fields appear only where they are declared. Both readers then read, unchanged,
-  files with pseudo-element items and with themes whose at-rule blocks declare names that their rules do not. The docs
-  table's list of properties per block did not print the pseudo-element, so it named a part twice, or named the part
-  for a property read only on its pseudo-element; and the table listed a theme as setting a property that it sets only
-  under reduced motion. To come: the implementing pull request adds it.
-- Pseudo-element items: a part named `Label` matches `::part(Label)` and not `::part(label)`, a `:before` rule styles
-  `::before` and reads back as `::before`, and `::BACKDROP` reads back as `::backdrop`; checked in Chromium, Firefox
-  and WebKit. Whitespace at an argument's ends is dropped (`select::picker( select )` reads back as
-  `select::picker(select)`); checked in Chromium and WebKit. The test records what a browser does with
-  `select::picker-icon:hover` and expects no result, since no rule of the format rests on it: in Chromium and WebKit
-  `CSS.supports()` answers false, and inserting a rule with it throws a `SyntaxError`. Sorting with `localeCompare` or
-  `Intl.Collator` puts `::picker-icon` before `::picker(select)` in every locale tried, `en` and `da` among them,
-  against code-point order. `test/browser/fit/pseudo-elements.test.ts` shows the browser results. To come: the
-  implementing pull request adds the tests of the items' written forms and of their order.
+- `test/manifest.test.ts` builds a kit with the CLI and with a Vite library build: one text from both, and JavaScript
+  and CSS equal to those of a build without metadata, in which the calls make no artifact. It shows each row of the
+  format and each error above.
+- The fixture library of `test/consumer-harness.test.ts` collects its manifest from its own build with the packed
+  package. The file is committed, `test/consumer-harness/acme/styling-manifest.json`, and holds the format: a later 2.x
+  may add to it, and never change or remove. A recipe over parts has joined it without another change. It has no
+  `extension` and no `sublayer`, which `test/manifest.test.ts` holds.
+- `test/browser/variant-attributes.test.ts` writes the CSS of an application with the selectors of `recipes`, and each
+  rule applies where the kit's variant does; checked in Chromium. `test/manifest.test.ts` compares each selector with the
+  classes that the recipe gives, for each value of each axis.
+- Pseudo-elements, for the facts under Follow-up: a part named `Label` matches `::part(Label)` and not `::part(label)`,
+  a `:before` rule styles `::before` and reads back as `::before`, and `::BACKDROP` reads back as `::backdrop`; checked
+  in Chromium, Firefox and WebKit. Whitespace at an argument's ends is dropped (`select::picker( select )` reads back as
+  `select::picker(select)`); checked in Chromium and WebKit. `test/browser/fit/pseudo-elements.test.ts` shows it.
 - Tailwind CSS v4 writes `@layer properties;` above the application's statement when a utility in use needs one of
   its registered properties, and its own statement where its import is. `test/browser/check-cascade.test.ts` compiles
   three such pages with Tailwind CSS 4.3.5 and reads their order in the browser; checked in Chromium.
 - The Custom Elements Manifest (schema 2.1.0) puts `cssProperties`, `cssParts` and `cssStates` on each custom element
-  and has no package-level property list. To come: the implementing pull request adds the schema check.
+  and has no package-level property list. No test: read in its schema.
 - Run-time declarations: dx-styles' own `assignVars()` writes inline declarations. No build sees them, so
-  `declaredOn` says nothing about them. To come: the implementing pull request adds it.
+  `declaredOn` says nothing about them.
 - Test DOMs: jsdom 31 applies layered rules in computed styles; jsdom 26.1 to 30 keeps them in its CSSOM but ignores
   them in computed styles; happy-dom 21 drops them. `test/jsdom/check-cascade.test.ts` shows it for jsdom 26.1.0,
   27.2.0, 30.1.3, 31.0.1 and 31.3.0, and `test/check-cascade-happy-dom.test.ts` for happy-dom 21.0.4.
@@ -483,42 +342,31 @@ Prior art:
 - Libraries whose build writes WyW metadata get the manifest; for other integrations it waits on WyW, or comes from a
   metadata-only pass of WyW's CLI. Builds without metadata do no extra work.
 - A library that builds more than once into one folder points the collector at one build's metadata.
-- The manifest is deterministic: identified entries, sorted lists, paths relative to the package, no line numbers, no
-  machine-dependent values.
+- The manifest is deterministic: sorted lists, no paths, no line numbers and no values that depend on a machine.
 - Within 2.x the format changes only by added fields and enumerated values; a release that adds one changes the
   regenerated file of the libraries that have such entries, and its changelog says so. A reader written for 2.0 keeps
   reading later files.
-- A library that checks where its custom properties are declared writes those declarations where a part's class names
-  the element: in the part's slot, or in a selector that names the part. Declarations made at run time stay outside
-  the manifest.
-- Important declarations reverse the order of layers, so a library that moves its CSS into a layer reviews each entry
-  of the `!important` list. A library built on another reads its base's published manifest (`importantDeclarations`:
-  `property` and `subject`) for what it cannot override on the base's own elements, since a base's `!important` beats
-  every declaration of the libraries built on it there.
+- A page finds the properties of a component by the prefix of a contract or by `declaredOn`. A library that uses neither
+  gets a list by `category`, until the file says which part reads a property.
+- A field takes a place for all of 2.x, so one is added only with a reader. A library that needs one more fact reads
+  WyW's metadata until then.
 - Two packages that extend one block record their own parts and placements. A clash between a base and a package built
   on it surfaces at that package's next build; a clash between two packages that do not build on each other surfaces
   where an application composes their extensions.
 - The diagnostics depend only on the cascade option and ship with it, in the same release. Both are in the repository
   (the option since [dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), and two of
-  the option's build errors name `checkCascade()`, so the first 2.0 prerelease has both. The manifest comes in a later
-  2.0 prerelease, after parts. In a test DOM without layer support the diagnostics report nothing.
+  the option's build errors name `checkCascade()`, so the first 2.0 prerelease has both. In a test DOM
+  without layer support the diagnostics report nothing.
 
 ## Verification
 
-- Artifact snapshots per processor; with metadata off, no facts are computed, and the CSS, the JS and the explain
-  artifact are unchanged; build time with and without metadata.
-- Attribution: a rule in one part's styles that declares on another part's element, a part that sets a property for
-  its descendants, a slot's own rules, `css()` rules, `:global()` rules, a declaration on an element that is no part,
-  classes inside `:not()` and `:has()`, a pseudo-element of a part, and an `!important` declaration in a theme.
-- The collector: an unknown option key, a `TypeError` before any input is read; a library built more than once into
-  one folder, read from one build, and the error for two inputs with one source; equal entries merged and every error
-  with its code and two files; every warning, and with `strict: true` the declaration warning as an error while the
-  other two stay warnings; a block of another package; a block without a root; selectors per value for states and
-  variant axes, numeric values included; a reader of a hand-written entry with a field added later; the same output
-  for any file order and under two locales; pseudo-element items in their written forms, with a pair whose code-point
-  order differs from the locale's order checked against an expected file; descriptions; internal blocks with and
-  without the option, and two internal contracts that give one name, an error either way; schema validation, with a
-  field outside the schema failing.
+- The artifact of each call, and none without metadata; the CSS and the JS of a kit with and without it.
+- The collector: one text for Vite and the CLI, for any order of the files and for renamed ones, with a pair of names
+  whose code-point order differs from the locale's; an extension with and without its block; the forms of one state; the
+  conditions, the numbers, the empty and the `!important` values of themes; recipes with and without variant attributes,
+  over the parts of the library and of another one, and each selector against the element; every error with both
+  modules; two inputs with one source, inputs without a declaration and inputs of another form.
+- The committed manifest of a fixture library, collected with the packed package.
 - Diagnostics in Chromium, Firefox and WebKit for each misordered case, a cross-origin stylesheet, adopted
   stylesheets, `@import … layer()`, a shadow root, a dotted layer, a layer declared only inside an unmatched `@media`
   and an application statement that a minifier split; three Tailwind CSS v4 pages (Tailwind's `properties` layer
@@ -532,12 +380,31 @@ Prior art:
 
 ## Follow-up
 
+- **Facts about rules**, designed and not built: for each custom property the parts that read it (`readBy`) and declare
+  it (`declaredBy`), and the uses that name no part (`unattributed`); for each part the files that style it and the
+  states that its rules use; every `!important` declaration with its property and subject. `readBy` comes first: a
+  library whose contracts follow neither the names of its blocks nor `declaredOn` cannot say today which part reads a
+  property. The rules in WyW's metadata hold what these facts need, so they cost builds without metadata nothing.
+  - A declaration belongs to the subject of its rule's selector: the last compound, after `&` and nesting are resolved,
+    which is the element that receives it. It is attributed to each part whose class appears there outside `:not()` and
+    `:has()`. The classes that a recipe over parts generates for a slot stand for the part of the slot. The class of a
+    `css()` call names no part, since the build cannot know which element gets it. A property read in the value of
+    another custom property is read where that one is declared.
+  - An item for a pseudo-element names it: `::`, the name in lowercase and the argument as written, without whitespace
+    at its ends (`::picker(select)`; `::part(Label)` keeps its case), chained ones joined. A one-colon form of CSS 2 is
+    written with two colons. A pseudo-class after a pseudo-element is not part of it.
+  - None of the following is a fact: declarations in hand-written stylesheets, declarations made at run time, reads by
+    script, or a `var()` inside an inline style. An empty `readBy` does not mean unused.
+- **Warnings** on these facts, and an option `strict` that makes the first an error: a declaration of a property where
+  its `declaredOn` list does not allow it, a state on a part that no selector of the library uses, and a part that no
+  rule styles. An option `exclusiveStates`, for one writer per state. The options are closed, so that a misspelled one
+  throws, and a problem has a `kind`, a `message` and its files.
+- Fields without a reader yet, each of which can be added without a break: the modules of a declaration and the bindings
+  of recipes, the dx-styles release that wrote the file, the layer and the sublayers of the build, `description`,
+  `stability` and `deprecated` of blocks, parts, states and themes, internal blocks and an option that lists them, the
+  regular properties of themes, a JSON schema, data of the library's own, properties scoped to one block, the names of
+  extensions, key paths of contract leaves, part names for web components, and references to sibling manifests.
+- An export to the Custom Elements Manifest.
 - A WyW proposal to write metadata files from more integrations
   ([wyw-in-js/wyw-in-js issue 546](https://github.com/wyw-in-js/wyw-in-js/issues/546)).
-- Documentation: the manifest, the glob of one build's metadata, its snapshot test, the reader rules, a policy check
-  written on its facts, publishing the manifest at `./styling-manifest.json`, and an export to the Custom Elements
-  Manifest; diagnostics, called in development builds after hydration.
-- Later fields, each added without a break: properties scoped to one block, the names of extensions with their parts
-  and placements, key paths of contract leaves, theme values per condition, a hook attribute, and part names for web
-  components; references to sibling manifests, with a `package.json` field that points to the published manifest.
 - Diagnostics: a check of the library's own sublayer order, and dependent layers checked together as one group.

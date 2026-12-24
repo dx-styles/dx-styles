@@ -112,14 +112,15 @@ export function composeAtomicClassNames(
 }
 
 /**
- * The keys that `recipe()` reads from its config, in the order in which an error
- * lists them. `slotRecipe()` reads `slots` too.
+ * The keys that both `recipe()` and `slotRecipe()` read from a config, in the order in
+ * which an error lists them. Before them stand `part`, or `parts` and `slots`.
  */
 export const RECIPE_KEYS: readonly string[] = [
   "base",
   "variants",
   "compoundVariants",
   "defaultVariants",
+  "variantAttributes",
 ];
 
 /**

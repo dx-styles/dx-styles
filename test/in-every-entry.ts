@@ -18,6 +18,7 @@ import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } fro
 const names = [
   "assignVars",
   "createGlobalTheme",
+  "createStyleHandle",
   "createTheme",
   "createTokenContract",
   "createVar",
@@ -30,6 +31,7 @@ const names = [
   "recipe",
   "setVar",
   "slotRecipe",
+  "variantAttributes",
 ] as const;
 
 export const runtimeEntries = [
@@ -68,7 +70,8 @@ let fileIndex = 0;
 export function buildExpression(expression: string, options: StyleTransformOptions = {}) {
   fileIndex += 1;
   const body = `${declareConstants(expression)}export const value = ${expression};`;
-  const used = names.filter((name) => body.includes(name));
+  // A key of a config may have the name of a call.
+  const used = names.filter((name) => new RegExp(`\\b${name}\\b(?!:)`, "u").test(body));
 
   return transformStyles(
     `import { ${used.join(", ")} } from "dx-styles";\n${body}`,
@@ -96,6 +99,16 @@ export function readLiteral(code: string): unknown {
   expect(literal, code).toBeDefined();
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
   return (new Function(`return ${literal};`) as () => unknown)();
+}
+
+/** The definition of the recipe that is the last statement of a built module. */
+export function readDefinition<TDefinition = Readonly<Record<string, unknown>>>(
+  code: string,
+): TDefinition {
+  const text = /createRuntime(?:Slot)?Recipe\((?<text>\{[^]*\})\);?\s*$/u.exec(code)?.groups?.text;
+  expect(text, code).toBeDefined();
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
+  return (new Function(`return ${text};`) as () => TDefinition)();
 }
 
 /** The value of an expression of parts, which is the same literal in a build and in every entry. */

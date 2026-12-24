@@ -1,22 +1,35 @@
 // An application that knows the library by its emitted declarations. A line that
 // ends in `// error` must fail to compile, and every other line must compile.
 import {
+  attributesOf,
   buttonVars,
   chip,
   compactToolbar,
+  configuredFieldStyles,
+  configuredSeparatorStyles,
   dark,
   defaults,
   dragToolbar,
   emptyRing,
   fullToolbar,
+  gridHandles,
+  overflowMenuAttributes,
+  overflowMenuHandles,
+  overflowMenuStyles,
   overflowToolbar,
   overflowVars,
+  plainToolbarStyles,
   ringColor,
   separator,
+  separatorHandles,
+  separatorStyles,
   setSome,
   tokens,
   toolbar,
+  toolbarHandles,
+  toolbarItemStyles,
   toolbarParts,
+  toolbarStyles,
   toolbarVars,
 } from "acme-kit";
 import {
@@ -26,7 +39,12 @@ import {
   createTokenContract,
   css,
   type CssVar,
+  recipe,
+  type RecipeVariantProps,
+  slotRecipe,
+  splitRecipeProps,
   type VarAssignments,
+  variantAttributes,
 } from "dx-styles";
 
 export const leaves: readonly CssVar[] = [
@@ -91,3 +109,47 @@ toolbar.root.is.side.left; // error
 toolbar.root.is.size; // error
 toolbarParts.item.is.size.medium; // error
 toolbarParts.root.is.side.left; // error
+
+const size: RecipeVariantProps<typeof toolbarStyles> = { size: "sm" };
+export const classes: readonly string[] = [
+  toolbarStyles(size).item,
+  toolbarStyles().fade,
+  plainToolbarStyles().root,
+  toolbarItemStyles(),
+  overflowMenuStyles({ tone: "danger" }),
+  slotRecipe({ parts: toolbar, base: { item: { gap: 0 } } })().item,
+  recipe({ part: fullToolbar.overflowMenu })(),
+];
+export const tones: readonly (string | undefined)[] = [
+  overflowMenuAttributes({ tone: "danger" })["data-tone"],
+  variantAttributes(overflowMenuStyles, { tone: "danger" })["data-tone"],
+  attributesOf(overflowMenuStyles, { tone: "danger" })["data-tone"],
+];
+attributesOf(overflowMenuStyles, { tone: "danger" })["data-ton"]; // error
+overflowMenuAttributes()["data-size"]; // error
+variantAttributes(overflowMenuStyles, { tone: "neutral" }); // error
+toolbarStyles({ size: "lg" }); // error
+toolbarStyles().itm; // error
+plainToolbarStyles().fade; // error
+overflowMenuStyles({ tone: "neutral" }); // error
+slotRecipe({ parts: toolbar, base: { itm: { gap: 0 } } }); // error
+
+export const plain: readonly string[] = [
+  configuredFieldStyles().label,
+  configuredSeparatorStyles(),
+  separatorStyles(splitRecipeProps(separatorStyles, { id: "x" }).variantProps),
+  splitRecipeProps(separatorStyles, { id: "x" }).otherProps.id,
+];
+css(
+  separatorHandles.root,
+  toolbarHandles.slots.fade,
+  toolbarHandles.variants.size.sm.item,
+  overflowMenuHandles.variants.tone.danger,
+  gridHandles.variants.columns["2"].root,
+  gridHandles.variants.on.true.cell,
+);
+separatorHandles.variants.size; // error
+toolbarHandles.slots.itm; // error
+toolbarHandles.variants.size.lg; // error
+overflowMenuHandles.variants.tone.neutral; // error
+gridHandles.variants.columns["2"].rot; // error

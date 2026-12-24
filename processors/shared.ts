@@ -26,13 +26,14 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { readFields } from "../src/parts-core.js";
 import {
-  ATOM_CLASS_NAME_PATTERN,
-  composeAtomicClassNames,
-  readConfig,
-  RECIPE_KEYS,
-} from "../src/style-handle-contract.js";
+  type ManifestArtifact,
+  type ManifestDeclaration,
+  readRecipePart,
+  readRecipeSlots,
+  type RecipeAttributes,
+} from "../src/parts-core.js";
+import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
 import {
   type DxStylesExplainArtifactName,
   type DxStylesExplainEntry,
@@ -121,10 +122,18 @@ interface LooseRecipeConfig {
   readonly base?: unknown;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
+  readonly attributes?: RecipeAttributes;
+  readonly part?: { readonly block: string; readonly key: string };
+  /** The class of the part that the recipe styles. */
+  readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface LooseSlotRecipeConfig {
+  readonly attributes?: RecipeAttributes;
+  /** The classes of the parts among the slots. */
+  readonly partClassNames?: ReadonlyMap<string, string>;
+  readonly parts?: { readonly $block: { readonly name: string } };
   readonly slots: readonly string[];
   readonly base?: Readonly<Record<string, unknown>>;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
@@ -1612,6 +1621,16 @@ export function createExplainArtifact(
   ];
 }
 
+/** Whether the build writes metadata files. WyW passes the option on, and its type leaves it out. */
+export function writesMetadata(options: object): boolean {
+  return Boolean((options as { readonly outputMetadata?: unknown }).outputMetadata);
+}
+
+/** What a call declares, for the metadata files. A build that writes none makes no such artifact. */
+export function createManifestArtifact(declaration: ManifestDeclaration): [...ManifestArtifact] {
+  return ["dx-styles:manifest", { version: 1, ...declaration }];
+}
+
 export function collectStringMatches(
   value: Readonly<Record<string, unknown>>,
 ): Record<string, string> {
@@ -1683,10 +1702,6 @@ function isSlotVariantAxis(
 
 function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig {
   if (!isPlainObject(value)) {
-    return false;
-  }
-
-  if (!Array.isArray(value.slots) || !value.slots.every((slot) => typeof slot === "string")) {
     return false;
   }
 
@@ -1879,10 +1894,10 @@ function expectCompoundVariantEntry(
   };
 }
 
-export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
-  if (isPlainObject(value)) {
-    readFields("dx-styles recipe()", readConfig(value), RECIPE_KEYS);
-  }
+export function expectRecipeConfig(config: unknown): LooseRecipeConfig {
+  const value: unknown = isPlainObject(config)
+    ? { ...config, ...readRecipePart(config) }
+    : config;
 
   if (!isLooseRecipeConfig(value)) {
     throw new Error("dx-styles recipe() requires a statically analyzable recipe config object.");
@@ -1900,10 +1915,8 @@ export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
   return value;
 }
 
-export function expectSlotRecipeConfig(value: unknown): LooseSlotRecipeConfig {
-  if (isPlainObject(value)) {
-    readFields("dx-styles slotRecipe()", readConfig(value), ["slots", ...RECIPE_KEYS]);
-  }
+export function expectSlotRecipeConfig(config: unknown): LooseSlotRecipeConfig {
+  const value: unknown = isPlainObject(config) ? { ...config, ...readRecipeSlots(config) } : config;
 
   if (!isLooseSlotRecipeConfig(value)) {
     throw new Error(

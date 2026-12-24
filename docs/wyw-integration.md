@@ -443,6 +443,7 @@ The public entrypoints are:
 - `dx-styles/preeval-runtime`
 - `dx-styles/diagnostics`, development checks that a library calls in the browser (see
   [Diagnostics](./diagnostics.md))
+- `dx-styles/manifest`, which makes a library's [styling manifest](./manifest.md) after its build
 - `dx-styles/test-support`, a replacement of the whole root entry for tests (see
   [Testing without the plugin](#testing-without-the-plugin))
 

@@ -103,6 +103,7 @@ describe("published package", () => {
       "./runtime",
       "./preeval-runtime",
       "./diagnostics",
+      "./manifest",
       "./test-support",
     ]);
 
@@ -149,7 +150,7 @@ describe("published package", () => {
     }
   });
 
-  it("keeps the development checks out of the root entry, and the other way round", () => {
+  it("keeps the development checks and the manifest out of the root entry, and it out of the checks", () => {
     /** The files of the package that an ESM import of `specifier` loads. */
     const loadedBy = (specifier: string) =>
       runNode([
@@ -166,6 +167,7 @@ console.log(JSON.stringify(urls));`,
     const root = loadedBy("dx-styles");
     expect(root).toContain("dist/index.js");
     expect(root).not.toContain("dist/diagnostics.js");
+    expect(root).not.toContain("dist/manifest.js");
   });
 
   it("keeps the parser of references out of a page that only sets properties", async () => {

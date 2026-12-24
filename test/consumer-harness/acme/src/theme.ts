@@ -1,4 +1,4 @@
-import { createGlobalTheme, createTheme } from "dx-styles";
+import { assignVars, createGlobalTheme, createTheme } from "dx-styles";
 
 import { tokens } from "./tokens.js";
 
@@ -18,5 +18,10 @@ createGlobalTheme(
   '[data-acme-theme="dark"]',
   defaults,
   { color: { surface: "black" } },
-  { extra: { colorScheme: "dark" } },
+  {
+    extra: {
+      colorScheme: "dark",
+      "@media (prefers-contrast: more)": assignVars(defaults, { color: { brand: "white" } }),
+    },
+  },
 );

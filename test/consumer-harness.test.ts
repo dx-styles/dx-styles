@@ -13,7 +13,8 @@ import { errorOf, transformStyles } from "./wyw-transform";
  * applications that install the packed library and the packed dx-styles.
  *
  * - `acme`: Vite library mode with `preserveModules` and WyW's `outputMetadata`,
- *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out.
+ *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out and
+ *   has the styling manifest that the package makes of it.
  * - `app`: builds with WyW, reads the library's values in its own styles and
  *   type-checks against the emitted declarations.
  * - `northwind`: a kit on the packed library that extends one of its blocks.
@@ -156,6 +157,8 @@ beforeAll(async () => {
     acmeRoot,
   );
   run("node", [bin.tsc, "-b", join(acmeRoot, "tsconfig.json")], acmeRoot);
+  await rm(join(acmeRoot, "styling-manifest.json"), { force: true });
+  run("node", [join(acmeRoot, "write-manifest.mjs")], acmeRoot);
   acmeTarball = packPackage(acmeRoot, workRoot);
 }, 180_000);
 
@@ -183,6 +186,16 @@ describe("consumer harness", () => {
     expect(button).toMatch(/from "dx-styles\/runtime"/u);
   });
 
+  it("collects the styling manifest that the fixture library commits", () => {
+    const manifest = readFileSync(join(acmeRoot, "styling-manifest.json"), "utf8");
+
+    // Other packages hold this file, so a later 2.x may add to it, and never change or remove anything.
+    expect(manifest).toBe(
+      readFileSync(join(fixturesRoot, "acme", "styling-manifest.json"), "utf8"),
+    );
+    expect(listPackedFiles(acmeRoot)).toContain("styling-manifest.json");
+  });
+
   it("builds an application that reads the library's values and type-checks against its declarations", async () => {
     const appRoot = await setUpFixture(
       "app",
@@ -199,7 +212,7 @@ describe("consumer harness", () => {
     // The names come from the values the built application exports, as a caller reads them.
     const values = readBuiltModule(
       join(appRoot, "dist", "main.js"),
-      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupClassName: m.popupClassName }",
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupAttributes: m.popupAttributes, popupClassName: m.popupClassName }",
       appRoot,
     ) as {
       assignments: Record<string, unknown>;
@@ -211,6 +224,7 @@ describe("consumer harness", () => {
       keyframes: string;
       panel: string;
       popup: string;
+      popupAttributes: unknown;
       popupClassName: string;
     };
     const appCss = readCss(join(appRoot, "dist"));
@@ -238,6 +252,11 @@ describe("consumer harness", () => {
     ]) {
       expect(appCss).toContain(rule);
     }
+
+    expect(values.popupAttributes).toEqual([
+      { "data-size": "md" },
+      { "data-modal": "", "data-size": "sm" },
+    ]);
 
     // The theme module gives the library's own contract and a class that an application may write.
     expect(values.contracts.defaults).toEqual(values.contracts.tokens);
@@ -325,6 +344,7 @@ describe("consumer harness", () => {
     for (const runtime of ["node", process.execPath]) {
       const results = JSON.parse(run(runtime, [script], plainRoot)) as Record<string, unknown>;
       expect(results.assignVars, runtime).toEqual({ "--plain-color-fg": "black" });
+      expect(results.variantAttributes, runtime).toEqual({ "data-wide": "" });
       expect(results.varName, runtime).toMatch(/^--/u);
 
       expectBuiltContracts(

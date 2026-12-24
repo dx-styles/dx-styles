@@ -16,6 +16,8 @@ import { checkoutRoot, cssFiles, directionTarget, minifiers, minify, nestingTarg
 import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
 import { buildError, buildLibrary, module, type StyleBuild } from "../style-builds";
 
+import { buildSelectApp, type SelectApp } from "./select-app";
+
 const root = join(checkoutRoot, ".tmp", "browser-cascade");
 
 export interface BrowserFixtures {
@@ -25,6 +27,8 @@ export interface BrowserFixtures {
   readonly classes: Record<string, Record<string, string>>;
   /** Build errors by case. */
   readonly errors: Record<string, string>;
+  /** The application of `variant-attributes.test.ts`, by the output of its kit. */
+  readonly selectApps: Record<string, SelectApp>;
 }
 
 declare module "vitest" {
@@ -33,7 +37,7 @@ declare module "vitest" {
   }
 }
 
-const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {} };
+const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {}, selectApps: {} };
 
 async function library(name: string, files: Readonly<Record<string, string>>, options: StyleBuild = {}): Promise<void> {
   const built = await buildLibrary(root, name, files, { cssMinify: false, ...options });
@@ -511,6 +515,21 @@ async function tailwindPages(): Promise<void> {
   }
 }
 
+/** An application on a kit that writes the chosen variants of its recipe as attributes. */
+async function selectAppCases(): Promise<void> {
+  for (const [name, dxStyles] of Object.entries({
+    atomic: { output: "atomic" },
+    "atomic, minified": { minifyClassNames: true, output: "atomic" },
+    semantic: {},
+    "semantic, minified": { minifyClassNames: true },
+  })) {
+    fixtures.selectApps[name] = await buildSelectApp(
+      join(root, `select-app-${name.replaceAll(/\W+/gu, "-")}`),
+      dxStyles,
+    );
+  }
+}
+
 export default async function setup(project: TestProject): Promise<void> {
   await rm(root, { force: true, recursive: true });
   await orderCases();
@@ -523,5 +542,6 @@ export default async function setup(project: TestProject): Promise<void> {
   await twoInstancesCases();
   await kitResetCases();
   await tailwindPages();
+  await selectAppCases();
   project.provide("cascadeFixtures", fixtures);
 }

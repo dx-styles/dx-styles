@@ -33,7 +33,7 @@ function isProbePath(fileName: string): boolean {
   );
 }
 
-const IMPORTS = `import { css, recipe, slotRecipe } from "./src/index";\n`;
+const IMPORTS = `import { createRecipeStyleHandles, createSlotRecipeStyleHandles, css, defineParts, recipe, slotRecipe } from "./src/index";\n`;
 
 const compilerOptions: ts.CompilerOptions = {
   jsx: ts.JsxEmit.ReactJSX,
@@ -128,6 +128,13 @@ const CSS_PROPERTIES = [
 /** Present only when TypeScript gave up and listed globals instead. */
 const GLOBAL_FALLBACK_MARKER = "AbortController";
 
+const overParts = (variant: string) =>
+  `const list = defineParts("acme-list", { root: {}, item: {} });
+slotRecipe({ parts: list, slots: ["fade"], variants: { size: { small: { ${variant} } } } });`;
+
+const inVariant = (variant: string) =>
+  `slotRecipe({ slots: ["root", "title"], variants: { size: { small: { ${variant} } } } });`;
+
 const KEY_POSITIONS: Record<string, string> = {
   "css()": `css({ ${MARKER} });`,
   'css() inside "&:hover"': `css({ "&:hover": { ${MARKER} } });`,
@@ -135,6 +142,8 @@ const KEY_POSITIONS: Record<string, string> = {
   "recipe() base": `recipe({ base: { ${MARKER} } });`,
   "recipe() variant value": `recipe({ variants: { size: { small: { ${MARKER} } } } });`,
   "slotRecipe() slot base": `slotRecipe<"root">({ base: { root: { ${MARKER} } } });`,
+  "slotRecipe() variant value": inVariant(`title: { ${MARKER} }`),
+  "slotRecipe() variant value of a part": overParts(`item: { ${MARKER} }`),
 };
 
 describe("style object completions", () => {
@@ -168,6 +177,17 @@ describe("style object completions", () => {
     expect(names).toContain("$noflip");
   });
 
+  it("offers the slots, the parts and the private slots in a variant", () => {
+    expect(completionsAt(inVariant(MARKER)).sort()).toEqual(["root", "title"]);
+    expect(completionsAt(overParts(MARKER)).sort()).toEqual(["fade", "item", "root"]);
+  });
+
+  it("offers the parts alone in variantAttributes", () => {
+    const body = overParts("").replace("slots:", `variantAttributes: ["${MARKER}"], slots:`);
+
+    expect(completionsAt(body).sort()).toEqual(["item", "root"]);
+  });
+
   it("offers CSS values, not globals, in value position", () => {
     const names = completionsAt(`css({ display: ${MARKER} });`);
 
@@ -175,6 +195,26 @@ describe("style object completions", () => {
     expect(names).toContain('"grid"');
     expect(names).toContain('"block"');
   });
+});
+
+describe("style handle completions", () => {
+  const variants = "variants: { size: { sm: {}, lg: {} }, tone: { brand: {} } }";
+  const button = `createRecipeStyleHandles(recipe({ base: {}, ${variants} }))`;
+  const card = `createSlotRecipeStyleHandles(slotRecipe({ slots: ["root", "title"], ${variants} }))`;
+  const offered: Record<string, readonly string[]> = {
+    [`${button}.variants.`]: ["size", "tone"],
+    [`${button}.variants.size.`]: ["lg", "sm"],
+    [`${card}.slots.`]: ["root", "title"],
+    [`${card}.variants.`]: ["size", "tone"],
+    [`${card}.variants.size.`]: ["lg", "sm"],
+    [`${card}.variants.size.sm.`]: ["root", "title"],
+  };
+
+  for (const [body, names] of Object.entries(offered)) {
+    it(`offers ${names.join(" and ")} after ${body.slice(body.lastIndexOf(")") + 1)}`, () => {
+      expect(completionsAt(body + MARKER).sort()).toEqual([...names]);
+    });
+  }
 });
 
 describe("style object stays open for authoring", () => {

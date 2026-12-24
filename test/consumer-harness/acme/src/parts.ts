@@ -1,4 +1,4 @@
-import { defineParts, type StateVocabulary } from "dx-styles";
+import { createTokenContract, defineParts, type StateVocabulary } from "dx-styles";
 
 /** The states of every component, which other kits may build on. */
 export const acmeStates = {
@@ -16,6 +16,12 @@ export const select = defineParts(
     itemIndicator: {},
   },
   { states: acmeStates },
+);
+
+/** The property that the popup reads, which the library's own rules set on that element. */
+export const selectVars = createTokenContract(
+  { maxHeight: { $default: "300px" } },
+  { case: "kebab", declaredOn: [select.popup], prefix: "acme-select" },
 );
 
 // A library may pass on a class that it does not have.

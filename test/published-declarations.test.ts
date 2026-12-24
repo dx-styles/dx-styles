@@ -39,6 +39,7 @@ export const probe: NotAny = null as unknown as StyleHandle;
 const PUBLIC_ENTRIES = `${STYLE_HANDLE_PROBE}
 export { cx } from "dx-styles";
 export { checkCascade } from "dx-styles/diagnostics";
+export { collectStylingManifest, type StylingManifest } from "dx-styles/manifest";
 export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
 `;
@@ -106,12 +107,20 @@ export const same: [
   Same<typeof root.assignVars, typeof testSupport.assignVars>,
   Same<typeof root.fallbackVar, typeof testSupport.fallbackVar>,
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
+  Same<typeof root.recipe, typeof testSupport.recipe>,
+  Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
+  Same<typeof root.splitRecipeProps, typeof testSupport.splitRecipeProps>,
+  Same<typeof root.splitSlotRecipeProps, typeof testSupport.splitSlotRecipeProps>,
+  Same<typeof root.createRecipeStyleHandles, typeof testSupport.createRecipeStyleHandles>,
+  Same<typeof root.createSlotRecipeStyleHandles, typeof testSupport.createSlotRecipeStyleHandles>,
+  Same<typeof root.variantAttributes, typeof testSupport.variantAttributes>,
+  Same<root.VariantAttributes<{ size: "sm" }>, testSupport.VariantAttributes<{ size: "sm" }>>,
 ] = [
+  true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
-  true, true, true,
 ];
 `;
 
@@ -281,7 +290,7 @@ describe("published declarations", () => {
     }
   });
 
-  it("name the types of token contracts and parts alike in the root entry and in test-support", async () => {
+  it("name the types of token contracts, parts and recipes alike in the root entry and in test-support", async () => {
     for (const lib of [["ES2022", "DOM"], ["ES2022"]]) {
       expect(
         await typeCheckConsumer(CONTRACT_TYPES, { lib, module: "nodenext", skipLibCheck: false }),
@@ -328,15 +337,17 @@ describe("published declarations", () => {
 });
 
 /**
- * A library with token contracts and parts emits its declarations with `tsc -b`, and an
+ * A library with token contracts, parts and recipes emits its declarations with `tsc -b`, and an
  * application checks against them. The declarations of a library name types of
  * dx-styles, and a later version may not rename them.
  */
-describe("the declarations of a library with token contracts and parts", () => {
+describe("the declarations of a library with token contracts, parts and recipes", () => {
   const workRoot = join(projectRoot, ".tmp", "library-declarations");
   const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
   const appOf = (version: TypeScriptVersion) => join(workRoot, version);
-  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "node_modules", "acme-kit");
+  // Outside `node_modules`: inside, TypeScript writes a path into `dx-styles/dist` for a type
+  // that dx-styles does not export, and reports nothing.
+  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "acme-kit");
 
   beforeAll(async () => {
     await rm(workRoot, { force: true, recursive: true });
@@ -348,6 +359,7 @@ describe("the declarations of a library with token contracts and parts", () => {
       await cp(fixture, kitOf(version), { recursive: true });
       await cp(join(fixture, "app.ts"), join(appOf(version), "app.ts"));
       await symlink(packed, join(appOf(version), "node_modules", "dx-styles"), "junction");
+      await symlink(kitOf(version), join(appOf(version), "node_modules", "acme-kit"), "junction");
       await writeFile(
         join(appOf(version), "tsconfig.json"),
         JSON.stringify({
@@ -380,12 +392,14 @@ describe("the declarations of a library with token contracts and parts", () => {
 
         const dist = join(kitOf(version), "dist");
         const names = new Set<string>();
+        const packages = new Set<string>();
         let text = "";
         for (const file of listFiles(dist).filter((name) => name.endsWith(".d.ts"))) {
           const declarations = await readFile(join(dist, file), "utf8");
           text += declarations;
-          for (const [, name] of declarations.matchAll(/import\("dx-styles"\)\.(\w+)/gu)) {
-            names.add(name);
+          for (const [, name, type] of declarations.matchAll(/import\("([^"]*)"\)\.(\w+)/gu)) {
+            packages.add(name);
+            names.add(type);
           }
           for (const [, list] of declarations.matchAll(/import \{([^}]*)\} from "dx-styles"/gu)) {
             list.split(",").forEach((name) => names.add(name.replace("type", "").trim()));
@@ -402,9 +416,18 @@ describe("the declarations of a library with token contracts and parts", () => {
           "ExtensionMeta",
           "Part",
           "PartialContractValues",
+          "Recipe",
+          "RecipeStyleHandles",
+          "RecipeVariantProps",
+          "SlotRecipe",
+          "SlotRecipeStyleHandles",
+          "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
+          "VariantAttributes",
+          "VariantDefinitions",
         ]);
+        expect([...packages]).toEqual(["dx-styles"]);
         expect(text).toContain("/** The page's background. */");
         expect(text).toContain("by default. */");
       },

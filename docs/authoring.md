@@ -53,6 +53,44 @@ import { cx } from "dx-styles";
 export const className = cx(button, isActive && "is-active");
 ```
 
-Public style handles are symbolic inputs for extension surfaces. They can be passed back to
-`css(...)`, `createRecipeStyleHandles(...)`, and `createSlotRecipeStyleHandles(...)`; their internal
-descriptor is reserved for the extractor.
+## Style handles
+
+A library publishes style handles for applications that build on its styles.
+`createRecipeStyleHandles(...)` and `createSlotRecipeStyleHandles(...)` make the handles of a recipe:
+
+```ts
+import {
+  createRecipeStyleHandles,
+  recipe,
+  type RecipeStyleHandles,
+  type RecipeVariantProps,
+} from "dx-styles";
+
+export const button = recipe({
+  base: { display: "inline-flex" },
+  variants: { size: { sm: { fontSize: 12 }, lg: { fontSize: 16 } } },
+});
+
+export const buttonHandles: RecipeStyleHandles<RecipeVariantProps<typeof button>> =
+  createRecipeStyleHandles(button);
+```
+
+In an application, `css(...)` takes them like any other style:
+
+```ts
+import { buttonHandles } from "acme";
+import { css } from "dx-styles";
+
+export const toolbarButton = css(buttonHandles.variants.size.sm, { margin: 0 });
+```
+
+TypeScript knows the axes, the values and the slots of the recipe: `buttonHandles.variants.sizze` is
+an error, and an editor lists the right names. The annotation is optional. Its argument is what the
+recipe takes, `RecipeVariantProps<typeof button>`, and not `typeof button`. The type for a slot
+recipe is `SlotRecipeStyleHandles<"root" | "title", RecipeVariantProps<typeof card>>`, and a slot that
+the recipe does not have is an error. The handle of a slot may be `undefined`, which `css(...)` takes.
+
+`css(...)` reads the handles of a recipe from a built library. In the package that makes them, the
+build stops with "requires a dx-styles recipe".
+
+The fields inside a handle are reserved for the extractor.
