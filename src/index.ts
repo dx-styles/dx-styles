@@ -10,13 +10,12 @@ import type {
   PartialValuesOf,
   PartKey,
   Recipe,
-  RecipeConfig,
+  RecipeArgument,
   RecipeStyleHandles,
   SlotRecipe,
   SlotRecipeArgument,
   SlotRecipeStyleHandles,
   SlotVariantDefinitions,
-  SlotVariantSelection,
   StyleHandle,
   StylePart,
   ThemeOptions,
@@ -25,7 +24,6 @@ import type {
   TokenContractOptions,
   VarAssignments,
   VariantDefinitions,
-  VariantSelection,
 } from "./internal.js";
 import {
   assignVars as assignVarsRuntime,
@@ -135,8 +133,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
  * Defines a variant-driven runtime selector over statically compiled class groups.
  * With `part`, the class of that part of a component stands before them.
  */
-export function recipe<TVariants extends VariantDefinitions>(
-  config: RecipeConfig<TVariants>,
+export function recipe<TVariants extends VariantDefinitions = Record<never, never>>(
+  config: RecipeArgument<TVariants>,
 ): Recipe<TVariants> {
   return createRuntimeRecipe(compileRuntimeRecipeDefinition(config)) as Recipe<TVariants>;
 }
@@ -145,16 +143,15 @@ export function recipe<TVariants extends VariantDefinitions>(
  * Defines a slot-based variant selector over statically compiled class groups.
  * With `parts`, each part of a block is a slot, and its class stands before them.
  */
-// The default of `TVariants` checks the variants of `slotRecipe<"root">(…)`. TypeScript takes it
-// only with `SlotVariantDefinitions<never>`, since `TParts` may add slots to the constraint.
+// `NoInfer` in the result: `createSlotRecipeStyleHandles(slotRecipe(…))` expects any slots there,
+// and TypeScript would infer `string` from that.
 export function slotRecipe<
   TSlot extends string = never,
-  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = SlotVariantDefinitions<TSlot> &
-    SlotVariantDefinitions<never>,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = Record<never, never>,
   TParts extends { readonly $block: object } = { readonly $block: object },
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,
-): SlotRecipe<TSlot | PartKey<TParts>, TVariants> {
+): SlotRecipe<NoInfer<TSlot | PartKey<TParts>>, TVariants> {
   return createRuntimeSlotRecipe(compileRuntimeSlotRecipeDefinition(config)) as SlotRecipe<
     TSlot | PartKey<TParts>,
     TVariants
@@ -167,33 +164,39 @@ export function slotRecipe<
 export { cx };
 
 /**
+ * `TSelection`, with a second form that keeps the literal types of the other props: from the
+ * property `type: "button"`, TypeScript would infer `type: string`. A helper over any recipe
+ * needs the first form. Not exported: the declarations of a library then write it out, and
+ * need no name from here.
+ */
+type SelectionProps<TSelection> =
+  | TSelection
+  | { [TAxis in keyof TSelection]?: TSelection[TAxis] | (TSelection[TAxis] & (TAxis | boolean)) };
+
+/**
  * Splits recipe variant selections from the remaining component props.
  */
-export function splitRecipeProps<TVariants extends VariantDefinitions, TProps extends object>(
-  recipeValue: Recipe<TVariants>,
-  props: TProps & VariantSelection<NoInfer<TVariants>>,
+export function splitRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => string,
+  props: TProps & SelectionProps<NoInfer<TSelection>>,
 ): {
-  readonly otherProps: Omit<TProps, keyof VariantSelection<TVariants>>;
-  readonly variantProps: VariantSelection<TVariants>;
+  readonly otherProps: Omit<TProps, keyof TSelection>;
+  readonly variantProps: TSelection;
 } {
-  return splitRecipePropsRuntime(recipeValue, props);
+  return splitRecipePropsRuntime<TSelection, TProps>(recipeValue, props);
 }
 
 /**
  * Splits slot recipe variant selections from the remaining component props.
  */
-export function splitSlotRecipeProps<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
-  TProps extends object,
->(
-  recipeValue: SlotRecipe<TSlot, TVariants>,
-  props: TProps & SlotVariantSelection<NoInfer<TVariants>>,
+export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => Record<string, string>,
+  props: TProps & SelectionProps<NoInfer<TSelection>>,
 ): {
-  readonly otherProps: Omit<TProps, keyof SlotVariantSelection<TVariants>>;
-  readonly variantProps: SlotVariantSelection<TVariants>;
+  readonly otherProps: Omit<TProps, keyof TSelection>;
+  readonly variantProps: TSelection;
 } {
-  return splitSlotRecipePropsRuntime(recipeValue, props);
+  return splitSlotRecipePropsRuntime<TSelection, TProps>(recipeValue, props);
 }
 
 /**
@@ -209,9 +212,9 @@ export function createStyleHandle(className: string): StyleHandle {
 /**
  * Creates public handles for a recipe root and variant classes.
  */
-export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
-  recipeValue: Recipe<TVariants>,
-): RecipeStyleHandles {
+export function createRecipeStyleHandles<TSelection = Record<string, string>>(
+  recipeValue: (selection?: TSelection) => string,
+): RecipeStyleHandles<TSelection> {
   return createRecipeStyleHandlesRuntime(recipeValue);
 }
 
@@ -220,8 +223,10 @@ export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
  */
 export function createSlotRecipeStyleHandles<
   TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(recipeValue: SlotRecipe<TSlot, TVariants>): SlotRecipeStyleHandles {
+  TSelection = Record<string, string>,
+>(
+  recipeValue: (selection?: TSelection) => Record<TSlot, string>,
+): SlotRecipeStyleHandles<TSlot, TSelection> {
   return createSlotRecipeStyleHandlesRuntime(recipeValue);
 }
 

@@ -109,6 +109,10 @@ export const same: [
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
   Same<typeof root.recipe, typeof testSupport.recipe>,
   Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
+  Same<typeof root.splitRecipeProps, typeof testSupport.splitRecipeProps>,
+  Same<typeof root.splitSlotRecipeProps, typeof testSupport.splitSlotRecipeProps>,
+  Same<typeof root.createRecipeStyleHandles, typeof testSupport.createRecipeStyleHandles>,
+  Same<typeof root.createSlotRecipeStyleHandles, typeof testSupport.createSlotRecipeStyleHandles>,
   Same<typeof root.variantAttributes, typeof testSupport.variantAttributes>,
   Same<root.VariantAttributes<{ size: "sm" }>, testSupport.VariantAttributes<{ size: "sm" }>>,
 ] = [
@@ -116,7 +120,7 @@ export const same: [
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
-  true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
 ];
 `;
 
@@ -388,12 +392,14 @@ describe("the declarations of a library with token contracts, parts and recipes"
 
         const dist = join(kitOf(version), "dist");
         const names = new Set<string>();
+        const packages = new Set<string>();
         let text = "";
         for (const file of listFiles(dist).filter((name) => name.endsWith(".d.ts"))) {
           const declarations = await readFile(join(dist, file), "utf8");
           text += declarations;
-          for (const [, name] of declarations.matchAll(/import\("dx-styles"\)\.(\w+)/gu)) {
-            names.add(name);
+          for (const [, name, type] of declarations.matchAll(/import\("([^"]*)"\)\.(\w+)/gu)) {
+            packages.add(name);
+            names.add(type);
           }
           for (const [, list] of declarations.matchAll(/import \{([^}]*)\} from "dx-styles"/gu)) {
             list.split(",").forEach((name) => names.add(name.replace("type", "").trim()));
@@ -411,15 +417,17 @@ describe("the declarations of a library with token contracts, parts and recipes"
           "Part",
           "PartialContractValues",
           "Recipe",
+          "RecipeStyleHandles",
           "RecipeVariantProps",
           "SlotRecipe",
+          "SlotRecipeStyleHandles",
           "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
           "VariantAttributes",
           "VariantDefinitions",
         ]);
-        expect(text).not.toContain("dx-styles/dist");
+        expect([...packages]).toEqual(["dx-styles"]);
         expect(text).toContain("/** The page's background. */");
         expect(text).toContain("by default. */");
       },
