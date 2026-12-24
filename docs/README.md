@@ -44,8 +44,9 @@ What a component library promises to applications that restyle it, in plain CSS 
   style
 - [Diagnostics](./diagnostics.md): `checkCascade()`, a check of the page's layers in development
 
-## Migrate from another library
+## Migrate
 
+- [From dx-styles 1.x](./migration/from-1.x.md): what changes in 2.0, and what to write
 - [From styled-components](./migration/from-styled-components.md)
 - [From Linaria](./migration/from-linaria.md)
 - [From Pigment CSS](./migration/from-pigment-css.md)
