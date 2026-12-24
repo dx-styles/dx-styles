@@ -1,94 +1,80 @@
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import react from "@vitejs/plugin-react";
 import wyw from "@wyw-in-js/vite";
 import { defineConfig, type Plugin } from "vite";
 
-import { loadPosts, renderIndex, renderPost, renderRss, renderSitemap } from "./scripts/blog-lib.js";
+import packageJson from "../../package.json" with { type: "json" };
+import type { render } from "./src/entry-prerender";
 
 const workspaceRoot = resolve(__dirname, "..", "..");
 
-// The blog is generated statically into dist/ by scripts/build-blog.js, so the
-// dev server has to render the same pages on the fly for /blog/ links to work.
-const blogDev = (): Plugin => ({
-  name: "dx-site-blog-dev",
+// The build writes every page into dist/ with scripts/build-pages.js. The dev
+// server renders the same pages on request.
+const pages = (): Plugin => ({
+  name: "dx-site-pages",
   apply: "serve",
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       void (async () => {
-        if (req.method !== "GET" && req.method !== "HEAD") {
+        const { pathname } = new URL(req.url ?? "/", "http://localhost");
+        const isPage = /^\/(?:(?:blog|docs)(?:\/[^/.]+)?\/?)?$/.test(pathname);
+        if (!isPage || (req.method !== "GET" && req.method !== "HEAD")) {
           next();
           return;
         }
-        const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-        const send = (body: string, contentType: string) => {
-          res.setHeader("Content-Type", contentType);
-          res.end(req.method === "HEAD" ? undefined : body);
+        const { loadPages, renderPage } = await import("./scripts/pages.js");
+        const all = await loadPages({ includeDrafts: process.env.BLOG_DRAFTS === "1" });
+        const page = all.find(
+          ({ path }) => path === (pathname.endsWith("/") ? pathname : `${pathname}/`),
+        );
+        if (page === undefined) {
+          next();
+          return;
+        }
+        const entry = (await server.ssrLoadModule("/src/entry-prerender.tsx")) as {
+          render: typeof render;
         };
-        const includeDrafts = process.env.BLOG_DRAFTS === "1";
-        if (pathname === "/rss.xml") {
-          send(renderRss(await loadPosts({ includeDrafts })), "application/rss+xml; charset=utf-8");
-          return;
+        // The render above has already extracted the CSS of an edited file, so the
+        // plugin sees no change when the browser asks for that file, and the old
+        // CSS would stay. Every page load reads the CSS again.
+        const { moduleGraph } = server.environments.client;
+        for (const module of moduleGraph.idToModuleMap.values()) {
+          if (module.id?.endsWith(".wyw-in-js.css")) {
+            moduleGraph.invalidateModule(module);
+          }
         }
-        if (pathname === "/sitemap.xml") {
-          send(renderSitemap(await loadPosts({ includeDrafts })), "application/xml; charset=utf-8");
-          return;
-        }
-        const blogMatch = pathname.match(/^\/blog(?:\/([^/]+))?\/?$/);
-        if (!blogMatch) {
-          next();
-          return;
-        }
-        if (!pathname.endsWith("/")) {
-          res.statusCode = 301;
-          res.setHeader("Location", `${pathname}/`);
-          res.end();
-          return;
-        }
-        const posts = await loadPosts({ includeDrafts });
-        const slug = blogMatch[1];
-        if (slug === undefined) {
-          send(renderIndex(posts), "text/html; charset=utf-8");
-          return;
-        }
-        const post = posts.find((candidate) => candidate.slug === slug);
-        if (!post) {
-          next();
-          return;
-        }
-        send(await renderPost(post), "text/html; charset=utf-8");
+        const template = await readFile(resolve(__dirname, "index.html"), "utf8");
+        const html = await server.transformIndexHtml(
+          page.path,
+          renderPage(page, template, entry.render),
+        );
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(req.method === "HEAD" ? undefined : html);
       })().catch(next);
     });
   },
 });
 
-const dxStylesProcessorByTag: Record<string, string> = {
-  css: "css",
-  recipe: "recipe",
-  slotRecipe: "slotRecipe",
-  createTheme: "createTheme",
-  createTokenContract: "createTokenContract",
-  createVar: "createVar",
-  defineParts: "defineParts",
-  extendParts: "extendParts",
-};
+// Where the processors of the published package are, as its package.json says.
+const processorByTag: Partial<Record<string, string>> = packageJson["wyw-in-js"].tags;
 
 export default defineConfig({
   root: __dirname,
   plugins: [
-    blogDev(),
+    pages(),
     react(),
     wyw({
       displayName: true,
+      prefixer: false,
       preserveCssPaths: true,
+      processors: { dxStyles: { cascade: { layer: "site" } } },
       tagResolver: (source: string, tag: string): string | null => {
-        if (source !== "dx-styles") {
-          return null;
-        }
-
-        const processor = dxStylesProcessorByTag[tag];
-
-        return processor ? resolve(workspaceRoot, "processors", `${processor}.js`) : null;
+        const processor = source === "dx-styles" ? processorByTag[tag] : undefined;
+        return processor === undefined
+          ? null
+          : resolve(workspaceRoot, processor.replace(/\.manifest\.json$/, ".js"));
       },
     }),
   ],
@@ -108,5 +94,8 @@ export default defineConfig({
       },
     ],
   },
-  base: "./",
+  build: {
+    // Browsers that know light-dark(). For older ones the build would rewrite it.
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"],
+  },
 });
