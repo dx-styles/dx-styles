@@ -126,8 +126,8 @@ dx-styles. Keep `as const`: without it the types do not know the values.
   `{ selector: "[aria-busy]" }`. `draggable` and `contenteditable` take `"false"` too, with no
   error: give a state on one of them a value.
 - **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
-  space at either end, and holds no double quote, `\`, `&`, `{`, `::`, `:global(`, `:read-` or
-  control character.
+  space at either end, and holds no double quote, `\`, `&`, `{`, control character, or `:` before a
+  letter, `-` or `:`.
 - **One attribute.** One part may have two states on one attribute if each has values and they share
   none, as with `data-state="open"` and `data-state="closed"`. On two parts they do not meet.
 
@@ -153,33 +153,32 @@ button.root.when.disabled; // ".acme-button:is(:disabled, .is-disabled, fieldset
 ```
 
 - It is one compound of classes, pseudo-classes and attribute selectors. A list, a tag, an id and a
-  space stand in brackets, as above. No bracket and no item of a list is empty, and only an item of
-  `:has()` starts with `>`, `+` or `~`.
+  space stand in brackets, as above.
 - Write a class as text. In the build the result of `css()` is an object, and a class of a CSS
-  module, such as `styles.disabled`, is `undefined`.
+  module, such as `styles.disabled`, is `undefined`. A class that needs an escape, such as `md:open`,
+  has no selector here.
 - An attribute selector is `[data-mode]` or `[data-mode="edit"]`: the value in quotes, no spaces, and
-  no flag but `i`, as in `[data-mode="edit" i]`.
-- A text that a build may change, or whose rule it may drop, is an error: a pseudo-element, `:host`,
-  a comment, and, also in a string, `&`, `\`, `{`, `::` and `:global(`. A class that needs an escape,
-  such as `md:open`, has no selector here.
-- `:read-only` and `:read-write` are errors. Unless a build sets `prefixer: false`, WyW moves their
-  rules behind all others of the style. For a form field write `{ attribute: "readonly" }`.
-- `:any-link`, `:fullscreen` and `:placeholder-shown` stand before `:is()` and `:where()`, not in
-  them. Autoprefixer, which Nuxt 4 runs by default, copies such a rule with a vendor prefix. In
-  `:is()` a browser skips the name that it does not know, so `not` would match an element that is in
-  the state. In place of `:is(:placeholder-shown, .is-empty)` write
-  `:not(:not(:placeholder-shown):not(.is-empty))`.
-- A pseudo-class with a vendor prefix is an error: write `:autofill`, not `:-webkit-autofill`. A
-  build adds the prefixes that its browsers need, and Next.js with webpack drops a rule with both
-  names.
-- `:lang()` takes one language, since Chromium drops a rule with a list. Write
-  `:is(:lang(en), :lang(fr))`.
-- A build for browsers without `:dir()`, such as a default Vite 8 production build, turns `:dir(rtl)`
-  into a list of languages. The state then follows `lang`, not `dir`. The
-  [guide on right-to-left](./rtl.md) names the settings that keep `:dir()`.
-- dx-styles does not know the pseudo-classes. A browser drops a rule with a misspelled one, or with a
-  wrong argument such as `:not(2)`. A CSS minifier may stop at it, or join another rule to it, which
-  the browser then drops too. The same holds for a key of `css()`.
+  no flag but `i`, as in `[data-mode="edit" i]`. A string follows the rule for values above.
+- The pseudo-classes are those that Chromium, Firefox and Safari know and that builds leave as they
+  are:
+  - of links and focus: `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:hover`, `:link`,
+    `:target`, `:visited`;
+  - of form fields: `:autofill`, `:checked`, `:default`, `:disabled`, `:enabled`, `:in-range`,
+    `:indeterminate`, `:invalid`, `:optional`, `:out-of-range`, `:placeholder-shown`, `:required`,
+    `:user-invalid`, `:user-valid`, `:valid`;
+  - of the place in the document: `:empty`, `:first-child`, `:first-of-type`, `:last-child`,
+    `:last-of-type`, `:only-child`, `:only-of-type`, `:root`, and `:nth-child()`,
+    `:nth-last-child()`, `:nth-of-type()` and `:nth-last-of-type()` without `of`;
+  - of elements that open or are custom: `:defined`, `:modal`, `:popover-open`, `:state()`;
+  - with selectors in brackets: `:has()`, `:is()`, `:not()`, `:where()`.
+- Any other pseudo-class is an error. A build moves the rules of `:read-only` behind all others of the
+  style, copies `:any-link` and `:fullscreen` with vendor prefixes, and may turn `:dir(rtl)` into a
+  list of languages. For a read-only field write `{ attribute: "readonly" }`, and for both kinds of
+  links `:is(:link, :visited)`. The key of a style takes every selector: `"&:dir(rtl)"`.
+- `:placeholder-shown` stands before `:is()` and `:where()`, not in them. Autoprefixer, which Nuxt 4
+  runs by default, copies the rule with another name. In `:is()` a browser skips the name that it does
+  not know, so `not` would match an element that is in the state. In place of
+  `:is(:placeholder-shown, .is-empty)` write `:not(:not(:placeholder-shown):not(.is-empty))`.
 - In the [atomic output](./atomic-output.md) one style may set a property under `is.busy` and
   `not.busy` if the selector is a single class, attribute or pseudo-class. Put a longer one into
   `:is()`: `:is(.is-open:not(:hover))`.

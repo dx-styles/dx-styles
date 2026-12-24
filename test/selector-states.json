@@ -32,12 +32,6 @@
       "when": ".acme-select.\ud83d\ude00"
     },
     {
-      "selector": ".is-open:not(:hover):HOVER",
-      "is": "&.is-open:not(:hover):HOVER",
-      "not": "&:not(.is-open:not(:hover):HOVER)",
-      "when": ".acme-select.is-open:not(:hover):HOVER"
-    },
-    {
       "selector": ":is(:disabled, .disabled, fieldset:disabled *)",
       "is": "&:is(:disabled, .disabled, fieldset:disabled *)",
       "not": "&:not(:is(:disabled, .disabled, fieldset:disabled *))",
@@ -54,12 +48,6 @@
       "is": "&:is( .a>.b , .c + .d ~ *, li#one.e )",
       "not": "&:not(:is( .a>.b , .c + .d ~ *, li#one.e ))",
       "when": ".acme-select:is( .a>.b , .c + .d ~ *, li#one.e )"
-    },
-    {
-      "selector": ":IS(.a  .b)",
-      "is": "&:IS(.a  .b)",
-      "not": "&:not(:IS(.a  .b))",
-      "when": ".acme-select:IS(.a  .b)"
     },
     {
       "selector": ":is(-a -b, -a.-b)",
@@ -98,30 +86,6 @@
       "when": ".acme-select:state(--checked)"
     },
     {
-      "selector": ":dir(rtl)",
-      "is": "&:dir(rtl)",
-      "not": "&:not(:dir(rtl))",
-      "when": ".acme-select:dir(rtl)"
-    },
-    {
-      "selector": ":lang(en)",
-      "is": "&:lang(en)",
-      "not": "&:not(:lang(en))",
-      "when": ".acme-select:lang(en)"
-    },
-    {
-      "selector": ":is(:lang(en), :lang(fr))",
-      "is": "&:is(:lang(en), :lang(fr))",
-      "not": "&:not(:is(:lang(en), :lang(fr)))",
-      "when": ".acme-select:is(:lang(en), :lang(fr))"
-    },
-    {
-      "selector": ":nth-child(2n+1 of .f .item)",
-      "is": "&:nth-child(2n+1 of .f .item)",
-      "not": "&:not(:nth-child(2n+1 of .f .item))",
-      "when": ".acme-select:nth-child(2n+1 of .f .item)"
-    },
-    {
       "selector": ":nth-child( -n + 3 )",
       "is": "&:nth-child( -n + 3 )",
       "not": "&:not(:nth-child( -n + 3 ))",
@@ -132,12 +96,6 @@
       "is": "&:nth-child(+3n)",
       "not": "&:not(:nth-child(+3n))",
       "when": ".acme-select:nth-child(+3n)"
-    },
-    {
-      "selector": ":nth-last-child(2N - 1 of li, .a)",
-      "is": "&:nth-last-child(2N - 1 of li, .a)",
-      "not": "&:not(:nth-last-child(2N - 1 of li, .a))",
-      "when": ".acme-select:nth-last-child(2N - 1 of li, .a)"
     },
     {
       "selector": ":nth-child(odd)",
@@ -188,12 +146,6 @@
       "when": ".acme-select[class*=\"icon-\"i]"
     },
     {
-      "selector": "[data-mode=\":host\"]",
-      "is": "&[data-mode=\":host\"]",
-      "not": "&:not([data-mode=\":host\"])",
-      "when": ".acme-select[data-mode=\":host\"]"
-    },
-    {
       "selector": "[data-x=\"a)b\"]",
       "is": "&[data-x=\"a)b\"]",
       "not": "&:not([data-x=\"a)b\"])",
@@ -204,12 +156,6 @@
       "is": "&[data-x='it']",
       "not": "&:not([data-x='it'])",
       "when": ".acme-select[data-x='it']"
-    },
-    {
-      "selector": "[data-x=\":before, /* a */ b}; it's\"]",
-      "is": "&[data-x=\":before, /* a */ b}; it's\"]",
-      "not": "&:not([data-x=\":before, /* a */ b}; it's\"])",
-      "when": ".acme-select[data-x=\":before, /* a */ b}; it's\"]"
     },
     {
       "selector": "[aria-busy=true]",
@@ -258,6 +204,54 @@
       "is": "&:not(:not(:placeholder-shown):not(.is-empty))",
       "not": "&:not(:not(:not(:placeholder-shown):not(.is-empty)))",
       "when": ".acme-select:not(:not(:placeholder-shown):not(.is-empty))"
+    },
+    {
+      "selector": ":not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "is": "&:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "not": "&:not(:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited))",
+      "when": ".acme-select:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)"
+    },
+    {
+      "selector": ".is-open:not(:hover):active",
+      "is": "&.is-open:not(:hover):active",
+      "not": "&:not(.is-open:not(:hover):active)",
+      "when": ".acme-select.is-open:not(:hover):active"
+    },
+    {
+      "selector": ":is(.a  .b)",
+      "is": "&:is(.a  .b)",
+      "not": "&:not(:is(.a  .b))",
+      "when": ".acme-select:is(.a  .b)"
+    },
+    {
+      "selector": ":nth-child(2n+1)",
+      "is": "&:nth-child(2n+1)",
+      "not": "&:not(:nth-child(2n+1))",
+      "when": ".acme-select:nth-child(2n+1)"
+    },
+    {
+      "selector": ":nth-last-child(2n - 1)",
+      "is": "&:nth-last-child(2n - 1)",
+      "not": "&:not(:nth-last-child(2n - 1))",
+      "when": ".acme-select:nth-last-child(2n - 1)"
+    },
+    {
+      "selector": ":nth-last-of-type(even)",
+      "is": "&:nth-last-of-type(even)",
+      "not": "&:not(:nth-last-of-type(even))",
+      "when": ".acme-select:nth-last-of-type(even)"
+    },
+    {
+      "selector": ":where(:link, :visited)",
+      "is": "&:where(:link, :visited)",
+      "not": "&:not(:where(:link, :visited))",
+      "when": ".acme-select:where(:link, :visited)"
+    },
+    {
+      "selector": "[data-x=\"a: b, /* a */ b}; it's\"]",
+      "is": "&[data-x=\"a: b, /* a */ b}; it's\"]",
+      "not": "&:not([data-x=\"a: b, /* a */ b}; it's\"])",
+      "when": ".acme-select[data-x=\"a: b, /* a */ b}; it's\"]"
     }
   ],
   "refused": [
@@ -341,7 +335,7 @@
     ":not(1a)",
     ":is(#1)",
     ".a\u00a0",
-    ".a\u00d7b",
+    ".a×b",
     ":not()",
     ":is( )",
     ":is(.a,)",
@@ -376,6 +370,30 @@
     "[x=a s]",
     "[x=\"a\" i i]",
     "[1a]",
-    "[svg|x]"
+    "[svg|x]",
+    ".is-open:not(:hover):HOVER",
+    ":IS(.a  .b)",
+    ":dir(rtl)",
+    ":lang(en)",
+    ":is(:lang(en), :lang(fr))",
+    ":nth-child(2n+1 of .f .item)",
+    ":nth-last-child(2N - 1 of li, .a)",
+    "[data-mode=\":host\"]",
+    "[data-x=\":before, /* a */ b}; it's\"]",
+    ":hovr",
+    ":dir(ltr)",
+    ":any-link",
+    ":fullscreen",
+    ":open",
+    ":nth-child(2)a",
+    ":has(> 2n)",
+    ":not(2)",
+    ":nth-child(> 2n)",
+    ":is(.a:disabledx)",
+    ":state(\"a\")",
+    "[x=&]",
+    "[x=\"a:b\"]",
+    "[x=\"a:-b\"]",
+    ":--checked"
   ]
 }

@@ -754,7 +754,7 @@ describe("a wrong state", () => {
 
 describe("a wrong selector of a state", () => {
   const advice = (selector: string) =>
-    `dx-styles defineParts() state "on" has the selector ${selector}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, vendor prefix, ":host", ":read-only", ":read-write", ":global", ":local" or comment, one name in ":lang()", and nowhere "&", "{", "\\", "::", a line break or another control character. ":any-link", ":fullscreen" and ":placeholder-shown" stand before ":is()" and ":where()", not in them.`;
+    `dx-styles defineParts() state "on" has the selector ${selector}. Write only classes, attribute selectors and pseudo-classes, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'; a string holds no "\\", "&", "{", control character, or ":" before a letter, "-" or ":". The pseudo-classes are :active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :optional, :out-of-range, :placeholder-shown, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited, and with brackets :is(), :where(), :not(), :has(), :nth-child(), :nth-last-child(), :nth-of-type(), :nth-last-of-type() and :state(). ":placeholder-shown" stands before ":is()" and ":where()", not in them.`;
 
   for (const selector of selectorStates.refused) {
     itFails(withState(`{ selector: ${JSON.stringify(selector)} }`), advice(JSON.stringify(selector)));
@@ -789,7 +789,7 @@ describe("a state with a list of values in place of one of its selectors", () =>
 
 describe("a wrong value of a state", () => {
   const rule = (value: string) =>
-    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", "::", ":global(", ":read-", control character or line separator.`;
+    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", control character, line separator, or ":" before a letter, "-" or ":".`;
 
   for (const value of [
     "",

@@ -7,9 +7,9 @@ the repository. The Evidence names their tests. `internal`, `stability`, `deprec
 styling manifest that reads them, and the types check states and values and leave the other rules to the build. Two
 states on one attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a state
 value holds no text that a build changes in a string, and the grammar of a selector state also reads what stands in
-brackets and refuses some pseudo-classes that builds change. The rules that compare the classes of selector states wait
-for the manifest's collector. `extendParts()`, `composeParts()`, recipes with parts and `PartClassNames` are not built
-yet.
+brackets and has a list of the pseudo-classes that it takes, without `:dir()`. The rules that compare the classes of
+selector states wait for the manifest's collector. `extendParts()`, `composeParts()`, recipes with parts and
+`PartClassNames` are not built yet.
 
 ## Context
 
@@ -141,44 +141,44 @@ export const select = defineParts(
   `:first-letter` of CSS 2, are pseudo-elements at any depth. An attribute selector is `[name]` or `[name="value"]`,
   with any operator of CSS, and with `i` after the value; a value that is a name needs no quotes. The flag `s` is an
   error: Chromium does not know it, and Lightning CSS joins its rule with others, which Chromium then drops too. The
-  brackets of a pseudo-class hold a list, in which each item is one whole selector with its combinators, or an `An+B`
-  with or without `of S`, so compound conditions go there:
-  `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. Only an item of `:has()` starts with a combinator.
-  This record first left the brackets free; then `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops
-  at it.
-- The grammar has no list of the pseudo-classes that exist. A misspelled one passes, and so does one with brackets that
-  it does not take, such as `:not(2)`, as they do in `css()`. It names those that are right in CSS and wrong after a
-  build, since refusing one later breaks libraries, and taking one later does not:
+  brackets of `:is()`, `:where()`, `:not()` and `:has()` hold a list of whole selectors with their combinators, so
+  compound conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. Only an item of
+  `:has()` starts with a combinator. This record first left the brackets free; then `:not(.a >)` passes, a browser drops
+  its rule and Lightning CSS stops at it.
+- The grammar takes the pseudo-classes of a list in the code. They describe the state or the place of an element,
+  Chromium, Firefox and WebKit know them, and no build is known to change them. The alternative was to take every name
+  and to refuse those that are wrong after a build. Such a list has to be complete before the first release that has it,
+  since refusing one more name later breaks libraries, and a misspelled name passes. One more name in the list of those
+  that are taken breaks nobody. So a new pseudo-class of CSS needs a new version of dx-styles before a block can publish
+  it; a key of `css()` takes it at once. Not in the list:
   - `:read-only` and `:read-write`. The prefixer of WyW, which is on by default, copies the rule with a `-moz-` name and
     moves both to the end of the style, where they win over a state that is written after them.
-  - `:any-link`, `:fullscreen` and `:placeholder-shown` in `:is()` and `:where()`. Autoprefixer copies the rule with a
-    vendor prefix, the first and the last by its defaults, which Nuxt 4 applies. A browser skips an unknown name there,
-    so the copy of `:not(:is(:placeholder-shown, .x))` matches an empty field. The other brackets do not skip it, and
-    the copy is dropped.
+  - `:any-link` and `:fullscreen`, which Autoprefixer copies with a vendor prefix. `:placeholder-shown` is taken but in
+    `:is()` and `:where()`: a browser skips an unknown name there, so the copy of `:not(:is(:placeholder-shown, .x))`
+    matches an empty field. The other brackets do not skip it, and the copy is dropped.
   - A name with a vendor prefix. Autoprefixer takes a rule for outdated if a rule with the standard name follows it: a
     Next.js build with webpack drops `is` of `:is(:autofill, :-webkit-autofill)`.
-  - `:lang()` with a list or a string, which Chromium does not know. cssnano, and Lightning CSS without targets, join
-    its rule with others.
-  - `:global` and `:local`, which CSS Modules read.
-- `:dir()` is taken although builds for older browsers rewrite it, since a kit can keep it in its builds (see "Using"
-  below) and the attribute says less: `dir` stands on an ancestor.
+  - `:dir()`, which a default Vite 8 production build turns into a list of languages, in the application, where the
+    library that publishes the state cannot stop it. `$rtl` and the keys of `css()` cover it.
+  - `:lang()`, whose lists Chromium does not know, and `of S` in `:nth-child()`, until a library needs them.
+  - `:global` and `:local`, which CSS Modules read, and the pseudo-elements with one colon.
 - A selector that holds `[object Object]` or the class `undefined` is an error with a text of its own. TypeScript takes
   both in a template string. A class of a CSS module is `undefined` in the build, and the block would publish it.
 - `test/selector-states.json` holds accepted and refused selector states, with the strings that each accepted one gives.
-  It binds the build, the functions without the plugin, the test helpers and every reader of published values.
-  TypeScript takes any string.
+  It binds the build, the functions without the plugin and the test helpers. TypeScript takes any string. A reader of
+  published values takes a selector as it is: a later version may have built it, with a longer list.
 - The manifest's collector compares the classes of selector states: such a class equals no part class and no theme name,
   and no two states of one block use one class outside `:not()`; a part's local states are compared only with the states
   its declaration sees and with that part's other local states. A call of `defineParts()` checks none of this.
 - A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
-- A state value is a non-empty string with no double quote, backslash, `&`, `{`, `::`, `:global(`, `:read-`, control
-  character or line terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an
-  object literal cannot hold as a key of its own. Also in a string, stylis 4.3 replaces an `&` inside `:not()`, stylis
-  copies and moves a rule with `::placeholder` or `:read-only`, WyW drops a rule with `:global(`, and its loader for
-  Turbopack ends a selector at a `{`. A value keeps its case and is always written double-quoted, so it never needs
-  escaping in a selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are
-  ordinary values, part keys and state names.
+- A state value is a non-empty string with no double quote, backslash, `&`, `{`, control character or line terminator,
+  and no `:` before a letter, `-` or `:`; it has no space at either end and no leading `$`, and is never `any` or
+  `__proto__`, which an object literal cannot hold as a key of its own. Also in a string, stylis 4.3 replaces an `&`
+  inside `:not()`, stylis copies and moves a rule with `::placeholder` or `:read-only`, Autoprefixer copies one with
+  `:placeholder-shown`, WyW drops a rule with `:global(`, and its loader for Turbopack ends a selector at a `{`. A value
+  keeps its case and is always written double-quoted, so it never needs escaping in a selector (`aria-level="2"`,
+  `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values, part keys and state names.
 - The class of a part is derived by default, and declarable per part. Without `className`, the root's class is the
   block name and another part's is `<block>__<kebab key>` (`itemIndicator` → `acme-select__item-indicator`, by the
   kebab rule of the record on custom property contracts). With `className`, the part takes that class:
@@ -387,11 +387,11 @@ northwindSelect.parts.northwindBadge.className; // "northwind-select__badge"
   own build, whose published CSS keeps a rewrite that its applications cannot undo, and in every application that
   imports the kit's CSS.
 - `$rtl` does not serve kits that switch to right-to-left by a class that sets `direction`, or by `direction` alone.
-  Such kits use logical properties, which follow every keying, and for the rest: their condition as a declared
-  selector state (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`, or `":where(:dir(rtl))"`
-  for a weight of (0,1,0)); raw keys (`":where(.acme-rtl) &"`); or a direction-sign custom property set by global
-  themes on mutually exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element
-  follows the handle string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
+  Such kits use logical properties, which follow every keying, and for the rest: their condition as a declared selector
+  state (`{ selector: ":is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)" }`); raw keys (`":where(.acme-rtl) &"`, or
+  `"&:where(:dir(rtl))"` for a weight of (0,1,0)); or a direction-sign custom property set by global themes on mutually
+  exclusive selectors (`[dir=ltr]` and `[dir=rtl]`, or `:dir()` for `dir=auto`). A pseudo-element follows the handle
+  string (`${part.is.rtl}::before`), never `is.rtl` nested in an `&::before` object.
 - Each module exports its extension, and an application styles a module's parts through that export and the other
   parts through the block's. An application that wants one object, or a package that bundles chosen modules, composes
   them:
@@ -578,7 +578,7 @@ no run.
 | One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come: the implementing pull request adds it |
 | Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
 | Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, selectors, listed and local states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
-| Accepted and refused selector states | each accepted one gives the recorded `is`, `not` and `when` in a build and without the plugin, and stylis 4.3.0 and 4.4.0 leave all three as they are; each refused one gives one message in every entry | `test/parts.test.ts`, on `test/selector-states.json` |
+| Accepted and refused selector states | each accepted one gives the recorded `is`, `not` and `when` in a build and without the plugin, and stylis 4.3.0 and 4.4.0 leave all three as they are; each refused one gives one message in every entry; Chromium, Firefox and WebKit know the selectors of each accepted one, all listed pseudo-classes among them | `test/parts.test.ts` and `test/browser/selector-states.test.ts`, on `test/selector-states.json` |
 | What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list and does not have as a local one, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
 | An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
