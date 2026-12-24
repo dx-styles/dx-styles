@@ -173,13 +173,14 @@ export function slotRecipe<
 }
 
 /**
- * `TSelection`, in a form that keeps the literal types of the other props. From the property
- * `type: "button"`, TypeScript would infer `type: string`. Not exported: the declarations of a library then write
- * it out, and need no name from here.
+ * `TSelection`, with a second form that keeps the literal types of the other props: from the
+ * property `type: "button"`, TypeScript would infer `type: string`. A helper over any recipe
+ * needs the first form. Not exported: the declarations of a library then write it out, and
+ * need no name from here.
  */
-type SelectionProps<TSelection> = {
-  [TAxis in keyof TSelection]?: TSelection[TAxis] | (TSelection[TAxis] & (TAxis | boolean));
-};
+type SelectionProps<TSelection> =
+  | TSelection
+  | { [TAxis in keyof TSelection]?: TSelection[TAxis] | (TSelection[TAxis] & (TAxis | boolean)) };
 
 export function splitRecipeProps<TSelection extends object, TProps extends object>(
   recipeValue: (selection?: TSelection) => string,

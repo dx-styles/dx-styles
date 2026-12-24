@@ -84,6 +84,21 @@ export function split<TVariants extends VariantDefinitions, TProps extends objec
 ): string {
   return value(splitRecipeProps(value, props).variantProps);
 }
+export function selected<TVariants extends VariantDefinitions>(
+  value: Recipe<TVariants>,
+  selection: VariantSelection<TVariants>,
+): string {
+  return value(splitRecipeProps(value, selection).variantProps);
+}
+export function selectedSlots<
+  TSlot extends string,
+  TVariants extends SlotVariantDefinitions<TSlot>,
+>(
+  value: SlotRecipe<TSlot, TVariants>,
+  selection: SlotVariantSelection<TVariants>,
+): Record<TSlot, string> {
+  return value(splitSlotRecipeProps(value, selection).variantProps);
+}
 export function splitObject<TRecipe extends Recipe<any>>(value: TRecipe, props: object): object {
   return splitRecipeProps(value, props).otherProps;
 }
