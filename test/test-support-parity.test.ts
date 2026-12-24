@@ -185,3 +185,34 @@ describe("private variables", () => {
     expect(root.createVar()).not.toBe(testSupport.createVar());
   });
 });
+
+describe("the classes of style handles", () => {
+  for (const [entryName, entry] of entries) {
+    it(`stay in css() and in recipes of ${entryName}, before the hashed class`, () => {
+      const handle = entry.createStyleHandle("acme-chip");
+      const red = entry.css(handle, { color: "red" });
+      const chip = entry.recipe({
+        base: red,
+        variants: { tone: { red: entry.createStyleHandle("acme-chip-red") } },
+        compoundVariants: [{ tone: "red", css: entry.createStyleHandle("acme-chip-both") }],
+      });
+      const chips = entry.slotRecipe({ slots: ["root"], base: { root: red } });
+
+      expect(String(red)).toBe("acme-chip dxs_v5o77g");
+      expect(String(entry.css(handle))).toBe("acme-chip");
+      expect(entry.css(red, { color: "blue" })).toBe(entry.css(handle, { color: "blue" }));
+      expect(chip({ tone: "red" })).toBe("acme-chip dxs_v5o77g acme-chip-red acme-chip-both");
+      expect(chips().root).toBe("acme-chip dxs_v5o77g");
+    });
+  }
+
+  it("give their styles to resolveStyle()", () => {
+    const { createRecipeStyleHandles, createStyleHandle, css, recipe, resolveStyle } = testSupport;
+    const named = createStyleHandle("acme-chip");
+    const { root } = createRecipeStyleHandles(recipe({ base: { color: "red" } }));
+
+    expect(resolveStyle(css(named))).toEqual({});
+    expect(resolveStyle(css(named, { gap: "4px" }))).toEqual({ gap: "4px" });
+    expect(resolveStyle(css(root, { gap: "4px" }))).toEqual({ color: "red", gap: "4px" });
+  });
+});
