@@ -35,7 +35,7 @@ The build writes each side under its logical name, in the rule and at the place 
 In left-to-right the element looks the same, and in right-to-left the browser swaps the sides. There
 is no second rule: a shorthand, a state, an at-rule key or a later class that wins in left-to-right
 wins in right-to-left too. Values are copied as they are, with `!important`, `var()` and lists of
-fallback values. WyW adds the older names, such as `-webkit-padding-start`, beside the new ones.
+fallback values.
 
 Only one thing moves: a `paddingTop`, `paddingBottom`, `marginTop` or `marginBottom` after such a side is
 written before it. cssnano before 9, which webpack and Next.js run, would otherwise drop the side. Write
@@ -45,7 +45,9 @@ csso can swap a side of `$rtl` and a shorthand, also of two classes, so that the
 option `restructure: false`, or use another minifier.
 
 Shorthands, borders, corners, `float`, transforms, shadows and CSS variables stay as written.
-Hyphenated names (`"margin-left"`) stay too: use the camel-case ones.
+Hyphenated names (`"margin-left"`) stay too: use the camel-case ones. So does the property in a
+`transition`, and `left 200ms` does not run in right-to-left: write `inset-inline-start 200ms`, which runs
+in both.
 
 The marker holds for the keys nested in the style, the states of [parts](./parts.md#states) among them.
 `$noflip: true` stops it for a subtree:
@@ -78,6 +80,10 @@ export const badge = css({
 });
 ```
 
+Many builds turn `:dir(rtl)` into a list of languages: there such a key works on a page with
+`lang="ar" dir="rtl"` and does nothing with `lang="en" dir="rtl"`. [Browsers and build
+targets](#browsers-and-build-targets) names them.
+
 These keys are plain CSS and weigh one class more than the style, so in right-to-left they also win over
 an `@media` key after them. Repeat them in it when it sets the side too. In the atomic output such a pair
 builds only when the conditions exclude each other:
@@ -95,24 +101,25 @@ export const badge = css({
 ```
 
 In every other key, such as `&:hover:dir(rtl)`, `$rtl` writes the logical names. That goes for a key on
-the attribute too, so its sides are swapped once more:
+the attribute too, so its sides would be swapped once more. Add `$noflip: true` to such a key:
 
 ```ts
 export const badge = css({
   $rtl: true,
   left: "8px",
-  '[dir="rtl"] &': { left: "auto", right: "4px" }, // in right-to-left: left 4px
+  '[dir="rtl"] &': { $noflip: true, left: "auto", right: "4px" }, // without $noflip: left 4px
 });
 ```
 
-Write `&:dir(rtl)` in its place, or add `$noflip: true` to the key.
+Such a key works in every build and asks for the attribute on an ancestor, such as `<html>`. `&:dir(rtl)`
+in its place needs a build that keeps `:dir()`.
 
 - Beside a `&::before` key write `&:dir(rtl)::before`. Browsers drop the selector of a `&:dir(rtl)`
   key inside it.
 - Inside a `":global()"` block of a style with `$rtl`, `:dir(rtl) &` is read as `&:dir(rtl)`, since
   WyW drops what stands before `&` there. Under `$noflip: true`, or without `$rtl`, write
   `&:dir(rtl)`.
-- Below a `& :global(.acme-dark)` key of a style with `$rtl`, `&:dir(rtl)` gives
+- Below a `& :global(.acme-dark)` key, under `$rtl` or `$noflip`, `&:dir(rtl)` gives
   `.acme-dark .badge:dir(rtl)`. WyW drops other selectors nested there.
 
 ## Where the sides need your help
@@ -138,11 +145,14 @@ in right-to-left its sides win over a later class of yours, through `cx` too: bu
 
 **Vertical writing.** With `writing-mode: vertical-rl`, `padding-inline-start` is the top. A style
 that sets a vertical `writingMode` in one place and a side under `$rtl` in another does not build,
-and neither does a recipe whose parts can meet that way. Put the sides under `$noflip: true`, write
-the logical property that you mean, or move the side into the variants that are horizontal. When the
-writing mode comes from another class, an ancestor or another slot, the build cannot see it, and the
-sides turn in left-to-right too: give such styles `$noflip: true`, and write the sides for right-to-left
-under `&:dir(rtl)`.
+and neither does a recipe whose parts can meet that way. There are three ways out:
+
+- put the sides under `$noflip: true`, and those for right-to-left under `&:dir(rtl)`;
+- write the logical property that you mean;
+- move the side into the variants that are horizontal.
+
+When the writing mode comes from another class, an ancestor or another slot, the build cannot see it, and
+the sides turn in left-to-right too: take the first way out there.
 
 A `writingMode` from a token or a variable counts as vertical, since the build does not know its value.
 
@@ -152,22 +162,25 @@ token or a variable, and a side or `textAlign` under `$rtl`, therefore does not 
 become the right padding in left-to-right. The ways out are those of vertical writing, also for a
 `direction` from another class, an ancestor or another slot, which the build cannot see.
 
-**Elements with a `dir` of their own.** On a right-to-left page `dir="ltr"`, `dir="auto"` with Latin text
-and `<input type="tel">`, which browsers make left-to-right, keep their sides. An icon beside such an
-input moves to the right, and the padding that makes room for it stays on the left. To follow the page
-and not the element, write both sides yourself:
+**Elements with a `dir` of their own.** The sides follow the element, not the page. On a right-to-left page
+`dir="ltr"`, `dir="auto"` with Latin text and `<input type="tel">`, which browsers make left-to-right, keep
+their sides. On a left-to-right page `dir="auto"` turns them when the text is Hebrew or Arabic. An icon
+beside such an input follows the page, so the padding that makes room for it is then on the other side. To
+follow the page too, write both sides yourself:
 
 ```ts
 export const phone = css({
+  $noflip: true,
   paddingLeft: "32px",
-  ":dir(rtl) &": { paddingLeft: 0, paddingRight: "32px" },
+  '[dir="rtl"] &': { paddingLeft: 0, paddingRight: "32px" },
 });
 ```
 
 **`text-align`.** `start` is inherited as `start`, so a child with a `dir` of its own aligns to its own
 start, on left-to-right pages too: a Hebrew comment with `dir="auto"` below `textAlign: "left"` moves to
-the right, and so does text under `unicode-bidi: plaintext`. `$noflip: true` keeps `left`.
-`getComputedStyle()` returns `start`, not `left`.
+the right, and so does text under `unicode-bidi: plaintext`. To follow the page, write `textAlign: "left"`
+under `$noflip: true`, and `textAlign: "right"` under `&:dir(rtl)`. `getComputedStyle()` returns
+`start`, not `left`.
 
 **`::first-letter`.** Chromium does not read `padding-inline-start` there, so a padding of
 `&::first-letter` under `$rtl` does not build. Put it under `$noflip: true`, and the padding for
@@ -191,30 +204,38 @@ recipe({
 ```
 
 `cx` cannot check this. An atom of `paddingRight` without `$rtl` and one of `paddingLeft` with it both set
-the right padding in right-to-left, and which one wins is chance. Set `$rtl: true` in both styles.
+the right padding in right-to-left, and which one wins is chance. Set `$rtl: true` in both styles. The
+build checks a recipe for the styled element only: of a side that it sets for a child (`& .c`) with `$rtl` in
+one place and without it in another, right-to-left has the later one, and there is no error.
 
 For a `&:dir(rtl)` key next to an `@media` key, see [Keys for right-to-left only](#keys-for-right-to-left-only).
 
 ## Browsers and build targets
 
-Browsers have these properties since Chrome and Edge 87, Safari 14.1 and Firefox 63. A default Vite 8 or
-Next.js 16 build keeps the names. Two tools rewrite them for older targets.
+Browsers have these properties since Chrome and Edge 87, Safari 14.1 and Firefox 63. The default builds of
+Vite 8, Next.js 16 and Rsbuild 2 keep the names. Two tools rewrite them for older targets.
 
 **Lightning CSS** writes a side under a list of languages: `.badge:not(:is(:lang(ar), …)) { left: 0 }`.
 It does so for `left` and `right` below Chrome and Edge 87 or Safari 14.1, for margins and paddings below
-Chrome 69 or Safari 12.1, and never for `text-align`. Such a rule follows the language of the page and
-not its direction, and where the two disagree an element can get both sides. It is also more specific, so
-in left-to-right too it wins over a later class without `$rtl`, and over a shorthand of the same style
-in an `@media` key or a variant. `inset` loses below the first two versions, `padding` and `margin` below
-the last two:
+Chrome 69, Edge 79 or Safari 12.1, and for `text-align` below Edge 79. Such a rule follows the language of
+the page and not its direction, and where the two disagree an element can get both sides. It is also more
+specific, so in left-to-right too it wins over a later class without `$rtl`, and over a shorthand of the
+same style in an `@media` key or a variant:
 
 ```ts
 css({ $rtl: true, paddingLeft: "32px", "@media (width < 40rem)": { padding: "8px" } });
 // for Chrome 68 or Safari 12.0 the left padding is 32px on a narrow screen too
 ```
 
-**Next.js 15 with Turbopack has such targets by default** for all sides, and Rsbuild 1 for `left` and
-`right`.
+These builds have such targets:
+
+| Build                                              | What it rewrites                               |
+| -------------------------------------------------- | ---------------------------------------------- |
+| Rspack 2 without Rsbuild, at its defaults          | all sides and `text-align`, in production only |
+| Next.js 15 with Turbopack, at its defaults         | all sides                                      |
+| Rsbuild 1, at its defaults                         | `left` and `right`                             |
+| Vite 8 with `build.target` at `es2020` or `es2021` | `left` and `right`                             |
+| Vite 8 with `build.target` at `es2018` or `es2019` | all sides                                      |
 
 **postcss-preset-env** from version 8 writes the sides for left-to-right only at its default browsers, so
 right-to-left is not mirrored.
@@ -225,8 +246,20 @@ Raise the targets in the application, whose build also reads the CSS of its kits
 { "browserslist": ["chrome 111", "edge 111", "firefox 114", "safari 16.4"] }
 ```
 
-In Vite, set `build.cssTarget` when it names older browsers. For postcss-preset-env, the option
-`features: { "logical-properties-and-values": false }` also keeps the names.
+Vite does not read a browserslist. Set `build.cssTarget` there, which leaves the target of the JavaScript as
+it is. A kit does so in its own build too, since the CSS that it publishes stays rewritten:
 
-`&:dir(rtl)`, which you write yourself, needs Chrome and Edge 120 and Safari 16.4. For older targets,
-a default Vite 8 build among them, Lightning CSS turns it into the same list of languages.
+```ts
+export default defineConfig({
+  build: {
+    target: "es2020",
+    cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"],
+  },
+});
+```
+
+For postcss-preset-env, the option `features: { "logical-properties-and-values": false }` also keeps the names.
+
+`&:dir(rtl)`, which you write yourself, needs Chrome and Edge 120 and Safari 16.4. For older targets, such as
+those above and the defaults of Vite 8, Rsbuild 2, Rspack 2 and Next.js 16 with Turbopack (for the CSS that
+the application imports), Lightning CSS turns it into the same list of languages.

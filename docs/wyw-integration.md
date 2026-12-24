@@ -345,9 +345,9 @@ application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
 ### The host matters twice
 
 For a kit author the host matters twice: in the kit's own build, and in every application that
-imports the kit's CSS. A default Vite 8 production build, and a Next.js build with Turbopack at its
-default targets for the stylesheets it imports, rewrite an authored `:dir(rtl)` to `:is(:lang(…))`,
-which follows the page's language. [RTL authoring](./rtl.md#browsers-and-build-targets) says which builds
+imports the kit's CSS. The default builds of Vite 8, Rsbuild 2 and Rspack 2, and those of Next.js with
+Turbopack for the stylesheets that the application imports, rewrite an authored `:dir(rtl)` to
+`:is(:lang(…))`, which follows the page's language. [RTL authoring](./rtl.md#browsers-and-build-targets) says which builds
 rewrite the sides of `$rtl`.
 
 ## The application's statement
