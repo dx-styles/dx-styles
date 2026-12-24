@@ -124,6 +124,8 @@ Every column is a good library; pick by constraints. Corrections welcome —
 - `extendParts`
 - `checkCascade`, from `dx-styles/diagnostics`: a [development check](./docs/diagnostics.md) of the
   page's cascade layers
+- `collectStylingManifest`, from `dx-styles/manifest`: makes a file of a library's parts, properties
+  and themes for [documentation and tests](./docs/manifest.md)
 
 ## Docs
 
