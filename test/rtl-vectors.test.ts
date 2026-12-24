@@ -102,6 +102,10 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, '[dir="rtl"] &': { left: 1 }, "&:hover:dir(rtl)": { left: 2 }, "&:dir(rtl), &:hover": { left: 3 } }`,
     `[dir="rtl"] .x{inset-inline-start:1px;}.x:hover:dir(rtl){inset-inline-start:2px;}.x:dir(rtl),.x:hover{inset-inline-start:3px;}`,
   ],
+  "keys that hold a direction beside another condition or before another element": [
+    `{ $rtl: true, ".d &:dir(rtl)": { left: 1 }, "&:dir(rtl):hover": { left: 2 }, "&:dir(rtl) .c": { left: 3 } }`,
+    ".d .x:dir(rtl){inset-inline-start:1px;}.x:dir(rtl):hover{inset-inline-start:2px;}.x:dir(rtl) .c{inset-inline-start:3px;}",
+  ],
   'a ":global()" block, where ":dir(rtl) &" is read as "&:dir(rtl)"': [
     `{ $rtl: true, ":global()": { ".k": { left: 1, ":dir(rtl) &": { left: 2 }, "&:dir(rtl)": { top: 3 } } } }`,
     ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}.k:dir(rtl){top:3px;}",
@@ -142,9 +146,17 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ "& :global(.d)": { left: 1, "@media print": { $rtl: true, left: 2, "&:dir(rtl)": { left: 3 } } } }`,
     ".d .x{left:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}",
   ],
+  "&:dir(rtl) below a key that WyW drops below & :global(<selector>)": [
+    `{ $rtl: true, "& :global(.d)": { left: 1, "&:hover": { left: 2, "&:dir(rtl)": { left: 3 } } } }`,
+    ".d .x{inset-inline-start:1px;}.d .x{inset-inline-start:2px;}.d .x:dir(rtl){left:3px;}",
+  ],
   "&:dir(rtl) below & :global(<selector>) without $rtl, which stays what WyW makes of it": [
     `{ "& :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } } }`,
     ".d .x{left:1px;}.d .x{left:2px;}@media print{.d .x{left:3px;}}",
+  ],
+  "an at-rule below & :global(<selector>) with no &:dir(rtl) in it, which stays one": [
+    `{ "& :global(.d)": { "@media print": { left: 1, "&:hover": { left: 2 }, "&:focus": { left: 3 } } } }`,
+    "@media print{.d .x{left:1px;}.d .x{left:2px;}.d .x{left:3px;}}",
   ],
   "&:dir(rtl) below & :global(<selector>) with a comment": [
     `{ $rtl: true, "& /* a */ :global(.d)": { "&:dir(rtl)": { left: 2 } } }`,

@@ -108,7 +108,7 @@ interface StylePart {
 }
 
 /**
- * Cuts a style at the `&:dir(rtl)` keys that `$rtl` or `$noflip` holds for, also inside at-rule keys.
+ * Cuts a style at the `&:dir(rtl)` keys that `$rtl` or `$noflip` holds for, at any depth.
  * The declarations of a level go first, where stylis puts them, and its keys keep their order.
  */
 function cutAuthoredRtl(style: StyleObject, inherited: RtlState): readonly StylePart[] {
@@ -129,8 +129,7 @@ function cutAuthoredRtl(style: StyleObject, inherited: RtlState): readonly Style
       continue;
     }
 
-    const isAtRule = key.trim().startsWith("@");
-    for (const part of isAtRule ? cutAuthoredRtl(value, rtl) : [{ isAuthoredRtl: false, style: value }]) {
+    for (const part of cutAuthoredRtl(value, rtl)) {
       const last = parts[parts.length - 1];
 
       if (part.isAuthoredRtl) {
@@ -143,7 +142,7 @@ function cutAuthoredRtl(style: StyleObject, inherited: RtlState): readonly Style
     }
   }
 
-  return parts.length === 1 ? [{ isAuthoredRtl: false, style }] : parts;
+  return parts;
 }
 
 /** The top and the bottom of the families whose shorthand a minifier joins with them. */
