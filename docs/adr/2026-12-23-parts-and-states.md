@@ -14,7 +14,8 @@ the parts that it adds apart from those of the block that it lists, where this r
 the extension would write the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are
 in the repository too, with the types of any other recipe, `Recipe` and `SlotRecipe`, where this record had two of their
 own. Their `defaultVariants` and compound variants may name only values that `variants` has. `variantAttributes`, the
-error about two recipes over one part, typed recipe handles and `PartClassNames` are not built yet.
+error about two recipes over one part and `PartClassNames` are not built yet. The handles of recipes are typed: by what
+the recipe takes, and by its slots.
 
 ## Context
 
@@ -550,11 +551,12 @@ tags by their import.
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
 - The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
   a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name, such as the
-  `VariantDefinitions` of a recipe without variants), so a library's declaration emit names only them
+  `VariantDefinitions` of a recipe that takes a `RecipeConfig`), so a library's declaration emit names only them
   (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
   annotations and inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing
-  parameter with a default. An application whose copy of dx-styles
-  has another version accepts the library's blocks and extensions. A package whose declarations name these types depends
+  parameter with a default. The same holds for `StyleHandle`, `RecipeStyleHandles`, `SlotRecipeStyleHandles`,
+  `VariantDefinitions` and `SlotVariantDefinitions`. An application whose copy of dx-styles has another version accepts
+  the library's blocks, extensions, recipes and handles. A package whose declarations name these types depends
   on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
   an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
   the base that an application has, and the published object holds those of the version it was built with.
@@ -637,6 +639,11 @@ no run.
 | A library that exports recipes with parts, with and without variants, built with declaration emit; an application that type-checks against the declarations | the declarations name only types that the root entry exports; the negative cases fail | `test/published-declarations.test.ts` |
 | What TypeScript reports in a recipe with parts | a misspelled part, slot, axis value or key, an extension or one part as `parts`, a block or a class as `part`; recipes without parts and wrappers over `SlotRecipeConfig` compile as before; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | An application with another version of dx-styles than the library | it reads the library's recipes and makes a recipe over the library's block, and the negative cases still fail | `test/contract-types.test.ts` |
+| What TypeScript reports in the handles of a recipe, and in the props that `splitRecipeProps()` takes apart | a misspelled axis, value or slot, also of a recipe written in the call and of one over parts, and any axis of a recipe without variants; a value under a numeric key is its text; `{}`, a map of classes, a style, a class and a part are no `StyleHandle`; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| The same with the recipes and the handles of a library that has another 2.x, and with the recipes of 1.7.1 | the same errors and types; `css()` takes the handles of 1.7.1, an annotation with `StyleHandle` or `RecipeStyleHandles` does not | `test/contract-types.test.ts` |
+| What an editor offers after the dot of a handle, and in the variants of a slot recipe with and without parts | the axes, the values and the slots; in a slot, the CSS properties | `test/completions.test.ts` |
+| A library that exports recipes without variants and handles, annotated and inferred, built with declaration emit | the declarations name only types of the root entry, and the handles print no style | `test/published-declarations.test.ts` |
+| A library that names each exported type with its parameters, once without those that have a default, and variants of a form that this version does not write | it compiles, and each type that an entry of the package exports is in it; a lost name, default or parameter, a new constraint and another key of `StyleHandle` fail | `test/contract-types.test.ts` |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
 | A kit's extension of a base kit's block, built against the base and then against a base minor that adds a part or a state | an added part with the kit's key stops the build if the kit gives its part a class; without one the kit's entry becomes a placement on the base's part. A state with the kit's name and other selectors stops it, and so does one that the base puts on a part and that reads an attribute of a state that the kit has there. An equal state passes and leaves the kit's `states`. Prefixed keys and names, with a selector state on the attribute, give the same declaration and new part against both | `test/extend-parts.test.ts` |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |

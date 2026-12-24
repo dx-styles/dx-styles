@@ -142,8 +142,8 @@ Migrating from another library? Dedicated guides:
 
 Public `StyleHandle` values carry a frozen enumerable `__dxStyles` descriptor so WyW can serialize
 handles during static extraction through the normal package root import. The descriptor is reserved
-for `dx-styles`; consumers pass handles back to `css(...)`, `createRecipeStyleHandles(...)`, and
-`createSlotRecipeStyleHandles(...)` rather than reading or persisting descriptor fields.
+for `dx-styles`; consumers pass handles to `css(...)` rather than reading or persisting descriptor
+fields.
 
 ## Repo Tooling
 
