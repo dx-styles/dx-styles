@@ -2,6 +2,7 @@
 // rendering does, and calls every value export once. Runs under Node and Bun.
 import * as dxStyles from "dx-styles";
 
+const box = dxStyles.defineParts("plain-box", { root: { states: ["open"] } }, { states: { open: true } });
 const contract = dxStyles.createTokenContract({ color: { fg: null } }, { prefix: "plain" });
 const buttonRecipe = dxStyles.recipe({
   base: { display: "flex" },
@@ -25,9 +26,10 @@ const calls = {
   createVar: () => dxStyles.createVar(),
   css: () => dxStyles.css({ color: "red" }),
   cx: () => dxStyles.cx("a", false, "b"),
-  defineParts: () => dxStyles.defineParts("plain-box", { root: { states: ["open"] } }, { states: { open: true } }),
+  defineParts: () => box,
   dxStylesProcessors: () => dxStyles.dxStylesProcessors({ cascade: { layer: "plain" } }),
   emptyValue: () => dxStyles.emptyValue,
+  extendParts: () => dxStyles.extendParts(box, { badge: { states: ["open"] } }),
   fallbackVar: () => dxStyles.fallbackVar(contract.color.fg, "black"),
   keyframes: () => dxStyles.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } }),
   parseVarRef: () => dxStyles.parseVarRef(contract.color.fg),

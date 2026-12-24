@@ -98,7 +98,7 @@ const LEAF_KEYS: readonly string[] = [
 ];
 
 // A part handle as a library publishes it.
-const PART_KIND = "dx-styles/part";
+export const PART_KIND = "dx-styles/part";
 const PART_VERSION = 1;
 const PART_FIELDS: readonly string[] = [
   "kind",
@@ -262,6 +262,54 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/**
+ * The error for a value that a package publishes and this version cannot read: `noun`
+ * names the value, and `what` is new in it.
+ */
+export function createUnreadableError(
+  subject: string,
+  noun: string,
+  what: string,
+  options?: ErrorOptions,
+): Error {
+  return new Error(
+    `${subject} holds ${noun} with ${what}, which this version of dx-styles does not know. Another version built it: update dx-styles, or build both packages with one version.`,
+    options,
+  );
+}
+
+/** Stops at a published value of another version, or with a field that is not in `fields`. */
+export function assertReadable(
+  subject: string,
+  noun: string,
+  value: Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+  version = value.version,
+): void {
+  const unknownField = Object.keys(value).find((field) => !fields.includes(field));
+
+  if (version !== PART_VERSION) {
+    throw createUnreadableError(subject, noun, `version ${String(version)}`);
+  }
+
+  if (unknownField !== undefined) {
+    throw createUnreadableError(subject, noun, `the field ${JSON.stringify(unknownField)}`);
+  }
+}
+
+/** Stops at a part handle that this version cannot read. Another kind may use its fields in another way. */
+export function assertPartHandle(
+  subject: string,
+  noun: string,
+  handle: Readonly<Record<string, unknown>>,
+): void {
+  if (handle.kind !== PART_KIND) {
+    throw createUnreadableError(subject, noun, `the kind ${JSON.stringify(handle.kind)}`);
+  }
+
+  assertReadable(subject, noun, handle, PART_FIELDS);
+}
+
 /** Reads one item of a `declaredOn` list; `subject` starts the message. */
 function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace {
   if (item === "themes") {
@@ -274,19 +322,8 @@ function readDeclarationPlace(subject: string, item: unknown): DeclarationPlace 
     );
   }
 
-  const { block, key, version } = item;
-  const unknownField = Object.keys(item).find((field) => !PART_FIELDS.includes(field));
-
-  if (version !== PART_VERSION || unknownField !== undefined) {
-    const reason =
-      version === PART_VERSION
-        ? `the field ${JSON.stringify(unknownField)}`
-        : `version ${version}`;
-
-    throw new Error(
-      `${subject} holds a part handle with ${reason}, which this version of dx-styles does not know. A later 2.x built the handle: update dx-styles.`,
-    );
-  }
+  assertPartHandle(subject, "a part handle", item);
+  const { block, key } = item;
 
   if (!isText(block) || !isText(key)) {
     throw new Error(

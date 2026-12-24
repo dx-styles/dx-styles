@@ -39,6 +39,10 @@ const programs: Readonly<Record<string, Program>> = {
     files: ["other-copy.ts"],
     kit: { copy: "another version", declarations: "kit.d.ts" },
   },
+  "a kit with another version's parts": {
+    files: ["other-copy-parts.ts"],
+    kit: { copy: "another version", declarations: "parts-kit.d.ts" },
+  },
   "a kit with the types of 1.7.1": {
     files: ["other-copy.ts"],
     kit: { copy: "1.7.1", declarations: "kit.d.ts" },

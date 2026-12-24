@@ -351,3 +351,57 @@ export function createBlocksCase(blockCount: number): GeneratedCase {
 
   return { app: `${app.join("\n")}\n`, leafCount: blockCount * PARTS, library };
 }
+
+/**
+ * The package of blocks, with an extension of each in a module of its own, which puts
+ * states of both on two parts of the block and adds a part. The module uses three of
+ * their selectors in a style, and the application does so for every fifth extension.
+ */
+export function createExtensionsCase(blockCount: number): GeneratedCase {
+  const blocks = createBlocksCase(blockCount);
+  const library = new Map(blocks.library);
+  const index = [library.get("index.ts") ?? ""];
+  const app = [blocks.app];
+
+  for (let block = 0; block < blockCount; block += 1) {
+    const listed = `state${(block * 7 + 1) % STATES}`;
+    const styleOf = (extension: string) =>
+      [
+        `export const extensionStyle${block} = css({`,
+        `  [${extension}.root.is.busy]: { order: "1" },`,
+        `  [${extension}.part1.not.tone.any]: { order: "2" },`,
+        `  [${extension}.badge.when.busy + " &"]: { order: "3" },`,
+        "});",
+        "",
+      ].join("\n");
+
+    library.set(
+      `e${block}.ts`,
+      [
+        'import { css, extendParts } from "dx-styles";',
+        `import { block${block} } from "./b${block}";`,
+        "",
+        `export const extension${block} = extendParts(block${block}, {`,
+        `  root: { states: ["${listed}", "busy"] },`,
+        `  part1: { states: ["${listed}", "tone"] },`,
+        `  badge: { states: ["${listed}", "busy"] },`,
+        '}, { states: { busy: { value: "true" }, tone: ["calm", "loud"] } });',
+        styleOf(`extension${block}`),
+      ].join("\n"),
+    );
+    index.push(`export { extension${block} } from "./e${block}";\n`);
+
+    if (block % 5 === 0) {
+      app.push(styleOf(`kit.extension${block}`));
+    }
+  }
+
+  library.set("index.ts", index.join(""));
+  app.push(
+    "// @ts-expect-error a state that neither the block nor the extension puts on the part",
+    "kit.extension0.root.is.tone;",
+    "",
+  );
+
+  return { app: app.join("\n"), leafCount: blocks.leafCount + blockCount, library };
+}

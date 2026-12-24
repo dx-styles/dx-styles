@@ -1,5 +1,6 @@
 import { createTokenContract, emptyValue } from "dx-styles";
 
+import { overflowToolbar } from "./extensions.js";
 import { toolbar } from "./parts.js";
 
 export const tokens = createTokenContract(
@@ -33,4 +34,9 @@ export const toolbarVars = createTokenContract(
     size: null,
   },
   { declaredOn: [toolbar.root], prefix: "acme-toolbar" },
+);
+
+export const overflowVars = createTokenContract(
+  { width: null },
+  { declaredOn: [overflowToolbar.item], prefix: "acme-overflow" },
 );

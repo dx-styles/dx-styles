@@ -16,6 +16,7 @@ import { errorOf, transformStyles } from "./wyw-transform";
  *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out.
  * - `app`: builds with WyW, reads the library's values in its own styles and
  *   type-checks against the emitted declarations.
+ * - `northwind`: a kit on the packed library that extends one of its blocks.
  * - `jest-app` and `vitest-app`: render the library's component under Jest
  *   (jsdom, CommonJS mode) and Vitest (jsdom), and replace `dx-styles` with
  *   `dx-styles/test-support` for a component module.
@@ -24,7 +25,7 @@ import { errorOf, transformStyles } from "./wyw-transform";
  *   a DOM and calls every value export.
  * - `vue-kit`: a kit of Vue single-file components, built in library mode.
  *
- * `shared/contracts.js` declares token contracts, references and parts. The application
+ * `shared/contracts.js` declares token contracts, references, parts and an extension. The application
  * builds it, every other consumer loads it without the plugin, and all of them
  * must give the same names and values.
  *
@@ -128,6 +129,7 @@ function expectBuiltContracts(consumer: string, results: ContractResults): void 
     expect.stringContaining('has an unknown option "catgory". Known options: prefix, '),
     expect.stringContaining('option "declaredOn" holds "root", which is not a part handle'),
     expect.stringContaining('part "root" lists the state "opne", which the option states does not have.'),
+    expect.stringContaining('extendParts() argument 1 is an object. Pass a block, the result of defineParts().'),
     expect.stringContaining('assignVars() leaf "gap" is "var(--a b)", which is not one var() reference'),
     expect.stringContaining('setVar() argument is "--gap", which is not one var() reference'),
     expect.stringContaining('varName() argument is "var(--dx styles)", which is not one var() reference'),
@@ -428,6 +430,58 @@ describe("consumer harness", () => {
       'eval.strategy: "static" cannot fall back to the build-time evaluator',
     );
   }, 60_000);
+
+  it("reads a second kit's extension of the packed library, with and without evaluation", async () => {
+    const northwindRoot = await setUpFixture("northwind", {
+      acme: acmeTarball,
+      "dx-styles": dxStylesTarball,
+    });
+    run(
+      "node",
+      [bin.vite, "build", "--config", join(northwindRoot, "vite.config.mjs"), northwindRoot],
+      northwindRoot,
+    );
+    expect(readFileSync(join(northwindRoot, "dist", "index.js"), "utf8")).not.toMatch(/\bimport\b/u);
+
+    const appRoot = join(workRoot, "extension-app");
+    for (const [name, tarball] of Object.entries({
+      acme: acmeTarball,
+      "dx-styles": dxStylesTarball,
+      northwind: packPackage(northwindRoot, workRoot),
+    })) {
+      await installTarball(tarball, join(appRoot, "node_modules"), name);
+    }
+
+    for (const strategy of ["static", "hybrid"]) {
+      const { cssText } = await transformStyles(
+        [
+          'import { select } from "acme";',
+          'import { css } from "dx-styles";',
+          'import { northwindSelect } from "northwind";',
+          "const parts = { ...select, ...northwindSelect };",
+          "export const box = css({",
+          '  [northwindSelect.popup.is.side.top]: { color: "red" },',
+          '  [northwindSelect.popup.is.northwindLoading]: { color: "green" },',
+          '  [`${northwindSelect.northwindBadge.when.open} &`]: { color: "blue" },',
+          '  [`${parts.root.when.disabled} &`]: { color: "navy" },',
+          '  [parts.popup.not.disabled]: { color: "teal" },',
+          "});",
+        ].join("\n"),
+        join(appRoot, "entry.ts"),
+        { classNameSlug: "[title]", pluginOptions: { eval: { strategy } }, root: appRoot },
+      );
+
+      expect(cssText.trim(), strategy).toBe(
+        [
+          '.box[data-side="top"]{color:red;}',
+          '.box[aria-busy="true"]{color:green;}',
+          '.northwind-select__badge[data-state="open"] .box{color:blue;}',
+          ".acme-select[disabled] .box{color:navy;}",
+          ".box:not([disabled]){color:teal;}",
+        ].join(""),
+      );
+    }
+  }, 120_000);
 
   it("reads emptyValue of the packed dx-styles without evaluation", async () => {
     const libraryRoot = join(workRoot, "static-library");

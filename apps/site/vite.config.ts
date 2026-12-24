@@ -70,6 +70,7 @@ const dxStylesProcessorByTag: Record<string, string> = {
   createTokenContract: "createTokenContract",
   createVar: "createVar",
   defineParts: "defineParts",
+  extendParts: "extendParts",
 };
 
 export default defineConfig({

@@ -6,7 +6,11 @@ import {
   compactToolbar,
   dark,
   defaults,
+  dragToolbar,
   emptyRing,
+  fullToolbar,
+  overflowToolbar,
+  overflowVars,
   ringColor,
   separator,
   setSome,
@@ -46,9 +50,25 @@ createTheme(tokens, { color: { fg: "black" } }); // error
 assignVars(tokens, { color: { bgg: "red" } }); // error
 buttonVars.bgg; // error
 
-export const parts: readonly AnyPart[] = [chip.root, separator.root, toolbar.item, toolbarParts.root];
+export const parts: readonly AnyPart[] = [
+  chip.root,
+  dragToolbar.dragHandle,
+  fullToolbar.overflowMenu,
+  separator.root,
+  toolbar.item,
+  toolbarParts.root,
+];
 export const selectors: readonly string[] = [
   chip.root.is.open,
+  dragToolbar.item.is.dragging,
+  dragToolbar.item.is.size.small,
+  fullToolbar.item.not.overflowing,
+  fullToolbar.root.is.side.top,
+  overflowToolbar.item.is.focused,
+  overflowToolbar.item.is.priority.high,
+  overflowToolbar.item.when.open,
+  overflowToolbar.overflowMenu.is.side.any,
+  overflowVars.width,
   toolbar.item.is.focused,
   toolbar.item.is.size.any,
   toolbarParts.item.not.size.large,
@@ -62,6 +82,10 @@ export const block: readonly ["acme-toolbar", "acme-item"] = [
 ];
 createTokenContract({ gap: null }, { declaredOn: [toolbar.root], prefix: "acme-app" });
 chip.root.is.side; // error
+dragToolbar.root; // error
+fullToolbar.item.is.dragging; // error
+overflowToolbar.item.is.priority.medium; // error
+toolbar.item.is.overflowing; // error
 separator.root.is.open; // error
 toolbar.root.is.side.left; // error
 toolbar.root.is.size; // error
