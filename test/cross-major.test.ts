@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { createSlotRecipeStyleHandles, css, Recipe, SlotRecipe } from "dx-styles";
+
+import { buildModule } from "./in-every-entry.ts";
 import { branchCopy } from "./kit-builds.ts";
 import {
   buildApplication,
@@ -15,6 +18,7 @@ import { projectRoot } from "./wyw-transform.ts";
 /**
  * An application on this version reads the contracts of a library that was
  * built with the published 1.7.1: in its build, at run time and in its types.
+ * The runtime of 1.7.1 reads the recipes over parts that this version builds.
  *
  * Run `bun run build:wyw`, `bun run build:js` and `bun run build:types` first.
  */
@@ -95,5 +99,55 @@ describe("an application on this version with a library built with 1.7.1", () =>
     it(`checks against its declarations with TypeScript ${version}`, () => {
       expect(typeErrors(app, version)).toEqual([]);
     }, 30_000);
+  }
+});
+
+/** What the built module of a library exports, and two calls of 1.7.1. */
+interface Library {
+  readonly createSlotRecipeStyleHandles: typeof createSlotRecipeStyleHandles;
+  readonly css: typeof css;
+  readonly styles: SlotRecipe<"root" | "trigger", { size: { sm: object } }>;
+  readonly trigger: Recipe<{ size: { sm: object } }>;
+}
+
+/** A library may be built with this version and run in an application on 1.7.1. */
+describe("the runtime of 1.7.1 with recipes over parts that this version built", () => {
+  const dir = join(projectRoot, ".tmp/cross-major-recipes");
+
+  afterAll(async () => {
+    await rm(dir, { force: true, recursive: true });
+  });
+
+  for (const output of ["semantic", "atomic"] as const) {
+    it(`puts the classes of the parts first, with the ${output} output`, async () => {
+      const { code } = await buildModule(
+        `import { defineParts, recipe, slotRecipe } from "dx-styles";
+const select = defineParts("acme-select", { root: {}, trigger: {} });
+const variants = { size: { sm: { trigger: { gap: 1 } } } };
+export const styles = slotRecipe({ parts: select, slots: ["fade"], base: { fade: { gap: 0 } }, variants });
+export const trigger = recipe({ part: select.trigger, variants: { size: { sm: { gap: 1 } } } });`,
+        "static",
+        {},
+        { dxStyles: { output } },
+      );
+      const file = join(dir, `${output}.js`);
+      const module = code.replaceAll('"dx-styles/runtime"', '"dx-styles-1x/runtime"');
+      expect(module).toContain("dx-styles-1x/runtime");
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        file,
+        `${module}\nexport { createSlotRecipeStyleHandles, css } from "dx-styles-1x";`,
+      );
+      const { createSlotRecipeStyleHandles, css, styles, trigger } = (await import(
+        file
+      )) as Library;
+
+      expect(styles()).toMatchObject({ root: "acme-select", trigger: "acme-select__trigger" });
+      expect(styles({ size: "sm" }).trigger).toMatch(/^acme-select__trigger \S/u);
+      expect(trigger({ size: "sm" })).toMatch(/^acme-select__trigger \S/u);
+      expect(css(createSlotRecipeStyleHandles(styles).slots.root, { gap: 0 })).toMatch(
+        /^acme-select dxs_\w+$/u,
+      );
+    });
   }
 });

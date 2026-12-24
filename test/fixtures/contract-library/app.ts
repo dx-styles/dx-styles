@@ -9,14 +9,18 @@ import {
   dragToolbar,
   emptyRing,
   fullToolbar,
+  overflowMenuStyles,
   overflowToolbar,
   overflowVars,
+  plainToolbarStyles,
   ringColor,
   separator,
   setSome,
   tokens,
   toolbar,
+  toolbarItemStyles,
   toolbarParts,
+  toolbarStyles,
   toolbarVars,
 } from "acme-kit";
 import {
@@ -26,6 +30,9 @@ import {
   createTokenContract,
   css,
   type CssVar,
+  recipe,
+  type RecipeVariantProps,
+  slotRecipe,
   type VarAssignments,
 } from "dx-styles";
 
@@ -91,3 +98,19 @@ toolbar.root.is.side.left; // error
 toolbar.root.is.size; // error
 toolbarParts.item.is.size.medium; // error
 toolbarParts.root.is.side.left; // error
+
+const size: RecipeVariantProps<typeof toolbarStyles> = { size: "sm" };
+export const classes: readonly string[] = [
+  toolbarStyles(size).item,
+  toolbarStyles().fade,
+  plainToolbarStyles().root,
+  toolbarItemStyles(),
+  overflowMenuStyles({ tone: "danger" }),
+  slotRecipe({ parts: toolbar, base: { item: { gap: 0 } } })().item,
+  recipe({ part: fullToolbar.overflowMenu })(),
+];
+toolbarStyles({ size: "lg" }); // error
+toolbarStyles().itm; // error
+plainToolbarStyles().fade; // error
+overflowMenuStyles({ tone: "neutral" }); // error
+slotRecipe({ parts: toolbar, base: { itm: { gap: 0 } } }); // error

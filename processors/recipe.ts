@@ -12,6 +12,7 @@ import {
   collectDependencies,
   collectStringMatches,
   collectStyleHandleClassNames,
+  composeClassNames,
   createAtomicRecipeNodes,
   createCssArtifact,
   createExplainArtifact,
@@ -33,6 +34,8 @@ import {
 
 export default class RecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
+
+  private partClassName: string | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createRecipeRuntimeDefinition>;
 
@@ -62,6 +65,7 @@ export default class RecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.partClassName = config.partClassName;
     const localRuntimeDefinition = createRecipeRuntimeDefinition(
       this.className,
       config,
@@ -337,7 +341,14 @@ export default class RecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles recipe() runtime definition is not available.");
     }
-    const { runtimeDefinition } = this;
+    const { partClassName, runtimeDefinition } = this;
+    const definition =
+      partClassName === undefined
+        ? runtimeDefinition
+        : {
+            ...runtimeDefinition,
+            baseClassName: composeClassNames(partClassName, runtimeDefinition.baseClassName),
+          };
 
     const createRuntimeRecipeImport = this.astService.addNamedImport(
       "createRuntimeRecipe",
@@ -348,7 +359,7 @@ export default class RecipeProcessor extends BaseProcessor {
     this.replacer(
       () =>
         this.astService.callExpression(createRuntimeRecipeImport, [
-          createValueNode(this.astService, runtimeDefinition),
+          createValueNode(this.astService, definition),
         ]),
       true,
     );

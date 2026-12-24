@@ -16,12 +16,10 @@ import {
   type Stability,
   stableStringify,
 } from "./contract-core.js";
-import { buildExtension, buildParts, readFields } from "./parts-core.js";
+import { buildExtension, buildParts, readRecipePart, readRecipeSlots } from "./parts-core.js";
 import {
   composeAtomicClassNames,
   DX_STYLES_DESCRIPTOR_KEY,
-  readConfig,
-  RECIPE_KEYS,
   STYLE_HANDLE_DESCRIPTOR_KIND,
 } from "./style-handle-contract.js";
 import {
@@ -453,6 +451,8 @@ type CompoundVariantConfig<
 > = Readonly<VariantAxisSelection<TVariants> & { css: TCss }>;
 
 export interface RecipeConfig<TVariants extends VariantDefinitions = VariantDefinitions> {
+  /** The part of a component that the recipe styles. Its class stands before those of the styles. */
+  readonly part?: AnyPart;
   readonly base?: StylePart;
   readonly compoundVariants?: readonly CompoundVariantConfig<TVariants, StylePart>[];
   readonly defaultVariants?: VariantSelection<TVariants>;
@@ -475,6 +475,25 @@ export interface SlotRecipeConfig<
   readonly defaultVariants?: SlotVariantSelection<TVariants>;
   readonly variants?: TVariants;
 }
+
+/** The keys of the parts of a block. */
+export type PartKey<TParts> = Exclude<keyof TParts & string, "$block">;
+
+/** The argument of `slotRecipe()`: the parts of a block, slots of the recipe, or both. */
+export type SlotRecipeArgument<
+  TSlot extends string,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>>,
+  TParts extends { readonly $block: object },
+> = Omit<SlotRecipeConfig<NoInfer<TSlot | PartKey<TParts>>, TVariants>, "slots"> &
+  {
+    // The default of `TVariants` cannot name the parts, and an editor would not offer them.
+    readonly variants?: [PartKey<TParts>] extends [never]
+      ? unknown
+      : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
+  } & (
+    | { readonly parts: TParts; readonly slots?: readonly TSlot[] }
+    | { readonly parts?: undefined; readonly slots: readonly TSlot[] }
+  );
 
 interface RuntimeRecipeCompoundVariant {
   readonly className: string;
@@ -1429,6 +1448,7 @@ function createSlotClassRecord<TSlot extends string>(
   styles: unknown,
   place: string,
   context = place,
+  partClassNames?: ReadonlyMap<string, string>,
 ): Record<TSlot, string> {
   const slotStyles = expectSlotStyleMap(styles, slots, context);
   const result: Partial<Record<TSlot, string>> = {};
@@ -1436,7 +1456,7 @@ function createSlotClassRecord<TSlot extends string>(
   slots.forEach((slot) => {
     const slotStyle = slotStyles[slot];
     checkStylePart(`slotRecipe() ${place} slot "${slot}"`, slotStyle);
-    setRecordEntry(result, slot, toOptionalClassName(slotStyle) ?? "");
+    setRecordEntry(result, slot, cx(partClassNames?.get(slot), toOptionalClassName(slotStyle)));
   });
 
   if (!hasAllSlots(slots, result)) {
@@ -1505,14 +1525,13 @@ function expectCompoundVariantEntry<TCss>(
 export function compileRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
 ): RuntimeRecipeDefinition {
-  readFields("dx-styles recipe()", readConfig(config), RECIPE_KEYS);
-
+  const partClassName = readRecipePart(config);
   const variants: VariantDefinitions = config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
   checkStylePart("recipe() base", config.base);
 
-  return {
-    baseClassName: toOptionalClassName(config.base),
+  const definition = {
+    baseClassName: cx(partClassName, toOptionalClassName(config.base)),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: style, matches } = expectCompoundVariantEntry(
         entry,
@@ -1547,20 +1566,29 @@ export function compileRuntimeRecipeDefinition<TVariants extends VariantDefiniti
       return acc;
     }, {}),
   };
+
+  // `css()` of a test composes what the recipe returns, and stops at a class that it does not know.
+  if (partClassName !== undefined) {
+    addHandleClassName(runtimeHandleClassNames, partClassName);
+  }
+
+  return definition;
 }
 
 export function compileRuntimeSlotRecipeDefinition<
   TSlot extends string,
   TVariants extends SlotVariantDefinitions<TSlot>,
->(config: SlotRecipeConfig<TSlot, TVariants>): RuntimeSlotRecipeDefinition<TSlot> {
-  readFields("dx-styles slotRecipe()", readConfig(config), ["slots", ...RECIPE_KEYS]);
-
+>(
+  config: Omit<SlotRecipeConfig<TSlot, TVariants>, "slots">,
+): RuntimeSlotRecipeDefinition<TSlot> {
+  const { partClassNames, slots: names } = readRecipeSlots(config);
+  const slots = names as readonly TSlot[];
   const variants: SlotVariantDefinitions<TSlot> =
     config.variants === undefined ? {} : { ...config.variants };
   const variantOrder = Object.keys(variants);
 
-  return {
-    baseClassNames: createSlotClassRecord(config.slots, config.base, "base"),
+  const definition = {
+    baseClassNames: createSlotClassRecord(slots, config.base, "base", "base", partClassNames),
     compoundVariants: (config.compoundVariants ?? []).map((entry, index) => {
       const { css: styles, matches } = expectCompoundVariantEntry(
         entry,
@@ -1571,7 +1599,7 @@ export function compileRuntimeSlotRecipeDefinition<
 
       return {
         classNames: createSlotClassRecord(
-          config.slots,
+          slots,
           styles,
           `compound variant #${index}`,
           `compound variant #${index} css`,
@@ -1583,7 +1611,7 @@ export function compileRuntimeSlotRecipeDefinition<
       config.defaultVariants === undefined
         ? {}
         : normalizeDefaultVariants({ ...config.defaultVariants }),
-    slots: config.slots,
+    slots,
     variantOrder,
     variants: variantOrder.reduce<Record<string, Record<string, Record<TSlot, string>>>>(
       (acc, axis) => {
@@ -1594,7 +1622,7 @@ export function compileRuntimeSlotRecipeDefinition<
           setRecordEntry(
             axisAcc,
             value,
-            createSlotClassRecord(config.slots, styles, `variant "${axis}.${value}"`),
+            createSlotClassRecord(slots, styles, `variant "${axis}.${value}"`),
           );
           return axisAcc;
         }, {});
@@ -1605,4 +1633,10 @@ export function compileRuntimeSlotRecipeDefinition<
       {},
     ),
   };
+
+  partClassNames?.forEach((className) => {
+    addHandleClassName(runtimeHandleClassNames, className);
+  });
+
+  return definition;
 }

@@ -26,13 +26,8 @@ import {
   type StyleObject,
   type StylePrimitive,
 } from "../style-primitives.js";
-import { readFields } from "../src/parts-core.js";
-import {
-  ATOM_CLASS_NAME_PATTERN,
-  composeAtomicClassNames,
-  readConfig,
-  RECIPE_KEYS,
-} from "../src/style-handle-contract.js";
+import { readRecipePart, readRecipeSlots } from "../src/parts-core.js";
+import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
 import {
   type DxStylesExplainArtifactName,
   type DxStylesExplainEntry,
@@ -121,10 +116,14 @@ interface LooseRecipeConfig {
   readonly base?: unknown;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
+  /** The class of the part that the recipe styles. */
+  readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface LooseSlotRecipeConfig {
+  /** The classes of the parts among the slots. */
+  readonly partClassNames?: ReadonlyMap<string, string>;
   readonly slots: readonly string[];
   readonly base?: Readonly<Record<string, unknown>>;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
@@ -1678,10 +1677,6 @@ function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig
     return false;
   }
 
-  if (!Array.isArray(value.slots) || !value.slots.every((slot) => typeof slot === "string")) {
-    return false;
-  }
-
   if (value.base !== undefined && !isPlainObject(value.base)) {
     return false;
   }
@@ -1871,10 +1866,10 @@ function expectCompoundVariantEntry(
   };
 }
 
-export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
-  if (isPlainObject(value)) {
-    readFields("dx-styles recipe()", readConfig(value), RECIPE_KEYS);
-  }
+export function expectRecipeConfig(config: unknown): LooseRecipeConfig {
+  const value: unknown = isPlainObject(config)
+    ? { ...config, partClassName: readRecipePart(config) }
+    : config;
 
   if (!isLooseRecipeConfig(value)) {
     throw new Error("dx-styles recipe() requires a statically analyzable recipe config object.");
@@ -1892,10 +1887,8 @@ export function expectRecipeConfig(value: unknown): LooseRecipeConfig {
   return value;
 }
 
-export function expectSlotRecipeConfig(value: unknown): LooseSlotRecipeConfig {
-  if (isPlainObject(value)) {
-    readFields("dx-styles slotRecipe()", readConfig(value), ["slots", ...RECIPE_KEYS]);
-  }
+export function expectSlotRecipeConfig(config: unknown): LooseSlotRecipeConfig {
+  const value: unknown = isPlainObject(config) ? { ...config, ...readRecipeSlots(config) } : config;
 
   if (!isLooseSlotRecipeConfig(value)) {
     throw new Error(
