@@ -33,7 +33,7 @@ function isProbePath(fileName: string): boolean {
   );
 }
 
-const IMPORTS = `import { css, recipe, slotRecipe } from "./src/index";\n`;
+const IMPORTS = `import { css, defineParts, recipe, slotRecipe } from "./src/index";\n`;
 
 const compilerOptions: ts.CompilerOptions = {
   jsx: ts.JsxEmit.ReactJSX,
@@ -128,6 +128,10 @@ const CSS_PROPERTIES = [
 /** Present only when TypeScript gave up and listed globals instead. */
 const GLOBAL_FALLBACK_MARKER = "AbortController";
 
+const overParts = (variant: string) =>
+  `const list = defineParts("acme-list", { root: {}, item: {} });
+slotRecipe({ parts: list, slots: ["fade"], variants: { size: { small: { ${variant} } } } });`;
+
 const KEY_POSITIONS: Record<string, string> = {
   "css()": `css({ ${MARKER} });`,
   'css() inside "&:hover"': `css({ "&:hover": { ${MARKER} } });`,
@@ -135,6 +139,7 @@ const KEY_POSITIONS: Record<string, string> = {
   "recipe() base": `recipe({ base: { ${MARKER} } });`,
   "recipe() variant value": `recipe({ variants: { size: { small: { ${MARKER} } } } });`,
   "slotRecipe() slot base": `slotRecipe<"root">({ base: { root: { ${MARKER} } } });`,
+  "slotRecipe() variant value of a part": overParts(`item: { ${MARKER} }`),
 };
 
 describe("style object completions", () => {
@@ -166,6 +171,10 @@ describe("style object completions", () => {
 
     expect(names).toContain("$rtl");
     expect(names).toContain("$noflip");
+  });
+
+  it("offers the parts and the private slots in a variant", () => {
+    expect(completionsAt(overParts(MARKER)).sort()).toEqual(["fade", "item", "root"]);
   });
 
   it("offers CSS values, not globals, in value position", () => {

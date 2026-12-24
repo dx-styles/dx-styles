@@ -338,7 +338,9 @@ describe("the declarations of a library with token contracts, parts and recipes"
   const workRoot = join(projectRoot, ".tmp", "library-declarations");
   const versions: readonly TypeScriptVersion[] = ["5.8", "6.0", "7.1"];
   const appOf = (version: TypeScriptVersion) => join(workRoot, version);
-  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "node_modules", "acme-kit");
+  // Outside `node_modules`: inside, TypeScript writes a path into `dx-styles/dist` for a type
+  // that dx-styles does not export, and reports nothing.
+  const kitOf = (version: TypeScriptVersion) => join(appOf(version), "acme-kit");
 
   beforeAll(async () => {
     await rm(workRoot, { force: true, recursive: true });
@@ -350,6 +352,7 @@ describe("the declarations of a library with token contracts, parts and recipes"
       await cp(fixture, kitOf(version), { recursive: true });
       await cp(join(fixture, "app.ts"), join(appOf(version), "app.ts"));
       await symlink(packed, join(appOf(version), "node_modules", "dx-styles"), "junction");
+      await symlink(kitOf(version), join(appOf(version), "node_modules", "acme-kit"), "junction");
       await writeFile(
         join(appOf(version), "tsconfig.json"),
         JSON.stringify({
@@ -406,9 +409,12 @@ describe("the declarations of a library with token contracts, parts and recipes"
           "PartialContractValues",
           "Recipe",
           "SlotRecipe",
+          "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
+          "VariantDefinitions",
         ]);
+        expect(text).not.toContain("dx-styles/dist");
         expect(text).toContain("/** The page's background. */");
         expect(text).toContain("by default. */");
       },

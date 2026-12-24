@@ -11,6 +11,7 @@ export const toolbarStyles = slotRecipe({
   variants: { size: { sm: { item: { gap: 0 } }, md: {} } },
 });
 export const plainToolbarStyles = slotRecipe({ parts: toolbar });
+export const toolbarItemStyles = recipe({ part: toolbar.item, base: { gap: 0 } });
 export const overflowMenuStyles = recipe({
   part: overflowToolbar.overflowMenu,
   variants: { tone: { danger: { color: "red" } } },

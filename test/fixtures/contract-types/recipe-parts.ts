@@ -95,6 +95,7 @@ export const partConfig: RecipeConfig = { part: select.root };
 slotRecipe({ parts: select, base: { triger: { gap: 0 } } }); // error: 'triger' does not exist
 slotRecipe({ parts: select, slots: ["fade"], base: { fad: { gap: 0 } } }); // error: 'fad' does not exist
 slotRecipe({ parts: select, variants: { size: { sm: { triger: { gap: 0 } } } } }); // error: 'triger' does not exist
+slotRecipe({ parts: select, slots: ["fade"], variants: { size: { sm: { fade: {}, trigger: {}, triger: {} } } } }); // error: 'triger' does not exist
 slotRecipe({ parts: select, compoundVariants: [{ size: "sm", css: { trigr: {} } }], variants: { size: { sm: {} } } }); // error: 'trigr' does not exist
 slotRecipe({ parts: select, compoundVariants: [{ size: "md", css: {} }], variants: { size: { sm: {} } } }); // error: Type '"md"' is not assignable to type '"sm"'
 slotRecipe({ parts: select, defaultVariants: { size: "md" }, variants: { size: { sm: {} } } }); // error: Type '"md"' is not assignable to type '"sm"'

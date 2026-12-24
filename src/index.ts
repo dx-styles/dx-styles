@@ -81,6 +81,7 @@ export type {
   SlotRecipe,
   SlotRecipeConfig,
   SlotRecipeStyleHandles,
+  SlotVariantDefinitions,
   SlotVariantSelection,
   Stability,
   StateEntry,
@@ -97,6 +98,7 @@ export type {
   TokenContract,
   TokenContractOptions,
   VarAssignments,
+  VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
 export {
