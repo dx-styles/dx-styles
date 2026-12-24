@@ -1,4 +1,4 @@
-import { recipe, slotRecipe } from "dx-styles";
+import { recipe, type RecipeConfig, slotRecipe, type SlotRecipeConfig } from "dx-styles";
 
 import { overflowToolbar } from "./extensions.js";
 import { toolbar } from "./parts.js";
@@ -16,3 +16,10 @@ export const overflowMenuStyles = recipe({
   part: overflowToolbar.overflowMenu,
   variants: { tone: { danger: { color: "red" } } },
 });
+
+/** Recipes without variants. */
+export const separatorStyles = recipe({ base: { height: 1 } });
+const separatorConfig: RecipeConfig = { base: { height: 1 } };
+export const configuredSeparatorStyles = recipe(separatorConfig);
+const fieldConfig: SlotRecipeConfig<"control" | "label"> = { slots: ["control", "label"] };
+export const configuredFieldStyles = slotRecipe(fieldConfig);

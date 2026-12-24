@@ -435,19 +435,17 @@ export type CssEmptyValue = string & { readonly __dxCssEmptyValue?: never };
 
 // A numeric key is its text, `"2"` for `{ 2: … }`. The other keys stay out of the template, since
 // TypeScript assigns no `keyof TAxis & string` to a template over an open `TAxis`.
-type VariantAxisValue<TAxis extends Record<string, unknown>> =
+type VariantAxisValue<TAxis> =
   | (keyof TAxis & string)
   | `${keyof TAxis & number}`
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
 
-type VariantAxisSelection<TVariants extends Record<string, Record<string, unknown>>> = {
+type VariantAxisSelection<TVariants> = {
   [TAxis in keyof TVariants]?: VariantAxisValue<TVariants[TAxis]>;
 };
 export type VariantDefinitions = Record<string, Record<string, StylePart>>;
-export type VariantSelection<TVariants extends VariantDefinitions> =
-  VariantAxisSelection<TVariants>;
-export type SlotVariantSelection<TVariants extends Record<string, Record<string, unknown>>> =
-  VariantAxisSelection<TVariants>;
+export type VariantSelection<TVariants> = VariantAxisSelection<TVariants>;
+export type SlotVariantSelection<TVariants> = VariantAxisSelection<TVariants>;
 type CompoundVariantConfig<
   TVariants extends Record<string, Record<string, unknown>>,
   TCss,
@@ -479,6 +477,20 @@ export interface SlotRecipeConfig<
   readonly variants?: TVariants;
 }
 
+/**
+ * What an editor offers in `variants`, and the check of those of `slotRecipe<"root">(…)`:
+ * `TVariants` is its default there, which has no axis. An inferred `TVariants` was checked by
+ * its constraint, and a second type would double the time.
+ */
+type OfferedVariants<TVariants, TDefinitions> = [keyof TVariants] extends [never]
+  ? TDefinitions
+  : unknown;
+
+/** The argument of `recipe()`. */
+export type RecipeArgument<TVariants extends VariantDefinitions> = RecipeConfig<TVariants> & {
+  readonly variants?: OfferedVariants<TVariants, VariantDefinitions>;
+};
+
 /** The keys of the parts of a block. */
 export type PartKey<TParts> = Exclude<keyof TParts & string, "$block">;
 
@@ -489,9 +501,9 @@ export type SlotRecipeArgument<
   TParts extends { readonly $block: object },
 > = Omit<SlotRecipeConfig<NoInfer<TSlot | PartKey<TParts>>, TVariants>, "slots"> &
   {
-    // The default of `TVariants` cannot name the parts, and an editor would not offer them.
+    // Over parts the check stays, for a misspelled part beside a right one.
     readonly variants?: [PartKey<TParts>] extends [never]
-      ? unknown
+      ? OfferedVariants<TVariants, SlotVariantDefinitions<NoInfer<TSlot>>>
       : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
   } & (
     | { readonly parts: TParts; readonly slots?: readonly TSlot[] }
@@ -533,14 +545,16 @@ interface RuntimeSlotRecipeDefinitionCarrier<TSlot extends string = string> {
   readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition<TSlot>;
 }
 
-export type Recipe<TVariants extends VariantDefinitions = VariantDefinitions> = ((
+// The declarations of a library print its variants. Without a constraint on them, an
+// application reads variants of a form that a later dx-styles takes.
+export type Recipe<TVariants = VariantDefinitions> = ((
   selection?: VariantSelection<TVariants>,
 ) => string) &
   RuntimeRecipeDefinitionCarrier;
 
 export type SlotRecipe<
   TSlot extends string = string,
-  TVariants extends SlotVariantDefinitions<TSlot> = SlotVariantDefinitions<TSlot>,
+  TVariants = SlotVariantDefinitions<TSlot>,
 > = ((selection?: SlotVariantSelection<TVariants>) => Record<TSlot, string>) &
   RuntimeSlotRecipeDefinitionCarrier<TSlot>;
 

@@ -1,7 +1,18 @@
 // What a recipe takes, and the props of a component that has one. A line that ends in
 // `// error` must fail to compile, with the text after it in the message, and every other
 // line must compile.
-import { recipe, splitRecipeProps, type VariantSelection } from "dx-styles";
+import {
+  type Recipe,
+  recipe,
+  type RecipeConfig,
+  type SlotRecipe,
+  slotRecipe,
+  type SlotRecipeConfig,
+  type SlotVariantDefinitions,
+  splitRecipeProps,
+  type VariantDefinitions,
+  type VariantSelection,
+} from "dx-styles";
 
 const button = recipe({
   base: { gap: 0 },
@@ -11,6 +22,13 @@ const button = recipe({
     size: { lg: { gap: 4 }, sm: { gap: 5 } },
   },
 });
+const card = slotRecipe({
+  slots: ["root", "title"],
+  base: { root: { gap: 0 } },
+  variants: { size: { sm: { root: { gap: 1 } } } },
+});
+const plain = recipe({ base: { gap: 0 } });
+
 // The key `2` of an axis is the value "2".
 button({ columns: "2" });
 splitRecipeProps(button, { columns: "2" });
@@ -28,3 +46,53 @@ button({ size: null }); // error TS2322: Type 'null' is not assignable
 button({ size: {} }); // error TS2322: Type '{}' is not assignable
 button({ size: ["sm"] }); // error TS2322: Type 'string[]' is not assignable
 button({ on: 1 }); // error TS2322: Type 'number' is not assignable
+
+// A recipe without variants takes any selection, and splits no prop off.
+plain({ size: "sm" });
+export const id: string = splitRecipeProps(plain, { id: "x" }).otherProps.id;
+splitRecipeProps(plain, { id: "x" }).variantProps.size; // error TS2339: Property 'size' does not exist
+
+// Any recipe, and helpers over any recipe.
+export const recipes: readonly Recipe[] = [button, plain];
+export const slotRecipes: readonly SlotRecipe[] = [card];
+export const cards: SlotRecipe<"root" | "title"> = card;
+export function split<TVariants extends VariantDefinitions, TProps extends object>(
+  value: Recipe<TVariants>,
+  props: TProps & VariantSelection<TVariants>,
+): string {
+  return value(splitRecipeProps(value, props).variantProps);
+}
+export function valueOf<TVariants extends VariantDefinitions, TAxis extends keyof TVariants>(
+  value: keyof TVariants[TAxis] & string,
+): VariantSelection<TVariants>[TAxis] {
+  return value;
+}
+export function slotsOf<TSlot extends string>(slots: readonly TSlot[]): SlotRecipe<TSlot> {
+  return slotRecipe({ slots });
+}
+export function wrap<TVariants extends VariantDefinitions>(
+  config: RecipeConfig<TVariants>,
+): Recipe<TVariants> {
+  return recipe(config);
+}
+export const axesOf = (
+  config: RecipeConfig<{ size: { sm: object } }>,
+  slotConfig: SlotRecipeConfig<"root", { size: { sm: object } }>,
+) => [
+  config.variants?.sizze, // error TS2551: Did you mean 'size'?
+  slotConfig.variants?.sizze, // error TS2551: Did you mean 'size'?
+];
+
+// What compiled with 1.x, and what to write.
+export type ConfigOf<T> = T extends Recipe<infer V> ? RecipeConfig<V> : never; // error TS2344: Type 'V' does not satisfy the constraint
+export type NewConfigOf<T> =
+  T extends Recipe<infer V extends VariantDefinitions> ? RecipeConfig<V> : never;
+export type NewSlotConfigOf<T> =
+  T extends SlotRecipe<infer TSlot, infer V extends SlotVariantDefinitions<string>>
+    ? SlotRecipeConfig<TSlot, V>
+    : never;
+export const config: NewConfigOf<typeof button> = { defaultVariants: { size: "sm" } };
+export const slotConfig: NewSlotConfigOf<typeof card> = {
+  defaultVariants: { size: "sm" },
+  slots: ["root", "title"],
+};

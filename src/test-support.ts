@@ -30,7 +30,7 @@ import type {
   PartialValuesOf,
   PartKey,
   Recipe,
-  RecipeConfig,
+  RecipeArgument,
   RecipeStyleHandles,
   SplitRecipePropsResult,
   SlotRecipe,
@@ -136,8 +136,8 @@ export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagn
 export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 
-export function recipe<TVariants extends VariantDefinitions>(
-  config: RecipeConfig<TVariants>,
+export function recipe<TVariants extends VariantDefinitions = Record<never, never>>(
+  config: RecipeArgument<TVariants>,
 ): Recipe<TVariants> {
   const definition = compileRuntimeRecipeDefinition(config);
   const runtimeRecipe = createRuntimeRecipe(definition);
@@ -154,8 +154,7 @@ export function recipe<TVariants extends VariantDefinitions>(
 
 export function slotRecipe<
   TSlot extends string = never,
-  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = SlotVariantDefinitions<TSlot> &
-    SlotVariantDefinitions<never>,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = Record<never, never>,
   TParts extends { readonly $block: object } = { readonly $block: object },
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,

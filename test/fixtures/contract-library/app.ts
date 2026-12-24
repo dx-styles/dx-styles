@@ -4,6 +4,8 @@ import {
   buttonVars,
   chip,
   compactToolbar,
+  configuredFieldStyles,
+  configuredSeparatorStyles,
   dark,
   defaults,
   dragToolbar,
@@ -15,6 +17,7 @@ import {
   plainToolbarStyles,
   ringColor,
   separator,
+  separatorStyles,
   setSome,
   tokens,
   toolbar,
@@ -33,6 +36,7 @@ import {
   recipe,
   type RecipeVariantProps,
   slotRecipe,
+  splitRecipeProps,
   type VarAssignments,
 } from "dx-styles";
 
@@ -114,3 +118,10 @@ toolbarStyles().itm; // error
 plainToolbarStyles().fade; // error
 overflowMenuStyles({ tone: "neutral" }); // error
 slotRecipe({ parts: toolbar, base: { itm: { gap: 0 } } }); // error
+
+export const plain: readonly string[] = [
+  configuredFieldStyles().label,
+  configuredSeparatorStyles(),
+  separatorStyles(splitRecipeProps(separatorStyles, { id: "x" }).variantProps),
+  splitRecipeProps(separatorStyles, { id: "x" }).otherProps.id,
+];

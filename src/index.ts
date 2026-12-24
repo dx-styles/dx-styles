@@ -10,7 +10,7 @@ import type {
   PartialValuesOf,
   PartKey,
   Recipe,
-  RecipeConfig,
+  RecipeArgument,
   RecipeStyleHandles,
   SlotRecipe,
   SlotRecipeArgument,
@@ -134,8 +134,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
  * Defines a variant-driven runtime selector over statically compiled class groups.
  * With `part`, the class of that part of a component stands before them.
  */
-export function recipe<TVariants extends VariantDefinitions>(
-  config: RecipeConfig<TVariants>,
+export function recipe<TVariants extends VariantDefinitions = Record<never, never>>(
+  config: RecipeArgument<TVariants>,
 ): Recipe<TVariants> {
   return createRuntimeRecipe(compileRuntimeRecipeDefinition(config)) as Recipe<TVariants>;
 }
@@ -144,12 +144,9 @@ export function recipe<TVariants extends VariantDefinitions>(
  * Defines a slot-based variant selector over statically compiled class groups.
  * With `parts`, each part of a block is a slot, and its class stands before them.
  */
-// The default of `TVariants` checks the variants of `slotRecipe<"root">(…)`. TypeScript takes it
-// only with `SlotVariantDefinitions<never>`, since `TParts` may add slots to the constraint.
 export function slotRecipe<
   TSlot extends string = never,
-  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = SlotVariantDefinitions<TSlot> &
-    SlotVariantDefinitions<never>,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = Record<never, never>,
   TParts extends { readonly $block: object } = { readonly $block: object },
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,

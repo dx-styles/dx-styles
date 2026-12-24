@@ -132,6 +132,9 @@ const overParts = (variant: string) =>
   `const list = defineParts("acme-list", { root: {}, item: {} });
 slotRecipe({ parts: list, slots: ["fade"], variants: { size: { small: { ${variant} } } } });`;
 
+const inVariant = (variant: string) =>
+  `slotRecipe({ slots: ["root", "title"], variants: { size: { small: { ${variant} } } } });`;
+
 const KEY_POSITIONS: Record<string, string> = {
   "css()": `css({ ${MARKER} });`,
   'css() inside "&:hover"': `css({ "&:hover": { ${MARKER} } });`,
@@ -139,6 +142,7 @@ const KEY_POSITIONS: Record<string, string> = {
   "recipe() base": `recipe({ base: { ${MARKER} } });`,
   "recipe() variant value": `recipe({ variants: { size: { small: { ${MARKER} } } } });`,
   "slotRecipe() slot base": `slotRecipe<"root">({ base: { root: { ${MARKER} } } });`,
+  "slotRecipe() variant value": inVariant(`title: { ${MARKER} }`),
   "slotRecipe() variant value of a part": overParts(`item: { ${MARKER} }`),
 };
 
@@ -173,7 +177,8 @@ describe("style object completions", () => {
     expect(names).toContain("$noflip");
   });
 
-  it("offers the parts and the private slots in a variant", () => {
+  it("offers the slots, the parts and the private slots in a variant", () => {
+    expect(completionsAt(inVariant(MARKER)).sort()).toEqual(["root", "title"]);
     expect(completionsAt(overParts(MARKER)).sort()).toEqual(["fade", "item", "root"]);
   });
 
