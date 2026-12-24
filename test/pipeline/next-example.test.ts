@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { readCssFiles } from "./builds";
-import { directionForm, hasClass, readRules } from "./css-rows";
+import { directionForm, hasClass, readRules, sideForm } from "./css-rows";
 import { readManifest, type NextExampleVariant } from "./matrix";
 
 // A copy of the Next.js example with a route that imports a kit's prebuilt CSS (built with `:dir()`
@@ -40,9 +40,15 @@ describe.each([
     ).toBe(true);
   });
 
+  test("keeps the logical name of a $rtl side, in a kit's CSS and in the application's own", async () => {
+    const rules = readRules(await nextCss(variant));
+    expect(sideForm(rules, "inlineStart_")).toBe("logical");
+    expect(sideForm(rules, "appInlineStart_")).toBe("logical");
+  });
+
   test("keeps :dir(rtl) in the application's own WyW output", async () => {
     expect(
-      directionForm(readRules(await nextCss(variant)), "appInlineStart_"),
+      directionForm(readRules(await nextCss(variant)), "appRightToLeft_"),
     ).toBe("kept");
   });
 });
@@ -52,7 +58,7 @@ describe("a kit's prebuilt CSS with :dir(rtl) in the Next.js build", () => {
     expect(
       directionForm(
         readRules(await nextCss("next-default-targets")),
-        "inlineStart_",
+        "rightToLeft_",
       ),
     ).toBe("rewritten");
   });
@@ -61,7 +67,7 @@ describe("a kit's prebuilt CSS with :dir(rtl) in the Next.js build", () => {
     expect(
       directionForm(
         readRules(await nextCss("browserslist-120")),
-        "inlineStart_",
+        "rightToLeft_",
       ),
     ).toBe("kept");
   });
@@ -70,7 +76,7 @@ describe("a kit's prebuilt CSS with :dir(rtl) in the Next.js build", () => {
     expect(
       directionForm(
         readRules(await nextCss("dir-selector-excluded")),
-        "inlineStart_",
+        "rightToLeft_",
       ),
     ).toBe("kept");
   });

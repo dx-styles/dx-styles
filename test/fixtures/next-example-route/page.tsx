@@ -6,6 +6,7 @@ import {
   appButton,
   appInlineStart,
   appRangeThumb,
+  appRightToLeft,
   appSelectPicker,
   appTile,
   appTileFlat,
@@ -15,7 +16,7 @@ import {
 
 export default function AcmePage() {
   return (
-    <main className={appInlineStart}>
+    <main className={`${appInlineStart} ${appRightToLeft}`}>
       <input className={appRangeThumb} type="range" />
       <select className={appSelectPicker}>
         <option>One</option>

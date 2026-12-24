@@ -1,8 +1,14 @@
 import { css } from "dx-styles";
 
-// `$rtl` mirrors the physical sides: the extractor emits an override in the
-// element's own selector, `.x:dir(rtl)`.
+// `$rtl` writes the side as `padding-inline-start`.
 export const inlineStart = css({ $rtl: true, paddingLeft: "4px" });
+
+// A key that the author wrote for right-to-left.
+export const rightToLeft = css({
+  $noflip: true,
+  paddingLeft: "4px",
+  "&:dir(rtl)": { paddingLeft: 0, paddingRight: "4px" },
+});
 
 // `:dir()` inside other selectors, written as keys.
 export const hostDirection = css({

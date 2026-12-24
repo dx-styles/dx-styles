@@ -14,20 +14,23 @@ import {
   wywPlugins,
   type BuildKind,
 } from "./builds";
-import { directionForm, readRules, type CssRule } from "./css-rows";
+import { directionForm, readRules, sideForm, type CssRule } from "./css-rows";
 
-// Expected forms: Vite 8.1.6 builds of a `$rtl` style at the default target and with each fix
-// below: a raised `build.cssTarget`, `css.lightningcss.exclude: Features.DirSelector`, and esbuild
-// as the CSS minifier. Lightning CSS lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120
-// and Safari 16.4.
+// Expected forms: Vite 8.1.6 builds of a `$rtl` style and of an authored `&:dir(rtl)` key at the
+// default target, at an old one, and with each fix below: a raised `build.cssTarget`,
+// `css.lightningcss.exclude: Features.DirSelector`, and esbuild as the CSS minifier. Lightning CSS
+// lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120 and Safari 16.4, and the logical
+// sides below Chrome 87 and Safari 14.1.
 type Variant =
   | "default"
+  | "old-target"
   | "raised-target"
   | "dir-selector-excluded"
   | "esbuild-minifier";
 
 const variants: Record<Variant, Pick<InlineConfig, "build" | "css">> = {
   default: {},
+  "old-target": { build: { cssTarget: ["chrome64", "safari12"] } },
   "raised-target": { build: { cssTarget: directionTarget } },
   "dir-selector-excluded": {
     css: { lightningcss: { exclude: Features.DirSelector } },
@@ -70,24 +73,35 @@ describe.each(
       return found;
     };
 
+    test.each(["default", "raised-target", "dir-selector-excluded", "esbuild-minifier"] as const)(
+      "the side of a $rtl style keeps its logical name, %s",
+      (variant) => {
+        expect(sideForm(rules(variant), "inlineStart_")).toBe("logical");
+      },
+    );
+
+    test("at Chrome 64 and Safari 12 the side of a $rtl style follows the language of the page", () => {
+      expect(sideForm(rules("old-target"), "inlineStart_")).toBe("language");
+    });
+
     test("at the default build.cssTarget, :dir(rtl) is rewritten to :is(:lang(…))", () => {
-      expect(directionForm(rules("default"), "inlineStart_")).toBe("rewritten");
+      expect(directionForm(rules("default"), "rightToLeft_")).toBe("rewritten");
     });
 
     test("a build.cssTarget at Chrome and Edge 120 and Safari 16.4 keeps :dir(rtl)", () => {
-      expect(directionForm(rules("raised-target"), "inlineStart_")).toBe(
+      expect(directionForm(rules("raised-target"), "rightToLeft_")).toBe(
         "kept",
       );
     });
 
     test("css.lightningcss.exclude: Features.DirSelector keeps :dir(rtl)", () => {
       expect(
-        directionForm(rules("dir-selector-excluded"), "inlineStart_"),
+        directionForm(rules("dir-selector-excluded"), "rightToLeft_"),
       ).toBe("kept");
     });
 
     test('build.cssMinify: "esbuild" keeps :dir(rtl)', () => {
-      expect(directionForm(rules("esbuild-minifier"), "inlineStart_")).toBe(
+      expect(directionForm(rules("esbuild-minifier"), "rightToLeft_")).toBe(
         "kept",
       );
     });
@@ -165,8 +179,15 @@ async function devServerCss(
 }
 
 describe.each(Object.entries(cascades))("$rtl through the Vite 8 dev server%s", (_label, cascade) => {
+  test.each(["postcss", "lightningcss"] as const)(
+    'the side of a $rtl style keeps its logical name with css.transformer: "%s"',
+    async (transformer) => {
+      expect(sideForm(await devServerCss({ transformer }, cascade), "inlineStart_")).toBe("logical");
+    },
+  );
+
   test("the CSS of a module keeps :dir(rtl)", async () => {
-    expect(directionForm(await devServerCss(undefined, cascade), "inlineStart_")).toBe(
+    expect(directionForm(await devServerCss(undefined, cascade), "rightToLeft_")).toBe(
       "kept",
     );
   });
@@ -175,7 +196,7 @@ describe.each(Object.entries(cascades))("$rtl through the Vite 8 dev server%s", 
     expect(
       directionForm(
         await devServerCss({ transformer: "lightningcss" }, cascade),
-        "inlineStart_",
+        "rightToLeft_",
       ),
     ).toBe("rewritten");
   });
