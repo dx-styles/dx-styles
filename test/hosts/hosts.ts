@@ -3,7 +3,7 @@
 // packed tarballs. Every other dependency of a copy resolves up the tree from test/hosts/, whose
 // own lockfile pins the hosts' versions.
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
@@ -12,11 +12,20 @@ import { fileURLToPath } from "node:url";
 
 import { slugify } from "@wyw-in-js/shared";
 import type { Page } from "playwright";
+import { inject } from "vitest";
 
 import { firstLayerWithRules, openingStatement } from "../cascade-css.ts";
 import { buildKits, chainKits, type BuiltKit, type KitSpec } from "../kits.ts";
 import { packDxStyles, run } from "../kit-layouts.ts";
 import { installTarball, packPackage } from "../packed-package.ts";
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    hostEngine: "chromium" | "firefox" | "webkit";
+    /** Names the run of the host rows, one name for all its engines. */
+    hostRun: string;
+  }
+}
 
 export const hostsRoot = fileURLToPath(new URL(".", import.meta.url));
 export const hostsBin = join(hostsRoot, "node_modules/.bin");
@@ -147,6 +156,34 @@ export async function prepareHost(
     throw new Error(`the host copy ${dir} resolves vite ${vite}, not 8.4.2: install test/hosts with its lockfile`);
   }
   return { dir, kits };
+}
+
+/**
+ * An application of the host rows, prepared and built once in a run and read by every engine: what
+ * a host builds does not depend on the browser. The first engine builds it and leaves a record of
+ * the run and of what it built from; the engines after it find the record and get the same folder.
+ */
+export async function buildHost(
+  app: string,
+  build: (dir: string) => void | Promise<void>,
+  files: Readonly<Record<string, string>> = {},
+  specs: readonly KitSpec[] = hostKits,
+  source: string = app,
+): Promise<string> {
+  const path = join(work, `${app}.json`);
+  const record = { inputs: JSON.stringify({ files, source, specs }), run: inject("hostRun") };
+  if (existsSync(path)) {
+    const found = JSON.parse(readFileSync(path, "utf8")) as typeof record;
+    if (found.run === record.run) {
+      if (found.inputs !== record.inputs) throw new Error(`two applications of the host rows are named ${app}`);
+      return join(work, app);
+    }
+    await rm(path);
+  }
+  const { dir } = await prepareHost(app, files, specs, source);
+  await build(dir);
+  await writeFile(path, JSON.stringify(record));
+  return dir;
 }
 
 /** The version of `vite` that a module of the copy resolves. */
