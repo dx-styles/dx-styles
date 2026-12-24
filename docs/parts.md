@@ -126,8 +126,8 @@ dx-styles. Keep `as const`: without it the types do not know the values.
   `{ selector: "[aria-busy]" }`. `draggable` and `contenteditable` take `"false"` too, with no
   error: give a state on one of them a value.
 - **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
-  space at either end, and holds no double quote, `\`, `&`, `{`, control character, or `:` before a
-  letter, `-` or `:`.
+  space at either end, and holds no double quote, `\`, `&`, `{`, `/*`, `</`, control character, or
+  `:` or `@` before a letter, `-` or `:`. Builds read these in a string too.
 - **One attribute.** One part may have two states on one attribute if each has values and they share
   none, as with `data-state="open"` and `data-state="closed"`. On two parts they do not meet.
 
@@ -152,33 +152,35 @@ button.root.not.busy; // "&:not(.is-busy)"
 button.root.when.disabled; // ".acme-button:is(:disabled, .is-disabled, fieldset:disabled *)"
 ```
 
-- It is one compound of classes, pseudo-classes and attribute selectors. A list, a tag, an id and a
-  space stand in brackets, as above.
+- It is one compound of classes, pseudo-classes and attribute selectors, on one line. A list, a tag,
+  an id and a space stand in brackets, as above.
 - Write a class as text. In the build the result of `css()` is an object, and a class of a CSS
   module, such as `styles.disabled`, is `undefined`. A class that needs an escape, such as `md:open`,
   has no selector here.
 - An attribute selector is `[data-mode]` or `[data-mode="edit"]`: the value in quotes, no spaces, and
   no flag but `i`, as in `[data-mode="edit" i]`. A string follows the rule for values above.
-- The pseudo-classes are those that Chromium, Firefox and Safari know and that builds leave as they
-  are:
+- The pseudo-classes are those that Chromium, Firefox and Safari know and whose meaning builds keep:
   - of links and focus: `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:hover`, `:link`,
     `:target`, `:visited`;
   - of form fields: `:autofill`, `:checked`, `:default`, `:disabled`, `:enabled`, `:in-range`,
-    `:indeterminate`, `:invalid`, `:optional`, `:out-of-range`, `:placeholder-shown`, `:required`,
-    `:user-invalid`, `:user-valid`, `:valid`;
+    `:indeterminate`, `:invalid`, `:optional`, `:out-of-range`, `:required`, `:user-invalid`,
+    `:user-valid`, `:valid`;
   - of the place in the document: `:empty`, `:first-child`, `:first-of-type`, `:last-child`,
     `:last-of-type`, `:only-child`, `:only-of-type`, `:root`, and `:nth-child()`,
     `:nth-last-child()`, `:nth-of-type()` and `:nth-last-of-type()` without `of`;
-  - of elements that open or are custom: `:defined`, `:modal`, `:popover-open`, `:state()`;
-  - with selectors in brackets: `:has()`, `:is()`, `:not()`, `:where()`.
+  - of elements that open or are custom: `:defined`, `:modal`, `:open`, `:popover-open`, `:state()`;
+  - with selectors in brackets: `:has()`, `:is()`, `:not()`, `:where()`. A `:has()` holds no other.
 - Any other pseudo-class is an error. A build moves the rules of `:read-only` behind all others of the
-  style, copies `:any-link` and `:fullscreen` with vendor prefixes, and may turn `:dir(rtl)` into a
-  list of languages. For a read-only field write `{ attribute: "readonly" }`, and for both kinds of
-  links `:is(:link, :visited)`. The key of a style takes every selector: `"&:dir(rtl)"`.
-- `:placeholder-shown` stands before `:is()` and `:where()`, not in them. Autoprefixer, which Nuxt 4
-  runs by default, copies the rule with another name. In `:is()` a browser skips the name that it does
-  not know, so `not` would match an element that is in the state. In place of
-  `:is(:placeholder-shown, .is-empty)` write `:not(:not(:placeholder-shown):not(.is-empty))`.
+  style, copies `:any-link`, `:fullscreen` and `:placeholder-shown` under older names, with which
+  `not` can match an element that is in the state, and may turn `:dir(rtl)` into a list of languages.
+  - For a read-only field write `{ attribute: "readonly" }`, and for both kinds of links
+    `:is(:link, :visited)`.
+  - For an empty field or an element in fullscreen, let the component set an attribute of its own.
+  - The key of a style takes every selector, such as `"&:dir(rtl)"`, but a build changes it there as
+    well. [Right-to-left styles](./rtl.md) says which builds change `:dir()`.
+- A build for browsers without `:is()`, such as postcss-preset-env 11 with the browsers `defaults`,
+  rewrites an `:is()` inside `:not()`, and `not` can then match too much. Leave such browsers out of
+  its targets.
 - In the [atomic output](./atomic-output.md) one style may set a property under `is.busy` and
   `not.busy` if the selector is a single class, attribute or pseudo-class. Put a longer one into
   `:is()`: `:is(.is-open:not(:hover))`.
