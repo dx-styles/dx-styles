@@ -18,6 +18,7 @@ import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } fro
 const names = [
   "assignVars",
   "createGlobalTheme",
+  "createStyleHandle",
   "createTheme",
   "createTokenContract",
   "createVar",

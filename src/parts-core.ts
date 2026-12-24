@@ -8,11 +8,13 @@ import {
   PART_KIND,
   toKebabCase,
 } from "./contract-core.js";
+import { readConfig, RECIPE_KEYS } from "./style-handle-contract.js";
 import { assertClassName } from "./theme-core.js";
 
 /**
  * The module of `defineParts()` and `extendParts()`: the checks of a component's
- * parts and states, the values that the calls give, and the reader of a published one.
+ * parts and states, the values that the calls give, and the readers of a published one,
+ * for `extendParts()` and for recipes.
  *
  * The build of the processors (`tsconfig.wyw.json`) and the build of `dist/`
  * both compile this one file, so a build and a page without the plugin get one
@@ -696,4 +698,120 @@ export function buildExtension(base: unknown, parts: unknown, options: unknown =
     },
     ...handles,
   };
+}
+
+type Config = Readonly<Record<string, unknown>>;
+
+/** The class of a published part, which stands first in what a recipe over the part returns. */
+function readPartClassName(subject: string, noun: string, handle: Config): string {
+  assertPartHandle(subject, noun, handle);
+  const { className } = handle;
+
+  if (typeof className !== "string") {
+    throw createUnreadableError(subject, noun, `the class ${describeValue(className)}`);
+  }
+
+  return className;
+}
+
+/**
+ * Stops at a default or a compound variant of a recipe over parts with a value that
+ * `variants` does not have. For `true` and `false`, the other one of the two is enough.
+ */
+function checkChosenVariants(call: string, config: Config): void {
+  const variants = Object(config.variants) as Config;
+  const check = (place: string, axis: string, value: unknown): void => {
+    const isAxis = Object.hasOwn(variants, axis);
+    const known = Object.keys(isAxis ? (Object(variants[axis]) as object) : variants);
+    const values = typeof value === "boolean" ? ["true", "false"] : [value];
+
+    if (!isAxis || !known.some((key) => values.includes(key))) {
+      throw new Error(
+        `${call} ${place} has ${axis}: ${describeValue(value)}, which variants does not have. Known ${isAxis ? "values" : "axes"}: ${known.join(", ") || "none"}.`,
+      );
+    }
+  };
+
+  for (const [axis, value] of Object.entries(Object(config.defaultVariants) as Config)) {
+    check("defaultVariants", axis, value);
+  }
+
+  for (const [index, entry] of Object.entries(Object(config.compoundVariants) as Config)) {
+    for (const [axis, value] of Object.entries(Object(entry) as Config)) {
+      // An unknown axis has an error of its own.
+      if (axis !== "css" && Object.hasOwn(variants, axis)) {
+        check(`compound variant #${index}`, axis, value);
+      }
+    }
+  }
+}
+
+/** Checks the keys of the config of `recipe()`, and gives the class of its part if it has one. */
+export function readRecipePart(source: object): string | undefined {
+  const call = "dx-styles recipe()";
+  const config = readConfig(source);
+  readFields(call, config, ["part", ...RECIPE_KEYS]);
+
+  if (!Object.hasOwn(config, "part")) {
+    return undefined;
+  }
+
+  const subject = `${call} key "part"`;
+  const { part } = config;
+
+  if (!isPlainObject(part) || typeof part.kind !== "string") {
+    throw new Error(
+      `${subject} holds ${describeValue(part)}, which is not a part handle. Write a part, such as select.trigger.`,
+    );
+  }
+
+  const className = readPartClassName(subject, "a part handle", part);
+  checkChosenVariants(call, config);
+  return className;
+}
+
+/**
+ * Checks the keys of the config of `slotRecipe()`. Gives its slots, which start with the
+ * parts of a block if it has one, and the class of each part.
+ */
+export function readRecipeSlots(source: object): {
+  readonly partClassNames?: ReadonlyMap<string, string>;
+  readonly slots: unknown;
+} {
+  const call = "dx-styles slotRecipe()";
+  const config = readConfig(source);
+  readFields(call, config, ["parts", "slots", ...RECIPE_KEYS]);
+
+  if (!Object.hasOwn(config, "parts")) {
+    return { slots: config.slots };
+  }
+
+  const subject = `${call} key "parts"`;
+  const { handles, name, parts } = readPublishedBlock(
+    subject,
+    config.parts,
+    "For a part that the extension adds, write recipe({ part }).",
+  );
+  const partClassNames = new Map(
+    Object.keys(parts).map((key) => [
+      key,
+      readPartClassName(subject, `the part ${JSON.stringify(key)}`, handles[key]),
+    ]),
+  );
+  const { slots = [] } = config;
+
+  if (!Array.isArray(slots) || !slots.every((slot) => typeof slot === "string")) {
+    throw new Error(`${call} key "slots" is ${JSON.stringify(slots)}. Write a list of names.`);
+  }
+
+  const partSlot = slots.find((slot) => partClassNames.has(slot));
+
+  if (partSlot !== undefined) {
+    throw new Error(
+      `${call} has the slot ${JSON.stringify(partSlot)}, which is a part of the block ${JSON.stringify(name)}. Rename the slot, or leave it out.`,
+    );
+  }
+
+  checkChosenVariants(call, config);
+  return { partClassNames, slots: [...partClassNames.keys(), ...slots] };
 }

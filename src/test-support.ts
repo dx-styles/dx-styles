@@ -28,12 +28,13 @@ import type {
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
+  PartKey,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
   SplitRecipePropsResult,
   SlotRecipe,
-  SlotRecipeConfig,
+  SlotRecipeArgument,
   SlotRecipeStyleHandles,
   SlotVariantDefinitions,
   SlotVariantSelection,
@@ -152,9 +153,13 @@ export function recipe<TVariants extends VariantDefinitions>(
 }
 
 export function slotRecipe<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot> = SlotVariantDefinitions<TSlot>,
->(config: SlotRecipeConfig<TSlot, TVariants>): SlotRecipe<TSlot, TVariants> {
+  TSlot extends string = never,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = SlotVariantDefinitions<TSlot> &
+    SlotVariantDefinitions<never>,
+  TParts extends { readonly $block: object } = { readonly $block: object },
+>(
+  config: SlotRecipeArgument<TSlot, TVariants, TParts>,
+): SlotRecipe<TSlot | PartKey<TParts>, TVariants> {
   const definition = compileRuntimeSlotRecipeDefinition(config);
   const runtimeSlotRecipe = createRuntimeSlotRecipe(definition);
 
