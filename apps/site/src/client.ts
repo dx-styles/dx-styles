@@ -52,6 +52,13 @@ const addCopyButton = (block: Element): void => {
 
 document.querySelectorAll(".code").forEach(addCopyButton);
 
+// The list of guides is longer than most windows and scrolls on its own.
+const guides = document.querySelector("[data-guides]");
+const currentGuide = guides?.querySelector<HTMLElement>('[aria-current="page"]');
+if (guides && currentGuide) {
+  guides.scrollTop = currentGuide.offsetTop - guides.clientHeight / 2;
+}
+
 const markCurrentSection = (toc: Element): void => {
   const links = new Map(
     [...toc.querySelectorAll("a")].map((link) => [decodeURIComponent(link.hash.slice(1)), link]),
@@ -76,4 +83,8 @@ document.querySelectorAll("[data-toc]").forEach(markCurrentSection);
 
 if (document.querySelector("[data-island]")) {
   void import("./islands");
+}
+
+if (document.querySelector("[data-demo]")) {
+  void import("./ui-kit/run").then(({ run }) => run(document));
 }

@@ -3,7 +3,7 @@
 // the dev server renders them on request.
 import { loadPosts, renderRss, SITE_ORIGIN } from "./blog-lib.js";
 import { DOC_GROUPS, loadDocs } from "./docs-lib.js";
-import { escapeHtml, highlight } from "./markdown.js";
+import { escapeHtml, highlight, slugify } from "./markdown.js";
 
 const DEFAULT_DESCRIPTION =
   "dx-styles compiles typed style objects, recipes and themes into plain CSS files at build time. Cascade layers, public parts and typed contracts for design systems, by the maintainer of Linaria.";
@@ -17,6 +17,7 @@ export async function loadPages({ includeDrafts = false } = {}) {
     date,
   }));
   const groups = DOC_GROUPS.map(({ title }) => ({
+    id: slugify(title),
     title,
     docs: docs
       .filter((doc) => doc.group === title)

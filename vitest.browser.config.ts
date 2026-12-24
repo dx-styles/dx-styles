@@ -82,7 +82,10 @@ export default defineConfig({
   plugins: [
     wyw({
       displayName: true,
-      include: [/test\/fixtures\/browser\/.*\.ts$/],
+      include: [
+        /test\/fixtures\/browser\/.*\.ts$/,
+        /apps\/site\/src\/theme\/contract\.ts$/,
+      ],
       tagResolver: (source: string, tag: string): string | null => {
         const processor =
           source === "dx-styles" ? processorByTag[tag] : undefined;
