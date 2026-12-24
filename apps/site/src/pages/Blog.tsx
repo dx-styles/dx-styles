@@ -1,10 +1,10 @@
 import { Cover } from "../components/Cover";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
+import { Prose } from "../components/Prose";
 import { Title } from "../components/Title";
 import { formatDate } from "../format";
 import { heading, lead, textLink, wrap } from "../styles/layout.styles";
-import { prose } from "../styles/prose.styles";
 import { blogIndex, postPage } from "./Blog.styles";
 import { Pager } from "./Pager";
 import type { PostSummary } from "./PostCards";
@@ -66,7 +66,7 @@ export const PostPage = ({ newer, older, post }: Extract<View, { kind: "post" }>
               <time dateTime={post.date}>{formatDate(post.date)}</time>, by Anton Evzhakov
             </p>
           </header>
-          <div className={prose} dangerouslySetInnerHTML={{ __html: post.html }} />
+          <Prose html={post.html} />
           <div className={classes.foot}>
             <Pager folder="/blog/" before={older} after={newer} labels={["Older", "Newer"]} />
           </div>
