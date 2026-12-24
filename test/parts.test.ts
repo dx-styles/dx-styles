@@ -415,6 +415,59 @@ describe("a state on a selector", () => {
   });
 });
 
+describe("a local state of a part", () => {
+  const combo = `defineParts("acme-combo", {
+    root: { localStates: { disabled: { selector: ".acme-combo-off" }, wide: true } },
+    option: {
+      localStates: { disabled: { selector: ".acme-combo-option-off" }, size: ["small", "large"] },
+      states: ["open"],
+    },
+  }, { states: ${states} })`;
+
+  it("stands beside the states that the part lists", async () => {
+    const value = await handlesOf(combo);
+
+    expect(value.option).toMatchObject({
+      is: {
+        disabled: "&.acme-combo-option-off",
+        open: '&[data-state="open"]',
+        size: {
+          any: '&:is([data-size="small"], [data-size="large"])',
+          large: '&[data-size="large"]',
+          small: '&[data-size="small"]',
+        },
+      },
+      not: { disabled: "&:not(.acme-combo-option-off)" },
+      when: { disabled: ".acme-combo__option.acme-combo-option-off" },
+    });
+    expect(value.root.is).toEqual({ disabled: "&.acme-combo-off", wide: "&[data-wide]" });
+  });
+
+  it("is published with its part, without the fields that are undefined", async () => {
+    expect(
+      await valueOf(
+        'defineParts("acme-tag", { root: { localStates: { on: { attribute: undefined, value: "yes" } } }, label: { localStates: undefined } })',
+      ),
+    ).toMatchObject({
+      $block: { parts: { label: {}, root: { localStates: { on: { value: "yes" } } } }, states: {} },
+      root: { is: { on: '&[data-on="yes"]' } },
+    });
+    expect(await valueOf(combo)).toMatchObject({
+      $block: {
+        parts: {
+          option: {
+            localStates: {
+              disabled: { selector: ".acme-combo-option-off" },
+              size: ["small", "large"],
+            },
+            states: ["open"],
+          },
+        },
+      },
+    });
+  });
+});
+
 describe("a block under each strategy of evaluation", () => {
   const vocabulary = `export const states = ${states};\n`;
   const plain = {
@@ -569,7 +622,7 @@ describe("a wrong part", () => {
   );
   itFails(
     'defineParts("acme-select", { root: { clasName: "Root" } })',
-    'dx-styles defineParts() part "root" has an unknown key "clasName". Known keys: className, states. Remove or correct the key.',
+    'dx-styles defineParts() part "root" has an unknown key "clasName". Known keys: className, states, localStates. Remove or correct the key.',
   );
 
   for (const className of ['"a b"', '"1a"', '"-1a"', '"--a"', '""', '"a:b"', "null", '["a"]']) {
@@ -612,6 +665,34 @@ describe("a wrong list of states", () => {
     'dx-styles defineParts() part "root" lists the state "toString", which the option states does not have.',
   );
 
+  const local = (names: string, localStates: string) =>
+    `defineParts("acme-select", { root: { states: ${names}, localStates: ${localStates} } }, { states: { on: true } })`;
+
+  itFails(
+    local('["on"]', '{ on: { selector: ".is-on" } }'),
+    'dx-styles defineParts() part "root" lists the state "on" and has a local state of that name.',
+  );
+  itFails(
+    local('["on"]', '{ off: { attribute: "data-on", value: "no" } }'),
+    'dx-styles defineParts() part "root" has the states "on" and "off", which one value of data-on may both match. Give each values that the other does not have, or remove one of them.',
+  );
+  itFails(
+    local("[]", '{ on: true, off: { attribute: "data-on", value: "no" } }'),
+    'dx-styles defineParts() part "root" has the states "on" and "off", which one value of data-on may both match. Give each values that the other does not have, or remove one of them.',
+  );
+  itFails(
+    local("[]", '["on"]'),
+    'dx-styles defineParts() part "root" key "localStates" is an array. Write an object.',
+  );
+  itFails(
+    local("[]", "{ On: true }"),
+    'dx-styles defineParts() part "root" has the state name "On". Write it as a part key',
+  );
+  itFails(
+    local("[]", "{ on: false }"),
+    'dx-styles defineParts() part "root" state "on" is none of the forms of a state.',
+  );
+
   for (const [open, closed] of [
     ["true", '{ attribute: "data-open", value: "no" }'],
     ["true", '{ attribute: "data-open" }'],
@@ -622,7 +703,7 @@ describe("a wrong list of states", () => {
         `{ open: ${open}, busy: true, closed: ${closed} }`,
         '["open", "busy", "closed"]',
       ),
-      'dx-styles defineParts() part "root" lists the states "open" and "closed", which one value of data-open may both match. Give each values that the other does not have, or list one of them.',
+      'dx-styles defineParts() part "root" has the states "open" and "closed", which one value of data-open may both match. Give each values that the other does not have, or remove one of them.',
     );
   }
 });
@@ -681,6 +762,10 @@ describe("a wrong selector of a state", () => {
   itFails(withState('{ selector: ":hover", values: ["a"] }'), advice('":hover"'));
   itFails(withState("{ selector: null }"), advice("null"));
   itFails(withState('{ selector: [":hover"] }'), advice("an array"));
+  itFails(
+    'defineParts("acme-select", { root: { localStates: { on: { selector: ":hover, :focus" } } } })',
+    'dx-styles defineParts() part "root" state "on" has the selector ":hover, :focus". Write only',
+  );
 });
 
 describe("a state with a list of values in place of one of its selectors", () => {

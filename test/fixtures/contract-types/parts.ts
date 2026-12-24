@@ -32,7 +32,25 @@ export const select = defineParts(
   { states },
 );
 
+// States of one part, which may have the name of a state that the part does not list.
+export const combo = defineParts(
+  "acme-combo",
+  {
+    option: {
+      localStates: { disabled: ["soft", "hard"], focused: { selector: ":focus-visible" } },
+      states: ["open"],
+    },
+    root: { localStates: { disabled: { selector: ".acme-combo-off" } } },
+  },
+  { states },
+);
+
 export const strings: readonly string[] = [
+  combo.option.is.disabled.soft,
+  combo.option.not.disabled.any,
+  combo.option.is.open,
+  combo.option.when.focused,
+  combo.root.is.disabled,
   select.root.className,
   select.root.is.disabled,
   select.popup.is.open,
@@ -49,6 +67,9 @@ select.popup.is.side.left; // error: Property 'left' does not exist
 select.popup.is.side.toUpperCase(); // error
 select.popup.is.open.any; // error
 select.rooot; // error
+combo.root.is.focused; // error: Property 'focused' does not exist
+combo.option.is.disabled.off; // error: Property 'off' does not exist
+combo.option.is.focused.any; // error
 
 // The declaration keeps its types, for calls that build on it.
 export const declared: readonly ["acme-select", "open", "Item"] = [
@@ -57,6 +78,7 @@ export const declared: readonly ["acme-select", "open", "Item"] = [
   select.$block.parts.item.className,
 ];
 export const version: 1 = select.$block.version;
+export const comboState: ".acme-combo-off" = combo.$block.parts.root.localStates.disabled.selector;
 
 // A handle passes where an API takes the handle of any part.
 export const parts: readonly AnyPart[] = [select.root, select.popup, select.label];
@@ -84,6 +106,8 @@ defineParts("acme-box", { root: { states: ["on"] } }); // error
 defineParts("acme-box", { root: { states: ["disbled"] } }, { states }); // error: Type '"disbled"' is not assignable
 defineParts("acme-box", { root: { class: "x" } }); // error
 defineParts("acme-box", { root: "x" }); // error
+defineParts("acme-box", { root: { localStates: { on: 1 } } }); // error
+defineParts("acme-box", { root: { localStates: { on: { slector: ":hover" } } } }); // error
 defineParts("acme-box"); // error
 defineParts(1, { root: {} }); // error
 

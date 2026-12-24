@@ -15,7 +15,7 @@ import { assertClassName } from "./theme-core.js";
 
 const CALL = "dx-styles defineParts()";
 const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
-const PART_KEYS: readonly string[] = ["className", "states"];
+const PART_KEYS: readonly string[] = ["className", "states", "localStates"];
 const STATE_KEYS: readonly string[] = ["attribute", "value", "values", "selector"];
 
 // What a build changes also in a string: stylis replaces an `&`, and WyW reads `:global(`.
@@ -119,14 +119,15 @@ function isStateSelector(text: string): boolean {
   return STATE_SELECTOR.test(rest);
 }
 
-function readState(name: string, entry: unknown): State {
+/** `owner` starts the messages: the call, or the part that has a local state. */
+function readState(owner: string, name: string, entry: unknown): State {
   if (!isPartKey(name) && !LOWERCASE_NAME.test(name)) {
     throw new Error(
-      `${CALL} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
+      `${owner} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
     );
   }
 
-  const subject = `${CALL} state ${JSON.stringify(name)}`;
+  const subject = `${owner} state ${JSON.stringify(name)}`;
   const ownAttribute = `data-${toKebabCase(name)}`;
   let fields: Readonly<Record<string, unknown>> = {};
 
@@ -193,6 +194,21 @@ function readState(name: string, entry: unknown): State {
   };
 }
 
+/** Reads the option `states`, or the local states of a part. */
+function readStates(owner: string, subject: string, states: unknown): ReadonlyMap<string, State> {
+  return new Map(
+    Object.entries(readObject(subject, states)).map(([name, entry]) => [
+      name,
+      readState(owner, name, entry),
+    ]),
+  );
+}
+
+/** The states as a block publishes them. */
+function publishStates(states: ReadonlyMap<string, State>): BlockData {
+  return Object.fromEntries(Array.from(states, ([name, { entry }]) => [name, entry]));
+}
+
 /** Whether one value of an attribute can match both states. */
 function canOverlap(state: State, other: State): boolean {
   const { attribute, values } = state;
@@ -204,11 +220,15 @@ function canOverlap(state: State, other: State): boolean {
   );
 }
 
-/** Reads the states that a part lists. Two of them that can match one value of an attribute are an error. */
-function readListedStates(
+/**
+ * Reads the states that a part lists, and puts its local ones after them. Two states
+ * that can match one value of an attribute are an error.
+ */
+function readPartStates(
   subject: string,
   names: unknown,
   vocabulary: ReadonlyMap<unknown, State>,
+  localStates: ReadonlyMap<string, State>,
 ): ReadonlyMap<string, State> {
   if (!Array.isArray(names)) {
     throw new Error(
@@ -216,7 +236,18 @@ function readListedStates(
     );
   }
 
-  const listed = new Map<string, State>();
+  const found = new Map<string, State>();
+  const add = (state: State, name: string) => {
+    for (const [otherName, other] of found) {
+      if (otherName !== name && canOverlap(state, other)) {
+        throw new Error(
+          `${subject} has the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or remove one of them.`,
+        );
+      }
+    }
+
+    found.set(name, state);
+  };
 
   for (const name of names as readonly string[]) {
     const state = vocabulary.get(name);
@@ -227,18 +258,17 @@ function readListedStates(
       );
     }
 
-    for (const [otherName, other] of listed) {
-      if (otherName !== name && canOverlap(state, other)) {
-        throw new Error(
-          `${subject} lists the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or list one of them.`,
-        );
-      }
+    if (localStates.has(name)) {
+      throw new Error(
+        `${subject} lists the state ${JSON.stringify(name)} and has a local state of that name.`,
+      );
     }
 
-    listed.set(name, state);
+    add(state, name);
   }
 
-  return listed;
+  localStates.forEach(add);
+  return found;
 }
 
 /** The selectors of the states of a part. `write` puts the condition of a state into one. */
@@ -277,12 +307,7 @@ export function buildParts(
 
   const declaredParts = readObject("argument 2", parts);
   const { states = {} } = readFields(CALL, readObject("argument 3", options), ["states"], "option");
-  const vocabulary = new Map(
-    Object.entries(readObject('option "states"', states)).map(([name, entry]) => [
-      name,
-      readState(name, entry),
-    ]),
-  );
+  const vocabulary = readStates(CALL, 'option "states"', states);
   const keyByClassName = new Map<string, string>();
   const handles: [string, BlockData][] = [];
   const specs: [string, BlockData][] = [];
@@ -297,8 +322,11 @@ export function buildParts(
     const name = `part ${JSON.stringify(key)}`;
     const subject = `${CALL} ${name}`;
     const spec = readFields(subject, readObject(name, declared), PART_KEYS);
-    const { className = key === "root" ? block : `${block}__${toKebabCase(key)}`, states: names = [] } =
-      spec;
+    const {
+      className = key === "root" ? block : `${block}__${toKebabCase(key)}`,
+      states: names = [],
+      localStates = {},
+    } = spec;
     assertClassName(`${subject} has the class ${describeValue(className)}`, className);
 
     // A page in quirks mode does not tell the case of ASCII letters apart in a class.
@@ -313,10 +341,16 @@ export function buildParts(
 
     keyByClassName.set(lowercaseClassName, key);
 
-    const listed = readListedStates(subject, names, vocabulary);
+    const local = readStates(subject, `${name} key "localStates"`, localStates);
+    const partStates = readPartStates(subject, names, vocabulary, local);
     const selector = `.${className}`;
 
-    specs.push([key, spec as BlockData]);
+    specs.push([
+      key,
+      (spec.localStates === undefined
+        ? spec
+        : { ...spec, localStates: publishStates(local) }) as BlockData,
+    ]);
     handles.push([
       key,
       {
@@ -326,9 +360,9 @@ export function buildParts(
         key,
         className,
         selector,
-        is: buildSelectors(listed, (condition) => `&${condition}`),
-        not: buildSelectors(listed, (condition) => `&:not(${condition})`),
-        when: buildSelectors(listed, (condition) => `${selector}${condition}`),
+        is: buildSelectors(partStates, (condition) => `&${condition}`),
+        not: buildSelectors(partStates, (condition) => `&:not(${condition})`),
+        when: buildSelectors(partStates, (condition) => `${selector}${condition}`),
       },
     ]);
   }
@@ -337,7 +371,7 @@ export function buildParts(
     $block: {
       version: 1,
       name: block,
-      states: Object.fromEntries(Array.from(vocabulary, ([name, { entry }]) => [name, entry])),
+      states: publishStates(vocabulary),
       parts: Object.fromEntries(specs),
     },
     ...Object.fromEntries(handles),
