@@ -36,7 +36,8 @@ describe("test-support parity", () => {
  * "Selections at run time"): `undefined` or a missing key takes the default, a
  * declared value its class, a string the axis does not declare and `null` select
  * nothing and no default, and a finite number selects the class of its string
- * but matches no compound variant.
+ * but matches no compound variant. A list and an object select nothing and no
+ * default either, whatever their text.
  */
 const recipeStyles = {
   base: { display: "flex" },
@@ -73,6 +74,12 @@ const selectionCases: readonly {
     selection: { size: 2, tone: "brand" },
   },
   { entries: ["base"], name: "null", selection: { size: null } },
+  { entries: ["base"], name: "a list of one declared value", selection: { size: ["2"] } },
+  {
+    entries: ["base", "toneBrand"],
+    name: "an object with the text of a declared value",
+    selection: { size: { toString: () => "2" }, tone: "brand" },
+  },
 ];
 
 function createParityRecipe(entry: Entry) {
@@ -142,6 +149,20 @@ describe("recipe selections", () => {
       );
     }
   });
+});
+
+describe("a variant with the name null", () => {
+  for (const [entryName, entry] of entries) {
+    it(`is selected by null and not by a list in ${entryName}`, () => {
+      const recipe = entry.recipe({ variants: { align: { null: { color: "red" } } } }) as (
+        selection: Record<string, unknown>,
+      ) => string;
+
+      expect(recipe({ align: null })).toBe(entry.css({ color: "red" }));
+      expect(recipe({ align: ["null"] })).toBe("");
+      expect(recipe({ align: ["start"] })).toBe("");
+    });
+  }
 });
 
 describe("private variables", () => {

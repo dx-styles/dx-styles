@@ -33,7 +33,10 @@ function normalizeSelection(
   return Object.keys(selection).reduce<Partial<Record<string, string>>>((acc, key) => {
     const value = selection[key];
 
-    if (value !== undefined) {
+    if (typeof value === "object" && value !== null) {
+      // As a key, the list `["sm"]` reads as "sm". A symbol selects no variant, and no default either.
+      setRecordEntry(acc, key, Symbol() as never);
+    } else if (value !== undefined) {
       setRecordEntry(acc, key, typeof value === "boolean" ? String(value) : value);
     }
 
