@@ -2205,6 +2205,21 @@
       "line": "2.0",
       "default": "var(--b, a\\\\ ) var(--c,)",
       "reference": "var(--acme-bg, var(--b, a\\\\ ) var(--c,))"
+    },
+    {
+      "line": "2.0",
+      "default": "url(/a/*.png) url(a{b[c.png)",
+      "reference": "var(--acme-bg, url(/a/*.png) url(a{b[c.png))"
+    },
+    {
+      "line": "2.0",
+      "default": "\"\\31\nb\"",
+      "reference": "var(--acme-bg, \"\\31\nb\")"
+    },
+    {
+      "line": "2.0",
+      "default": "url(var(--b))",
+      "reference": "var(--acme-bg, url(var(--b)))"
     }
   ],
   "fallbacks": [

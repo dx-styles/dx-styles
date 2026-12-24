@@ -923,92 +923,6 @@ export function isNameCharacter(character: string): boolean {
   );
 }
 
-function isLoneSurrogate(character: string): boolean {
-  const codePoint = character.codePointAt(0) ?? 0;
-  return codePoint >= 0xd800 && codePoint <= 0xdfff;
-}
-
-/** Whether `characters[index]` is a backslash followed by a character that may be escaped. */
-function isEscape(characters: readonly string[], index: number): boolean {
-  const escaped = characters[index + 1];
-  return characters[index] === "\\" && escaped !== undefined && !LINE_BREAKS.includes(escaped);
-}
-
-/**
- * Reads the fallback of a reference from `start`, the character after its
- * comma. Returns the index of the reference's closing `)`, or -1 when the text
- * up to it is not a fallback: an unclosed string, comment or block, an
- * unmatched closing bracket, a bad escape, a line break in a string, or a `;`
- * or `!` outside blocks.
- */
-function readFallbackEnd(characters: readonly string[], start: number): number {
-  const closers: string[] = [];
-  let index = start;
-
-  while (index < characters.length) {
-    const character = characters[index];
-
-    if (character === "\\") {
-      if (!isEscape(characters, index)) {
-        return -1;
-      }
-
-      index += 2;
-    } else if (character === '"' || character === "'") {
-      index += 1;
-
-      while (characters[index] !== character) {
-        if (index >= characters.length || LINE_BREAKS.includes(characters[index])) {
-          return -1;
-        }
-
-        if (characters[index] === "\\") {
-          if (!isEscape(characters, index)) {
-            return -1;
-          }
-
-          index += 1;
-        }
-
-        index += 1;
-      }
-
-      index += 1;
-    } else if (character === "/" && characters[index + 1] === "*") {
-      index += 2;
-
-      while (!(characters[index] === "*" && characters[index + 1] === "/")) {
-        if (index >= characters.length) {
-          return -1;
-        }
-
-        index += 1;
-      }
-
-      index += 2;
-    } else if (BLOCK_CLOSERS[character] !== undefined) {
-      closers.push(BLOCK_CLOSERS[character]);
-      index += 1;
-    } else if (character === ")" || character === "]" || character === "}") {
-      if (closers.length === 0) {
-        return character === ")" ? index : -1;
-      }
-
-      if (closers.pop() !== character) {
-        return -1;
-      }
-
-      index += 1;
-    } else if (closers.length === 0 && (character === ";" || character === "!")) {
-      return -1;
-    } else {
-      index += 1;
-    }
-  }
-
-  return -1;
-}
-
 // An escape. One of hex digits takes the white space after it.
 const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
 
@@ -1158,59 +1072,24 @@ export function isComplete(text: string, refused?: RegExp): boolean {
 export function parseVarRef(
   ref: string,
 ): { fallback?: string; name: `--${string}` } | null {
-  // The common form, `var(--name)` in ASCII, needs no reading by character.
-  const plainName = /^var\((?<name>--[\w-]+)\)$/u.exec(ref)?.groups?.name;
+  const [head = "", name, comma] =
+    /^var\([ \t\n\r\f]*(--[-\w\u{80}-\u{10ffff}]+)[ \t\n\r\f]*(,)?/iu.exec(ref) ?? [];
+  const fallback = ref.slice(head.length, -1);
 
-  if (plainName !== undefined) {
-    return { name: plainName as `--${string}` };
-  }
-
-  const characters = Array.from(ref);
-
-  if (characters.some(isLoneSurrogate) || !/^[vV][aA][rR]\(/u.test(ref)) {
+  if (
+    name === undefined ||
+    !Array.from(name).every(isNameCharacter) ||
+    /[\ud800-\udfff]/u.test(ref) ||
+    !ref.endsWith(")") ||
+    !(comma === undefined ? fallback === "" : isComplete(fallback))
+  ) {
     return null;
   }
 
-  let index = 4;
-  while (WHITESPACE.includes(characters[index])) {
-    index += 1;
-  }
-
-  const nameStart = index;
-  if (characters[index] !== "-" || characters[index + 1] !== "-") {
-    return null;
-  }
-
-  index += 2;
-  while (index < characters.length && isNameCharacter(characters[index])) {
-    index += 1;
-  }
-
-  if (index === nameStart + 2) {
-    return null;
-  }
-
-  const name = characters.slice(nameStart, index).join("") as `--${string}`;
-
-  while (WHITESPACE.includes(characters[index])) {
-    index += 1;
-  }
-
-  if (characters[index] === ")") {
-    return index === characters.length - 1 ? { name } : null;
-  }
-
-  if (characters[index] !== ",") {
-    return null;
-  }
-
-  const fallbackStart = index + 1;
-  const fallbackEnd = readFallbackEnd(characters, fallbackStart);
-  if (fallbackEnd !== characters.length - 1) {
-    return null;
-  }
-
-  return { fallback: trimWhitespace(characters.slice(fallbackStart, fallbackEnd).join("")), name };
+  return {
+    ...(comma === undefined ? {} : { fallback: trimWhitespace(fallback) }),
+    name: name as `--${string}`,
+  };
 }
 
 /**
@@ -1226,21 +1105,15 @@ function isFallback(text: string): boolean {
  * Whether every `var()` inside a fallback that the grammar reads is a reference
  * that it reads too, with a fallback that passes `isFallback`. CSS drops a
  * declaration with a broken one, such as `var(acme-fg)`, even where the outer
- * property is set. The tokens are strings, comments and names, so that
- * `"var(x)"` and `my-var(x)` are no `var()`.
+ * property is set. `"var(x)"` and `my-var(x)` are no `var()`.
  */
 function hasReadableReferences(fallback: string): boolean {
-  const tokens =
-    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/|(?:\\.|[\w-]|\P{ASCII})+\(?/gsu;
+  const calls = readText(fallback).matchAll(/(?:^|[^-\w\\\u{80}-\u{10ffff}])var\(/giu);
 
-  return Array.from(fallback.matchAll(tokens)).every((token) => {
-    if (token[0].toLowerCase() !== "var(") {
-      return true;
-    }
-
-    const characters = Array.from(fallback.slice(token.index));
-    const end = readFallbackEnd(characters, token[0].length);
-    const reference = parseVarRef(characters.slice(0, end + 1).join(""));
+  return Array.from(calls).every((match) => {
+    const start = match.index + match[0].length;
+    const end = start + readText(fallback.slice(start)).length;
+    const reference = parseVarRef(fallback.slice(start - 4, end + 1));
     return reference !== null && isFallback(reference.fallback ?? "");
   });
 }
