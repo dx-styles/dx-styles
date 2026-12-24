@@ -2,12 +2,13 @@
 
 Status: Proposed (2026-12-23).
 
-Amended: 2026-12-24, with `defineParts()` and states on attributes, which are now in the repository. The Evidence names
-their tests. `internal`, `stability`, `deprecated` and `description` wait for the styling manifest that reads them, and
-the types check states and values and leave the other rules to the build. Two states on one attribute conflict only on
-one part, a state may be the presence of any attribute but an ARIA one, and a state value holds no `&` and no
-`:global(`. Selector states, `localStates`, `extendParts()`, `composeParts()`, recipes with parts and `PartClassNames`
-are not built yet.
+Amended: 2026-12-24, with `defineParts()`, states on attributes and on selectors, and `localStates`, which are now in the
+repository. The Evidence names their tests. `internal`, `stability`, `deprecated` and `description` wait for the styling
+manifest that reads them, and the types check states and values and leave the other rules to the build. Two states on one
+attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a state value holds no
+`&` and no `:global(`, and the grammar of a selector state also reads what stands in brackets. The rules that compare the
+classes of selector states wait for the manifest's collector. `extendParts()`, `composeParts()`, recipes with parts and
+`PartClassNames` are not built yet.
 
 ## Context
 
@@ -81,7 +82,7 @@ production nothing reports either kind.
 ### Declaring a component
 
 ```ts
-// Plain data: states that many components of the library use. Selector states and local states are not built yet.
+// Plain data: states that many components of the library use.
 export const acmeStates = {
   hovered: { attribute: "data-hover" }, // presence of a data-* attribute named apart from the state
   disabled: { attribute: "disabled" }, // presence of an HTML boolean attribute
@@ -126,24 +127,34 @@ export const select = defineParts(
   plain data, so a package can hold it without depending on dx-styles (then without `satisfies StateVocabulary`);
   `defineParts` checks it, also the states that no part of the block lists.
 - Presence is for any attribute but an ARIA one, which is present when it is false (`aria-selected="false"` is what tabs
-  and options render): `{ attribute: "aria-expanded" }` without a value is an error that asks for a value. This record
-  first allowed only `data-*` attributes and the boolean attributes of HTML, from a list in the code. That list refused
-  what a custom element reflects, such as `opened`, and needed an update with each new HTML attribute. A component
-  renders `data-x="false"` for a false value in common frameworks, which `[data-x]` matches too, and `draggable` and
-  `contenteditable` take `"false"`: the documentation says to leave the attribute out, or to give the state a value.
+  and options render): `{ attribute: "aria-expanded" }` without a value is an error that asks for a value or for
+  `{ selector: "[aria-expanded]" }`. This record first allowed only `data-*` attributes and the boolean attributes of
+  HTML, from a list in the code. That list refused what a custom element reflects, such as `opened`, and needed an
+  update with each new HTML attribute. A component renders `data-x="false"` for a false value in common frameworks,
+  which `[data-x]` matches too, and `draggable` and `contenteditable` take `"false"`: the documentation says to leave
+  the attribute out, or to give the state a value.
 - A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
-  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. A `&`, a backslash, a comment
-  and `:global(` are errors in a quoted string too: stylis 4.3 also drops the space after a comment, and the rule for
-  values below gives the other reasons. `::x`, and the single-colon `:before`, `:after`, `:first-line` and
-  `:first-letter` of CSS 2, are pseudo-elements at any depth. The arguments of `:is()`, `:where()`, `:not()` and
-  `:has()`, and the `of S` list of `:nth-child()` and `:nth-last-child()`, are free selector lists, so compound
-  conditions go there: `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. A file of accepted and
-  rejected selector states, which the implementing pull request adds with the strings each accepted one gives, binds the
-  build, the functions without the plugin, the test helpers and every reader of published values; TypeScript may accept
-  a string that the build rejects, never the reverse. A selector state's class tokens need no escaping and equal no part
-  class and no theme name, and no two states of one block use one class outside `:not()`; a part's local states are
-  compared only with the states its declaration sees and with that part's other local states. A valued attribute whose
-  absence means one value is a selector state too:
+  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. A `&`, a backslash, a control
+  character and `:global(` are errors in a quoted string too, for the reasons that the rule for values below gives. A
+  comment is an error, since stylis 4.3 also drops the space after one. `::x`, and the single-colon `:before`, `:after`,
+  `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. An attribute selector is `[name]` or
+  `[name="value"]`, with any operator of CSS, and with `i` or `s` after the value; a value that is a name needs no
+  quotes. The brackets of a pseudo-class hold a list, in which each item is one whole selector with its combinators, an
+  `An+B` with or without `of S`, or a string, so compound conditions go there:
+  `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. This record first left the brackets free; then
+  `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops at it.
+- The grammar has no list of pseudo-classes. A misspelled one passes, and so does one with brackets that it does not
+  take, such as `:not(2)`, as they do in `css()`. One case has no message: WyW writes a second rule, with
+  `:-moz-read-only` or `:-moz-read-write`, for a selector with `:read-only` or `:read-write`. For a state on
+  `:is(:read-only, .x)`, the second rule of `not` also applies to a read-only element. A state on `:read-only` alone is
+  right.
+- `test/selector-states.json` holds accepted and refused selector states, with the strings that each accepted one gives.
+  It binds the build, the functions without the plugin, the test helpers and every reader of published values.
+  TypeScript takes any string.
+- The manifest's collector compares the classes of selector states: such a class equals no part class and no theme name,
+  and no two states of one block use one class outside `:not()`; a part's local states are compared only with the states
+  its declaration sees and with that part's other local states. A call of `defineParts()` checks none of this.
+- A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
 - A state value is a non-empty string with no double quote, backslash, `&`, `:global(`, control character or line
   terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an object literal
@@ -160,11 +171,11 @@ export const select = defineParts(
 - Part keys, and the variant axes of recipes with parts, match `^[a-z][a-zA-Z0-9]*$`; state names match that or
   `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not `linkURLColor`).
 - A block need not have a `root` part; nothing is made up for a missing one.
-- `localStates` declares attributes of one part (`data-highlighted` on an item). Local state names belong to their part:
-  two parts may each declare a local state of one name, a local state may not shadow a state that its part lists, its
-  attribute is compared with the states that its part lists and with that part's other local states, and its classes
-  with the states that the part's declaration sees and with those local states, never with another part's. So two parts
-  may each declare a local state on `.is-current`.
+- `localStates` declares states of one part, in the forms of the vocabulary (`data-highlighted` on an item). Local state
+  names belong to their part: two parts may each declare a local state of one name, a local state may not have the name
+  of a state that its part lists, and its attribute is compared with the states that its part lists and with that part's
+  other local states, never with another part's. So the root and the options of a select may each have a `disabled` on a
+  class of its own, and two parts may each declare a local state on `.is-current`.
 - An internal block gives typed state selectors to elements that the library does not publish, and stays out of the
   manifest unless the manifest's collector is asked to include it.
 
@@ -547,8 +558,9 @@ no run.
 | Types at the scale of large kits: 90 and 180 blocks of ten parts over one vocabulary of 50 states on attributes, four states on a part, checked in the library and in an application against its declarations | the smaller library takes 22,000 to 32,000 instantiations with TypeScript 5.8, 6.0, 7.0 and 7.1, and the double size at most 1.7 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
 | One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come: the implementing pull request adds it |
 | Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
-| Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, listed states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
-| What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, selectors, listed and local states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
+| Accepted and refused selector states | each accepted one gives the recorded `is`, `not` and `when` in a build and without the plugin, and stylis 4.3.0 and 4.4.0 leave all three as they are; each refused one gives one message in every entry | `test/parts.test.ts`, on `test/selector-states.json` |
+| What TypeScript reports in a call of `defineParts()` and in a handle | a state that a part does not list and does not have as a local one, a value that a state does not have, an entry of a wrong type, an unknown option in a literal, and an unknown key that stands alone; an empty entry, an empty list, and `value` beside `values` compile; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | A block whose vocabulary is imported from a package without dx-styles, or spread, and one with a field that is `undefined` | the call becomes one object literal with no `undefined` in it, equal to what the functions without the plugin return | `test/parts.test.ts` |
 | An application style reading the parts of a packed library, also through a second package that re-exports them by name, under `eval.strategy` `static` and `hybrid` | the same CSS in both, without running the library | `test/consumer-harness.test.ts` |
 | The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |
