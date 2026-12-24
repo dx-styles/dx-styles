@@ -1,0 +1,201 @@
+import { slotRecipe } from "dx-styles";
+
+import { accent, tokens } from "../theme/contract";
+
+export const docsPage = slotRecipe({
+  slots: [
+    "root",
+    "side",
+    "menu",
+    "menuTitle",
+    "group",
+    "groupTitle",
+    "list",
+    "link",
+    "article",
+    "title",
+    "toc",
+    "tocTitle",
+    "tocLink",
+    "foot",
+  ],
+  base: {
+    root: {
+      display: "grid",
+      gridTemplateColumns: "212px minmax(0, 1fr) 192px",
+      gap: "clamp(32px, 3.6vw, 56px)",
+      paddingBottom: "112px",
+      "@media (max-width: 1180px)": { gridTemplateColumns: "216px minmax(0, 1fr)" },
+      "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)", gap: "8px" },
+    },
+    side: {
+      "@media (min-width: 861px)": {
+        position: "sticky",
+        top: "69px",
+        alignSelf: "start",
+        maxHeight: "calc(100dvh - 69px)",
+        overflowY: "auto",
+        overscrollBehavior: "contain",
+        paddingBlock: "40px 48px",
+      },
+    },
+    menu: {
+      "@media (max-width: 860px)": { borderBottom: `1px solid ${tokens.color.rule}` },
+      "@media (min-width: 861px)": { "&::details-content": { contentVisibility: "visible" } },
+    },
+    menuTitle: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: "56px",
+      paddingInlineEnd: "6px",
+      fontWeight: 600,
+      cursor: "pointer",
+      "&::after": {
+        content: '""',
+        width: "10px",
+        height: "10px",
+        borderInlineEnd: "2.5px solid currentColor",
+        borderBlockEnd: "2.5px solid currentColor",
+        transform: "translateY(-2px) rotate(45deg)",
+      },
+      "[open] > &::after": { transform: "translateY(3px) rotate(225deg)" },
+      // On a wide screen the menu is always open. A browser that cannot do that
+      // keeps the summary, which opens it.
+      "@supports selector(::details-content)": {
+        "@media (min-width: 861px)": { display: "none" },
+      },
+    },
+    group: { paddingBottom: "26px" },
+    groupTitle: { marginBottom: "6px", fontSize: "16px", fontWeight: 700, lineHeight: 1.4 },
+    list: { fontSize: "16px", lineHeight: 1.35 },
+    link: {
+      display: "block",
+      paddingBlock: "7px",
+      color: tokens.color.muted,
+      textDecoration: "none",
+      "@media (max-width: 860px)": { paddingBlock: "11px" },
+      "&:hover": { color: tokens.color.text },
+      '&[aria-current="page"]': {
+        color: tokens.color.text,
+        fontWeight: 600,
+        textDecorationLine: "underline",
+        textDecorationColor: accent.base,
+        textDecorationThickness: "3px",
+        textUnderlineOffset: "5px",
+      },
+    },
+    article: {
+      maxWidth: "760px",
+      paddingTop: "40px",
+      "@media (max-width: 860px)": { paddingTop: "32px" },
+    },
+    title: {
+      marginBottom: "28px",
+      fontSize: "clamp(40px, 5vw, 60px)",
+      fontStretch: "78%",
+      letterSpacing: "-0.03em",
+      lineHeight: 1,
+    },
+    toc: {
+      position: "sticky",
+      top: "69px",
+      alignSelf: "start",
+      maxHeight: "calc(100dvh - 69px)",
+      overflowY: "auto",
+      overscrollBehavior: "contain",
+      paddingBlock: "44px 48px",
+      fontSize: "15px",
+      lineHeight: 1.35,
+      "@media (max-width: 1180px)": { display: "none" },
+    },
+    tocTitle: { marginBottom: "8px", fontSize: "15px", fontWeight: 600, lineHeight: 1.4 },
+    tocLink: {
+      display: "block",
+      paddingBlock: "6px",
+      color: tokens.color.muted,
+      overflowWrap: "anywhere",
+      textDecoration: "none",
+      "&:hover": { color: tokens.color.text },
+      '&[aria-current="location"]': { color: tokens.color.text, fontWeight: 600 },
+    },
+    foot: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "8px 28px",
+      marginTop: "72px",
+      color: tokens.color.muted,
+      fontSize: "16px",
+    },
+  },
+});
+
+export const docsIndex = slotRecipe({
+  slots: ["root", "groups", "group", "title", "list", "link", "name", "text"],
+  base: {
+    root: { paddingBlock: "clamp(40px, 6vw, 84px) 128px" },
+    groups: { display: "grid", gap: "56px", marginTop: "clamp(40px, 6vw, 76px)" },
+    group: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) minmax(0, 3fr)",
+      gap: "16px clamp(24px, 4vw, 64px)",
+      paddingTop: "20px",
+      borderTop: `3px solid ${tokens.color.text}`,
+      "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+    },
+    title: { fontSize: "26px", fontStretch: "82%", letterSpacing: "-0.01em" },
+    list: {
+      display: "grid",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gap: "24px clamp(24px, 3vw, 48px)",
+      "@media (max-width: 640px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+    },
+    link: { display: "block", textDecoration: "none" },
+    name: {
+      display: "block",
+      fontSize: "19px",
+      fontWeight: 600,
+      textDecorationLine: "underline",
+      textDecorationColor: accent.base,
+      textDecorationThickness: "3px",
+      textUnderlineOffset: "5px",
+      "a:hover > &": { textDecorationThickness: "6px" },
+    },
+    text: { display: "block", marginTop: "8px", color: tokens.color.muted, fontSize: "16px" },
+  },
+});
+
+export const pager = slotRecipe({
+  slots: ["root", "link", "hint"],
+  base: {
+    root: {
+      display: "grid",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gap: "24px",
+      marginTop: "28px",
+      paddingTop: "20px",
+      borderTop: `3px solid ${tokens.color.text}`,
+    },
+    link: {
+      display: "block",
+      fontSize: "19px",
+      fontWeight: 600,
+      lineHeight: 1.3,
+      textDecoration: "none",
+      "&:last-child": { gridColumn: 2, textAlign: "end" },
+      "&:hover": {
+        textDecorationLine: "underline",
+        textDecorationColor: accent.base,
+        textDecorationThickness: "3px",
+        textUnderlineOffset: "5px",
+      },
+    },
+    hint: {
+      display: "block",
+      marginBottom: "4px",
+      color: tokens.color.muted,
+      fontSize: "15px",
+      fontWeight: 400,
+    },
+  },
+});
