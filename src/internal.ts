@@ -134,13 +134,15 @@ export interface AnyPart {
  * How an element shows a state. `true` is the presence of an attribute named `data-`
  * and the state in kebab case, `data-focus-ring` for `focusRing`, and a list is one of
  * the values of that attribute. An object names another attribute, one value, or both,
- * or an attribute with a list of values.
+ * or an attribute with a list of values. `selector` is one compound of classes,
+ * pseudo-classes and attribute selectors, such as `:focus-visible`.
  */
 export type StateEntry =
   | true
   | readonly string[]
   | { readonly attribute?: string; readonly value?: string }
-  | { readonly attribute?: string; readonly values: readonly string[] };
+  | { readonly attribute?: string; readonly values: readonly string[] }
+  | { readonly selector: string };
 
 /** The states of a library by their names. The components of a library share one. */
 export interface StateVocabulary {

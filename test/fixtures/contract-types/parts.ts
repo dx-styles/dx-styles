@@ -104,7 +104,9 @@ export const entries: readonly StateEntry[] = [
   { value: "a" },
   { attribute: "data-state", value: "a" },
   { values: ["a"] },
-  // The types take these three, and the build refuses them.
+  { selector: ":hover" },
+  // The types take these four, and the build refuses them.
+  { attribute: "data-state", selector: ":hover" },
   {},
   [],
   { value: "a", values: ["b"] },

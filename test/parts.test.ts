@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { buildExpression, itFails, runExpression, runtimeEntries } from "./in-every-entry";
+import { createStylisPreprocessorOn } from "./stylis-4.3-preprocessor";
 import { projectRoot, type StyleTransformOptions, transformStyles } from "./wyw-transform";
 
 /**
@@ -31,6 +32,17 @@ const withStates = (vocabulary: string, names: string) =>
 const withState = (entry: string) => withStates(`{ on: ${entry} }`, '["on"]');
 const withClass = (className: string) =>
   `defineParts("acme-select", { root: { className: ${className} } })`;
+
+/**
+ * The selectors that a state may have, with the strings that each gives, and some
+ * that it may not have. Everything that reads or writes a state holds to this file.
+ */
+const selectorStates = JSON.parse(
+  readFileSync(join(projectRoot, "test/selector-states.json"), "utf8"),
+) as {
+  readonly accepted: readonly Readonly<Record<"is" | "not" | "selector" | "when", string>>[];
+  readonly refused: readonly string[];
+};
 
 /** The value of the `export const value` that the build wrote. */
 function readLiteral(code: string): unknown {
@@ -347,6 +359,62 @@ describe("a state", () => {
   });
 });
 
+describe("a state on a selector", () => {
+  for (const { is, not, selector, when } of selectorStates.accepted) {
+    it(`gives ${selector} as written`, async () => {
+      const expression = withState(`{ selector: ${JSON.stringify(selector)} }`);
+
+      expect(await stateOf(expression)).toEqual([is, not, when]);
+      expect(await valueOf(expression)).toMatchObject({ $block: { states: { on: { selector } } } });
+    });
+  }
+
+  for (const copy of ["stylis", "stylis-4.3.0"] as const) {
+    it(`comes out of ${copy === "stylis" ? "WyW's stylis" : copy} unchanged`, async () => {
+      const file = join(projectRoot, ".tmp", "parts", "selectors.ts");
+      const { cssText } = await transformStyles(
+        [
+          'import { css } from "dx-styles";',
+          "export const card = css({",
+          ...selectorStates.accepted.flatMap(({ is, not, when }) =>
+            [is, not, `${when} &`].map((key) => `  ${JSON.stringify(key)}: { color: "red" },`),
+          ),
+          "});",
+        ].join("\n"),
+        file,
+        {
+          classNameSlug: "[title]",
+          ...(copy === "stylis"
+            ? {}
+            : { preprocessor: await createStylisPreprocessorOn(copy, file) }),
+        },
+      );
+
+      expect(cssText.trim()).toBe(
+        selectorStates.accepted
+          .flatMap(({ is, not, when }) => [
+            is.replace("&", ".card"),
+            not.replace("&", ".card"),
+            `${when} .card`,
+          ])
+          .map((selector) => `${selector}{color:red;}`)
+          .join(""),
+      );
+    });
+  }
+
+  it("may stand beside another one, and beside a state on an attribute that its selector reads", async () => {
+    const { root } = await handlesOf(
+      withStates(
+        '{ on: true, off: { selector: ":not([data-on])" }, busy: { selector: ".is-busy" } }',
+        '["on", "off", "busy"]',
+      ),
+    );
+
+    expect(root.is).toEqual({ busy: "&.is-busy", off: "&:not([data-on])", on: "&[data-on]" });
+  });
+});
+
 describe("a block under each strategy of evaluation", () => {
   const vocabulary = `export const states = ${states};\n`;
   const plain = {
@@ -569,11 +637,11 @@ describe("a wrong state", () => {
 
   itFails(
     withState('{ vale: "a" }'),
-    'dx-styles defineParts() state "on" has an unknown key "vale". Known keys: attribute, value, values. Remove or correct the key.',
+    'dx-styles defineParts() state "on" has an unknown key "vale". Known keys: attribute, value, values, selector. Remove or correct the key.',
   );
 
   const forms =
-    'dx-styles defineParts() state "on" is none of the forms of a state. Write true, a list of values, { attribute }, { value } or { values }, the last two also with an attribute. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.';
+    'dx-styles defineParts() state "on" is none of the forms of a state. Write true, a list of values, { attribute }, { value }, { values } or { selector }. An attribute may stand beside value or values. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.';
 
   for (const entry of [
     "[]",
@@ -583,6 +651,7 @@ describe("a wrong state", () => {
     "null",
     '"on"',
     "{ value: undefined }",
+    "{ selector: undefined }",
     '{ value: "a", values: ["b"] }',
     "{ values: [] }",
     '{ values: "a" }',
@@ -596,8 +665,22 @@ describe("a wrong state", () => {
 
   itFails(
     withState('{ attribute: "aria-expanded" }'),
-    'dx-styles defineParts() state "on" is the presence of aria-expanded, which may be there with the value "false". Give it a value.',
+    'dx-styles defineParts() state "on" is the presence of aria-expanded, which may be there with the value "false". Give it a value, or write { selector: "[aria-expanded]" }.',
   );
+});
+
+describe("a wrong selector of a state", () => {
+  const advice = (selector: string) =>
+    `dx-styles defineParts() state "on" has the selector ${selector}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)" or '[data-mode="edit"]', and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, ":host" or comment, and nowhere "&", "\\", ":global(" or a control character.`;
+
+  for (const selector of selectorStates.refused) {
+    itFails(withState(`{ selector: ${JSON.stringify(selector)} }`), advice(JSON.stringify(selector)));
+  }
+
+  itFails(withState('{ selector: ":hover", attribute: "data-on" }'), advice('":hover"'));
+  itFails(withState('{ selector: ":hover", values: ["a"] }'), advice('":hover"'));
+  itFails(withState("{ selector: null }"), advice("null"));
+  itFails(withState('{ selector: [":hover"] }'), advice("an array"));
 });
 
 describe("a state with a list of values in place of one of its selectors", () => {

@@ -1,4 +1,4 @@
-import { describeValue, isPlainObject, toKebabCase } from "./contract-core.js";
+import { describeValue, isNameCharacter, isPlainObject, toKebabCase } from "./contract-core.js";
 import { assertClassName } from "./theme-core.js";
 
 /**
@@ -16,11 +16,25 @@ import { assertClassName } from "./theme-core.js";
 const CALL = "dx-styles defineParts()";
 const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
 const PART_KEYS: readonly string[] = ["className", "states"];
-const STATE_KEYS: readonly string[] = ["attribute", "value", "values"];
+const STATE_KEYS: readonly string[] = ["attribute", "value", "values", "selector"];
 
-// A selector holds the value as written, between double quotes, where stylis still
-// replaces an `&` and WyW still reads `:global(`. `any` is a key beside the values.
-const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|["\\&\p{Cc}\u2028\u2029]|:global\(/u;
+// What a build changes also in a string: stylis replaces an `&`, and WyW reads `:global(`.
+const UNSAFE = /[\\&\p{Cc}\u2028\u2029]|:global\(/u;
+// A selector holds the value between double quotes. `any` is a key beside the values.
+const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|"/u;
+
+// The grammar of a state on a selector. `""` stands for a string, and `&`, which UNSAFE has
+// refused, for what is read already. Names hold no code point that a class may not have.
+const NAME = "-?[a-z_\\u{80}-\\u{10ffff}][-\\w\\u{80}-\\u{10ffff}]*";
+const SIMPLE = `(?:[.:#]${NAME}|&)`;
+const COMPOUND = `(?:(?:-?${NAME}|\\*)${SIMPLE}*|${SIMPLE}+)`;
+const COMPLEX = `${COMPOUND}(?:(?: *[>+~] *| +)${COMPOUND})*`;
+const NTH = `[+-]?(?:\\d*n(?: *[+-] *\\d+)?|\\d+)(?: +of +${COMPLEX})?`;
+const ATTRIBUTE = new RegExp(`\\[${NAME}(?:[~|^$*]?=(?:${NAME}|"")(?: ?[is])?)?\\]`, "giu");
+const BRACKETS = new RegExp(`:${NAME}\\(([^()]*)\\)`, "giu");
+const ITEM = new RegExp(`^ *(?:""|${NTH}|(?:[>+~] *)?${COMPLEX}) *$`, "iu");
+const STATE_SELECTOR = new RegExp(`^(?:[.:]${NAME}|&)+$`, "iu");
+const PSEUDO_ELEMENT_OR_HOST = /:(?:before|after|first-line|first-letter|host)/iu;
 
 /** The value of the call and all it holds: plain data, which a build writes as a literal. */
 export interface BlockData {
@@ -29,12 +43,15 @@ export interface BlockData {
 
 /** An entry of the vocabulary, read. */
 interface State {
-  readonly attribute: string;
+  /** Not there in a state on a selector. */
+  readonly attribute?: string;
+  /** What `is`, `not` and `when` put into a selector: one text, or one for each value. */
+  readonly conditions: readonly string[];
   /** The entry as the block publishes it. */
   readonly entry: BlockData[string];
   /** Whether the state has a selector for each of its values. */
   readonly isChoice: boolean;
-  /** `null` where the state is the presence of the attribute. */
+  /** `null` where the state is the presence of the attribute, or on a selector. */
   readonly values: null | readonly string[];
 }
 
@@ -73,6 +90,35 @@ function readFields(
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
 }
 
+/**
+ * Whether a text is one compound of classes, pseudo-classes and attribute selectors
+ * that every build leaves as it is. Attribute selectors become an `&`, and then, from
+ * the inside out, each pseudo-class with whole items in its brackets. Whether a browser
+ * knows a pseudo-class, and what it takes, is not checked.
+ */
+function isStateSelector(text: string): boolean {
+  let rest = text.replace(/"[^"]*"|'[^']*'/gu, '""');
+
+  if (
+    UNSAFE.test(text) ||
+    PSEUDO_ELEMENT_OR_HOST.test(rest) ||
+    !Array.from(rest).every((character) => character < "\x80" || isNameCharacter(character))
+  ) {
+    return false;
+  }
+
+  rest = rest.replace(ATTRIBUTE, "&");
+
+  for (let before = ""; before !== rest; ) {
+    before = rest;
+    rest = rest.replace(BRACKETS, (brackets, items: string) =>
+      items.split(",").every((item) => ITEM.test(item)) ? "&" : brackets,
+    );
+  }
+
+  return STATE_SELECTOR.test(rest);
+}
+
 function readState(name: string, entry: unknown): State {
   if (!isPartKey(name) && !LOWERCASE_NAME.test(name)) {
     throw new Error(
@@ -92,6 +138,22 @@ function readState(name: string, entry: unknown): State {
     fields = readFields(subject, entry, STATE_KEYS);
   }
 
+  if (fields.selector !== undefined) {
+    const { selector } = fields;
+
+    if (
+      typeof selector !== "string" ||
+      Object.keys(fields).length > 1 ||
+      !isStateSelector(selector)
+    ) {
+      throw new Error(
+        `${subject} has the selector ${describeValue(selector)}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)" or '[data-mode="edit"]', and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, ":host" or comment, and nowhere "&", "\\", ":global(" or a control character.`,
+      );
+    }
+
+    return { conditions: [selector], entry: { selector }, isChoice: false, values: null };
+  }
+
   const { attribute = ownAttribute, value, values = value === undefined ? null : [value] } = fields;
 
   if (
@@ -102,18 +164,18 @@ function readState(name: string, entry: unknown): State {
     (values !== null && (!Array.isArray(values) || values.length === 0))
   ) {
     throw new Error(
-      `${subject} is none of the forms of a state. Write true, a list of values, { attribute }, { value } or { values }, the last two also with an attribute. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.`,
+      `${subject} is none of the forms of a state. Write true, a list of values, { attribute }, { value }, { values } or { selector }. An attribute may stand beside value or values. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.`,
     );
   }
 
   if (values === null && attribute.startsWith("aria-")) {
     throw new Error(
-      `${subject} is the presence of ${attribute}, which may be there with the value "false". Give it a value.`,
+      `${subject} is the presence of ${attribute}, which may be there with the value "false". Give it a value, or write { selector: "[${attribute}]" }.`,
     );
   }
 
   for (const item of (values ?? []) as readonly unknown[]) {
-    if (typeof item !== "string" || WRONG_VALUE.test(item)) {
+    if (typeof item !== "string" || WRONG_VALUE.test(item) || UNSAFE.test(item)) {
       throw new Error(
         `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", ":global(", control character or line separator.`,
       );
@@ -122,6 +184,9 @@ function readState(name: string, entry: unknown): State {
 
   return {
     attribute,
+    conditions: (values as State["values"])?.map((item) => `[${attribute}="${item}"]`) ?? [
+      `[${attribute}]`,
+    ],
     entry: (entry === true || Array.isArray(entry) ? entry : fields) as State["entry"],
     isChoice: fields.values !== undefined,
     values: values as State["values"],
@@ -133,6 +198,7 @@ function canOverlap(state: State, other: State): boolean {
   const { attribute, values } = state;
 
   return (
+    attribute !== undefined &&
     attribute === other.attribute &&
     (values === null || values.some((value) => other.values?.includes(value) ?? true))
   );
@@ -181,19 +247,15 @@ function buildSelectors(
   write: (condition: string) => string,
 ): BlockData {
   return Object.fromEntries(
-    Array.from(states, ([name, { attribute, isChoice, values }]) => {
-      const conditions = values?.map((value) => `[${attribute}="${value}"]`) ?? [`[${attribute}]`];
-
-      return [
-        name,
-        isChoice
-          ? Object.fromEntries([
-              ["any", write(`:is(${conditions.join(", ")})`)],
-              ...conditions.map((condition, index) => [values?.[index], write(condition)]),
-            ])
-          : write(conditions[0]),
-      ];
-    }),
+    Array.from(states, ([name, { conditions, isChoice, values }]) => [
+      name,
+      isChoice
+        ? Object.fromEntries([
+            ["any", write(`:is(${conditions.join(", ")})`)],
+            ...conditions.map((condition, index) => [values?.[index], write(condition)]),
+          ])
+        : write(conditions[0]),
+    ]),
   );
 }
 
