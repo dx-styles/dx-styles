@@ -89,8 +89,8 @@ wyw({
   [builds without stylis](#builds-without-stylis-cascadepreprocessor).
 
 `anchors` and `placement` are build errors: the library's CSS never names the application's layers.
-Applications write [the statement](#the-applications-statement) that orders their layers and the
-library's. Any other unknown key in `cascade` is a build error that lists the known keys.
+Applications write [the statement](./using-a-library.md#the-applications-statement) that orders their
+layers and the library's. Any other unknown key in `cascade` is a build error that lists the known keys.
 
 ### Roles and how calls reach them
 
@@ -299,32 +299,6 @@ imports the kit's CSS. A default Vite 8 production build, and a Next.js build wi
 default targets for the stylesheets it imports, rewrite `:dir(rtl)` to `:is(:lang(…))`, so the
 `$rtl` override follows the page's language there (see [RTL authoring](./rtl.md)).
 
-## The application's statement
-
-The library documents, and applications write, one statement that orders the application's layers
-and the library's, as the first rule of the first stylesheet the application loads (the first import
-of its root layout or root route). SvelteKit and Astro need it in the page's head instead, above
-every stylesheet: in a `<style>` element of `src/app.html`, above `%sveltekit.head%`, and in a
-`<style is:inline>` element of the layout.
-
-| Setup | Statement |
-| --- | --- |
-| No layers of its own | none while every kit built on another builds with `cascade.after` and no kit has a top-level layer that it writes by hand; with such layers `@layer acme-base, acme, acme-final;`, unless [the kit keeps their order itself](#one-top-level-layer-per-build) |
-| Tailwind CSS v4 | `@layer properties, theme, base, acme, components, utilities;` above `@import "tailwindcss"` |
-| A library inside Tailwind's `components` (`cascade.layer: "components.acme"`) | none when Tailwind's CSS is parsed first; otherwise `@layer properties, theme, base, components, utilities;` |
-| A library with a trailing layer (`acme-final`) | `@layer properties, theme, base, acme, components, utilities, acme-final;` |
-| A base with a trailing layer, and a kit built on it | `@layer acme, northwind, acme-final;` |
-| A reset and its own CSS in layers | `@layer reset, acme, app;` with `@import "./reset.css" layer(reset);` |
-| Another library that must not beat this one | `@layer other-library, acme, app;` |
-| Several libraries built with dx-styles | `@layer reset, acme, globex, app;`; a chain names every kit, base first: `@layer reset, acme, northwind, contoso, app;` |
-
-A statement that names only the kit the application imports (`@layer reset, contoso, app;`) puts
-its bases above it and above `app`. Under any statement, applications override a library from their
-own layers or unlayered CSS.
-
-A missing or wrong statement breaks the page without an error. In development, the library's call of
-`checkCascade()` reports it and gives the statement to add (see [Diagnostics](./diagnostics.md)).
-
 ## Cascade layer
 
 Without a layer, an extracted rule and an application rule compete by specificity and then by
@@ -444,9 +418,8 @@ gave. Replace the whole module rather than some of its exports:
 
 Components of a kit built with dx-styles import `dx-styles/runtime` from their published modules.
 Every subpath of the package has a `default` condition, so Jest in CommonJS mode resolves it
-without a mapper. Such a kit ships ES modules that import their CSS files: under Jest, add the kit
-to the `transformIgnorePatterns` exception and map `\.css$` to a stub module; under Vitest, list the
-kit in `test.server.deps.inline`.
+without a mapper. What such a kit needs in the config of a test runner:
+[Tests](./using-a-library.md#tests).
 
 ## `:global()` keys
 
@@ -525,3 +498,9 @@ name (`displayName`, `classNameSlug`, `minifyClassNames`), and when the applicat
 orders both top-level layers. The Next.js integration gives one set of loader options to every
 module outside `node_modules`, so a kit compiled from its sources in a Next.js application gets the
 application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
+
+## What is tested
+
+The tests of dx-styles build with WyW's integrations for Vite, Rollup and Next.js, with Turbopack and
+webpack, and with its CLI. These never ran: WyW's esbuild integration, webpack outside Next.js, and
+packagers such as tsup.

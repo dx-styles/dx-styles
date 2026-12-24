@@ -1,23 +1,17 @@
-// Jest in its default CommonJS mode. dx-styles and the library ship ES modules
-// only, so Babel transforms them: `transformIgnorePatterns` lets both through.
-const shared = {
-  rootDir: __dirname,
-  testEnvironment: "jsdom",
-  transform: { "\\.[cm]?js$": "babel-jest" },
-  transformIgnorePatterns: ["/node_modules/(?!(dx-styles|acme)/)"],
-};
+// Jest in its default CommonJS mode. The harness writes `library.config.cjs`, the config that
+// `docs/using-a-library.md` gives to applications that use a library.
+const library = { ...require("./library.config.cjs"), rootDir: __dirname };
 
 module.exports = {
   projects: [
     {
-      ...shared,
+      // It has no mapper for `dx-styles/runtime`: the `default` condition resolves it.
+      ...library,
       displayName: "packed library",
-      // No mapper for `dx-styles/runtime`: its `default` condition resolves it.
-      moduleNameMapper: { "\\.css$": "<rootDir>/style-stub.cjs" },
       testMatch: ["<rootDir>/button.test.cjs"],
     },
     {
-      ...shared,
+      ...library,
       displayName: "test-support",
       moduleNameMapper: { "^dx-styles$": "dx-styles/test-support" },
       testMatch: ["<rootDir>/test-support.test.cjs"],

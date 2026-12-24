@@ -15,6 +15,11 @@ export const DOC_GROUPS = [
     docs: [
       ["getting-started", "docs/getting-started.md", "Install and bundler setup"],
       [
+        "using-a-library",
+        "docs/using-a-library.md",
+        "For applications: the @layer statement by framework, restyling components, tests",
+      ],
+      [
         "wyw-integration",
         "docs/wyw-integration.md",
         "Build options, cascade layers, and testing without the plugin",
@@ -84,6 +89,11 @@ export const DOC_GROUPS = [
   {
     title: "Build a library",
     docs: [
+      [
+        "publishing-a-library",
+        "docs/publishing-a-library.md",
+        "For library authors: the build, package.json, fonts, and what to tell applications",
+      ],
       [
         "tokens-and-themes",
         "docs/tokens-and-themes.md",

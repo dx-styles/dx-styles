@@ -2,7 +2,7 @@
 
 A library built with [`cascade`](./wyw-integration.md#the-cascade-option) never names the
 application's layers, so the page's layer order comes from
-[the statement that the application writes](./wyw-integration.md#the-applications-statement).
+[the statement that the application writes](./using-a-library.md#the-applications-statement).
 When that statement is missing or wrong, the page breaks without an error: with Tailwind CSS, for
 example, the preflight resets the library's components when the library's CSS loads first, and
 utilities lose to them when it loads last.
@@ -89,7 +89,7 @@ When the anchors are out of order themselves, such as `utilities` before `base`,
 to put all the layers that the message lists in the order that the library documents.
 
 The check is silent about layers that no anchor names:
-[the application's statement](./wyw-integration.md#the-applications-statement) orders them all.
+[the application's statement](./using-a-library.md#the-applications-statement) orders them all.
 
 On a Tailwind CSS v4 page, the first layer declaration may be Tailwind's own `@layer properties;`,
 above the application's statement. Tailwind writes it when a utility in use needs a registered

@@ -141,20 +141,8 @@
   ],
   "themes": [
     {
-      "className": "acme-dark",
-      "variables": {
-        "--acme-color-surface": "black"
-      }
-    },
-    {
-      "className": "theme_ts6acn1",
-      "variables": {
-        "--acme-color-brand": "rebeccapurple",
-        "--acme-color-surface": "white"
-      }
-    },
-    {
       "selector": ":root",
+      "sublayer": "tokens",
       "variables": {
         "--acme-color-brand": "navy",
         "--acme-color-surface": "white"
@@ -162,17 +150,34 @@
     },
     {
       "selector": "[data-acme-theme=\"dark\"]",
+      "sublayer": "tokens",
       "variables": {
         "--acme-color-surface": "black"
       }
     },
     {
       "selector": "[data-acme-theme=\"dark\"]",
+      "sublayer": "tokens",
       "condition": [
         "@media (prefers-contrast: more)"
       ],
       "variables": {
         "--acme-color-brand": "white"
+      }
+    },
+    {
+      "className": "acme-dark",
+      "sublayer": "themes",
+      "variables": {
+        "--acme-color-surface": "black"
+      }
+    },
+    {
+      "className": "theme_ts6acn1",
+      "sublayer": "themes",
+      "variables": {
+        "--acme-color-brand": "rebeccapurple",
+        "--acme-color-surface": "white"
       }
     }
   ],
