@@ -776,39 +776,46 @@ export function readRecipePart(source: object): string | undefined {
  */
 export function readRecipeSlots(source: object): {
   readonly partClassNames?: ReadonlyMap<string, string>;
-  readonly slots: unknown;
+  readonly slots: readonly string[];
 } {
   const call = "dx-styles slotRecipe()";
   const config = readConfig(source);
   readFields(call, config, ["parts", "slots", ...RECIPE_KEYS]);
 
-  if (!Object.hasOwn(config, "parts")) {
-    return { slots: config.slots };
-  }
-
   const subject = `${call} key "parts"`;
-  const { handles, name, parts } = readPublishedBlock(
-    subject,
-    config.parts,
-    "For a part that the extension adds, write recipe({ part }).",
-  );
-  const partClassNames = new Map(
-    Object.keys(parts).map((key) => [
-      key,
-      readPartClassName(subject, `the part ${JSON.stringify(key)}`, handles[key]),
-    ]),
-  );
-  const { slots = [] } = config;
+  const block = Object.hasOwn(config, "parts")
+    ? readPublishedBlock(
+        subject,
+        config.parts,
+        "For a part that the extension adds, write recipe({ part }).",
+      )
+    : undefined;
+  const { slots = block && [] } = config;
 
   if (!Array.isArray(slots) || !slots.every((slot) => typeof slot === "string")) {
-    throw new Error(`${call} key "slots" is ${JSON.stringify(slots)}. Write a list of names.`);
+    const value = Array.isArray(slots)
+      ? `[${slots.map(describeValue).join(", ")}]`
+      : describeValue(slots);
+    throw new Error(
+      `${call} key "slots" is ${value}. Write a list of names. A block, the result of defineParts(), goes into "parts".`,
+    );
   }
 
+  if (block === undefined) {
+    return { slots };
+  }
+
+  const partClassNames = new Map(
+    Object.keys(block.parts).map((key) => [
+      key,
+      readPartClassName(subject, `the part ${JSON.stringify(key)}`, block.handles[key]),
+    ]),
+  );
   const partSlot = slots.find((slot) => partClassNames.has(slot));
 
   if (partSlot !== undefined) {
     throw new Error(
-      `${call} has the slot ${JSON.stringify(partSlot)}, which is a part of the block ${JSON.stringify(name)}. Rename the slot, or leave it out.`,
+      `${call} has the slot ${JSON.stringify(partSlot)}, which is a part of the block ${JSON.stringify(block.name)}. Rename the slot, or leave it out.`,
     );
   }
 

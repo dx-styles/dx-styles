@@ -144,15 +144,15 @@ describe("a recipe of one part", () => {
 
     expect(definition.baseClassName).toBe("northwind-badge");
   });
+});
 
-  it("writes the class once where a style brings it too", async () => {
-    const expression =
-      'recipe({ part: acmeSelect.trigger, base: createStyleHandle("acme-chip acme-select__trigger") })';
+it("a class of a part stands once where a style brings it too", async () => {
+  const handle = 'createStyleHandle("acme-chip acme-select__trigger")';
+  const one = await build(`recipe({ part: acmeSelect.trigger, base: ${handle} })`);
+  const all = await build(`slotRecipe({ parts: acmeSelect, base: { trigger: ${handle} } })`);
 
-    expect((await build(expression)).definition.baseClassName).toBe(
-      "acme-select__trigger acme-chip",
-    );
-  });
+  expect(one.definition.baseClassName).toBe("acme-select__trigger acme-chip");
+  expect(all.definition.baseClassNames.trigger).toBe("acme-select__trigger acme-chip");
 });
 
 describe("a recipe over parts of another module", () => {
@@ -357,15 +357,25 @@ describe("wrong parts", () => {
   );
 });
 
-describe("wrong slots beside parts", () => {
+describe("wrong slots", () => {
   for (const [slots, value] of [
     ['"fade"', '"fade"'],
     ["null", "null"],
-    ['["fade", 1]', '["fade",1]'],
+    ["acmeSelect", "an object"],
+    ['["fade", 1, { a: 1 }]', '["fade", 1, an object]'],
   ]) {
+    for (const start of ["", "parts: acmeSelect, "]) {
+      itFails(
+        `slotRecipe({ ${start}slots: ${slots}, base: {} })`,
+        `dx-styles slotRecipe() key "slots" is ${value}. Write a list of names. A block, the result of defineParts(), goes into "parts".`,
+      );
+    }
+  }
+
+  for (const config of ["{}", "{ slots: undefined }"]) {
     itFails(
-      `slotRecipe({ parts: acmeSelect, slots: ${slots} })`,
-      `dx-styles slotRecipe() key "slots" is ${value}. Write a list of names.`,
+      `slotRecipe(${config})`,
+      'dx-styles slotRecipe() key "slots" is undefined. Write a list of names. A block, the result of defineParts(), goes into "parts".',
     );
   }
 

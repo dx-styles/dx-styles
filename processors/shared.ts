@@ -1677,10 +1677,6 @@ function isLooseSlotRecipeConfig(value: unknown): value is LooseSlotRecipeConfig
     return false;
   }
 
-  if (!Array.isArray(value.slots) || !value.slots.every((slot) => typeof slot === "string")) {
-    return false;
-  }
-
   if (value.base !== undefined && !isPlainObject(value.base)) {
     return false;
   }
