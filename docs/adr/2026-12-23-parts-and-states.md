@@ -2,13 +2,14 @@
 
 Status: Proposed (2026-12-23).
 
-Amended: 2026-12-24, with `defineParts()`, states on attributes and on selectors, and `localStates`, which are now in the
-repository. The Evidence names their tests. `internal`, `stability`, `deprecated` and `description` wait for the styling
-manifest that reads them, and the types check states and values and leave the other rules to the build. Two states on one
-attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a state value holds no
-`&` and no `:global(`, and the grammar of a selector state also reads what stands in brackets. The rules that compare the
-classes of selector states wait for the manifest's collector. `extendParts()`, `composeParts()`, recipes with parts and
-`PartClassNames` are not built yet.
+Amended: 2026-12-24, with `defineParts()`, states on attributes and on selectors, and `localStates`, which are now in
+the repository. The Evidence names their tests. `internal`, `stability`, `deprecated` and `description` wait for the
+styling manifest that reads them, and the types check states and values and leave the other rules to the build. Two
+states on one attribute conflict only on one part, a state may be the presence of any attribute but an ARIA one, a state
+value holds no text that a build changes in a string, and the grammar of a selector state also reads what stands in
+brackets and refuses some pseudo-classes that builds change. The rules that compare the classes of selector states wait
+for the manifest's collector. `extendParts()`, `composeParts()`, recipes with parts and `PartClassNames` are not built
+yet.
 
 ## Context
 
@@ -134,20 +135,35 @@ export const select = defineParts(
   which `[data-x]` matches too, and `draggable` and `contenteditable` take `"false"`: the documentation says to leave
   the attribute out, or to give the state a value.
 - A selector state is one compound of pseudo-classes, attribute selectors and classes: no comma, whitespace, combinator,
-  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. A `&`, a backslash, a control
-  character and `:global(` are errors in a quoted string too, for the reasons that the rule for values below gives. A
-  comment is an error, since stylis 4.3 also drops the space after one. `::x`, and the single-colon `:before`, `:after`,
-  `:first-line` and `:first-letter` of CSS 2, are pseudo-elements at any depth. An attribute selector is `[name]` or
-  `[name="value"]`, with any operator of CSS, and with `i` or `s` after the value; a value that is a name needs no
-  quotes. The brackets of a pseudo-class hold a list, in which each item is one whole selector with its combinators, an
-  `An+B` with or without `of S`, or a string, so compound conditions go there:
-  `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. This record first left the brackets free; then
-  `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops at it.
-- The grammar has no list of pseudo-classes. A misspelled one passes, and so does one with brackets that it does not
-  take, such as `:not(2)`, as they do in `css()`. One case has no message: WyW writes a second rule, with
-  `:-moz-read-only` or `:-moz-read-write`, for a selector with `:read-only` or `:read-write`. For a state on
-  `:is(:read-only, .x)`, the second rule of `not` also applies to a read-only element. A state on `:read-only` alone is
-  right.
+  type selector or id at its top level, and no pseudo-element, `&` or `:host` anywhere. What a state value may not hold
+  is an error in a quoted string too, for the reasons that the rule for values below gives. A comment is an error, since
+  stylis 4.3 also drops the space after one. `::x`, and the single-colon `:before`, `:after`, `:first-line` and
+  `:first-letter` of CSS 2, are pseudo-elements at any depth. An attribute selector is `[name]` or `[name="value"]`,
+  with any operator of CSS, and with `i` after the value; a value that is a name needs no quotes. The flag `s` is an
+  error: Chromium does not know it, and Lightning CSS joins its rule with others, which Chromium then drops too. The
+  brackets of a pseudo-class hold a list, in which each item is one whole selector with its combinators, or an `An+B`
+  with or without `of S`, so compound conditions go there:
+  `{ selector: ":is(:disabled, [disabled], [aria-disabled=true])" }`. Only an item of `:has()` starts with a combinator.
+  This record first left the brackets free; then `:not(.a >)` passes, a browser drops its rule and Lightning CSS stops
+  at it.
+- The grammar has no list of the pseudo-classes that exist. A misspelled one passes, and so does one with brackets that
+  it does not take, such as `:not(2)`, as they do in `css()`. It names those that are right in CSS and wrong after a
+  build, since refusing one later breaks libraries, and taking one later does not:
+  - `:read-only` and `:read-write`. The prefixer of WyW, which is on by default, copies the rule with a `-moz-` name and
+    moves both to the end of the style, where they win over a state that is written after them.
+  - `:any-link`, `:fullscreen` and `:placeholder-shown` in `:is()` and `:where()`. Autoprefixer copies the rule with a
+    vendor prefix, the first and the last by its defaults, which Nuxt 4 applies. A browser skips an unknown name there,
+    so the copy of `:not(:is(:placeholder-shown, .x))` matches an empty field. The other brackets do not skip it, and
+    the copy is dropped.
+  - A name with a vendor prefix. Autoprefixer takes a rule for outdated if a rule with the standard name follows it: a
+    Next.js build with webpack drops `is` of `:is(:autofill, :-webkit-autofill)`.
+  - `:lang()` with a list or a string, which Chromium does not know. cssnano, and Lightning CSS without targets, join
+    its rule with others.
+  - `:global` and `:local`, which CSS Modules read.
+- `:dir()` is taken although builds for older browsers rewrite it, since a kit can keep it in its builds (see "Using"
+  below) and the attribute says less: `dir` stands on an ancestor.
+- A selector that holds `[object Object]` or the class `undefined` is an error with a text of its own. TypeScript takes
+  both in a template string. A class of a CSS module is `undefined` in the build, and the block would publish it.
 - `test/selector-states.json` holds accepted and refused selector states, with the strings that each accepted one gives.
   It binds the build, the functions without the plugin, the test helpers and every reader of published values.
   TypeScript takes any string.
@@ -156,12 +172,13 @@ export const select = defineParts(
   its declaration sees and with that part's other local states. A call of `defineParts()` checks none of this.
 - A valued attribute whose absence means one value is a selector state too:
   `{ selector: ':is(:not([data-density]), [data-density="comfortable"])' }`.
-- A state value is a non-empty string with no double quote, backslash, `&`, `:global(`, control character or line
-  terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an object literal
-  cannot hold as a key of its own. stylis 4.3 replaces an `&` in a string inside `:not()`, and WyW drops a rule with
-  `:global(` in a string. It keeps its case and is always written double-quoted, so it never needs escaping in a
-  selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are ordinary values,
-  part keys and state names.
+- A state value is a non-empty string with no double quote, backslash, `&`, `{`, `::`, `:global(`, `:read-`, control
+  character or line terminator, no space at either end and no leading `$`, and is never `any` or `__proto__`, which an
+  object literal cannot hold as a key of its own. Also in a string, stylis 4.3 replaces an `&` inside `:not()`, stylis
+  copies and moves a rule with `::placeholder` or `:read-only`, WyW drops a rule with `:global(`, and its loader for
+  Turbopack ends a selector at a `{`. A value keeps its case and is always written double-quoted, so it never needs
+  escaping in a selector (`aria-level="2"`, `data-kind="ComboBox"`). Names such as `constructor` and `toString` are
+  ordinary values, part keys and state names.
 - The class of a part is derived by default, and declarable per part. Without `className`, the root's class is the
   block name and another part's is `<block>__<kebab key>` (`itemIndicator` → `acme-select__item-indicator`, by the
   kebab rule of the record on custom property contracts). With `className`, the part takes that class:
@@ -175,7 +192,9 @@ export const select = defineParts(
   names belong to their part: two parts may each declare a local state of one name, a local state may not have the name
   of a state that its part lists, and its attribute is compared with the states that its part lists and with that part's
   other local states, never with another part's. So the root and the options of a select may each have a `disabled` on a
-  class of its own, and two parts may each declare a local state on `.is-current`.
+  class of its own, and two parts may each declare a local state on `.is-current`. The alternative was one shared state
+  on `:is()` of both classes. Such a state cannot have a list of values, and a reader of an earlier version would refuse
+  the field if it came later.
 - An internal block gives typed state selectors to elements that the library does not publish, and stays out of the
   manifest unless the manifest's collector is asked to include it.
 
