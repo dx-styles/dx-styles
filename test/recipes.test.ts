@@ -119,3 +119,80 @@ describe("a config that is a whole module", () => {
     });
   }
 });
+
+describe("a recipe of the package that a call reads during the build", () => {
+  const recipes = `const { root } = defineParts("acme-button", { root: {} });
+export const button = recipe({ part: root, variants: { size: { sm: { gap: 1 } } }, variantAttributes: true });
+export const card = slotRecipe({ slots: ["root"], base: { root: { color: "red" } } });
+`;
+  const imports =
+    "createRecipeStyleHandles, createSlotRecipeStyleHandles, css, defineParts, recipe, slotRecipe, splitRecipeProps, splitSlotRecipeProps, variantAttributes";
+  const directory = join(projectRoot, ".tmp", "recipes-during-the-build");
+  const noClasses = (call: string) =>
+    `dx-styles ${call}() has no classes yet while a build runs the code of its package. Put the call that reads the recipe, such as splitRecipeProps(), into a function, such as the component. To share a style with css(), declare it with css() and pass it to both.`;
+
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, "recipes.ts"),
+    `import { defineParts, recipe, slotRecipe } from "dx-styles";\n${recipes}`,
+  );
+
+  for (const [place, declared] of [
+    ["the module that declares it", recipes],
+    ["another module", 'import { button, card } from "./recipes.ts";\n'],
+  ] as const) {
+    const build = (code: string, strategy: "execute" | "hybrid") =>
+      transformStyles(
+        `import { ${imports} } from "dx-styles";\n${declared}export const plain = css({ color: "red" });\n${code}`,
+        join(directory, "uses.ts"),
+        { pluginOptions: { eval: { strategy } } },
+      );
+
+    for (const [call, declaration] of [
+      ['splitRecipeProps(button, { size: "sm" })', "recipe"],
+      ["splitSlotRecipeProps(card, {})", "slotRecipe"],
+      ['variantAttributes(button, { size: "sm" })', "recipe"],
+      ["createRecipeStyleHandles(button)", "recipe"],
+      ["createSlotRecipeStyleHandles(card)", "slotRecipe"],
+    ] as const) {
+      it(`cannot give ${call} in ${place}`, async () => {
+        expect(await errorOf(() => build(`export const value = ${call};`, "execute"))).toContain(
+          noClasses(declaration),
+        );
+        // In a function the call runs with the built code.
+        await build(`export const read = () => ${call};`, "execute");
+      });
+    }
+
+    it(`cannot give handles to css() in ${place}`, async () => {
+      const wide = "export const wide = css(createRecipeStyleHandles(button).base, { gap: 2 });";
+
+      expect(await errorOf(() => build(wide, "hybrid"))).toContain(noClasses("recipe"));
+    });
+  }
+
+  it("shares a css() style with css()", async () => {
+    const { cssText } = await transformStyles(
+      `import { css, recipe } from "dx-styles";
+const shared = css({ color: "red" });
+export const button = recipe({ base: shared });
+export const wide = css(shared, { gap: 2 });`,
+      join(directory, "shared.ts"),
+      { pluginOptions: { eval: { strategy: "execute" } } },
+    );
+
+    expect(cssText).toMatch(/wide[^{]*\{color:red;gap:2px;\}/u);
+  });
+
+  it("still names a value that is no recipe", async () => {
+    expect(
+      await errorOf(() =>
+        transformStyles(
+          'import { css, splitRecipeProps } from "dx-styles";\nexport const value = splitRecipeProps(css({ color: "red" }), {});',
+          join(directory, "no-recipe.ts"),
+          { pluginOptions: { eval: { strategy: "execute" } } },
+        ),
+      ),
+    ).toContain("dx-styles splitRecipeProps() requires a dx-styles recipe.");
+  });
+});

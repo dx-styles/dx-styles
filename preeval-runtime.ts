@@ -56,26 +56,47 @@ export function preevalCss(...parts: readonly unknown[]): PreevalCssValue {
   };
 }
 
+/**
+ * While a build runs the code, a recipe has no definition, which holds its classes and
+ * which some calls read by this symbol. They get the reason here, so that a page does not
+ * load it.
+ */
+function withoutDefinition<T extends object>(recipe: T, kind: "recipe" | "slotRecipe"): T {
+  return Object.defineProperty(recipe, Symbol.for(`dx-styles.${kind}Definition`), {
+    get() {
+      throw new Error(
+        `dx-styles ${kind}() has no classes yet while a build runs the code of its package. Put the call that reads the recipe, such as splitRecipeProps(), into a function, such as the component. To share a style with css(), declare it with css() and pass it to both.`,
+      );
+    },
+  });
+}
+
 export function preevalRecipe(config: unknown): {
   readonly [DX_STYLES_DESCRIPTOR_KEY]: { readonly config: unknown; readonly kind: "recipe" };
 } {
-  return {
-    [DX_STYLES_DESCRIPTOR_KEY]: {
-      config,
-      kind: "recipe",
+  return withoutDefinition(
+    {
+      [DX_STYLES_DESCRIPTOR_KEY]: {
+        config,
+        kind: "recipe",
+      },
     },
-  };
+    "recipe",
+  );
 }
 
 export function preevalSlotRecipe(config: unknown): {
   readonly [DX_STYLES_DESCRIPTOR_KEY]: { readonly config: unknown; readonly kind: "slotRecipe" };
 } {
-  return {
-    [DX_STYLES_DESCRIPTOR_KEY]: {
-      config,
-      kind: "slotRecipe",
+  return withoutDefinition(
+    {
+      [DX_STYLES_DESCRIPTOR_KEY]: {
+        config,
+        kind: "slotRecipe",
+      },
     },
-  };
+    "slotRecipe",
+  );
 }
 
 /** The sublayer is not checked here: the processor knows what the build declares. */
