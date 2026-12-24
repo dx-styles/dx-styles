@@ -86,6 +86,7 @@ recipe is `SlotRecipeStyleHandles<"root" | "title", RecipeVariantProps<typeof ca
 the recipe does not have is an error. The handle of a slot may be `undefined`, which `css(...)` takes.
 
 `css(...)` reads the handles of a recipe from a built library. In the package that makes them, the
-build stops with "requires a dx-styles recipe".
+build stops: a recipe has its classes only in built code. There, declare the shared style with
+`css(...)` and pass it to both.
 
 The fields inside a handle are reserved for the extractor.
