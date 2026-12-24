@@ -64,6 +64,11 @@
       "import": "./dist/diagnostics.js",
       "default": "./dist/diagnostics.js"
     },
+    "./manifest": {
+      "types": "./dist/manifest.d.ts",
+      "import": "./dist/manifest.js",
+      "default": "./dist/manifest.js"
+    },
     "./test-support": {
       "types": "./dist/test-support.d.ts",
       "bun": "./dist/test-support.js",

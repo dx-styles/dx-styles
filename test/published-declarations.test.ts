@@ -39,6 +39,7 @@ export const probe: NotAny = null as unknown as StyleHandle;
 const PUBLIC_ENTRIES = `${STYLE_HANDLE_PROBE}
 export { cx } from "dx-styles";
 export { checkCascade } from "dx-styles/diagnostics";
+export { collectStylingManifest, type StylingManifest } from "dx-styles/manifest";
 export { createRuntimeRecipe } from "dx-styles/runtime";
 export { css } from "dx-styles/test-support";
 `;
