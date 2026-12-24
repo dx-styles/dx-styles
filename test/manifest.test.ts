@@ -712,7 +712,9 @@ export const styles = recipe({
     const { recipes } = await manifestOf({
       "a.ts": block,
       "b.ts": ofBlock(`export const styles = slotRecipe({
-  parts: select, variants: { size: { sm: {}, md: {} }, wide: { true: {} } }, defaultVariants: { size: "md", wide: false },
+  parts: select,
+  variants: { size: { sm: {}, md: {} }, wide: { true: {} }, constructor: { name: {} } },
+  defaultVariants: { size: "md", wide: false },
 });
 export const empty = recipe({ part: select.root, base: { gap: 1 } });
 export const alone = recipe({ variants: { size: { sm: {} } } });
@@ -729,6 +731,7 @@ export const slots = slotRecipe({ slots: ["root"], variants: { size: { sm: {} } 
         variants: [
           { axis: "size", default: "md", values: [{ value: "sm" }, { value: "md" }] },
           { axis: "wide", values: [{ value: "true" }] },
+          { axis: "constructor", values: [{ value: "name" }] },
         ],
       },
       { block: "acme-select", parts: [{ key: "root", className: "acme-select" }], variants: [] },
@@ -778,11 +781,12 @@ export const slots = slotRecipe({ slots: ["root"], variants: { size: { sm: {} } 
       '- the attribute data-busy on the part "trigger" of "acme-select": the state "busy" in src/b.ts and the axis "busy" in src/c.ts',
       '- the attribute data-near on the part "trigger" of "acme-select": the state "near" in src/b.ts and the axis "near" in src/c.ts',
     ]);
-    // Of another part, and of a recipe that does not write the attributes.
+    // Of another part or block, and of a recipe that does not write the attributes.
     expect(
       (
         await manifestOf({
-          "a.ts": block,
+          "a.ts": `${block}
+export const bar = defineParts("acme-bar", { root: { states: ["view"] } }, { states: { view: true } });`,
           "b.ts": extension('{ trigger: { states: ["view"] } }', "{ view: true }"),
           "c.ts": styles('["root"]'),
           "d.ts": styles("undefined"),

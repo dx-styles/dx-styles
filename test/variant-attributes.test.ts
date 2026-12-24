@@ -336,6 +336,7 @@ describe("variantAttributes()", () => {
     fullWidth: { true: { width: 1 } },
     animated: { false: { order: 1 } },
     checked: { true: {}, false: {}, mixed: {} },
+    note: { undefined: { order: 2 } },
   }, defaultVariants: { size: "sm" }`;
   const selections: readonly (readonly [name: string, selection: unknown, attributes: object])[] = [
     ["no selection", undefined, { "data-size": "sm" }],
@@ -346,6 +347,7 @@ describe("variantAttributes()", () => {
     ["a string that is no value", { size: "xl" }, {}],
     ["a name that objects have", { size: "constructor" }, {}],
     ["the text of undefined", { size: "undefined" }, {}],
+    ["a value called undefined", { note: "undefined" }, { "data-note": "undefined", "data-size": "sm" }],
     ["null", { size: null }, {}],
     ["a list", { size: ["md"] }, {}],
     ["an object", { size: { toString: () => "md" } }, {}],

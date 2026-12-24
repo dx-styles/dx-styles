@@ -71,6 +71,7 @@ variantAttributes(styles, {});
 variantAttributes(styles, { fullWidth: undefined, size: "2xl" });
 
 variantAttributes(styles, { sise: "sm" }); // error: 'sise' does not exist in type
+variantAttributes(styles, { sise: "sm", size: "sm" as const }); // error: 'sise' does not exist in type
 variantAttributes(styles, { size: "lg" }); // error: Type '"lg"' is not assignable
 variantAttributes(styles, { size: ["sm"] }); // error: is not assignable
 variantAttributes(styles, { size: null }); // error: Type 'null' is not assignable

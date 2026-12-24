@@ -453,31 +453,30 @@ function collectRecipes(
   blocks: StylingManifest["blocks"],
   names: Names,
 ): StylingManifest["recipes"] {
-  return declared
-    .map(({ data: { attributes, block, parts, variants }, source }) => {
-      const blockParts = blocks.find(({ name }) => name === block)?.parts ?? [];
+  // They come in the order of their texts, which start with the name of the block.
+  return declared.map(({ data: { attributes, block, parts, variants }, source }) => {
+    const blockParts = blocks.find(({ name }) => name === block)?.parts ?? [];
 
-      // A state that the block has itself stops the build of the recipe, and one of an extension,
-      // which the recipe does not know, is found here.
-      for (const { key } of parts.filter(({ variantAttributes }) => variantAttributes)) {
-        const owner = `the part ${quote(key)} of ${quote(block)}`;
-        const states = blockParts.find((part) => part.key === key)?.states ?? [];
+    // A state that the block has itself stops the build of the recipe, and one of an extension,
+    // which the recipe does not know, is found here.
+    for (const { key } of parts.filter(({ variantAttributes }) => variantAttributes)) {
+      const owner = `the part ${quote(key)} of ${quote(block)}`;
+      const states = blockParts.find((part) => part.key === key)?.states ?? [];
 
-        for (const [axis, attribute] of Object.entries(attributes)) {
-          for (const state of states.filter((entry) => readsAttribute(entry, attribute))) {
-            const name = `the state ${quote(state.name)}`;
-            names.report(
-              `the attribute ${attribute} on ${owner}`,
-              [name, names.find(`${name} on ${owner}`)],
-              [`the axis ${quote(axis)}`, source],
-            );
-          }
+      for (const [axis, attribute] of Object.entries(attributes)) {
+        for (const state of states.filter((entry) => readsAttribute(entry, attribute))) {
+          const name = `the state ${quote(state.name)}`;
+          names.report(
+            `the attribute ${attribute} on ${owner}`,
+            [name, names.find(`${name} on ${owner}`)],
+            [`the axis ${quote(axis)}`, source],
+          );
         }
       }
+    }
 
-      return { block, parts, variants };
-    })
-    .sort((left, right) => compareCodePoints(left.block, right.block));
+    return { block, parts, variants };
+  });
 }
 
 /**
