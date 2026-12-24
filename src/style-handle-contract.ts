@@ -110,3 +110,26 @@ export function composeAtomicClassNames(
 ): string {
   return composeParsedClassNames(classNames.map(parseClassNames));
 }
+
+/**
+ * The keys that `recipe()` reads from its config, in the order in which an error
+ * lists them. `slotRecipe()` reads `slots` too.
+ */
+export const RECIPE_KEYS: readonly string[] = [
+  "base",
+  "variants",
+  "compoundVariants",
+  "defaultVariants",
+];
+
+/**
+ * The fields of a config, which may be a whole module: `import * as config from "./styles"`.
+ * Leaves out the keys that tools add to one, which its author can neither see nor remove:
+ * `__wywPreval` of WyW, and `__esModule`, which the loose mode of Babel makes enumerable.
+ */
+export function readConfig(config: object): Record<string, unknown> {
+  const fields: Record<string, unknown> = { ...config };
+  delete fields.__wywPreval;
+  delete fields.__esModule;
+  return fields;
+}
