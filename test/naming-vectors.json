@@ -370,6 +370,27 @@
         "flattenContractAssignments": null,
         "VAR_REFERENCE": null
       }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, https://acme.example)",
+      "parseVarRef": {
+        "name": "--a",
+        "fallback": "https://acme.example"
+      },
+      "v1_7_1": {
+        "flattenContractAssignments": "--a, https://acme.example",
+        "VAR_REFERENCE": null
+      }
+    },
+    {
+      "line": "2.0",
+      "input": "var(--a, url(/*)*/))",
+      "parseVarRef": null,
+      "v1_7_1": {
+        "flattenContractAssignments": null,
+        "VAR_REFERENCE": null
+      }
     }
   ],
   "names": [
@@ -2220,6 +2241,11 @@
       "line": "2.0",
       "default": "url(var(--b))",
       "reference": "var(--acme-bg, url(var(--b)))"
+    },
+    {
+      "line": "2.0",
+      "default": "\\31var(b)",
+      "reference": "var(--acme-bg, \\31var(b))"
     }
   ],
   "fallbacks": [

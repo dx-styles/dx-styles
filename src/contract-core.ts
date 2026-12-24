@@ -936,7 +936,7 @@ const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
  * nothing opened or, outside a style, at a `;` or a `!` outside brackets. It is longer where
  * a bracket, a string or a comment stays open; a line break leaves a string open.
  *
- * Browsers read an address without quotes that holds a quote or a bracket to its first `)`,
+ * Browsers read an address without quotes that holds a quote or a `(` to its first `)`,
  * stylis to the one that closes it. In a style it counts as open, elsewhere it leaves a `{`.
  *
  * `isStyle` is for a key or a value of a style object. Users have styles with a comment, `;`,
@@ -946,7 +946,7 @@ const ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|\r\n|[^])/iuy;
 function readText(text: string, isStyle = false): string {
   const marks: string[] = [];
   const closers: string[] = [];
-  // For each number of open brackets: 1 where `{}@;/\` mean nothing, and 2 where that is so
+  // For each number of open brackets: 1 where `{}@;/` mean nothing, and 2 where that is so
   // because stylis writes the brackets as they are.
   const modes = [0];
   const open = text.length + 1;
@@ -977,7 +977,7 @@ function readText(text: string, isStyle = false): string {
     const character = text[index];
     const blockCloser = BLOCK_CLOSERS[character];
     const mode = modes[closers.length];
-    let mark = mode > 0 && "{}@;/\\".includes(character) ? "&" : character;
+    let mark = mode > 0 && "{}@;/".includes(character) ? "&" : character;
 
     if (
       ")]}".includes(character)
@@ -990,7 +990,7 @@ function readText(text: string, isStyle = false): string {
     if (character === "\\") {
       readEscape();
       // stylis takes the character after a short escape such as `\e900` into it, even a `;`.
-      mark = /^\\[\da-f]{1,5}$/iu.test(text.slice(index, end)) ? mark : "_";
+      mark = mode < 1 && /^\\[\da-f]{1,5}$/iu.test(text.slice(index, end)) ? mark : "_";
     } else if (
       character === "/" &&
       (text[end + 1] === "*" || (text[end + 1] === "/" && isStyle && mode < 2))
@@ -999,12 +999,8 @@ function readText(text: string, isStyle = false): string {
       const last = text.indexOf(closer, index + 2);
       end = last < 0 ? open : last + closer.length;
       // In brackets that stylis writes as they are, it reads a quote or a bracket in a comment.
-      // A style may hold such a comment, which is right without stylis, but not after a `/`.
-      const isRefused =
-        mode < 2
-          ? !isStyle
-          : (!isStyle || text[index - 1] === "/") && /["'()\]\\]/u.test(text.slice(index, end));
-      mark = isRefused ? character : "&";
+      // A style may hold such a comment, which is right without stylis.
+      mark = isStyle ? "&" : character;
     } else {
       end += 1;
 
@@ -1012,20 +1008,20 @@ function readText(text: string, isStyle = false): string {
         readLiteral(character, LINE_BREAKS);
       } else if (blockCloser !== undefined) {
         const name = marks.slice(-4).join("") + character;
-        const isAddress = /url\($/u.test(name);
+        const isAddress = /[uU][rR]l\($/u.test(name);
         const start = end;
 
         // `my-url(` is a function.
         if (
           /(?:^|[^-\w\\@#\u{80}-\u{10ffff}])url\($/iu.test(name) &&
-          !/^\s*["']/u.test(text.slice(end))
+          !/^[ \t\n\r\f]*["']/u.test(text.slice(end))
         ) {
           readLiteral(")", "\"'(");
         }
 
         const isBroken = end === open;
 
-        // After `URL(` stylis reads an address as any other text, so it has to pass as one too.
+        // After a capital `L` stylis reads an address as any other text: it has to pass as one too.
         if (isBroken ? isStyle : isAddress && end > start) {
           mark = '"';
         } else {
