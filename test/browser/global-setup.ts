@@ -41,10 +41,20 @@ async function library(name: string, files: Readonly<Record<string, string>>, op
   fixtures.classes[name] = built.classes;
 }
 
+/** A library's CSS after each minifier, as fixtures of their own. */
+async function minified(name: string, target: readonly string[]): Promise<void> {
+  for (const minifier of minifiers) {
+    fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
+    fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
+  }
+}
+
 const FONT = readFileSync(join(checkoutRoot, "node_modules/next/dist/next-devtools/server/font/geist-latin.woff2")).toString("base64");
 
-/** The order of two modules, a theme and a component, and the reset of a part. */
+/** The order of two modules, a theme and a component, and the reset of a part, as built and after each minifier. */
 async function orderCases(): Promise<void> {
+  // Without stylis a layer block is nested in its style rule, and at this target every minifier leaves it there.
+  const target = ["chrome130", "edge130", "firefox132", "safari18"];
   for (const preprocessor of ["stylis", "none"] as const) {
     const options: StyleBuild = {
       cascade: { layer: "acme", preprocessor },
@@ -59,6 +69,8 @@ export const theme = createTheme(tokens, { probe: "themes" });`),
 export const part = css({ color: "rgb(1, 2, 3)", "@layer reset": { "& > *": { marginTop: "7px" }, "& > *:not(#acme-never)": { "--acme-probe": "reset" } } });
 export const child = css({ "--acme-probe": "components" });`),
     }, options);
+    await minified(`order-themes-${preprocessor}`, target);
+    await minified(`order-components-${preprocessor}`, target);
   }
 }
 
@@ -104,10 +116,7 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
     for (const [targetName, target] of Object.entries(targets)) {
       const name = `row-${row}-${targetName}`;
       await library(name, { "index.ts": module(body) }, { cascade: { layer: "acme" }, cssTarget: target });
-      for (const minifier of minifiers) {
-        fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
-        fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
-      }
+      await minified(name, target);
     }
   }
 
@@ -119,10 +128,7 @@ export const probe = css({ position: "absolute", positionAnchor: "--acme-a", top
       cssTarget: target,
       wywPreprocessor: "none",
     });
-    for (const minifier of minifiers) {
-      fixtures.css[`${name}-${minifier}`] = await minify(minifier, fixtures.css[name], target);
-      fixtures.classes[`${name}-${minifier}`] = fixtures.classes[name];
-    }
+    await minified(name, target);
   }
 
   // The same module under none, built with Vite's defaults and at a nesting-capable target.
