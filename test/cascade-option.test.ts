@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { compile, serialize, stringify } from "stylis";
 
 import { dxStylesProcessors } from "dx-styles";
 import { dxStylesProcessors as testSupportProcessors } from "dx-styles/test-support";
@@ -65,6 +68,7 @@ async function styleKeyError(
 
 const plainStyle = `export const root = css({ color: "red" });\n`;
 const roleList = ["tokens", "themes", "components"];
+const orderStatement = "@layer acme { @layer tokens, themes, components; }";
 
 describe("dxStylesProcessors()", () => {
   it("returns the options under dxStyles, from the root entry and from test-support", () => {
@@ -252,7 +256,7 @@ export const inline = css({ animation: "acme-inline 1s", "@keyframes acme-inline
 
   it("declares the roles by default", async () => {
     const { cssText } = await buildCascade(plainStyle, "default-list");
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
   });
 
   for (const sublayers of [
@@ -352,13 +356,22 @@ describe("the range rule of the theme calls", () => {
 });
 
 describe("the order statement", () => {
-  const layeredCalls = `const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });
-createGlobalTheme(":root", tokens, { color: { fg: "gray" } });
-export const theme = createTheme(tokens, { color: { fg: "red" } });
-export const root = css({ color: "blue", "&:hover": { color: "navy" } });
-export const button = recipe({ base: { color: "green" }, variants: { tone: { brand: { color: "teal" } } } });
-export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive" } } });
-`;
+  const contract = `export const tokens = createTokenContract({ color: { fg: null } }, { prefix: "acme" });\n`;
+  const calls = [
+    `createGlobalTheme(":root", tokens, { color: { fg: "gray" } });`,
+    `export const theme = createTheme(tokens, { color: { fg: "red" } });`,
+    `export const root = css({ color: "blue", "&:hover": { color: "navy" } });`,
+    `export const button = recipe({ base: { color: "green" }, variants: { size: { 1: { color: "teal" } } } });`,
+    `export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive" } } });`,
+    `export const fade = keyframes({ from: { opacity: 0 } });`,
+    `export const empty = css({});`,
+  ];
+  const layeredCalls = `${contract}${calls.join("\n")}\n`;
+  /** Where the statements and the layer blocks of the calls stand in a module's CSS. */
+  const orderOf = (cssText: string) => ({
+    blocks: [...cssText.matchAll(/@layer acme\.(?:tokens|themes|components)\{/gu)].map(({ index }) => index),
+    statements: [...cssText.matchAll(/@layer [^{};]+;/gu)].map(({ index }) => index),
+  });
 
   it("names the declared list in full, with an extra name", async () => {
     const { cssText } = await buildCascade(plainStyle, "statement-extra", {
@@ -366,23 +379,61 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       sublayers: ["tokens", "themes", "contrast", "components"],
     });
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.contrast, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith("@layer acme { @layer tokens, themes, contrast, components; }\n")).toBe(true);
   });
 
-  it("precedes every layered rule of every call kind with the statement under stylis", async () => {
-    const { cssText } = await buildCascade(layeredCalls, "carrier-stylis");
-    const blocks = [...cssText.matchAll(/@layer acme\.(?:tokens|themes|components)\{/gu)];
+  // Every call puts the statement in front of its rules, and WyW prints equal rules once, where the first
+  // stands. The order of the sublayers relies on that, with every preprocessor that WyW takes.
+  const preprocessors = {
+    "a function": ["stylis", (selector: string, text: string) => serialize(compile(`${selector}{${text}}`), stringify)],
+    none: ["none", "none"],
+    stylis: ["stylis", "stylis"],
+  } as const;
 
-    expect(blocks.length).toBe(6);
-    for (const block of blocks) {
-      expect(cssText.slice(0, block.index)).toEndWith("@layer acme.tokens,acme.themes,acme.components;");
-    }
+  for (const [name, [preprocessor, wywPreprocessor]] of Object.entries(preprocessors)) {
+    it(`stands once in a module, before every layer block, whichever call is first, with ${name}`, async () => {
+      for (const [index] of calls.entries()) {
+        const turned = [...calls.slice(index), ...calls.slice(0, index)];
+        const { cssText } = await transformStyles(`${header}${contract}${turned.join("\n")}\n`, fixture("statement-once"), {
+          dxStyles: { cascade: { layer: "acme", preprocessor } },
+          preprocessor: wywPreprocessor,
+        });
+        const { blocks, statements } = orderOf(cssText);
+
+        expect(blocks.length).toBe(6);
+        expect(statements.length).toBe(1);
+        expect(statements[0]).toBeLessThan(Math.min(...blocks));
+        expect(layerStatements(cssText)).toEqual([roleList.map((role) => `acme.${role}`)]);
+      }
+    });
+  }
+
+  it("opens a module that uses the styles of another one", async () => {
+    const dir = join(projectRoot, ".tmp/cascade-option");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "base.styles.ts"), `${header}${layeredCalls}`);
+    const { cssText } = await transformStyles(
+      `${header}import { button, fade, root, tokens } from "./base.styles.ts";
+export const card = css(root, { animation: \`\${fade} 1s\`, color: tokens.color.fg });
+export const link = recipe({ base: { color: "pink" } });
+export { button };
+`,
+      join(dir, "card.styles.ts"),
+      { dxStyles: { cascade: { layer: "acme" } } },
+    );
+
+    expect(cssText.startsWith(`${orderStatement}\n@layer acme.components{`)).toBe(true);
+    expect(orderOf(cssText).statements.length).toBe(1);
+  });
+
+  it("is left out of a module whose rules have no text", async () => {
+    expect((await buildCascade(`export const empty = css({});\n`, "no-text")).cssText.trim()).toBe("");
   });
 
   it("puts no statement inside a style rule under none", async () => {
     const { cssText } = await buildCascade(layeredCalls, "carrier-none", { layer: "acme" }, "none");
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     expect(hasStatementInsideStyleRule(cssText)).toBe(false);
     expect(layerStatements(cssText)).toEqual([roleList.map((role) => `acme.${role}`)]);
     expect(layerOfDeclaration(cssText, "color", "blue")).toBe("acme.components");
@@ -397,7 +448,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
         preprocessor,
       );
 
-      expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+      expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     }
   });
 
@@ -407,7 +458,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       "keyframes-only",
     );
 
-    expect(cssText.startsWith("@layer acme.tokens, acme.themes, acme.components;\n")).toBe(true);
+    expect(cssText.startsWith(`${orderStatement}\n`)).toBe(true);
     expect(layerOfDeclaration(cssText, "opacity", "0")).toBeNull();
   });
 
@@ -428,7 +479,7 @@ export const field = slotRecipe({ slots: ["root"], base: { root: { color: "olive
       readonly sources: readonly string[];
     };
 
-    expect(cssText.split("\n")[0]).toBe("@layer acme.tokens, acme.themes, acme.components;");
+    expect(cssText.split("\n")[0]).toBe(orderStatement);
     expect(map.sources).toEqual([fixture("source-map")]);
     // The first segment of the first generated line: column 0 of source 0, at
     // the line of the css() call (the fourth line, 0-based 3, of the module).

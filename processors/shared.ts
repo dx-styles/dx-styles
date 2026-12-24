@@ -1476,17 +1476,16 @@ function splitTopLevelStatements(cssText: string): string[] {
 /**
  * Puts the CSS text of a rule into the cascade layer. Top-level @keyframes
  * stay after the layer: WyW scopes keyframes inline in a style, and the
- * references to them, only among the top-level statements of the rule. A
- * statement, when given, goes directly before the layer block.
+ * references to them, only among the top-level statements of the rule.
  */
-function wrapInLayer(layer: string, cssText: string, statement = ""): string {
+function wrapInLayer(layer: string, cssText: string): string {
   const statements = splitTopLevelStatements(cssText);
   const keyframes = statements.filter((statement) => KEYFRAMES_STATEMENT_PATTERN.test(statement));
   const layered = statements
     .filter((statement) => !KEYFRAMES_STATEMENT_PATTERN.test(statement))
     .join("");
 
-  return `${layered.trim().length > 0 ? `${statement}@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
+  return `${layered.trim().length > 0 ? `@layer ${layer}{${layered}}` : ""}${keyframes.join("")}`;
 }
 
 /** The file a processor compiles, as WyW gives it. */
@@ -1513,10 +1512,11 @@ function readCascadeStatement(cascade: CascadeConfig, context: ProcessorFileCont
  * The css artifact of the rules.
  *
  * With `cascade`, each rule goes into the given sublayer, written in full
- * with dots (`@layer acme.components{…}`); the order statement comes first,
- * as a verbatim rule of its own and, with `cascade.preprocessor: "stylis"`,
- * also directly before each layer block. `keyframes()` passes `null`: its rules
- * stay outside layers and carry the verbatim statement.
+ * with dots (`@layer acme.components{…}`), and the order statement is the first
+ * rule, printed verbatim. WyW prints the equal rules of a module once, where the
+ * first of them stands, so the statement opens the module's CSS. `keyframes()`
+ * passes `null`: its rules stay outside layers, behind the same statement. Rules
+ * without text get no statement.
  *
  * With the 1.x `layer` option each rule goes into that cascade layer, so that
  * unlayered application styles override it whatever their specificity and the
@@ -1532,6 +1532,11 @@ export function createCssArtifact(
 
   if (cascade !== undefined) {
     const statement = readCascadeStatement(cascade, context);
+
+    if (Object.values(rules).every((rule) => rule.cssText.trim() === "")) {
+      return ["css", [rules, []]];
+    }
+
     const target = sublayer === null ? null : `${cascade.layer}.${sublayer}`;
     const [first] = Object.values(rules);
     const statementRule: ICSSRule = {
@@ -1541,7 +1546,6 @@ export function createCssArtifact(
       displayName: first?.displayName ?? "",
       start: first?.start ?? { column: 0, line: 1 },
     };
-    const carrier = cascade.preprocessor === "stylis" ? statement : "";
 
     return [
       "css",
@@ -1553,7 +1557,7 @@ export function createCssArtifact(
             : Object.fromEntries(
                 Object.entries(rules).map(([selector, rule]) => [
                   selector,
-                  { ...rule, cssText: wrapInLayer(target, rule.cssText, carrier) },
+                  { ...rule, cssText: wrapInLayer(target, rule.cssText) },
                 ]),
               )),
         },

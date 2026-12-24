@@ -7,9 +7,12 @@ import { classOf, cssOf, element, fixtures, inFrameAsync, property } from "./cas
 
 const bothOrders = <T>(sheets: readonly T[]) => [sheets, [...sheets].reverse()];
 
-describe.each(["stylis", "none"] as const)("the roles under cascade, built with %s", (preprocessor) => {
-  const themes = `order-themes-${preprocessor}`;
-  const components = `order-components-${preprocessor}`;
+const minifiers = ["lightningcss-vite", "lightningcss-latest", "esbuild", "cssnano"];
+const builds = ["stylis", "none"].flatMap((build) => [build, ...minifiers.map((minifier) => `${build}-${minifier}`)]);
+
+describe.each(builds)("the roles under cascade, built with %s", (build) => {
+  const themes = `order-themes-${build}`;
+  const components = `order-components-${build}`;
 
   test("a component rule beats a theme rule for any load order of the two modules", async () => {
     for (const sheets of bothOrders([cssOf(themes), cssOf(components)])) {

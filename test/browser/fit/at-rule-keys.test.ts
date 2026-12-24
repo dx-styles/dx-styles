@@ -36,7 +36,7 @@ interface KeyCase {
 // `@scope` means against the form stylis writes. Each case renders its sheets into an empty
 // 600x300 document before its body, as the probe pages do, and expects Chrome 158's reads.
 //
-// In the test names, the role statement is the library's
+// In the test names, the role statement is the library's in full names,
 // `@layer acme.tokens,acme.themes,acme.components;`, and an at-rule hoisted out of the style follows
 // the style rule at the top level instead of sitting inside it. The combinations whose CSS
 // Lightning CSS refused to parse are left out.

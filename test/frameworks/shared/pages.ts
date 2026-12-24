@@ -1,7 +1,9 @@
 // What the tests read from a page of a framework's application.
 import type { Browser, Page } from "playwright";
 
-import { declaredLayersScript } from "../../hosts/hosts.ts";
+import { declaredLayersScript, readSheets } from "../../hosts/hosts.ts";
+
+export { declaredLayerOrder, openingStatement } from "../../cascade-css.ts";
 
 /** Computed values by element and property: `{ "#button padding-top": "6px" }`. */
 export type Styles = Readonly<Record<string, string>>;
@@ -33,21 +35,17 @@ export async function readStyles(
  * The names of the layer statement that each `link` and `style` element of the page opens with, in document
  * order; empty when something else is first.
  */
-export const readStatements = (page: Page): Promise<string[][]> =>
-  page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>(
-        'link[rel~="stylesheet"], style',
-      ),
-    ].map(({ sheet }) => {
-      const first = sheet?.cssRules[0];
-      return first instanceof CSSLayerStatementRule ? [...first.nameList] : [];
-    }),
-  );
+export const readStatements = async (page: Page): Promise<string[][]> =>
+  (await readSheets(page)).map(({ statement }) => [...statement]);
 
 /** The layers that the page's stylesheets name, in the order that ranks them. */
 export const readLayers = (page: Page): Promise<string[]> =>
   page.evaluate(declaredLayersScript);
+
+/** The top-level layers of a list. A minifier may write the sublayers of one between two others. */
+export const withoutSublayers = (names: readonly string[]) => [
+  ...new Set(names.map((name) => name.split(".")[0])),
+];
 
 /** Opens a page in a context of its own, reads it and closes it. Without JavaScript it is the server's HTML. */
 export async function withPage<T>(
@@ -92,25 +90,6 @@ export const customProperties = (
       ([, name, value]) => [name, value],
     ),
   );
-
-/** The names of the layer statement that a stylesheet's text opens with; empty when something else is first. */
-export function openingStatement(css: string): string[] {
-  const text = css.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*/u, "");
-  const names = /^@layer ([^{;]+);/u.exec(text)?.[1];
-  return names === undefined ? [] : names.split(",").map((name) => name.trim());
-}
-
-/**
- * The layers that a stylesheet's text names, in the order it first names them. A minifier may move the
- * rules of a layer to its name in the statement, so that the statement is not one rule any more.
- */
-export const declaredLayers = (css: string): string[] => [
-  ...new Set(
-    [...css.matchAll(/@layer ([^{;]+)[{;]/gu)].flatMap((match) =>
-      match[1].split(",").map((name) => name.trim()),
-    ),
-  ),
-];
 
 /** The texts of the `<style>` elements of an HTML page. */
 export const inlineStyles = (html: string): string[] =>

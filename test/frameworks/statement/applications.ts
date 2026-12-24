@@ -13,7 +13,7 @@ import {
   readHostPage,
   type RunningServer,
 } from "../../hosts/hosts.ts";
-import { readLayers, withPage } from "../shared/pages.ts";
+import { readLayers, withoutSublayers, withPage } from "../shared/pages.ts";
 import {
   CLASSES,
   kits,
@@ -102,10 +102,6 @@ export async function start(
   onTestFinished(() => server.stop());
   return { ...server, dir };
 }
-
-export const withoutSublayers = (names: readonly string[]) => [
-  ...new Set(names.map((name) => name.split(".")[0])),
-];
 
 /** Reads a page once `#probe` is there; a page without it, such as an error page, fails the test. */
 async function read(page: Page, label: string): Promise<Order> {

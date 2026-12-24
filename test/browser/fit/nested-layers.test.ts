@@ -15,9 +15,10 @@ import {
 // layer's own rule) and `--tr` (themes or reset); each case expects the values that Chrome 158 gave.
 //
 // A test name is the form, the tool and, outside the minimal forms, the load order. In the names
-// of the forms, the role statement is the library's `@layer acme.tokens,acme.themes,acme.components;`,
-// the verbatim rule is the first, top-level part of a module's CSS, outside every style rule, and a
-// wrapper is the library's layer block of one style. The combinations whose CSS Lightning CSS
+// of the forms, the role statement is the library's in full names,
+// `@layer acme.tokens,acme.themes,acme.components;` (cascade-order.test.ts reads the block that a build
+// writes), the verbatim rule is the first, top-level part of a module's CSS, outside every style rule,
+// and a wrapper is the library's layer block of one style. The combinations whose CSS Lightning CSS
 // refused to parse are left out.
 const fixture = await loadFixture<Fixture<CascadeCase>>("nested-layers.json");
 

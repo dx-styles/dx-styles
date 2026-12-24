@@ -19,7 +19,7 @@ import {
   type Fixtures,
 } from "../shared/fixtures.ts";
 import {
-  declaredLayers,
+  declaredLayerOrder,
   leavesOf,
   openingStatement,
   readContracts,
@@ -31,8 +31,7 @@ import {
 const root = import.meta.dirname;
 const vite = join(root, "node_modules/vite/bin/vite.js");
 
-/** `analog/src/styles.css`, and the statement that WyW gives the CSS of every style module. */
-const APP_LAYERS = ["reset", "app", "utilities"];
+/** The statement that WyW gives the CSS of every style module. */
 const MODULE_LAYERS = ["app.tokens", "app.themes", "app.components"];
 
 /** `/`, a route in the application's entry. */
@@ -105,12 +104,17 @@ test("the place of WyW's plugin in `plugins` does not change the build", () => {
 
 test("every stylesheet of the build names its layers in the order of the statements", () => {
   const sheets = filesUnder(join(app, "dist/client"), ".css").map((css) =>
-    declaredLayers(css),
+    declaredLayerOrder(css),
   );
   // The entry's, which starts with the application's statement, and the lazy route's.
   expect(sheets).toHaveLength(2);
-  expect(sheets).toContainEqual([...APP_LAYERS, ...MODULE_LAYERS]);
-  expect(sheets).toContainEqual(MODULE_LAYERS);
+  expect(sheets).toContainEqual([
+    "reset",
+    "app",
+    ...MODULE_LAYERS,
+    "utilities",
+  ]);
+  expect(sheets).toContainEqual(["app", ...MODULE_LAYERS]);
 });
 
 test("the stylesheets and the JavaScript of the build have the references that a plain run of the contracts gives", () => {

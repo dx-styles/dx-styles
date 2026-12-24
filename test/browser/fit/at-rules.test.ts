@@ -11,7 +11,7 @@ import { element, loadFixture, requireFeatures, type Fixture } from "./cases";
 // whether a rule text is present, as the pages read it. The control "absolute like their triggers"
 // had fixed popups on the probe page; anchors.test.ts says why it changed.
 //
-// In the test names, the statement is the library's role statement,
+// In the test names, the statement is the library's role statement in full names,
 // `@layer acme.tokens,acme.themes,acme.components;`, and the verbatim rule is the first, top-level
 // part of a module's CSS, outside every style rule. The combinations whose CSS Lightning CSS
 // refused to parse are left out.

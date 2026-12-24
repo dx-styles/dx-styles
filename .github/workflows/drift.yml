@@ -79,7 +79,7 @@ jobs:
         run: bun run test:pipeline
 
       - name: CLI and Rollup builds
-        run: bun run build:wyw && bun run build:js && bun run build:types && bun test ./test/cascade-after.test.ts ./test/default-salt.test.ts ./test/layer-dx-byte-identity.test.ts
+        run: bun run build:wyw && bun run build:js && bun run build:types && bun test ./test/cascade-option.test.ts ./test/cascade-after.test.ts ./test/default-salt.test.ts ./test/layer-dx-byte-identity.test.ts
 
       # Bun 1.4.3's `bun update --cwd ./test/hosts` looked for test/hosts/test/hosts, so it gets the absolute path.
       - name: Newest WyW in the hosts

@@ -19,9 +19,7 @@ import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } fro
 
 const sublayers = ["tokens", "themes", "contrast", "components"];
 const cascade = { layer: "acme", sublayers };
-const statement = "@layer acme.tokens, acme.themes, acme.contrast, acme.components;";
-/** The statement as stylis writes it before each layer block. */
-const carrier = "@layer acme.tokens,acme.themes,acme.contrast,acme.components;";
+const statement = "@layer acme { @layer tokens, themes, contrast, components; }";
 
 const globalTheme = (selector: string, options?: string) =>
   `createGlobalTheme(${JSON.stringify(selector)}, contract, { bg: "white" }${options === undefined ? "" : `, ${options}`})`;
@@ -52,7 +50,7 @@ describe("a global theme", () => {
     );
 
     expect(cssText).toBe(
-      `${statement}\n${carrier}@layer acme.tokens{:root{--acme-bg:white;--acme-gap:0;}}\n`,
+      `${statement}\n@layer acme.tokens{:root{--acme-bg:white;--acme-gap:0;}}\n`,
     );
     expect(code).toContain("export const defaults = tokens;");
     expect(code).not.toMatch(/createGlobalTheme|white/u);
@@ -84,7 +82,7 @@ describe("a global theme", () => {
     );
 
     expect(cssText).toBe(
-      `${statement}\n${carrier}@layer acme.contrast{@media (prefers-contrast: more){:root{--acme-bg:black;}}}\n`,
+      `${statement}\n@layer acme.contrast{@media (prefers-contrast: more){:root{--acme-bg:black;}}}\n`,
     );
   });
 
