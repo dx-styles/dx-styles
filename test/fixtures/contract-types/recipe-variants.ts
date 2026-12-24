@@ -10,6 +10,8 @@ import {
   type SlotRecipeConfig,
   type SlotVariantDefinitions,
   splitRecipeProps,
+  splitSlotRecipeProps,
+  type StylePart,
   type VariantDefinitions,
   type VariantSelection,
 } from "dx-styles";
@@ -52,6 +54,10 @@ plain({ size: "sm" });
 export const id: string = splitRecipeProps(plain, { id: "x" }).otherProps.id;
 splitRecipeProps(plain, { id: "x" }).variantProps.size; // error TS2339: Property 'size' does not exist
 
+// A component passes its props on, so a value that the recipe does not have is an error.
+splitRecipeProps(button, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
+splitSlotRecipeProps(card, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
+
 // Any recipe, and helpers over any recipe.
 export const recipes: readonly Recipe[] = [button, plain];
 export const slotRecipes: readonly SlotRecipe[] = [card];
@@ -84,6 +90,12 @@ export const axesOf = (
 ];
 
 // What compiled with 1.x, and what to write.
+declare const untyped: any;
+splitRecipeProps(untyped, { size: "sm" }).variantProps.size; // error TS2339: Property 'size' does not exist on type 'object'
+splitRecipeProps(untyped as typeof button, { size: "sm" }).variantProps.size;
+const small = recipe({ variants: { size: { sm: {} } } });
+splitRecipeProps<{ size: { sm: StylePart } }, object>(small, {}); // error TS2345
+splitSlotRecipeProps<"root", { size: { sm: object } }, object>(card, {}); // error TS2558: Expected 2 type arguments, but got 3
 export type ConfigOf<T> = T extends Recipe<infer V> ? RecipeConfig<V> : never; // error TS2344: Type 'V' does not satisfy the constraint
 export type NewConfigOf<T> =
   T extends Recipe<infer V extends VariantDefinitions> ? RecipeConfig<V> : never;

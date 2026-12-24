@@ -16,7 +16,6 @@ import type {
   SlotRecipeArgument,
   SlotRecipeStyleHandles,
   SlotVariantDefinitions,
-  SlotVariantSelection,
   StyleHandle,
   StylePart,
   ThemeOptions,
@@ -25,7 +24,6 @@ import type {
   TokenContractOptions,
   VarAssignments,
   VariantDefinitions,
-  VariantSelection,
 } from "./internal.js";
 import {
   assignVars as assignVarsRuntime,
@@ -144,13 +142,15 @@ export function recipe<TVariants extends VariantDefinitions = Record<never, neve
  * Defines a slot-based variant selector over statically compiled class groups.
  * With `parts`, each part of a block is a slot, and its class stands before them.
  */
+// `NoInfer` in the result: `createSlotRecipeStyleHandles(slotRecipe(…))` expects any slots there,
+// and TypeScript would infer `string` from that.
 export function slotRecipe<
   TSlot extends string = never,
   TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = Record<never, never>,
   TParts extends { readonly $block: object } = { readonly $block: object },
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,
-): SlotRecipe<TSlot | PartKey<TParts>, TVariants> {
+): SlotRecipe<NoInfer<TSlot | PartKey<TParts>>, TVariants> {
   return createRuntimeSlotRecipe(compileRuntimeSlotRecipeDefinition(config)) as SlotRecipe<
     TSlot | PartKey<TParts>,
     TVariants
@@ -165,12 +165,12 @@ export { cx };
 /**
  * Splits recipe variant selections from the remaining component props.
  */
-export function splitRecipeProps<TVariants extends VariantDefinitions, TProps extends object>(
-  recipeValue: Recipe<TVariants>,
-  props: TProps & VariantSelection<NoInfer<TVariants>>,
+export function splitRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => string,
+  props: TProps & NoInfer<TSelection>,
 ): {
-  readonly otherProps: Omit<TProps, keyof VariantSelection<TVariants>>;
-  readonly variantProps: VariantSelection<TVariants>;
+  readonly otherProps: Omit<TProps, keyof TSelection>;
+  readonly variantProps: TSelection;
 } {
   return splitRecipePropsRuntime(recipeValue, props);
 }
@@ -178,16 +178,12 @@ export function splitRecipeProps<TVariants extends VariantDefinitions, TProps ex
 /**
  * Splits slot recipe variant selections from the remaining component props.
  */
-export function splitSlotRecipeProps<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
-  TProps extends object,
->(
-  recipeValue: SlotRecipe<TSlot, TVariants>,
-  props: TProps & SlotVariantSelection<NoInfer<TVariants>>,
+export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => Record<string, string>,
+  props: TProps & NoInfer<TSelection>,
 ): {
-  readonly otherProps: Omit<TProps, keyof SlotVariantSelection<TVariants>>;
-  readonly variantProps: SlotVariantSelection<TVariants>;
+  readonly otherProps: Omit<TProps, keyof TSelection>;
+  readonly variantProps: TSelection;
 } {
   return splitSlotRecipePropsRuntime(recipeValue, props);
 }
@@ -205,9 +201,9 @@ export function createStyleHandle(className: string): StyleHandle {
 /**
  * Creates public handles for a recipe root and variant classes.
  */
-export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
-  recipeValue: Recipe<TVariants>,
-): RecipeStyleHandles {
+export function createRecipeStyleHandles<TSelection = Record<string, string>>(
+  recipeValue: (selection?: TSelection) => string,
+): RecipeStyleHandles<TSelection> {
   return createRecipeStyleHandlesRuntime(recipeValue);
 }
 
@@ -216,8 +212,10 @@ export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
  */
 export function createSlotRecipeStyleHandles<
   TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(recipeValue: SlotRecipe<TSlot, TVariants>): SlotRecipeStyleHandles {
+  TSelection = Record<string, string>,
+>(
+  recipeValue: (selection?: TSelection) => Record<TSlot, string>,
+): SlotRecipeStyleHandles<TSlot, TSelection> {
   return createSlotRecipeStyleHandlesRuntime(recipeValue);
 }
 

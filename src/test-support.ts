@@ -158,7 +158,7 @@ export function slotRecipe<
   TParts extends { readonly $block: object } = { readonly $block: object },
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,
-): SlotRecipe<TSlot | PartKey<TParts>, TVariants> {
+): SlotRecipe<NoInfer<TSlot | PartKey<TParts>>, TVariants> {
   const definition = compileRuntimeSlotRecipeDefinition(config);
   const runtimeSlotRecipe = createRuntimeSlotRecipe(definition);
 
@@ -172,21 +172,17 @@ export function slotRecipe<
   return attachRuntimeSlotRecipeDefinition(testSlotRecipe, definition);
 }
 
-export function splitRecipeProps<TVariants extends VariantDefinitions, TProps extends object>(
-  recipeValue: Recipe<TVariants>,
-  props: TProps & VariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<VariantSelection<TVariants>, TProps> {
+export function splitRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => string,
+  props: TProps & NoInfer<TSelection>,
+): SplitRecipePropsResult<TSelection, TProps> {
   return splitRecipePropsRuntime(recipeValue, props);
 }
 
-export function splitSlotRecipeProps<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
-  TProps extends object,
->(
-  recipeValue: SlotRecipe<TSlot, TVariants>,
-  props: TProps & SlotVariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<SlotVariantSelection<TVariants>, TProps> {
+export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
+  recipeValue: (selection?: TSelection) => Record<string, string>,
+  props: TProps & NoInfer<TSelection>,
+): SplitRecipePropsResult<TSelection, TProps> {
   return splitSlotRecipePropsRuntime(recipeValue, props);
 }
 
@@ -194,16 +190,18 @@ export function createStyleHandle(className: string): StyleHandle {
   return createStyleHandleRuntime(className);
 }
 
-export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
-  recipeValue: Recipe<TVariants>,
-): RecipeStyleHandles {
+export function createRecipeStyleHandles<TSelection = Record<string, string>>(
+  recipeValue: (selection?: TSelection) => string,
+): RecipeStyleHandles<TSelection> {
   return createRecipeStyleHandlesRuntime(recipeValue);
 }
 
 export function createSlotRecipeStyleHandles<
   TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(recipeValue: SlotRecipe<TSlot, TVariants>): SlotRecipeStyleHandles {
+  TSelection = Record<string, string>,
+>(
+  recipeValue: (selection?: TSelection) => Record<TSlot, string>,
+): SlotRecipeStyleHandles<TSlot, TSelection> {
   return createSlotRecipeStyleHandlesRuntime(recipeValue);
 }
 

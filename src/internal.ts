@@ -43,7 +43,6 @@ export { DX_STYLES_DESCRIPTOR_KEY, STYLE_HANDLE_DESCRIPTOR_KIND } from "./style-
 const WYW_META_KEY = "__wyw_meta";
 const RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.recipeDefinition");
 const SLOT_RECIPE_DEFINITION_KEY = Symbol.for("dx-styles.slotRecipeDefinition");
-const STYLE_HANDLE_BRAND: unique symbol = Symbol("dx-styles.styleHandle");
 const CSS_CLASS_NAME_PREFIX = "dxs";
 const KEYFRAMES_NAME_PREFIX = "dxk";
 
@@ -104,8 +103,12 @@ export interface KeyframesConfig {
   readonly [frame: string]: KeyframeFrame;
 }
 
-export interface StyleHandle extends StyleDescriptorCarrier {
-  readonly [STYLE_HANDLE_BRAND]: "dx-styles-style-handle";
+/**
+ * A class of a library that `css()` takes as a style. Its one key is a string, so that a
+ * handle passes between copies of dx-styles.
+ */
+export interface StyleHandle {
+  readonly __dxStyles: unknown;
 }
 
 export type StylePart =
@@ -537,26 +540,15 @@ export interface RuntimeSlotRecipeDefinition<TSlot extends string = string> {
   readonly variants: Record<string, Record<string, Record<TSlot, string>>>;
 }
 
-interface RuntimeRecipeDefinitionCarrier {
-  readonly [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition;
-}
-
-interface RuntimeSlotRecipeDefinitionCarrier<TSlot extends string = string> {
-  readonly [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition<TSlot>;
-}
-
 // The declarations of a library print its variants. Without a constraint on them, an
 // application reads variants of a form that a later dx-styles takes.
-export type Recipe<TVariants = VariantDefinitions> = ((
+export type Recipe<TVariants = VariantDefinitions> = (
   selection?: VariantSelection<TVariants>,
-) => string) &
-  RuntimeRecipeDefinitionCarrier;
+) => string;
 
-export type SlotRecipe<
-  TSlot extends string = string,
-  TVariants = SlotVariantDefinitions<TSlot>,
-> = ((selection?: SlotVariantSelection<TVariants>) => Record<TSlot, string>) &
-  RuntimeSlotRecipeDefinitionCarrier<TSlot>;
+export type SlotRecipe<TSlot extends string = string, TVariants = SlotVariantDefinitions<TSlot>> = (
+  selection?: SlotVariantSelection<TVariants>,
+) => Record<TSlot, string>;
 
 export type RecipeVariantProps<TRecipe> = TRecipe extends (selection?: infer TSelection) => unknown
   ? NonNullable<TSelection>
@@ -567,16 +559,32 @@ export interface SplitRecipePropsResult<TVariantProps extends object, TProps ext
   readonly variantProps: TVariantProps;
 }
 
-export interface RecipeStyleHandles {
+/** `THandles` for each value of each axis of a selection. */
+type VariantHandles<TSelection, THandles> = {
+  readonly [TAxis in keyof TSelection]-?: {
+    readonly [TValue in Extract<TSelection[TAxis], string>]: THandles;
+  };
+};
+
+/**
+ * The style handles of a recipe. `TSelection` is what the recipe takes, such as
+ * `RecipeVariantProps<typeof button>`. Without it every axis and value compiles.
+ */
+export interface RecipeStyleHandles<TSelection = Record<string, string>> {
   readonly root: StyleHandle;
-  readonly variants: Readonly<Record<string, Readonly<Record<string, StyleHandle>>>>;
+  readonly variants: VariantHandles<TSelection, StyleHandle>;
 }
 
-export interface SlotRecipeStyleHandles {
-  readonly slots: Readonly<Partial<Record<string, StyleHandle>>>;
-  readonly variants: Readonly<
-    Record<string, Readonly<Record<string, Readonly<Partial<Record<string, StyleHandle>>>>>>
-  >;
+/**
+ * The style handles of a slot recipe. A slot has one where the recipe gives it a class, so
+ * each may be `undefined`, which `css()` takes.
+ */
+export interface SlotRecipeStyleHandles<
+  TSlot extends string = string,
+  TSelection = Record<string, string>,
+> {
+  readonly slots: { readonly [TKey in TSlot]?: StyleHandle };
+  readonly variants: VariantHandles<TSelection, { readonly [TKey in TSlot]?: StyleHandle }>;
 }
 
 interface PreevalMetadata {
@@ -1029,31 +1037,14 @@ function normalizeHandleClassName(className: string): string {
 }
 
 export function createStyleHandle(className: string): StyleHandle {
-  const handle: StyleHandle = {
-    [STYLE_HANDLE_BRAND]: "dx-styles-style-handle",
-  };
   const descriptor: StyleHandlePayload = Object.freeze({
     className: normalizeHandleClassName(className),
     kind: STYLE_HANDLE_DESCRIPTOR_KIND,
   });
 
-  Object.defineProperty(handle, STYLE_HANDLE_BRAND, {
-    configurable: false,
-    enumerable: false,
-    value: "dx-styles-style-handle",
-    writable: false,
-  });
-
-  Object.defineProperty(handle, DX_STYLES_DESCRIPTOR_KEY, {
-    configurable: false,
-    enumerable: true,
-    value: descriptor,
-    writable: false,
-  });
-
   addHandleClassName(runtimeHandleClassNames, descriptor.className);
 
-  return Object.freeze(handle);
+  return Object.freeze({ [DX_STYLES_DESCRIPTOR_KEY]: descriptor });
 }
 
 export function attachRuntimeRecipeDefinition<TVariants extends VariantDefinitions>(
@@ -1067,7 +1058,7 @@ export function attachRuntimeRecipeDefinition<TVariants extends VariantDefinitio
     writable: false,
   });
 
-  return recipe as Recipe<TVariants>;
+  return recipe;
 }
 
 export function attachRuntimeSlotRecipeDefinition<
@@ -1084,14 +1075,16 @@ export function attachRuntimeSlotRecipeDefinition<
     writable: false,
   });
 
-  return recipe as SlotRecipe<TSlot, TVariants>;
+  return recipe;
 }
 
 function readRuntimeRecipeDefinition(
-  recipe: RuntimeRecipeDefinitionCarrier,
+  recipe: object,
   operation = "recipe style handles",
 ): RuntimeRecipeDefinition {
-  const definition = recipe[RECIPE_DEFINITION_KEY];
+  const definition = (recipe as { [RECIPE_DEFINITION_KEY]?: RuntimeRecipeDefinition })[
+    RECIPE_DEFINITION_KEY
+  ];
   if (definition === undefined) {
     throw new Error(`dx-styles ${operation} requires a dx-styles recipe.`);
   }
@@ -1099,11 +1092,13 @@ function readRuntimeRecipeDefinition(
   return definition;
 }
 
-function readRuntimeSlotRecipeDefinition<TSlot extends string>(
-  recipe: RuntimeSlotRecipeDefinitionCarrier<TSlot>,
+function readRuntimeSlotRecipeDefinition(
+  recipe: object,
   operation = "slot recipe style handles",
-): RuntimeSlotRecipeDefinition<TSlot> {
-  const definition = recipe[SLOT_RECIPE_DEFINITION_KEY];
+): RuntimeSlotRecipeDefinition {
+  const definition = (recipe as { [SLOT_RECIPE_DEFINITION_KEY]?: RuntimeSlotRecipeDefinition })[
+    SLOT_RECIPE_DEFINITION_KEY
+  ];
   if (definition === undefined) {
     throw new Error(`dx-styles ${operation} requires a dx-styles slotRecipe.`);
   }
@@ -1153,37 +1148,35 @@ function splitPropsByVariantOrder<TVariantProps extends object, TProps extends o
   };
 }
 
-export function splitRecipeProps<TVariants extends VariantDefinitions, TProps extends object>(
-  recipe: Recipe<TVariants>,
-  props: TProps & VariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<VariantSelection<TVariants>, TProps> {
+// The functions below read the call signature: from a recipe of another copy of dx-styles,
+// TypeScript infers what it takes, and not its variants.
+export function splitRecipeProps<TSelection extends object, TProps extends object>(
+  recipe: (selection?: TSelection) => string,
+  props: TProps & NoInfer<TSelection>,
+): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeRecipeDefinition(recipe, "splitRecipeProps()");
-  return splitPropsByVariantOrder<VariantSelection<TVariants>, TProps>(
+  return splitPropsByVariantOrder<TSelection, TProps>(
     props,
     definition.variantOrder,
     "splitRecipeProps()",
   );
 }
 
-export function splitSlotRecipeProps<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
-  TProps extends object,
->(
-  recipe: SlotRecipe<TSlot, TVariants>,
-  props: TProps & SlotVariantSelection<NoInfer<TVariants>>,
-): SplitRecipePropsResult<SlotVariantSelection<TVariants>, TProps> {
+export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
+  recipe: (selection?: TSelection) => Record<string, string>,
+  props: TProps & NoInfer<TSelection>,
+): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeSlotRecipeDefinition(recipe, "splitSlotRecipeProps()");
-  return splitPropsByVariantOrder<SlotVariantSelection<TVariants>, TProps>(
+  return splitPropsByVariantOrder<TSelection, TProps>(
     props,
     definition.variantOrder,
     "splitSlotRecipeProps()",
   );
 }
 
-export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
-  recipe: Recipe<TVariants>,
-): RecipeStyleHandles {
+export function createRecipeStyleHandles<TSelection = Record<string, string>>(
+  recipe: (selection?: TSelection) => string,
+): RecipeStyleHandles<TSelection> {
   const definition = readRuntimeRecipeDefinition(recipe);
   if (definition.baseClassName === undefined || definition.baseClassName.length === 0) {
     throw new Error("dx-styles recipe style handles require a base style.");
@@ -1198,14 +1191,16 @@ export function createRecipeStyleHandles<TVariants extends VariantDefinitions>(
           Object.entries(values).map(([value, className]) => [value, createStyleHandle(className)]),
         ),
       ]),
-    ),
+    ) as RecipeStyleHandles<TSelection>["variants"],
   };
 }
 
 export function createSlotRecipeStyleHandles<
   TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot>,
->(recipe: SlotRecipe<TSlot, TVariants>): SlotRecipeStyleHandles {
+  TSelection = Record<string, string>,
+>(
+  recipe: (selection?: TSelection) => Record<TSlot, string>,
+): SlotRecipeStyleHandles<TSlot, TSelection> {
   const definition = readRuntimeSlotRecipeDefinition(recipe);
   const slots: Partial<Record<string, StyleHandle>> = {};
   const variants: Record<string, Record<string, Partial<Record<string, StyleHandle>>>> = {};
@@ -1236,10 +1231,7 @@ export function createSlotRecipeStyleHandles<
     setRecordEntry(variants, axis, handlesByValue);
   });
 
-  return {
-    slots,
-    variants,
-  };
+  return { slots, variants } as SlotRecipeStyleHandles<TSlot, TSelection>;
 }
 
 /** The options of a theme call, with the check of the sublayer that needs no build. */

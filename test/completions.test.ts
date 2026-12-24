@@ -33,7 +33,7 @@ function isProbePath(fileName: string): boolean {
   );
 }
 
-const IMPORTS = `import { css, defineParts, recipe, slotRecipe } from "./src/index";\n`;
+const IMPORTS = `import { createRecipeStyleHandles, createSlotRecipeStyleHandles, css, defineParts, recipe, slotRecipe } from "./src/index";\n`;
 
 const compilerOptions: ts.CompilerOptions = {
   jsx: ts.JsxEmit.ReactJSX,
@@ -189,6 +189,26 @@ describe("style object completions", () => {
     expect(names).toContain('"grid"');
     expect(names).toContain('"block"');
   });
+});
+
+describe("style handle completions", () => {
+  const variants = "variants: { size: { sm: {}, lg: {} }, tone: { brand: {} } }";
+  const button = `createRecipeStyleHandles(recipe({ base: {}, ${variants} }))`;
+  const card = `createSlotRecipeStyleHandles(slotRecipe({ slots: ["root", "title"], ${variants} }))`;
+  const offered: Record<string, readonly string[]> = {
+    [`${button}.variants.`]: ["size", "tone"],
+    [`${button}.variants.size.`]: ["lg", "sm"],
+    [`${card}.slots.`]: ["root", "title"],
+    [`${card}.variants.`]: ["size", "tone"],
+    [`${card}.variants.size.`]: ["lg", "sm"],
+    [`${card}.variants.size.sm.`]: ["root", "title"],
+  };
+
+  for (const [body, names] of Object.entries(offered)) {
+    it(`offers ${names.join(" and ")} after ${body.slice(body.lastIndexOf(")") + 1)}`, () => {
+      expect(completionsAt(body + MARKER).sort()).toEqual([...names]);
+    });
+  }
 });
 
 describe("style object stays open for authoring", () => {

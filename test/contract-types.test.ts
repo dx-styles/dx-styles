@@ -8,8 +8,8 @@ import { typeScriptVersionNames } from "./typescript-versions.ts";
 import { projectRoot } from "./wyw-transform.ts";
 
 /**
- * The types of contracts, references, assignments, parts and recipes over them, checked against the packed
- * declarations with every supported TypeScript and `skipLibCheck` off.
+ * The types of contracts, references, assignments, parts, recipes and style handles, checked
+ * against the packed declarations with every supported TypeScript and `skipLibCheck` off.
  *
  * Each program is an application with the packed dx-styles, one or two files of
  * `test/fixtures/contract-types`, and where they need it a kit that has the same
@@ -34,7 +34,16 @@ interface Program {
 }
 
 const programs: Readonly<Record<string, Program>> = {
-  "one copy": { files: ["contracts.ts", "parts.ts", "recipe-parts.ts", "recipe-variants.ts", "themes.ts"] },
+  "one copy": {
+    files: [
+      "contracts.ts",
+      "parts.ts",
+      "recipe-handles.ts",
+      "recipe-parts.ts",
+      "recipe-variants.ts",
+      "themes.ts",
+    ],
+  },
   "a kit with another version's types": {
     files: ["other-copy.ts"],
     kit: { copy: "another version", declarations: "kit.d.ts" },

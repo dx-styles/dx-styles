@@ -108,12 +108,16 @@ export const same: [
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
   Same<typeof root.recipe, typeof testSupport.recipe>,
   Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
+  Same<typeof root.splitRecipeProps, typeof testSupport.splitRecipeProps>,
+  Same<typeof root.splitSlotRecipeProps, typeof testSupport.splitSlotRecipeProps>,
+  Same<typeof root.createRecipeStyleHandles, typeof testSupport.createRecipeStyleHandles>,
+  Same<typeof root.createSlotRecipeStyleHandles, typeof testSupport.createSlotRecipeStyleHandles>,
 ] = [
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
-  true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true,
 ];
 `;
 
@@ -410,7 +414,10 @@ describe("the declarations of a library with token contracts, parts and recipes"
           "Part",
           "PartialContractValues",
           "Recipe",
+          "RecipeStyleHandles",
+          "RecipeVariantProps",
           "SlotRecipe",
+          "SlotRecipeStyleHandles",
           "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",

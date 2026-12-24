@@ -11,16 +11,20 @@ import {
   dragToolbar,
   emptyRing,
   fullToolbar,
+  gridHandles,
+  overflowMenuHandles,
   overflowMenuStyles,
   overflowToolbar,
   overflowVars,
   plainToolbarStyles,
   ringColor,
   separator,
+  separatorHandles,
   separatorStyles,
   setSome,
   tokens,
   toolbar,
+  toolbarHandles,
   toolbarItemStyles,
   toolbarParts,
   toolbarStyles,
@@ -125,3 +129,16 @@ export const plain: readonly string[] = [
   separatorStyles(splitRecipeProps(separatorStyles, { id: "x" }).variantProps),
   splitRecipeProps(separatorStyles, { id: "x" }).otherProps.id,
 ];
+css(
+  separatorHandles.root,
+  toolbarHandles.slots.fade,
+  toolbarHandles.variants.size.sm.item,
+  overflowMenuHandles.variants.tone.danger,
+  gridHandles.variants.columns["2"].root,
+  gridHandles.variants.on.true.cell,
+);
+separatorHandles.variants.size; // error
+toolbarHandles.slots.itm; // error
+toolbarHandles.variants.size.lg; // error
+overflowMenuHandles.variants.tone.neutral; // error
+gridHandles.variants.columns["2"].rot; // error

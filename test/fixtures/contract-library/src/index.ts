@@ -3,9 +3,13 @@ export { chip, separator, toolbar, toolbarParts } from "./parts.js";
 export {
   configuredFieldStyles,
   configuredSeparatorStyles,
+  gridHandles,
+  overflowMenuHandles,
   overflowMenuStyles,
   plainToolbarStyles,
+  separatorHandles,
   separatorStyles,
+  toolbarHandles,
   toolbarItemStyles,
   toolbarStyles,
 } from "./recipes.js";

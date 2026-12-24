@@ -1,4 +1,13 @@
-import { recipe, type RecipeConfig, slotRecipe, type SlotRecipeConfig } from "dx-styles";
+import {
+  createRecipeStyleHandles,
+  createSlotRecipeStyleHandles,
+  recipe,
+  type RecipeConfig,
+  type RecipeStyleHandles,
+  type RecipeVariantProps,
+  slotRecipe,
+  type SlotRecipeConfig,
+} from "dx-styles";
 
 import { overflowToolbar } from "./extensions.js";
 import { toolbar } from "./parts.js";
@@ -23,3 +32,16 @@ const separatorConfig: RecipeConfig = { base: { height: 1 } };
 export const configuredSeparatorStyles = recipe(separatorConfig);
 const fieldConfig: SlotRecipeConfig<"control" | "label"> = { slots: ["control", "label"] };
 export const configuredFieldStyles = slotRecipe(fieldConfig);
+
+/** Style handles for the applications. */
+export const separatorHandles = createRecipeStyleHandles(separatorStyles);
+export const toolbarHandles = createSlotRecipeStyleHandles(toolbarStyles);
+export const overflowMenuHandles: RecipeStyleHandles<
+  RecipeVariantProps<typeof overflowMenuStyles>
+> = createRecipeStyleHandles(overflowMenuStyles);
+export const gridHandles = createSlotRecipeStyleHandles(
+  slotRecipe({
+    slots: ["cell", "root"],
+    variants: { columns: { 2: { root: { gap: 0 } } }, on: { true: { cell: { gap: 0 } } } },
+  }),
+);
