@@ -13,6 +13,11 @@ const cases = [
   ["createTokenContract", ['{ bg: "color" }', '{ prefix: "acme" }'], '.bg.concat(" solid")'],
   ["css", ['{ color: "red" }'], '.concat(" z").trim()'],
   ["defineParts", ['"acme-select"', "{ root: {} }"], '.root.selector.concat(" > svg")'],
+  [
+    "extendParts",
+    ['defineParts("acme-select", { root: {} })', "{ badge: {} }"],
+    ".badge.selector.concat(' > svg')",
+  ],
   ["keyframes", ["{ to: { opacity: 0 } }"], '.concat(" 1s")'],
   ["recipe", ['{ base: { color: "red" } }'], '().concat(" z")'],
   ["slotRecipe", ['{ slots: ["root"], base: { root: { color: "red" } } }'], "().root"],
@@ -21,9 +26,10 @@ const cases = [
 /** Builds the call with its arguments in constants, and gives the code after them. */
 async function build(name: string, args: readonly string[], rest: string) {
   const constants = args.map((arg, index) => `const argument${index} = ${arg};\n`).join("");
+  const imports = new Set([name, ...(constants.includes("defineParts(") ? ["defineParts"] : [])]);
   const names = args.map((_, index) => `argument${index}`).join(", ");
   const { code, cssText } = await transformStyles(
-    `import { ${name} } from "dx-styles";\n${constants}export const value = ${name}(${names})${rest};`,
+    `import { ${[...imports].join(", ")} } from "dx-styles";\n${constants}export const value = ${name}(${names})${rest};`,
     join(projectRoot, ".tmp", "calls-on-a-result", `${name}.ts`),
     // Without the index of the call, which the chain moves.
     { classNameSlug: "[title]" },
