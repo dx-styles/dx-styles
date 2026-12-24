@@ -22,7 +22,6 @@ import {
   declaredLayerOrder,
   leavesOf,
   openingStatement,
-  orderOf,
   readContracts,
   readStyles,
   withPage,
@@ -32,8 +31,7 @@ import {
 const root = import.meta.dirname;
 const vite = join(root, "node_modules/vite/bin/vite.js");
 
-/** `analog/src/styles.css`, and the statement that WyW gives the CSS of every style module. */
-const APP_LAYERS = ["reset", "app", "utilities"];
+/** The statement that WyW gives the CSS of every style module. */
 const MODULE_LAYERS = ["app.tokens", "app.themes", "app.components"];
 
 /** `/`, a route in the application's entry. */
@@ -110,11 +108,13 @@ test("every stylesheet of the build names its layers in the order of the stateme
   );
   // The entry's, which starts with the application's statement, and the lazy route's.
   expect(sheets).toHaveLength(2);
-  expect(sheets.map((layers) => orderOf(layers, APP_LAYERS))).toContainEqual(
-    APP_LAYERS,
-  );
-  for (const layers of sheets)
-    expect(orderOf(layers, MODULE_LAYERS)).toEqual(MODULE_LAYERS);
+  expect(sheets).toContainEqual([
+    "reset",
+    "app",
+    ...MODULE_LAYERS,
+    "utilities",
+  ]);
+  expect(sheets).toContainEqual(["app", ...MODULE_LAYERS]);
 });
 
 test("the stylesheets and the JavaScript of the build have the references that a plain run of the contracts gives", () => {

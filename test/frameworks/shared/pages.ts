@@ -3,11 +3,7 @@ import type { Browser, Page } from "playwright";
 
 import { declaredLayersScript, readSheets } from "../../hosts/hosts.ts";
 
-export {
-  declaredLayerOrder,
-  openingStatement,
-  orderOf,
-} from "../../cascade-css.ts";
+export { declaredLayerOrder, openingStatement } from "../../cascade-css.ts";
 
 /** Computed values by element and property: `{ "#button padding-top": "6px" }`. */
 export type Styles = Readonly<Record<string, string>>;
@@ -45,6 +41,11 @@ export const readStatements = async (page: Page): Promise<string[][]> =>
 /** The layers that the page's stylesheets name, in the order that ranks them. */
 export const readLayers = (page: Page): Promise<string[]> =>
   page.evaluate(declaredLayersScript);
+
+/** The top-level layers of a list. A minifier may write the sublayers of one between two others. */
+export const withoutSublayers = (names: readonly string[]) => [
+  ...new Set(names.map((name) => name.split(".")[0])),
+];
 
 /** Opens a page in a context of its own, reads it and closes it. Without JavaScript it is the server's HTML. */
 export async function withPage<T>(

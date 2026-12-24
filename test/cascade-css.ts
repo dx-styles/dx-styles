@@ -120,10 +120,6 @@ export function declaredLayerOrder(cssText: string): string[] {
   return order;
 }
 
-/** The rank of the given names among declared layers: a minifier may name the sublayers of one between two others. */
-export const orderOf = (declared: readonly string[], names: readonly string[]): string[] =>
-  declared.filter((name) => names.includes(name));
-
 /**
  * Whether a layer statement sits inside a style rule, where browsers ignore
  * it and Lightning CSS refuses it.
