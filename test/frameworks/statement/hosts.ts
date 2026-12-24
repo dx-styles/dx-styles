@@ -135,9 +135,9 @@ const TAILWIND_NAMES = [
   "reset",
   "acme",
   "northwind",
+  "app",
   "components",
   "utilities",
-  "app",
   "acme-final",
 ];
 
