@@ -252,8 +252,11 @@ relaxes the first error. The 1.x `layer` option keeps its 1.7 behaviour.
   its own layer (see "A kit built on another kit"), then its own sublayers. A library with no base writes its own
   sublayers only, `@layer acme { @layer tokens, themes, components, utilities; }`. A kit built on acme writes
   `@layer acme; @layer northwind { @layer tokens, themes, components, utilities; }`, and a kit two levels down
-  `@layer acme, northwind; @layer contoso { @layer tokens, …; }`. A file with an `@import` names the same layers in
-  full, `@layer acme.tokens, acme.themes, …;`, since CSS allows only layer statements before an `@import`. CSS that
+  `@layer acme, northwind; @layer contoso { @layer tokens, …; }`. A file with an `@import` keeps the statement in a
+  file of its own and imports that file first, since CSS allows only layer statements before an `@import`. The same
+  layers in full names would keep the import too, but in a library whose build joins such a file with its modules they
+  stop a production build of Nuxt (see "The order statement"). Lightning CSS's own bundler keeps only the last of two
+  imports of one file, so there each file opens with the block and JavaScript imports it. CSS that
   loads before any dx-styles module would otherwise declare `acme.utilities` first, below `acme.tokens`, and a
   downstream's file parsed before any CSS of its base would declare the downstream's layer first, so that every
   downstream rule loses to the base. A `layers.css` that also gives applications the top-level order puts that line

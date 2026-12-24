@@ -427,17 +427,19 @@ describe("hand-written files of a library", () => {
     expect(orderOf([await minify("lightningcss-latest", right, viteTarget)], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
   });
 
-  test("a file that imports another keeps the import behind the statement in full names, and loses it behind the block", async () => {
-    const imported = async (name: string, statement: string) =>
+  test("a file that imports another takes the statement from a file of its own, and loses the import behind the block", async () => {
+    const block = `@layer acme { @layer ${sublayers.join(", ")}; }`;
+    const imported = async (name: string, start: string) =>
       (await buildStyles(name, {
         "index.ts": 'import "./utilities.css";\n',
-        "utilities.css": `${statement}\n@import "./text.css";\n`,
+        "layers.css": block,
+        "utilities.css": `${start}\n@import "./text.css";\n`,
         "text.css": utilities,
       })).join("");
-    const full = await imported("import-full-names", `@layer ${roles("acme", sublayers).join(", ")};`);
-    expect(full).toContain(".acme-text-red");
-    expect(orderOf([full, moduleCss], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
-    expect(await imported("import-block", `@layer acme { @layer ${sublayers.join(", ")}; }`)).not.toContain(".acme-text-red");
+    const own = await imported("import-own-file", '@import "./layers.css";');
+    expect(own).toContain(".acme-text-red");
+    expect(orderOf([own, moduleCss], roles("acme", sublayers))).toEqual(roles("acme", sublayers));
+    expect(await imported("import-block", block)).not.toContain(".acme-text-red");
   });
 
   test("documentation: a stale statement loaded first puts a new sublayer after the last name it declares", () => {

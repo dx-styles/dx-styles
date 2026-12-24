@@ -138,9 +138,10 @@ names.
   `"dx-styles".layers` field without the last one, for example
   `@layer acme, northwind; @layer contoso { @layer tokens, themes, components; }`.
 
-  A file with an `@import` opens with the same layers in full names,
-  `@layer acme.tokens, acme.themes, acme.components, acme.utilities;`: only layer statements may stand
-  before an `@import`, and browsers ignore one that follows a block.
+  A file with an `@import` keeps that line in a file of its own and imports it first, as in
+  `@import "./layers.css"; @import "./text.css";`: browsers ignore an `@import` that follows a block.
+  Lightning CSS's own bundler keeps only the last import of a file that is imported twice. If two
+  files that it bundles need the line, import them from JavaScript, each opening with the line.
 
 The rules that a style cannot carry in every build go into a hand-written CSS file inside the
 library's layer: `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`,
