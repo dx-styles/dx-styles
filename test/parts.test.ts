@@ -729,7 +729,7 @@ describe("a wrong selector of a state", () => {
 describe("a state with a list of values in place of one of its selectors", () => {
   itFails(
     `css({ [\`\${${withState('["a"]')}.root.when.on} &\`]: { color: "red" } })`,
-    'dx-styles style key "[object Object] &" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.',
+    'dx-styles css() has the key "[object Object] &", which holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top.',
   );
 });
 

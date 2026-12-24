@@ -729,19 +729,32 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 
 /**
  * Checks a key of a style, or a value with the `property` that it is for. Both go into
- * the CSS as written, so one that takes the CSS after it along is an error. `subject`
- * starts the message.
+ * the CSS as written, so one that takes the CSS after it along is an error, and so is
+ * one that holds what an interpolation leaves of an object, or in a selector the class
+ * or the tag `undefined`. In a value, `undefined` is a name that browsers take, such as
+ * that of an animation or a grid area. `subject` starts the message.
  */
 export function assertStyleText(subject: string, text: string, property?: string): void {
   // Any other text is right: most leave here.
-  if (!/["'()[\]{}\\/]/u.test(text) || isComplete(text, true)) {
+  if (!/["'()[\]{}\\/]|undefined/u.test(text)) {
+    return;
+  }
+
+  // `[data-x=undefined]` and `@container undefined` are right: the class or the tag stands before any bracket.
+  const isLost =
+    text.includes("[object Object]") ||
+    (property === undefined &&
+      /^[^@([/]*(?:^|[\s.>+~,])undefined(?![-\w\\]|\P{ASCII})/u.test(text));
+
+  if (!isLost && isComplete(text, true)) {
     return;
   }
 
   const holder = property === undefined ? "has the key" : `sets "${property}" to`;
-  throw new Error(
-    `${subject} ${holder} ${JSON.stringify(text)}, which is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".`,
-  );
+  const problem = isLost
+    ? 'holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.'
+    : 'is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+  throw new Error(`${subject} ${holder} ${JSON.stringify(text)}, which ${problem}`);
 }
 
 /**

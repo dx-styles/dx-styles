@@ -22,6 +22,8 @@ import { errorOf } from "./wyw-transform";
 const text = (value: string) => JSON.stringify(value);
 const incomplete =
   'which is not complete, so it can take the CSS after it along. Close every bracket, string and comment. Outside strings and url() write no "//", no "/ *" and no ";" between "{" and "}".';
+const lost =
+  'which holds an object or undefined. Write text in its place. In a selector: a class or an attribute of your own, not the result of css() or recipe(); slotRecipe() styles elements together. After a state of a part that has a list of values: one of them or "any", as in popup.when.side.top. In a value: the field that holds the text, such as image.src.';
 
 describe("a value that takes the CSS after it along", () => {
   for (const value of [
@@ -140,6 +142,39 @@ describe("a style of another module that only a composition reads", () => {
         `dx-styles recipe() base sets "width" to "calc(1px", ${incomplete}`,
       );
     });
+  }
+});
+
+describe("what an interpolation leaves of an object or of undefined", () => {
+  for (const key of ["[object Object] &", ".[object Object] &"]) {
+    itFails(
+      `css({ ${text(key)}: { color: "red" } })`,
+      `dx-styles css() has the key ${text(key)}, ${lost}`,
+    );
+  }
+  for (const value of ["1px solid [object Object]", "url([object Object])"]) {
+    itFails(
+      `css({ "&:hover": { border: ${text(value)} } })`,
+      `dx-styles css() at "&:hover" sets "border" to ${text(value)}, ${lost}`,
+    );
+  }
+  itFails(
+    'keyframes({ to: { color: "[object Object]" } })',
+    `dx-styles keyframes() frame "to" sets "color" to "[object Object]", ${lost}`,
+  );
+
+  for (const key of [
+    "undefined",
+    ".undefined &",
+    "&.undefined:hover",
+    "& .undefined, & .a",
+    "& .a undefined",
+    "& > undefined",
+  ]) {
+    itFails(
+      `css({ ${text(key)}: { color: "red" } })`,
+      `dx-styles css() has the key ${text(key)}, ${lost}`,
+    );
   }
 });
 
@@ -282,9 +317,9 @@ describe("a complete style", () => {
 
   it("may give no value to a key that is not complete", async () => {
     for (const value of ["undefined", "false", "null"]) {
-      expect(await buildStyle(`{ "& .a}": ${value}, top: 0 }`, "stylis")).toBe(
-        ".v{top:0;}\n{next}",
-      );
+      expect(
+        await buildStyle(`{ "& .a}": ${value}, ".undefined &": ${value}, top: 0 }`, "stylis"),
+      ).toBe(".v{top:0;}\n{next}");
     }
   });
 });

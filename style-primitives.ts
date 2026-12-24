@@ -102,12 +102,6 @@ function hasDxStylesDescriptorKey(value: unknown): boolean {
 }
 
 function assertValidStyleEntry(key: string, value: StyleEntry): void {
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles style key "${key}" contains "[object Object]"; class values cannot be interpolated into selector keys. Use slotRecipe() or a literal class/data-attribute selector instead — see docs/migration. For a state of a part that has a list of values, add one of them or "any", as in popup.when.side.top.`,
-    );
-  }
-
   if (isRtlMarkerKey(key)) {
     if (value !== true) {
       throw new Error(`dx-styles ${key} marker only accepts true.`);
@@ -388,12 +382,6 @@ export type KeyframesFrames = Record<
 function assertValidKeyframeKey(key: string): void {
   if (key === "$rtl" || key === "$noflip") {
     throw new Error(`dx-styles keyframes() does not support the ${key} marker inside frames.`);
-  }
-
-  if (key.includes("[object Object]")) {
-    throw new Error(
-      `dx-styles keyframes() key "${key}" contains "[object Object]"; class values cannot be interpolated into keyframe keys.`,
-    );
   }
 }
 
