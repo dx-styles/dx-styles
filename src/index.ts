@@ -8,11 +8,12 @@ import type {
   PartialContractValues,
   PartialThemeValuesOf,
   PartialValuesOf,
+  PartKey,
   Recipe,
   RecipeConfig,
   RecipeStyleHandles,
   SlotRecipe,
-  SlotRecipeConfig,
+  SlotRecipeArgument,
   SlotRecipeStyleHandles,
   SlotVariantDefinitions,
   SlotVariantSelection,
@@ -80,6 +81,7 @@ export type {
   SlotRecipe,
   SlotRecipeConfig,
   SlotRecipeStyleHandles,
+  SlotVariantDefinitions,
   SlotVariantSelection,
   Stability,
   StateEntry,
@@ -96,6 +98,7 @@ export type {
   TokenContract,
   TokenContractOptions,
   VarAssignments,
+  VariantDefinitions,
   VariantSelection,
 } from "./internal.js";
 export {
@@ -129,6 +132,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 /**
  * Defines a variant-driven runtime selector over statically compiled class groups.
+ * With `part`, the class of that part of a component stands before them.
  */
 export function recipe<TVariants extends VariantDefinitions>(
   config: RecipeConfig<TVariants>,
@@ -138,13 +142,20 @@ export function recipe<TVariants extends VariantDefinitions>(
 
 /**
  * Defines a slot-based variant selector over statically compiled class groups.
+ * With `parts`, each part of a block is a slot, and its class stands before them.
  */
+// The default of `TVariants` checks the variants of `slotRecipe<"root">(…)`. TypeScript takes it
+// only with `SlotVariantDefinitions<never>`, since `TParts` may add slots to the constraint.
 export function slotRecipe<
-  TSlot extends string,
-  TVariants extends SlotVariantDefinitions<TSlot> = SlotVariantDefinitions<TSlot>,
->(config: SlotRecipeConfig<TSlot, TVariants>): SlotRecipe<TSlot, TVariants> {
+  TSlot extends string = never,
+  TVariants extends SlotVariantDefinitions<TSlot | PartKey<TParts>> = SlotVariantDefinitions<TSlot> &
+    SlotVariantDefinitions<never>,
+  TParts extends { readonly $block: object } = { readonly $block: object },
+>(
+  config: SlotRecipeArgument<TSlot, TVariants, TParts>,
+): SlotRecipe<TSlot | PartKey<TParts>, TVariants> {
   return createRuntimeSlotRecipe(compileRuntimeSlotRecipeDefinition(config)) as SlotRecipe<
-    TSlot,
+    TSlot | PartKey<TParts>,
     TVariants
   >;
 }

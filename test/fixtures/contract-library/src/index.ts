@@ -1,5 +1,11 @@
 export { dragToolbar, fullToolbar, overflowToolbar } from "./extensions.js";
 export { chip, separator, toolbar, toolbarParts } from "./parts.js";
+export {
+  overflowMenuStyles,
+  plainToolbarStyles,
+  toolbarItemStyles,
+  toolbarStyles,
+} from "./recipes.js";
 export { buttonVars, overflowVars, tokens, toolbarVars } from "./tokens.js";
 export {
   compactToolbar,

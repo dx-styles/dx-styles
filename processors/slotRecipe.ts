@@ -13,6 +13,7 @@ import {
   collectDependencies,
   collectStringMatches,
   collectStyleHandleClassNames,
+  composeClassNames,
   createAtomicRecipeNodes,
   createCssArtifact,
   createExplainArtifact,
@@ -35,6 +36,8 @@ import {
 
 export default class SlotRecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
+
+  private partClassNames: ReadonlyMap<string, string> | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createSlotRecipeRuntimeDefinition>;
 
@@ -64,6 +67,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.partClassNames = config.partClassNames;
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
       this.className,
       config,
@@ -462,7 +466,19 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles slotRecipe() runtime definition is not available.");
     }
-    const { runtimeDefinition } = this;
+    const { partClassNames, runtimeDefinition } = this;
+    const definition =
+      partClassNames === undefined
+        ? runtimeDefinition
+        : {
+            ...runtimeDefinition,
+            baseClassNames: Object.fromEntries(
+              Object.entries(runtimeDefinition.baseClassNames).map(([slot, className]) => [
+                slot,
+                composeClassNames(partClassNames.get(slot), className),
+              ]),
+            ),
+          };
 
     const createRuntimeSlotRecipeImport = this.astService.addNamedImport(
       "createRuntimeSlotRecipe",
@@ -473,7 +489,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     this.replacer(
       () =>
         this.astService.callExpression(createRuntimeSlotRecipeImport, [
-          createValueNode(this.astService, runtimeDefinition),
+          createValueNode(this.astService, definition),
         ]),
       true,
     );

@@ -729,20 +729,28 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 
 /**
  * Checks the declarations of a style object with `assertDeclaration`, nested
- * keys included. `call` names the call and the part of it that holds the style,
- * such as `recipe() base`.
+ * keys included, and stops at a part handle, whose fields read as declarations.
+ * `call` names the call and the part of it that holds the style, such as
+ * `recipe() base`.
  */
 export function assertStyleDeclarations(
   call: string,
   style: Readonly<Record<string, unknown>>,
   path: readonly string[] = [],
 ): void {
+  const subject = `dx-styles ${call}${path.length === 0 ? "" : ` at "${path.join(" ")}"`}`;
+
+  if (style.kind === PART_KIND) {
+    throw new Error(
+      `${subject} has a part handle in the place of a style. Join the class of the part with cx(), or pass the part to recipe() as "part".`,
+    );
+  }
+
   for (const [key, value] of Object.entries(style)) {
     if (isPlainObject(value)) {
       assertStyleDeclarations(call, value, [...path, key]);
     } else if (value !== undefined && value !== null && value !== false) {
-      const place = path.length === 0 ? "" : ` at "${path.join(" ")}"`;
-      assertDeclaration(`dx-styles ${call}${place}`, key, value);
+      assertDeclaration(subject, key, value);
     }
   }
 }

@@ -1,7 +1,7 @@
 // The kit has another copy of dx-styles, of another version. A line that ends
 // in `// error` must fail to compile, with the text after it in the message, and
 // every other line must compile.
-import { searchSelect, select } from "acme-kit";
+import { searchFieldStyles, searchSelect, select, selectStyles } from "acme-kit";
 import {
   type AnyPart,
   createTokenContract,
@@ -9,6 +9,10 @@ import {
   extendParts,
   type Extension,
   type PartSpecs,
+  recipe,
+  type RecipeVariantProps,
+  slotRecipe,
+  splitSlotRecipeProps,
   type StateVocabulary,
 } from "dx-styles";
 
@@ -33,8 +37,19 @@ css({
 const parts = { ...select, ...searchSelect };
 export const handles: readonly AnyPart[] = [parts.root, parts.searchField, northwindSelect.popup];
 createTokenContract({ gap: null }, { declaredOn: [northwindSelect.popup], prefix: "northwind" });
+const props: RecipeVariantProps<typeof selectStyles> = { size: "sm" };
+export const classes: readonly string[] = [
+  selectStyles(splitSlotRecipeProps(selectStyles, { id: "x", ...props }).variantProps).fade,
+  searchFieldStyles({ on: true }),
+  slotRecipe({ parts: select, slots: ["fade"], base: { popup: { gap: 0 } } })().popup,
+  recipe({ part: searchSelect.searchField })(),
+];
 
 extendParts(select, { popup: { states: ["opne"] } }); // error: Type '"opne"' is not assignable
 extendParts(searchSelect, { note: {} }); // error: Property '$block' is missing
 northwindSelect.popup.is.searching; // error: Property 'searching' does not exist
 northwindSelect.root; // error: Property 'root' does not exist
+selectStyles({ size: "md" }); // error: Type '"md"' is not assignable
+selectStyles().inner; // error: Property 'inner' does not exist
+slotRecipe({ parts: select, base: { popop: { gap: 0 } } }); // error: 'popop' does not exist
+slotRecipe({ parts: searchSelect }); // error: is not assignable

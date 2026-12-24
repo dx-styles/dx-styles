@@ -11,8 +11,10 @@ in brackets and has a list of the pseudo-classes that it takes, without `:dir()`
 selector states wait for a report that a library asks for. The handles of an extension stand on its value, where this
 record had them under `parts`: blocks and extensions then read alike, and a spread joins them. An extension publishes
 the parts that it adds apart from those of the block that it lists, where this record had one list, since a recipe of
-the extension writes the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are not
-built yet.
+the extension would write the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are
+in the repository too, with the types of any other recipe, `Recipe` and `SlotRecipe`, where this record had two of their
+own. Their `defaultVariants` and compound variants may name only values that `variants` has. `variantAttributes`, the
+error about two recipes over one part, typed recipe handles and `PartClassNames` are not built yet.
 
 Amended: 2026-12-24, with the styling manifest: what its collector compares across files, and what it does not.
 
@@ -195,8 +197,9 @@ export const select = defineParts(
   `{ className: "AcmeSelect-trigger" }`. Every produced class is one CSS identifier that needs no escaping, is never
   the shape of a generated atom class, and is unique in its block and its extensions, compared ASCII
   case-insensitively, as class selectors match in quirks mode.
-- Part keys, and the variant axes of recipes with parts, match `^[a-z][a-zA-Z0-9]*$`; state names match that or
-  `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not `linkURLColor`).
+- Part keys, and the variant axes of recipes that declare variant attributes, match `^[a-z][a-zA-Z0-9]*$`; state names
+  match that or `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not
+  `linkURLColor`).
 - A block need not have a `root` part; nothing is made up for a missing one.
 - `localStates` declares states of one part, in the forms of the vocabulary (`data-highlighted` on an item). Local state
   names belong to their part: two parts may each declare a local state of one name, a local state may not have the name
@@ -425,20 +428,22 @@ northwindSelect.northwindBadge.className; // "northwind-select__badge"
 
 TypeScript rejects a state that a part does not have, a value that a state does not have, a state that only an extension
 adds on the block's own handle, and a part that an extension does not list. Keys, classes, attributes and values outside
-the rules above are build errors. A raw key that selects the attribute of a known state that the part does not declare
-is a build warning.
+the rules above are build errors. A build warning for a raw key that selects the attribute of a known state that the
+part does not declare may come later.
 
 ### Recipes
 
 `slotRecipe({ parts: select, base: {…} })` puts the readable class before the hashed classes of every part that its
 block declares, also parts without styles. `recipe({ part })` takes any part, of a block or of an extension, and puts
-that part's readable class first. A slot recipe of an extension can come later: it gives the block's parts hashed
-classes only, which is why `$extension` holds the parts that the extension adds apart from those of the block. Two
-recipes should not both put one part's readable class. Two ways avoid it: a local state of that part, or an axis of the
-slot recipe that targets it. Nothing reports it.
+that part's readable class first. `parts` takes the block alone: an extension, or a spread of a block and another
+object, is an error. A slot recipe of an extension can come later: it gives the block's parts hashed classes only, which
+is why `$extension` holds the parts that the extension adds apart from those of the block. Two recipes should not both
+put one part's readable class. Two ways avoid it: a local state of that part, or an axis of the slot recipe that targets
+it. Nothing reports it.
 
-A slot recipe with parts may also list private slots: internal elements that get hashed classes only, no readable
-class and no manifest entry. Base styles, variants and compound variants may span parts and private slots:
+A slot recipe with parts may also list private slots: internal elements that get hashed classes only, no readable class
+and no manifest entry. A private slot may not have the name of a part. Base styles, variants and compound variants may
+span parts and private slots:
 
 ```ts
 slotRecipe({ parts: select, slots: ["scrollFade"], base: {…}, variants: {…} });
@@ -448,14 +453,19 @@ slotRecipe({ parts: select, slots: ["scrollFade"], base: {…}, variants: {…} 
 class may not take the atom class shape. The hashed classes stay, and a 1.7 runtime reads a 2.0 recipe definition,
 since the readable classes are prepended to its class strings.
 
-A readable class is a known class with no style, as a style handle's class is: the recipes with parts register it.
-(Until they are built, a component joins it with `cx()`: `css()` throws on it, as 1.7 does.) So without the build
-plugin, as in tests, `css()` composes a recipe's part with more styles and `resolveStyle` returns the part's style,
-where 1.7 throws on a class it does not know. In a build a recipe's result never reaches `css()`, because a recipe is
-not callable while the build evaluates. Without the build plugin (tests, server rendering) the functions return the same
-readable part classes, handle strings, contract property names and named theme classes as the build. Hashed names differ
-from the build's, because these functions hash their arguments, and `createVar()` numbers its properties. The test
-helpers return what the runtime returns.
+A recipe with parts checks its own choices: a default or a compound variant with a value that `variants` does not have
+is an error. `true` and `false` need only one of the two in the axis. Other recipes keep the behavior of 1.x, which adds
+no class and reports nothing.
+
+Without the build plugin, a recipe with parts registers the readable classes as known classes with no style, as a style
+handle's class is. So in tests `css()` composes a recipe's part with more styles and `resolveStyle` returns the part's
+style. A readable class that no recipe has registered is an error of `css()`, as any class it does not know, and in a
+build it always is: a component joins it with `cx()`. A part handle in the place of a style, nested ones included, is an
+error everywhere. A style handle of a recipe with parts brings the readable class to the element that it styles. In a
+build a recipe's result never reaches `css()`, because a recipe is not callable while the build evaluates. Without the
+build plugin (tests, server rendering) the functions return the same readable part classes, handle strings, contract
+property names and named theme classes as the build. Hashed names differ from the build's, because these functions hash
+their arguments, and `createVar()` numbers its properties. The test helpers return what the runtime returns.
 
 Rules of one recipe that apply to one element compete as CSS rules do: importance first, then layer (a nested `@layer`
 block ranks below the recipe's other rules), then specificity. Where those tie, the later node wins: the base, then
@@ -492,9 +502,9 @@ variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" },
   tri-state `checked` axis gives `data-checked="false"` rather than no attribute. The recipe's definition carries the
   attribute strings that the build computed, so an older 2.x runtime writes what a newer library declared.
 - An axis whose attribute is a state attribute of a part that carries the attributes, two axes with one attribute, an
-  axis key outside the rule, or a value outside the value rule fails the build of a recipe with parts. Two recipes whose
-  targets include one part may not write one attribute there. A recipe without parts keeps its 1.x axes, and
-  `variantAttributes` runs the same checks when it is called with that recipe.
+  axis key outside the rule, or a value outside the value rule fails the build of a recipe that declares variant
+  attributes. Two recipes whose targets include one part may not write one attribute there. A recipe without parts keeps
+  its 1.x axes, and `variantAttributes` runs the same checks when it is called with that recipe.
 - Selections are strings, plus booleans for axes with `"true"` or `"false"` values. A string that an axis does not
   declare selects no class and writes no attribute. Objects and arrays are reserved for a later form of values per
   breakpoint: they are type errors, and select nothing at run time.
@@ -541,10 +551,11 @@ tags by their import.
 - A library's styling entry, and a package that re-exports it, use named exports (`export { select } from …`): the
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
 - The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
-  a few stable aliases (`Block`, `Extension`, `Part`, `PartRecipe`, `PartsSlotRecipe` and the types they name), so a
-  library's declaration emit names only them (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`,
-  `PartSpecs`, `StateEntry` and `StateVocabulary` serve annotations and inputs. Their names, type parameters and meaning
-  are frozen for 2.x; a minor may add only a trailing parameter with a default. An application whose copy of dx-styles
+  a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name, such as the
+  `VariantDefinitions` of a recipe without variants), so a library's declaration emit names only them
+  (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
+  annotations and inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing
+  parameter with a default. An application whose copy of dx-styles
   has another version accepts the library's blocks and extensions. A package whose declarations name these types depends
   on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
   an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
@@ -620,7 +631,13 @@ no run.
 | The same re-exported with `export *`, or published contracts wrapped in `Object.freeze` or declared with `var` before an `export { … }` list, as bundlers write them, under `eval.strategy: "static"`; parts under a `Symbol.for` key, in a run by hand | not statically analyzable | `test/consumer-harness.test.ts`, but for the symbol key |
 | A library that exports an inferred, an annotated and a spread block, the same of an extension, and contracts with a part of each in `declaredOn`, built with declaration emit; an application that type-checks against the declarations | the declarations name `Block`, `BlockMeta`, `Extension`, `ExtensionMeta` and `Part`; the application reads states, values, names and declared classes with their types, and the negative cases fail | `test/published-declarations.test.ts` |
 | An application with another version of dx-styles than the library | it reads the library's block and extension, extends the block with a class of its own, and the negative cases still fail | `test/contract-types.test.ts` |
-| The same two for recipes with parts | the declarations name only the exported aliases | to come: the implementing pull request adds it |
+| Every rule for the `part` of `recipe()` and the `parts` and `slots` of `slotRecipe()`: a value of another kind, an extension, a changed or incomplete block, a slot with the name of a part, a default or a compound variant without its value, and a handle or a block with a version, a kind or a field that this version does not know | one message in both outputs and both entries | `test/recipe-parts.test.ts` |
+| The classes of a recipe with parts, in the semantic and the atomic output, with `minifyClassNames` and under a cascade layer, compared with the same recipe without parts | the readable class stands first and whole, on parts without styles too; the other classes and the CSS are equal | `test/recipe-parts.test.ts` |
+| A recipe over the parts of a published package and of another module, under `eval.strategy` `static` and `hybrid` | the same definition; the built module does not import the parts | `test/recipe-parts.test.ts` |
+| The definitions that this version builds, in the runtime of 1.7.1 | it returns the readable classes and makes style handles of them | `test/cross-major.test.ts` |
+| A library that exports recipes with parts, with and without variants, built with declaration emit; an application that type-checks against the declarations | the declarations name only types that the root entry exports; the negative cases fail | `test/published-declarations.test.ts` |
+| What TypeScript reports in a recipe with parts | a misspelled part, slot, axis value or key, an extension or one part as `parts`, a block or a class as `part`; recipes without parts and wrappers over `SlotRecipeConfig` compile as before; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
+| An application with another version of dx-styles than the library | it reads the library's recipes and makes a recipe over the library's block, and the negative cases still fail | `test/contract-types.test.ts` |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
 | A kit's extension of a base kit's block, built against the base and then against a base minor that adds a part or a state | an added part with the kit's key stops the build if the kit gives its part a class; without one the kit's entry becomes a placement on the base's part. A state with the kit's name and other selectors stops it, and so does one that the base puts on a part and that reads an attribute of a state that the kit has there. An equal state passes and leaves the kit's `states`. Prefixed keys and names, with a selector state on the attribute, give the same declaration and new part against both | `test/extend-parts.test.ts` |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
