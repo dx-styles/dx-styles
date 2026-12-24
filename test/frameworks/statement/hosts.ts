@@ -54,6 +54,8 @@ export interface Host {
   readonly files?: Readonly<Record<string, string>>;
   /** Whether the config runs Tailwind CSS. */
   readonly tailwind?: boolean;
+  /** The kits of the application; `kits` by default. */
+  readonly kits?: readonly KitSpec[];
   /** The server's page in development, where it is not as the statement ranks the layers. */
   readonly devServerPage?: Order;
   /** The pages when the root imports the kit above the statement. */
@@ -103,6 +105,13 @@ export const kits: readonly KitSpec[] = [
     universe: UNIVERSE,
   },
 ];
+
+/** The same kits, each on its own: only the statement of an application puts them in order. */
+export const independentKits: readonly KitSpec[] = kits.map((kit) => ({
+  ...kit,
+  after: undefined,
+  bases: undefined,
+}));
 
 const pairs = (layer: string) =>
   Object.entries(pairValues(UNIVERSE, layer)).map(
