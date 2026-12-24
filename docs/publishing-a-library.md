@@ -115,7 +115,7 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
     name: an application that uses it without the component writes `import "acme/button";` for the CSS, so
     export that module too.
 - **`dependencies`.** The built modules import `dx-styles/runtime`. An application may have another
-  version of dx-styles; on 1.x it needs 1.7.2 or later.
+  version of dx-styles; [on 1.x it needs 1.7.2 or later](./migration/from-1.x.md#install).
 - **`"dx-styles".layers`** is for libraries built on yours. The build checks it.
 - **`files`** leaves out WyW's metadata. Only the [styling manifest](./manifest.md) is made of it.
 
@@ -164,7 +164,8 @@ the library, so add `/icon-font\.css$/` to `external`, and copy the folder after
 
 - **The entries**, and the class or attribute that switches a theme.
 - **The public names**: classes of parts, attributes of states and variants, custom properties. An
-  application breaks when one changes. The [styling manifest](./manifest.md) lists them.
+  application breaks when one changes. The [styling manifest](./manifest.md) lists them, so that you can
+  [review a change of them](./ui-kit/review-names.md).
 
 Call [`checkCascade()`](./diagnostics.md) in development: it reports a wrong order of layers.
 
