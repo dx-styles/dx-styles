@@ -10,11 +10,13 @@ const DIST_DIR = new URL("../dist/", import.meta.url);
 // Curated, ordered doc set: slug → [source path, one-line description].
 const DOCS = [
   ["readme", "README.md", "Package overview, quick example, and library comparison"],
+  ["using-a-library", "docs/using-a-library.md", "For applications: the @layer statement by framework, restyling components, tests"],
   ["getting-started", "docs/getting-started.md", "Install and bundler setup"],
   ["authoring", "docs/authoring.md", "css() style objects, nesting, composition, cx()"],
   ["recipes", "docs/recipes.md", "recipe(): variant-driven styling for one element"],
   ["slot-recipes", "docs/slot-recipes.md", "slotRecipe(): multipart components"],
   ["keyframes", "docs/keyframes.md", "keyframes(): animation names that styles share"],
+  ["publishing-a-library", "docs/publishing-a-library.md", "For library authors: the build, package.json, fonts, and what to tell applications"],
   ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract(), createTheme() and createGlobalTheme()"],
   ["parts", "docs/parts.md", "defineParts(), extendParts() and variantAttributes(): public classes, states and variants of a component"],
   ["manifest", "docs/manifest.md", "collectStylingManifest(): one JSON file of what a library lets others style"],

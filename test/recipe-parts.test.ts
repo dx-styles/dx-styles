@@ -1,6 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import {
   buildExpression,
@@ -10,7 +8,8 @@ import {
   runExpression,
   runtimeEntries,
 } from "./in-every-entry";
-import { projectRoot, type StyleTransformOptions } from "./wyw-transform";
+import { readGuide } from "./read-guide";
+import type { StyleTransformOptions } from "./wyw-transform";
 
 /**
  * `recipe({ part })` and `slotRecipe({ parts })`: the class of each part stands first in
@@ -194,20 +193,14 @@ export const value = ${call};`,
   }
 });
 
-/** The code blocks of the guide: the first one under a heading, or the first of the page. */
-function readGuide(heading = ""): string {
-  const guide = readFileSync(join(projectRoot, "docs/parts.md"), "utf8");
-  return /```ts\n(?<code>[^]*?)```/u.exec(guide.slice(guide.indexOf(heading)))?.groups?.code ?? "";
-}
-
 describe("the slot recipe of the guide", () => {
   for (const strategy of ["static", "hybrid"] as const) {
     for (const output of ["semantic", "atomic"] as const) {
       it(`builds with ${strategy} and the ${output} output`, async () => {
         const { code, cssText } = await buildModule(
-          readGuide("## Recipes over parts"),
+          readGuide("parts.md", "## Recipes over parts"),
           strategy,
-          { "../parts.ts": readGuide() },
+          { "../parts.ts": readGuide("parts.md") },
           { classNameSlug: "[title]", dxStyles: { output } },
         );
         const { baseClassNames } = readDefinition<Definition>(code);

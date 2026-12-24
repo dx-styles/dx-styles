@@ -1,7 +1,7 @@
 # Getting Started
 
 If you only use a library built with dx-styles, install that library and nothing from this page: see
-[the application's statement](./wyw-integration.md#the-applications-statement).
+[Use a library](./using-a-library.md).
 
 To write styles, install dx-styles. Then set up the plugin that extracts them, with [Vite](#vite) or
 [Next.js](#nextjs).

@@ -4,12 +4,8 @@ Styles are written in TypeScript, and the build extracts them into static CSS.
 
 ## Use a library built with dx-styles
 
-The library is all you install.
-
-- [The application's statement](./wyw-integration.md#the-applications-statement): the `@layer` line
-  that puts its CSS and yours in order
-- [Style a part](./parts.md#style-a-part-from-an-application): CSS for the elements of its components,
-  by class and state
+- [Use a library](./using-a-library.md): the `@layer` statement that puts its CSS and yours in order, how to
+  restyle its components, and tests
 
 ## Write styles
 
@@ -25,6 +21,7 @@ The library is all you install.
 
 ## Publish a library
 
+- [Publish a library](./publishing-a-library.md): the build, `package.json`, and what to tell applications
 - [Tokens and themes](./tokens-and-themes.md): `createTokenContract()`, `createTheme()` and
   `createGlobalTheme()`
 - [Parts and states](./parts.md): `defineParts()`, `extendParts()` and `variantAttributes()`
@@ -48,7 +45,7 @@ properties.
 
 These calls emit CSS: `css`, `recipe`, `slotRecipe`, `keyframes`, `createTheme` and
 `createGlobalTheme`. An application gets the CSS of a library only from the modules that its bundler
-keeps (see [Publish global themes](./tokens-and-themes.md#publish-global-themes)).
+keeps (see [`sideEffects`](./publishing-a-library.md#packagejson)).
 
 Use direct package imports for extracted APIs:
 

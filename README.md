@@ -131,9 +131,7 @@ Every column is a good library; pick by constraints. Corrections welcome —
 
 ## Docs
 
-- **Use a library built with dx-styles.** The library is all you install.
-  [Put its CSS and yours in order](./docs/wyw-integration.md#the-applications-statement) and
-  [restyle its components](./docs/parts.md#style-a-part-from-an-application).
+- **Use a library built with dx-styles.** [The library is all you install](./docs/using-a-library.md).
 - **Write styles.** [Getting started](./docs/getting-started.md) ·
   [Authoring](./docs/authoring.md) ·
   [Recipes](./docs/recipes.md) ·
@@ -142,7 +140,8 @@ Every column is a good library; pick by constraints. Corrections welcome —
   [Runtime values](./docs/runtime-values.md) ·
   [RTL](./docs/rtl.md) ·
   [Atomic output](./docs/atomic-output.md)
-- **Publish a library.** [Tokens and themes](./docs/tokens-and-themes.md) ·
+- **Publish a library.** [Build and `package.json`](./docs/publishing-a-library.md) ·
+  [Tokens and themes](./docs/tokens-and-themes.md) ·
   [Parts and states](./docs/parts.md) ·
   [WyW integration](./docs/wyw-integration.md) ·
   [Styling manifest](./docs/manifest.md) ·

@@ -45,17 +45,12 @@ a module: in a function that takes the name or the parts as parameters the build
 
 ## Style a part from an application
 
-A rule of plain CSS names the class of the part and the attribute of the state:
+In plain CSS, write a rule on the class of the part: see
+[Restyle a component](./using-a-library.md#restyle-a-component).
 
-```css
-.acme-select__popup[data-state="open"] {
-  padding: 16px;
-}
-```
-
-To write it in `css()`, install [dx-styles and its plugin](./getting-started.md) and import the parts
-from the library. Most components put the `className` that they are given on their root, and `when`
-reaches another part inside the root:
+In `css()`, import the parts from the library, with [dx-styles and its plugin](./getting-started.md)
+installed. Most components put the `className` that they are given on their root, and `when` reaches
+another part inside the root:
 
 ```ts
 import { select } from "acme";
@@ -230,23 +225,6 @@ defineParts(
 ```
 
 A part has no local state with the name of a state that it lists.
-
-## Publish parts
-
-In a build the call becomes a plain object. An application reads it from the published module
-without running the library. WyW's CLI replaces the call only in a module that also emits CSS, so
-keep the parts in such a module if the CLI builds the library. WyW's `eval.strategy: "static"` reads
-only a `const` that is exported by its name. It does not follow `export *` or read a frozen object,
-and a bundler may write `const` as `var`: see
-[tokens and themes](./tokens-and-themes.md#publish-a-contract), which holds for parts too.
-
-```ts
-export { acmeStates, select } from "./parts.js";
-```
-
-The classes, the names of states and their attributes are part of what the library publishes. An
-application breaks when one of them changes. The [styling manifest](./manifest.md) lists them in a
-file, for documentation and tests.
 
 ## Recipes over parts
 
