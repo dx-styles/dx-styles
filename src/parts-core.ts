@@ -326,19 +326,12 @@ export function canOverlap(state: State, other: State): boolean {
 }
 
 /**
- * Whether a state reads an attribute of its part: in the selector of the state, or of one
- * of its values. What stands in brackets may be about another element, as in
- * `:has([data-open])`, and does not count.
+ * Whether the selectors of a state name an attribute. Brackets count too: `:is([data-size])` is
+ * about the element of the part, and the other element of `:has([data-size])` may be a part that
+ * carries the attributes of the same recipe.
  */
 export function readsAttribute(selectors: unknown, attribute: string): boolean {
-  let text = JSON.stringify([selectors]);
-
-  for (let before = ""; before !== text; ) {
-    before = text;
-    text = text.replace(/\([^()]*\)/gu, "");
-  }
-
-  return new RegExp(`\\[${attribute}[\\]=~|^$*]`, "iu").test(text);
+  return new RegExp(`\\[${attribute}[\\]=~|^$*]`, "iu").test(JSON.stringify(selectors));
 }
 
 /** Where the parts of a call find the states that they list. */

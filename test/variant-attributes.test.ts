@@ -295,7 +295,15 @@ describe("an axis whose attribute a state of the part has", () => {
     "{ selector: '[data-tone=\"a\"]:hover' }",
     "{ selector: '.x:not(:is(:hover))[data-tone~=\"a\"]:not(:focus)' }",
     "{ selector: '[data-Tone=\"a\"]' }",
+    "{ selector: ':is([data-tone=\"a\"], .is-a)' }",
+    "{ selector: ':where(:is([data-tone=\"a\"]):hover)' }",
+    "{ selector: ':not([data-tone])' }",
+    // Another part in the list may be the other element.
+    "{ selector: ':has([data-tone=\"a\"])' }",
+    "{ selector: ':is([data-tone=\"a\"] *)' }",
+    "{ selector: '[data-l=\"(\"][data-tone=\"a\"][data-r=\")\"]' }",
     '{ attribute: "data-tone", values: ["a", "b"] }',
+    '{ attribute: "data-tone", values: ["(", ")"] }',
   ]) {
     itFails(
       `recipe({ part: ${partWith(state)}, variants: { tone: { x: {} } }, variantAttributes: true })`,
@@ -311,10 +319,6 @@ describe("an axis whose attribute a state of the part has", () => {
     [
       "the state has an attribute that starts with the name",
       "recipe({ part: acmeSelect.trigger, variants: { stat: { a: {} }, siz: { a: {} } }, variantAttributes: true })",
-    ],
-    [
-      "the attribute may be of another element",
-      `recipe({ part: ${partWith("{ selector: ':has(:is(.a, .b)[data-tone])' }")}, variants: { tone: { a: {} } }, variantAttributes: true })`,
     ],
     [
       "a class has the name of the attribute",

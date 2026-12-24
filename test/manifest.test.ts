@@ -766,7 +766,7 @@ export const slots = slotRecipe({ slots: ["root"], variants: { size: { sm: {} } 
       "a.ts": block,
       "b.ts": extension(
         '{ root: { states: ["view"] }, trigger: { states: ["busy", "tone", "near"] } }',
-        `{ busy: true, tone: ["info"], view: true, near: { selector: ':is(.a)[data-near="1"]' } }`,
+        `{ busy: true, tone: ["info"], view: true, near: { selector: ':is([data-near="1"], .a)' } }`,
       ),
     };
     const styles = (list: string) =>
