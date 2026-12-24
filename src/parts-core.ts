@@ -303,8 +303,12 @@ function readPartStates(
 
     for (const [otherName, other] of [...present, ...found]) {
       if (otherName !== name && canOverlap(state, other)) {
+        const advice = present.has(otherName)
+          ? ` The block has ${JSON.stringify(otherName)} there: if you have published ${JSON.stringify(name)}, write it with a selector.`
+          : "";
+
         throw new Error(
-          `${subject} has the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or remove one of them.`,
+          `${subject} has the states ${JSON.stringify(otherName)} and ${JSON.stringify(name)}, which one value of ${state.attribute} may both match. Give each values that the other does not have, or remove one of them.${advice}`,
         );
       }
     }
@@ -534,14 +538,14 @@ export function buildParts(
 interface PublishedBlock {
   readonly handles: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly name: string;
-  readonly parts: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly parts: Readonly<Record<string, unknown>>;
   readonly states: Readonly<Record<string, unknown>>;
 }
 
-/** The states of a part, as a block publishes them. */
-interface PartDeclaration {
-  readonly localStates?: Readonly<Record<string, unknown>>;
-  readonly states?: readonly string[];
+function createDifferenceError(subject: string, block: string, key: string): Error {
+  return new Error(
+    `${subject} differs from the block ${JSON.stringify(block)} at ${JSON.stringify(key)}. Pass the result of defineParts() as it is.`,
+  );
 }
 
 /** Reads the value of `defineParts()`. `advice` ends the message about an extension. */
@@ -576,9 +580,9 @@ export function readPublishedBlock(
   });
 
   if (wrongKey !== undefined) {
-    throw new Error(
-      `${subject} differs from the block ${JSON.stringify(name)} at ${JSON.stringify(wrongKey)}. Pass the result of defineParts() as it is.`,
-    );
+    throw wrongKey.startsWith("$")
+      ? createUnreadableError(subject, "a block", `the field ${JSON.stringify(wrongKey)}`)
+      : createDifferenceError(subject, name, wrongKey);
   }
 
   return { handles, name, parts, states };
@@ -639,17 +643,25 @@ export function buildExtension(base: unknown, parts: unknown, options: unknown =
     const handle = block.handles[key];
     const spec = block.parts[key];
     assertPartHandle(subject, noun, handle);
+    const { localStates = {}, states: names = [] } = Object(spec) as Record<string, unknown>;
+
+    if (!isPlainObject(spec) || !Array.isArray(names) || !isPlainObject(localStates)) {
+      throw createUnreadableError(subject, noun, `the form ${JSON.stringify(spec)}`);
+    }
+
     assertReadable(subject, noun, spec, PART_KEYS, handle.version);
-    const { localStates = {}, states = [] } = spec as PartDeclaration;
     const entries = [
-      ...states.map((name) => [name, blockStates.get(name)] as const),
+      ...(names as readonly string[]).map((name) => [name, blockStates.get(name)] as const),
       ...Object.entries(localStates),
     ];
+    const states = new Map(entries.map(([name, entry]) => [name, readBlockState(name, entry)]));
 
-    return {
-      handle: handle as PartHandle,
-      states: new Map(entries.map(([name, entry]) => [name, readBlockState(name, entry)])),
-    };
+    // A handle taken from an extension or from another version of the block has other states.
+    if (String(Object.keys(handle.is as object).sort()) !== String([...states.keys()].sort())) {
+      throw createDifferenceError(subject, block.name, key);
+    }
+
+    return { handle: handle as PartHandle, states };
   };
   const { added, handles, placed } = buildHandles(declaredParts, {
     block: block.name,

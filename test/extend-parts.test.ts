@@ -170,12 +170,12 @@ describe("an extension", () => {
   });
 
   it("copies the selectors of the block", async () => {
-    const block = withHandle("trigger", 'is: { ...acmeSelect.trigger.is, open: "&.copied" }');
+    const block = withHandle("trigger", 'is: { size: { any: "&.any" }, open: "&.copied" }');
 
     expect(
       (await extensionOf(`extendParts(${block}, { trigger: { states: ["open", "busy"] } })`))
         .trigger.is,
-    ).toMatchObject({ busy: '&[aria-busy="true"]', open: "&.copied" });
+    ).toStrictEqual({ busy: '&[aria-busy="true"]', open: "&.copied", size: { any: "&.any" } });
   });
 
   it("finds names of Object.prototype only where the block has them", async () => {
@@ -242,6 +242,7 @@ describe("a block that another version has built", () => {
     "a class that is no text": withHandle("note", 'kind: "dx-styles/host-part", className: ["a"]'),
     "a field of a part": withHandle("note", 'match: ".x"'),
     "a field of the declaration of a part": withSpec("note", '{ slot: "x" }'),
+    "a form of the declaration of a part": withSpec("note", "true"),
     "a form of a state": withStates('density: { values: ["a"], fallback: "a" }'),
     "a kind of part": '{ ...acmeSelect, note: { kind: "dx-styles/host-part" } }',
     "a version of a part": withHandle("note", "version: 2"),
@@ -261,9 +262,13 @@ describe("a block that another version has built", () => {
     }`;
     const names = '["later", "is_Later", "pressed"]';
 
-    for (const spec of ["{}", `{ states: ${names} }`]) {
+    for (const [spec, is] of [
+      ["{}", {}],
+      [`{ states: ${names} }`, { is_Later: "&.a", later: "&.b", pressed: "&.c" }],
+    ] as const) {
       const parts = `{ ...acmeSelect.$block.parts, root: ${spec} }`;
-      const block = withBlock(`states: ${states}, parts: ${parts}`);
+      const root = `{ ...acmeSelect.root, is: ${JSON.stringify(is)} }`;
+      const block = `{ ...${withBlock(`states: ${states}, parts: ${parts}`)}, root: ${root} }`;
       const value = await extensionOf(
         `extendParts(${block}, { northwindBadge: { states: ${names} }, root: { states: ["busy"] } })`,
       );
@@ -277,7 +282,7 @@ describe("a block that another version has built", () => {
         later: "&:later-pseudo([object a])",
         pressed: "&[aria-pressed]",
       });
-      expect(value.root.is).toStrictEqual({ busy: '&[aria-busy="true"]' });
+      expect(value.root.is).toStrictEqual({ ...is, busy: '&[aria-busy="true"]' });
     }
   });
 });
@@ -454,6 +459,17 @@ describe("a wrong block", () => {
   ]) {
     itFails(`extendParts(${base}, { label: {} })`, differs(key));
   }
+
+  // The handle that an extension has for the part, and the one of an older block.
+  for (const states of [
+    '...acmeSelect.trigger.is, loading: "&[data-loading]"',
+    'open: "&[open]"',
+  ]) {
+    itFails(
+      `extendParts(${withHandle("trigger", `is: { ${states} }`)}, { trigger: {} })`,
+      differs("trigger"),
+    );
+  }
 });
 
 describe("a block with something that this version cannot read", () => {
@@ -464,6 +480,7 @@ describe("a block with something that this version cannot read", () => {
   for (const [block, what] of [
     [withBlock("version: 2, host: true"), "a block with version 2"],
     [withBlock("host: true"), 'a block with the field "host"'],
+    ["{ ...acmeSelect, $host: {} }", 'a block with the field "$host"'],
     [withHandle("trigger", "version: 2"), 'the part "trigger" with version 2'],
     [withHandle("trigger", 'match: ".x"'), 'the part "trigger" with the field "match"'],
     [
@@ -471,6 +488,10 @@ describe("a block with something that this version cannot read", () => {
       'the part "trigger" with the kind "dx-styles/host-part"',
     ],
     [withSpec("trigger", '{ slot: "x" }'), 'the part "trigger" with the field "slot"'],
+    ...["true", "null", "[]", '{"states":{"open":{}}}', '{"localStates":null}'].map((spec) => [
+      withSpec("trigger", spec),
+      `the part "trigger" with the form ${spec}`,
+    ]),
     [
       withStates('open: { value: "a", fallback: "a" }'),
       'the state "open" with the form {"value":"a","fallback":"a"}',
@@ -561,13 +582,17 @@ describe("a wrong part or state of an extension", () => {
 
   itFails(
     'extendParts(acmeSelect, { trigger: { states: ["shut"] } }, { states: { shut: { attribute: "data-state", values: ["open", "shut"] } } })',
-    overlap("trigger", '"open" and "shut"', "data-state"),
+    `${overlap("trigger", '"open" and "shut"', "data-state")} The block has "open" there: if you have published "shut", write it with a selector.`,
   );
   // The definition of the block counts, which reads the attribute.
-  itFails(
-    'extendParts(acmeSelect, { note: { states: ["busy", "loading"] } }, { states: { busy: { selector: \'[aria-busy="true"]\' }, loading: { attribute: "aria-busy", value: "true" } } })',
-    overlap("note", '"busy" and "loading"', "aria-busy"),
-  );
+  const both =
+    'extendParts(acmeSelect, { note: { states: ["busy", "loading"] } }, { states: { busy: { selector: \'[aria-busy="true"]\' }, loading: { attribute: "aria-busy", value: "true" } } })';
+
+  itFails(both, overlap("note", '"busy" and "loading"', "aria-busy"));
+
+  it("names no state of the block where the call lists both", () => {
+    expect(() => run(both)).toThrow(/remove one of them\.$/u);
+  });
 
   itFails(
     'extendParts(acmeSelect, { trigger: { className: "northwind-trigger" } })',
