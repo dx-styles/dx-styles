@@ -83,8 +83,10 @@ wyw({
 - `sublayers` (default `["tokens", "themes", "components"]`): the sublayers in ascending
   priority. The three role names come in that order; extra names may go anywhere around them. Each
   name is one CSS identifier without dots, listed once.
-- `after` (default `[]`): the layers of the dx-styles kits this build is built on (below).
-- `preprocessor` (default `"stylis"`): what WyW's `preprocessor` is (below).
+- `after` (default `[]`): the layers of the
+  [kits this build is built on](#a-kit-built-on-another-kit-cascadeafter).
+- `preprocessor` (default `"stylis"`): what WyW's `preprocessor` is, for
+  [builds without stylis](#builds-without-stylis-cascadepreprocessor).
 
 `anchors` and `placement` are build errors: the library's CSS never names the application's layers.
 Applications write [the statement](#the-applications-statement) that orders their layers and the
@@ -248,23 +250,6 @@ of the kits built on it, their own `!important` included. A base that wants a do
 override such a value reads it from a token (`background-color: var(--acme-chip-bg, …) !important`)
 that the downstream sets with a normal declaration in its own layer.
 
-### Builds without stylis: `cascade.preprocessor`
-
-The processors cannot see WyW's own `preprocessor` setting, so `cascade.preprocessor` says what it
-is. With `"none"` (WyW's `preprocessor: "none"`, or a custom preprocessor that leaves nested
-statements in place), WyW nests each layer in its style rule, which needs CSS nesting in the browser
-or a minifier that lowers it, and dx-styles checks the keys of each style for it.
-
-Nothing reports a build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"`: the
-keys below are then not refused.
-
-Under `"none"`, an at-rule key in a style, at any depth, is a build error unless it is `@media`,
-`@supports`, `@container`, `@layer` or `@starting-style`: other at-rules are not allowed inside a
-style rule, and browsers drop them there. `@scope` is refused too, since nested in the style rule it
-styles matching elements inside the styled element. Use `keyframes()` for animations, and the
-hand-written file above for the rest. `:global()` rules need stylis: under `none` their text reaches
-the browser, which drops them.
-
 ### At-rule keys that stylis breaks
 
 With stylis, two at-rule keys are build errors under `cascade`:
@@ -276,57 +261,6 @@ With stylis, two at-rule keys are build errors under `cascade`:
 
 A `@scope (.acme-root)` key under stylis gives `@scope (.acme-root) { .x { … } }`: it styles the
 style's element inside a `.acme-root`.
-
-### `:global()` keys
-
-WyW's `:global()` handling keeps only the selector inside `:global(…)`. With stylis and `cascade`,
-a style key is a build error when an item of its selector list holds `:global(<selector>)` followed
-by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
-before it other than `&`, a nested selector key or a `$rtl` override inside it, or when it sits
-below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
-style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
-either spelling below a block is a build error.
-
-These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
-wrong element or with no selector, turns it into CSS that breaks the rules after it, or drops the
-whole style:
-
-- `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
-- `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;
-- a list with both `:global(…)` and `& :global(…)`, also with `:global() .acme-a` for the first: write
-  two keys;
-- `:global()` with something before it, inside its brackets or right after it, or as one item of a
-  list, and a second `:global(…)` after it: the key of a block is `":global()"` alone, and with one
-  selector after a space, `":global() .acme-chip"`, it is that selector;
-- a declaration directly in a block, also inside an at-rule key there: write it under a selector;
-- `&` in a key that stands directly in a block, and below such a key any `&` but one at the start of
-  a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
-  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
-- below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
-  selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
-  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
-  also in a style with `$rtl`: write `&:dir(rtl)`;
-- `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
-  ancestor or `&.acme-on` for a state of the element;
-- a `:global(` whose bracket never closes: close it;
-- a quote or a round bracket without its pair in a comment inside `:global(…)`, which WyW reads as
-  part of the selector: remove the comment, or that character from it.
-
-```ts
-export const base = css({
-  "@layer reset": {
-    ":global()": {
-      ".acme-chip": { margin: 0, "&:hover": { margin: 1 } },
-    },
-  },
-});
-```
-
-One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
-`& :global(<selector>)` without nested selector keys, `":global() .acme-chip"` with `&` only at the
-start of the keys below it, `@keyframes :global(<name>)` and `:global(…)` names in `animation` values
-stay allowed. The 1.x `layer` option and builds without `cascade` still compile the failing forms as
-before.
 
 ### One top-level layer per build
 
@@ -353,16 +287,6 @@ these keeps the order:
 Name the top-level layer after whose CSS it is (`acme`, `acme-ui`), avoid the usual layer words of
 applications (`properties`, `theme`, `base`, `components`, `utilities`, `reset`, `app`), and dot it
 to sit inside a vendor layer (`vendor.acme`). It need not equal the class prefix.
-
-### Two dx-styles configurations in one build
-
-Two WyW plugin instances, each with its own `cascade`, work in one Vite build when every module is
-matched by exactly one instance (an unfiltered instance placed before the kit's moves the kit's
-rules into its own layer, with no error), when the instances agree on every option that shapes a
-name (`displayName`, `classNameSlug`, `minifyClassNames`), and when the application's statement
-orders both top-level layers. The Next.js integration gives one set of loader options to every
-module outside `node_modules`, so a kit compiled from its sources in a Next.js application gets the
-application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
 
 ### The host matters twice
 
@@ -492,8 +416,9 @@ each `package.json` once per process: a renamed package reaches a running dev se
 restart. In Next.js, also delete `.next`, which keeps compiled modules between runs.
 
 The `dxs_` prefix never appears in extracted CSS. It marks class names composed outside
-extraction: build-internal preeval references (visible in explain manifests) and the
-`dx-styles/test-support` runtime mocks.
+extraction: those of [a file that the plugin did not see](./getting-started.md#a-class-without-css),
+build-internal preeval references (visible in explain manifests) and the `dx-styles/test-support`
+runtime mocks.
 
 ## Testing without the plugin
 
@@ -516,3 +441,81 @@ Every subpath of the package has a `default` condition, so Jest in CommonJS mode
 without a mapper. Such a kit ships ES modules that import their CSS files: under Jest, add the kit
 to the `transformIgnorePatterns` exception and map `\.css$` to a stub module; under Vitest, list the
 kit in `test.server.deps.inline`.
+
+## `:global()` keys
+
+WyW's `:global()` handling keeps only the selector inside `:global(…)`. With stylis and `cascade`,
+a style key is a build error when an item of its selector list holds `:global(<selector>)` followed
+by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
+before it other than `&`, a nested selector key or a `$rtl` override inside it, or when it sits
+below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
+style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
+either spelling below a block is a build error.
+
+These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
+wrong element or with no selector, turns it into CSS that breaks the rules after it, or drops the
+whole style:
+
+- `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
+- `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;
+- a list with both `:global(…)` and `& :global(…)`, also with `:global() .acme-a` for the first: write
+  two keys;
+- `:global()` with something before it, inside its brackets or right after it, or as one item of a
+  list, and a second `:global(…)` after it: the key of a block is `":global()"` alone, and with one
+  selector after a space, `":global() .acme-chip"`, it is that selector;
+- a declaration directly in a block, also inside an at-rule key there: write it under a selector;
+- `&` in a key that stands directly in a block, and below such a key any `&` but one at the start of
+  a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
+  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
+- below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
+  selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
+  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
+  also in a style with `$rtl`: write `&:dir(rtl)`;
+- `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
+  ancestor or `&.acme-on` for a state of the element;
+- a `:global(` whose bracket never closes: close it;
+- a quote or a round bracket without its pair in a comment inside `:global(…)`, which WyW reads as
+  part of the selector: remove the comment, or that character from it.
+
+```ts
+export const base = css({
+  "@layer reset": {
+    ":global()": {
+      ".acme-chip": { margin: 0, "&:hover": { margin: 1 } },
+    },
+  },
+});
+```
+
+One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
+`& :global(<selector>)` without nested selector keys, `":global() .acme-chip"` with `&` only at the
+start of the keys below it, `@keyframes :global(<name>)` and `:global(…)` names in `animation` values
+stay allowed. The 1.x `layer` option and builds without `cascade` still compile the failing forms as
+before.
+
+## Builds without stylis: `cascade.preprocessor`
+
+The processors cannot see WyW's own `preprocessor` setting, so `cascade.preprocessor` says what it
+is. With `"none"` (WyW's `preprocessor: "none"`, or a custom preprocessor that leaves nested
+statements in place), WyW nests each layer in its style rule, which needs CSS nesting in the browser
+or a minifier that lowers it, and dx-styles checks the keys of each style for it.
+
+Nothing reports a build that runs WyW's `none` with `cascade.preprocessor` left at `"stylis"`: the
+keys below are then not refused.
+
+Under `"none"`, an at-rule key in a style, at any depth, is a build error unless it is `@media`,
+`@supports`, `@container`, `@layer` or `@starting-style`: other at-rules are not allowed inside a
+style rule, and browsers drop them there. `@scope` is refused too, since nested in the style rule it
+styles matching elements inside the styled element. Use `keyframes()` for animations, and a
+[hand-written file](#extra-sublayers) for the rest. `:global()` rules need stylis: under `none` their text reaches
+the browser, which drops them.
+
+## Two dx-styles configurations in one build
+
+Two WyW plugin instances, each with its own `cascade`, work in one Vite build when every module is
+matched by exactly one instance (an unfiltered instance placed before the kit's moves the kit's
+rules into its own layer, with no error), when the instances agree on every option that shapes a
+name (`displayName`, `classNameSlug`, `minifyClassNames`), and when the application's statement
+orders both top-level layers. The Next.js integration gives one set of loader options to every
+module outside `node_modules`, so a kit compiled from its sources in a Next.js application gets the
+application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.

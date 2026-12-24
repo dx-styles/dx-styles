@@ -78,17 +78,19 @@ export const wave = css({
 
 Name collisions become your responsibility, as in plain CSS.
 
-## Eval strategies
+## An animation of another module
 
-The compiled consumer of an imported animation keeps a bare `import "./motion";` — that import is
-what carries the declaring module's `@keyframes` rule into your bundle.
+A style that takes an animation from another module needs that module in the bundle, since the
+`@keyframes` rule is there. The build keeps a bare import for it:
 
 ```ts
-import "./motion"; // keeps the @keyframes rule in the bundle
+import { css } from "dx-styles";
 import { spin } from "./motion";
 
 export const spinner = css({ animationName: spin });
+// built: import "./motion"; export const spinner = "spinner_1x2y3z";
 ```
 
-Same-file usage and runtime-position usage (`<div style={{ animationName: spin }} />`) are
-unaffected.
+A package with a `sideEffects` list has to name the module there, the source and the built file:
+`"./src/motion.ts", "./dist/motion.js"`. Otherwise the bundler drops the import with the rule: the
+element does not move, and nothing reports it.

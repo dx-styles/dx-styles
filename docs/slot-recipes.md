@@ -46,6 +46,10 @@ return (
 
 Slot recipes keep class selection explicit and avoid runtime style object allocation.
 
+A slot takes the result of `css()` too, for a style that slots or components share. Bind
+`css(shared, { … })` to a constant first: inside the recipe it fails the build. See
+[shared styles](./recipes.md#shared-styles).
+
 To give the elements public classes that an application can use, declare them with `defineParts()`
 and pass the block: `slotRecipe({ parts: select, slots: ["inner"], … })`. The parts are slots of the
 recipe, and `slots` lists those that stay private. See

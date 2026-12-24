@@ -54,6 +54,19 @@ export const hint = css({
 // .acme-select[disabled] .hint_4d5e6f { opacity: 0.5; }
 ```
 
+Most components put the `className` that they are given on their root. A style reaches another part
+inside the root with `when`:
+
+```ts
+export const wide = css({
+  [`& ${select.popup.when.open}`]: { padding: "16px" },
+});
+// <Select className={wide} />
+```
+
+`[select.popup.is.open]` does nothing in such a style: it asks for a root with the state of the
+popup.
+
 ## Handles
 
 | | Example | Value |

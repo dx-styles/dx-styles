@@ -1,6 +1,8 @@
 # Atomic output
 
-dx-styles has two supported output models. The default, **semantic**, emits one class per style:
+dx-styles has two supported output models. Only the default, **semantic**, works with
+[`cascade`](./wyw-integration.md#the-cascade-option) and
+[`layer`](./wyw-integration.md#cascade-layer). It emits one class per style:
 `css({ color: "red", padding: 4 })` becomes `.button_bhhycyd{color:red;padding:4px;}`. The
 **atomic** model emits one shared class per declaration, an atom: the same style becomes
 `.dx-39_vtc9dhbe{color:red;}` and `.dx-9b_dfhgmh3l{padding:4px;}`, and every other style that
