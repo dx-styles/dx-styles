@@ -50,7 +50,8 @@ export interface MatrixCase {
 export type NextExampleVariant =
   | "next-default-targets"
   | "browserslist-120"
-  | "dir-selector-excluded";
+  | "dir-selector-excluded"
+  | "webpack";
 
 export interface MatrixManifest {
   readonly cases: readonly MatrixCase[];
@@ -128,19 +129,26 @@ async function prepareNextExample(
     recursive: true,
   });
   await writeFile(join(dir, "app", "acme", "kit.css"), kitCss);
-  if (options.cascade === true) {
+  if (options.cascade === true || options.webpack === true) {
     // The application's own styles get the cascade through the options of
-    // @wyw-in-js/nextjs; examples/next itself does not change.
+    // @wyw-in-js/nextjs; examples/next itself does not change. With webpack WyW looks for its
+    // configuration file from the checkout root, so the class names get their labels here too.
+    const processors = {
+      dxStyles: {
+        ...(options.cascade === true ? { cascade: fixtureCascade } : {}),
+        minifyClassNames: false,
+      },
+    };
     const source = await readFile(join(dir, "next.config.mjs"), "utf8");
     const config = source.replace(
       /\}\);\n$/u,
       `}, ${JSON.stringify({
-        loaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
-        turbopackLoaderOptions: { processors: { dxStyles: { cascade: fixtureCascade, minifyClassNames: false } } },
+        loaderOptions: { displayName: true, processors },
+        turbopackLoaderOptions: { processors },
       })});\n`,
     );
     if (config === source) {
-      throw new Error(`The cascade options were not added to ${join(dir, "next.config.mjs")}: its ending changed.`);
+      throw new Error(`The WyW options were not added to ${join(dir, "next.config.mjs")}: its ending changed.`);
     }
     await writeFile(join(dir, "next.config.mjs"), config);
   }
@@ -224,6 +232,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
         browserslist: nextDefaultBrowserslist(),
         experimental: { lightningCssFeatures: { exclude: ["dir-selector"] } },
       },
+      webpack: { browserslist: nextDefaultBrowserslist(), webpack: true },
     };
     const examples = withCascade ? nextExampleCascade : nextExample;
     for (const [variant, options] of Object.entries(variants) as [
@@ -232,7 +241,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
     ][]) {
       const dir = join(pipelineRoot, `next-example--${variantDir}${variant}`);
       await prepareNextExample(dir, kitCss, { ...options, cascade: withCascade });
-      await nextBuild(dir);
+      await nextBuild(dir, options);
       examples[variant] = dir;
     }
 

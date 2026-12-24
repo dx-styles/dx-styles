@@ -5,6 +5,7 @@ import "./kit.css";
 import {
   appButton,
   appInlineStart,
+  appPadded,
   appRangeThumb,
   appRightToLeft,
   appSelectPicker,
@@ -27,7 +28,7 @@ export default function AcmePage() {
       >
         Save
       </button>
-      <section className={`${appTile} ${appTileRaised}`}>
+      <section className={`${appPadded} ${appTile} ${appTileRaised}`}>
         <div className={`${appTile} ${appTileFlat} ${appTileRing}`} />
       </section>
     </main>

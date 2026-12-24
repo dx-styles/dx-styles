@@ -54,6 +54,11 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     ".x{margin:0;margin-inline-start:8px;}",
     ".x{margin:0;}.x{margin-inline-start:8px;}",
   ],
+  "a top or bottom after a side, which a minifier would join with the shorthand above": [
+    `{ $rtl: true, padding: 8, paddingLeft: 32, color: "red", "&:hover": { paddingLeft: 3 }, paddingTop: 12, paddingBottom: 1 }`,
+    ".x{padding:8px;padding-top:12px;padding-bottom:1px;padding-inline-start:32px;color:red;}.x:hover{padding-inline-start:3px;}",
+    ".x{padding:8px;}.x{padding-top:12px;}.x{padding-bottom:1px;}.x{padding-inline-start:32px;}.x{color:red;}.x:hover{padding-inline-start:3px;}",
+  ],
   "nested keys": [
     `{ $rtl: true, "& .c": { left: 3 }, "&:hover": { left: 1 }, "&::before": { left: 2 }, "@media (min-width: 1px)": { left: 5 } }`,
     ".x .c{inset-inline-start:3px;}.x:hover{inset-inline-start:1px;}.x::before{inset-inline-start:2px;}@media (min-width: 1px){.x{inset-inline-start:5px;}}",
@@ -143,13 +148,48 @@ const LOGICAL_NAMES: readonly (readonly [RegExp, string])[] = [
 const rename = (cssText: string) =>
   LOGICAL_NAMES.reduce((text, [pattern, name]) => text.replace(pattern, name), cssText);
 
-describe("$rtl adds no rule and moves none", () => {
+const INLINE = /(?:margin|padding)-(?:inline|left|right)[\w-]*:[^;]*;/gu;
+const TOP_OR_BOTTOM = /(?:margin|padding)-(?:bottom|top):[^;]*;/gu;
+const withoutDeclarations = (cssText: string, pattern: RegExp) =>
+  cssText.replace(pattern, "").replace(/[^{}]+\{\}/gu, "").replace(/[^{}]+\{\}/gu, "");
+
+/** Only a top or a bottom may stand elsewhere, and only on the other side of declarations for the left or the right. */
+const expectSameOrder = (marked: null | string, plain: string) => {
+  for (const pattern of [INLINE, TOP_OR_BOTTOM]) {
+    expect(withoutDeclarations(marked ?? "", pattern)).toBe(withoutDeclarations(rename(plain), pattern));
+  }
+};
+
+describe("$rtl adds no rule and moves only a top or a bottom before a side", () => {
   const styles = generateRtlStyles(20261223, 300);
 
   it("in 300 random styles, semantic", async () => {
+    let moved = 0;
+
     for (const style of styles) {
       const plain = await buildStyle(JSON.stringify(style));
-      expect(await buildStyle(JSON.stringify({ $rtl: true, ...style }))).toBe(rename(plain));
+      const marked = await buildStyle(JSON.stringify({ $rtl: true, ...style }));
+      expectSameOrder(marked, plain);
+      moved += marked === rename(plain) ? 0 : 1;
+    }
+
+    expect(moved).toBeGreaterThan(3);
+  });
+
+  it("leaves a top or a bottom behind what sets it too", async () => {
+    for (const style of [
+      `{ $rtl: true, marginLeft: 1, margin: 2, marginTop: 3 }`,
+      `{ $rtl: true, margin: 1, marginLeft: 2, marginBlock: 3, marginTop: 4 }`,
+      `{ $rtl: true, margin: 1, marginLeft: 2, "@media print": { margin: 3 }, marginTop: 4 }`,
+      `{ $rtl: true, margin: 1, marginLeft: 2, WebkitMarginBefore: 3, marginTop: 4 }`,
+      `{ $rtl: true, margin: 1, marginLeft: 2, all: "unset", marginTop: 4 }`,
+      `{ $rtl: true, margin: 1, paddingLeft: 2, marginTop: 4 }`,
+      `{ margin: 1, marginLeft: 2, marginTop: 4 }`,
+    ]) {
+      for (const preprocessor of ["stylis", "none"] as const) {
+        const cssText = await buildStyle(style, { preprocessor });
+        expect(cssText.indexOf("margin-top:")).toBeGreaterThan(cssText.search(/(?:margin|padding)-(?:inline-start|left):/u));
+      }
     }
   });
 
@@ -163,7 +203,8 @@ describe("$rtl adds no rule and moves none", () => {
 
       if (plain !== null) {
         built += 1;
-        expect(marked).toBe(rename(plain));
+        expect(marked).not.toBeNull();
+        expectSameOrder(marked, plain);
       }
     }
 

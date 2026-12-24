@@ -3,8 +3,9 @@
  *
  * In horizontal left-to-right text `left` and `inset-inline-start` are one side,
  * so nothing changes there; in right-to-left the browser puts that side on the
- * right. The declaration stays in its rule and at its place, and no other rule
- * is written, so what wins in left-to-right wins in right-to-left too.
+ * right. The declaration stays in its rule and at its place, but for a top or a
+ * bottom that comes before it (`placeBlockSides`), and no other rule is written,
+ * so what wins in left-to-right wins in right-to-left too.
  */
 import {
   isStyleHandle,
@@ -136,6 +137,53 @@ function cutAuthoredRtl(style: StyleObject, inherited: RtlState): StylePart[] {
   }, []);
 }
 
+/** The top and the bottom of the families whose shorthand a minifier joins with them. */
+const BLOCK_SIDE = /^(margin|padding)(?:-bottom|-top|Bottom|Top)$/u;
+
+/** Whether a property sets the top or the bottom of the family. */
+const setsBlockSide = (name: string, family: string) =>
+  new RegExp(
+    `^(?:all$|(?:-?webkit-?)?${family}(?:$|-?(?:after|before|block|bottom|top)))`,
+    "iu",
+  ).test(name);
+
+/** The properties of a style entry, those of nested keys included. */
+function readPropertyNames(key: string, value: StyleEntry): readonly string[] {
+  return isStyleObject(value)
+    ? Object.entries(value).flatMap(([name, entry]) => readPropertyNames(name, entry))
+    : [key];
+}
+
+/**
+ * The entries of a style with `$rtl`, a `paddingTop` or `paddingBottom` that follows a side of
+ * `$rtl` before that side, and the same for margins. cssnano before 9, which the minimizers of
+ * webpack and Next.js run, and csso join `padding: 8px` and a later `padding-top` at the place of
+ * the latter, so that a `padding-inline-start` between them loses. In horizontal writing the two
+ * never set one side of an element, so a browser gives the same in both orders.
+ */
+function placeBlockSides(style: StyleObject): readonly (readonly [string, StyleEntry])[] {
+  const placed: (readonly [string, StyleEntry])[] = [];
+
+  for (const entry of Object.entries(style)) {
+    const family = BLOCK_SIDE.exec(entry[0])?.[1];
+    let place = -1;
+
+    if (family !== undefined) {
+      const last = placed.findLastIndex(([key, value]) =>
+        readPropertyNames(key, value).some((name) => setsBlockSide(name, family)),
+      );
+      place = placed.findIndex(
+        ([key, value], index) =>
+          index > last && key.startsWith(family) && isWrittenByRtl(key, value),
+      );
+    }
+
+    placed.splice(place === -1 ? placed.length : place, 0, entry);
+  }
+
+  return placed;
+}
+
 const capitalize = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 
 /**
@@ -175,7 +223,7 @@ interface Level {
 function levelToCSS(style: StyleObject, level: Level): string {
   const rtl = nextRtlState(style, level.rtl);
 
-  return Object.entries(style)
+  return (rtl.enabled ? placeBlockSides(style) : Object.entries(style))
     .map(([key, value]) => {
       if (isRtlMarkerKey(key) || value === undefined || value === null || value === false) {
         return "";
