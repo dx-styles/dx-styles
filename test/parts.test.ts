@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { buildExpression, itFails, runExpression, runtimeEntries } from "./in-every-entry";
+import { createStylisPreprocessorOn } from "./stylis-4.3-preprocessor";
 import { projectRoot, type StyleTransformOptions, transformStyles } from "./wyw-transform";
 
 /**
@@ -32,9 +33,20 @@ const withState = (entry: string) => withStates(`{ on: ${entry} }`, '["on"]');
 const withClass = (className: string) =>
   `defineParts("acme-select", { root: { className: ${className} } })`;
 
+/**
+ * The selectors that a state may have, with the strings that each gives, and some
+ * that it may not have. Everything that reads or writes a state holds to this file.
+ */
+const selectorStates = JSON.parse(
+  readFileSync(join(projectRoot, "test/selector-states.json"), "utf8"),
+) as {
+  readonly accepted: readonly Readonly<Record<"is" | "not" | "selector" | "when", string>>[];
+  readonly refused: readonly string[];
+};
+
 /** The value of the `export const value` that the build wrote. */
 function readLiteral(code: string): unknown {
-  const literal = /^export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
+  const literal = /(?:^|\n)export const value = (?<text>[^]*?);?\s*$/u.exec(code)?.groups?.text;
   expect(literal, code).toBeDefined();
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the build wrote this literal
   return (new Function(`return ${literal};`) as () => unknown)();
@@ -347,6 +359,115 @@ describe("a state", () => {
   });
 });
 
+describe("a state on a selector", () => {
+  for (const { is, not, selector, when } of selectorStates.accepted) {
+    it(`gives ${selector} as written`, async () => {
+      const expression = withState(`{ selector: ${JSON.stringify(selector)} }`);
+
+      expect(await stateOf(expression)).toEqual([is, not, when]);
+      expect(await valueOf(expression)).toMatchObject({ $block: { states: { on: { selector } } } });
+    });
+  }
+
+  for (const copy of ["stylis", "stylis-4.3.0"] as const) {
+    it(`comes out of ${copy === "stylis" ? "WyW's stylis" : copy} unchanged`, async () => {
+      const file = join(projectRoot, ".tmp", "parts", "selectors.ts");
+      const { cssText } = await transformStyles(
+        [
+          'import { css } from "dx-styles";',
+          "export const card = css({",
+          ...selectorStates.accepted.flatMap(({ is, not, when }) =>
+            [is, not, `${when} &`].map((key) => `  ${JSON.stringify(key)}: { color: "red" },`),
+          ),
+          "});",
+        ].join("\n"),
+        file,
+        {
+          classNameSlug: "[title]",
+          ...(copy === "stylis"
+            ? {}
+            : { preprocessor: await createStylisPreprocessorOn(copy, file) }),
+        },
+      );
+
+      expect(cssText.trim()).toBe(
+        selectorStates.accepted
+          .flatMap(({ is, not, when }) => [
+            is.replace("&", ".card"),
+            not.replace("&", ".card"),
+            `${when} .card`,
+          ])
+          .map((selector) => `${selector}{color:red;}`)
+          .join(""),
+      );
+    });
+  }
+
+  it("may stand beside another one, and beside a state on an attribute that its selector reads", async () => {
+    const { root } = await handlesOf(
+      withStates(
+        '{ on: true, off: { selector: ":not([data-on])" }, busy: { selector: ".is-busy" } }',
+        '["on", "off", "busy"]',
+      ),
+    );
+
+    expect(root.is).toEqual({ busy: "&.is-busy", off: "&:not([data-on])", on: "&[data-on]" });
+  });
+});
+
+describe("a local state of a part", () => {
+  const combo = `defineParts("acme-combo", {
+    root: { localStates: { disabled: { selector: ".acme-combo-off" }, wide: true } },
+    option: {
+      localStates: { disabled: { selector: ".acme-combo-option-off" }, size: ["small", "large"] },
+      states: ["open"],
+    },
+  }, { states: ${states} })`;
+
+  it("stands beside the states that the part lists", async () => {
+    const value = await handlesOf(combo);
+
+    expect(value.option).toMatchObject({
+      is: {
+        disabled: "&.acme-combo-option-off",
+        open: '&[data-state="open"]',
+        size: {
+          any: '&:is([data-size="small"], [data-size="large"])',
+          large: '&[data-size="large"]',
+          small: '&[data-size="small"]',
+        },
+      },
+      not: { disabled: "&:not(.acme-combo-option-off)" },
+      when: { disabled: ".acme-combo__option.acme-combo-option-off" },
+    });
+    expect(value.root.is).toEqual({ disabled: "&.acme-combo-off", wide: "&[data-wide]" });
+  });
+
+  it("is published with its part, without the fields that are undefined", async () => {
+    expect(
+      await valueOf(
+        'defineParts("acme-tag", { root: { localStates: { on: { attribute: undefined, value: "yes" } } }, label: { localStates: undefined } })',
+      ),
+    ).toMatchObject({
+      $block: { parts: { label: {}, root: { localStates: { on: { value: "yes" } } } }, states: {} },
+      root: { is: { on: '&[data-on="yes"]' } },
+    });
+    expect(await valueOf(combo)).toMatchObject({
+      $block: {
+        parts: {
+          option: {
+            localStates: {
+              disabled: { selector: ".acme-combo-option-off" },
+              size: ["small", "large"],
+            },
+            states: ["open"],
+          },
+        },
+      },
+    });
+  });
+});
+
 describe("a block under each strategy of evaluation", () => {
   const vocabulary = `export const states = ${states};\n`;
   const plain = {
@@ -425,7 +546,7 @@ describe("a property under two conditions of one state", () => {
 });
 
 describe("a value that CSS reads as text", () => {
-  const values = ["a b", "a,b", "a;b", "{a}", "a/* b */", "(a", "]", "it's", "//a", "@media", "é", "A"];
+  const values = ["a b", "a,b", "a;b", "a}", "a */ b", "(a", "]", "it's", "//a", "a@2x", "é", "A"];
 
   it("reaches the CSS as written", async () => {
     const block = `defineParts("acme-select", { root: { states: ["on"] } }, { states: { on: ${JSON.stringify(values)} } })`;
@@ -501,7 +622,7 @@ describe("a wrong part", () => {
   );
   itFails(
     'defineParts("acme-select", { root: { clasName: "Root" } })',
-    'dx-styles defineParts() part "root" has an unknown key "clasName". Known keys: className, states. Remove or correct the key.',
+    'dx-styles defineParts() part "root" has an unknown key "clasName". Known keys: className, states, localStates. Remove or correct the key.',
   );
 
   for (const className of ['"a b"', '"1a"', '"-1a"', '"--a"', '""', '"a:b"', "null", '["a"]']) {
@@ -544,6 +665,34 @@ describe("a wrong list of states", () => {
     'dx-styles defineParts() part "root" lists the state "toString", which the option states does not have.',
   );
 
+  const local = (names: string, localStates: string) =>
+    `defineParts("acme-select", { root: { states: ${names}, localStates: ${localStates} } }, { states: { on: true } })`;
+
+  itFails(
+    local('["on"]', '{ on: { selector: ".is-on" } }'),
+    'dx-styles defineParts() part "root" lists the state "on" and has a local state of that name.',
+  );
+  itFails(
+    local('["on"]', '{ off: { attribute: "data-on", value: "no" } }'),
+    'dx-styles defineParts() part "root" has the states "on" and "off", which one value of data-on may both match. Give each values that the other does not have, or remove one of them.',
+  );
+  itFails(
+    local("[]", '{ on: true, off: { attribute: "data-on", value: "no" } }'),
+    'dx-styles defineParts() part "root" has the states "on" and "off", which one value of data-on may both match. Give each values that the other does not have, or remove one of them.',
+  );
+  itFails(
+    local("[]", '["on"]'),
+    'dx-styles defineParts() part "root" key "localStates" is an array. Write an object.',
+  );
+  itFails(
+    local("[]", "{ On: true }"),
+    'dx-styles defineParts() part "root" has the state name "On". Write it as a part key',
+  );
+  itFails(
+    local("[]", "{ on: false }"),
+    'dx-styles defineParts() part "root" state "on" is none of the forms of a state.',
+  );
+
   for (const [open, closed] of [
     ["true", '{ attribute: "data-open", value: "no" }'],
     ["true", '{ attribute: "data-open" }'],
@@ -554,7 +703,7 @@ describe("a wrong list of states", () => {
         `{ open: ${open}, busy: true, closed: ${closed} }`,
         '["open", "busy", "closed"]',
       ),
-      'dx-styles defineParts() part "root" lists the states "open" and "closed", which one value of data-open may both match. Give each values that the other does not have, or list one of them.',
+      'dx-styles defineParts() part "root" has the states "open" and "closed", which one value of data-open may both match. Give each values that the other does not have, or remove one of them.',
     );
   }
 });
@@ -569,11 +718,11 @@ describe("a wrong state", () => {
 
   itFails(
     withState('{ vale: "a" }'),
-    'dx-styles defineParts() state "on" has an unknown key "vale". Known keys: attribute, value, values. Remove or correct the key.',
+    'dx-styles defineParts() state "on" has an unknown key "vale". Known keys: attribute, value, values, selector. Remove or correct the key.',
   );
 
   const forms =
-    'dx-styles defineParts() state "on" is none of the forms of a state. Write true, a list of values, { attribute }, { value } or { values }, the last two also with an attribute. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.';
+    'dx-styles defineParts() state "on" is none of the forms of a state. Write true, a list of values, { attribute }, { value }, { values } or { selector }. An attribute may stand beside value or values. A list has a value, and an attribute is lowercase letters, digits and "-", with a letter first.';
 
   for (const entry of [
     "[]",
@@ -583,6 +732,7 @@ describe("a wrong state", () => {
     "null",
     '"on"',
     "{ value: undefined }",
+    "{ selector: undefined }",
     '{ value: "a", values: ["b"] }',
     "{ values: [] }",
     '{ values: "a" }',
@@ -594,9 +744,39 @@ describe("a wrong state", () => {
     itFails(withState(entry), forms);
   }
 
+  for (const attribute of ["aria-expanded", "aria-busy"]) {
+    itFails(
+      withState(`{ attribute: "${attribute}" }`),
+      `dx-styles defineParts() state "on" is the presence of ${attribute}, which may be there with the value "false". Give it a value, or write { selector: "[${attribute}]" }.`,
+    );
+  }
+});
+
+describe("a wrong selector of a state", () => {
+  const advice = (selector: string) =>
+    `dx-styles defineParts() state "on" has the selector ${selector}. Write one compound of classes, attribute selectors and pseudo-classes on one line, such as ".is-open:not(:hover)", and no other key in the entry. A comma, a space, a tag or an id goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Nowhere stands an "&", a pseudo-element, a comment, a ":has()" in another one, or a class that needs a "\\". An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'; a string holds no "\\", "&", "{", "/*", "</", control character, line separator, or ":" or "@" before a letter, "-" or ":". The pseudo-classes are, in lower case, :active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited, and with brackets :is(), :where(), :not(), :has(), :nth-child(), :nth-last-child(), :nth-of-type(), :nth-last-of-type() and :state().`;
+
+  for (const selector of selectorStates.refused) {
+    itFails(withState(`{ selector: ${JSON.stringify(selector)} }`), advice(JSON.stringify(selector)));
+  }
+
+  // In time that grows with the text, not with a power of its names.
+  itFails(withState('{ selector: `:is(${"-a ".repeat(40)}!)` }'), "Write one compound of classes");
+
+  for (const selector of [".${undefined}", ":is(.${{}}, .a)", '[data-x="${{}}"]']) {
+    itFails(
+      withState(`{ selector: \`${selector}\` }`),
+      'which holds an object or undefined. Write each class as text, not as the result of css() or a class of a CSS module, and after a state with a list of values write one of them or "any".',
+    );
+  }
+
+  itFails(withState('{ selector: ":hover", attribute: "data-on" }'), advice('":hover"'));
+  itFails(withState('{ selector: ":hover", values: ["a"] }'), advice('":hover"'));
+  itFails(withState("{ selector: null }"), advice("null"));
+  itFails(withState('{ selector: [":hover"] }'), advice("an array"));
   itFails(
-    withState('{ attribute: "aria-expanded" }'),
-    'dx-styles defineParts() state "on" is the presence of aria-expanded, which may be there with the value "false". Give it a value.',
+    'defineParts("acme-select", { root: { localStates: { on: { selector: ":hover, :focus" } } } })',
+    'dx-styles defineParts() part "root" state "on" has the selector ":hover, :focus". Write one',
   );
 });
 
@@ -609,7 +789,7 @@ describe("a state with a list of values in place of one of its selectors", () =>
 
 describe("a wrong value of a state", () => {
   const rule = (value: string) =>
-    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", ":global(", control character or line separator.`;
+    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", "/*", "</", control character, line separator, or ":" or "@" before a letter, "-" or ":".`;
 
   for (const value of [
     "",
@@ -622,6 +802,13 @@ describe("a wrong value of a state", () => {
     "a\\b",
     "a&b",
     ":global(a)",
+    "a{",
+    "::placeholder",
+    ":read-only",
+    "@charset",
+    "a @import",
+    "a/*",
+    "</style>",
     "a\nb",
     "a\u0000b",
     "a\u0085b",

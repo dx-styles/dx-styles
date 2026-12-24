@@ -1,6 +1,6 @@
 # Parts and states
 
-A component library gives its elements public classes and shows their states in attributes.
+A component library gives its elements public classes and shows their states, mostly in attributes.
 `defineParts()` declares both in one place. The library uses the result in its markup and its
 styles, and an application uses the same result to restyle the component.
 
@@ -112,6 +112,7 @@ dx-styles does not compare the classes of two blocks, so give each block a name 
 | `open: { attribute: "data-state", value: "open" }` | `[data-state="open"]` |
 | `side: ["top", "bottom"]` | `[data-side="top"]`, `[data-side="bottom"]` |
 | `sort: { attribute: "aria-sort", values: ["ascending", "descending"] }` | `[aria-sort="ascending"]`, `[aria-sort="descending"]` |
+| `focused: { selector: ":focus-visible" }` | `:focus-visible`: see [states on selectors](#states-on-selectors) |
 
 A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. An entry that
 names no attribute has `data-` and the name in kebab case: `focusRing: true` is
@@ -121,12 +122,89 @@ dx-styles. Keep `as const`: without it the types do not know the values.
 - **Presence.** An attribute that is there with the value `"false"` still matches `[data-open]`.
   React renders `data-open={false}` that way. Leave the attribute out,
   `data-open={open || undefined}`, or give the state a value. `aria-*` attributes often have the
-  value `"false"`, so a state on the presence of one is an error. `draggable` and `contenteditable`
-  take `"false"` too, with no error: give a state on one of them a value.
+  value `"false"`, so a state on the presence of one is an error. If you mean it, write
+  `{ selector: "[aria-busy]" }`. `draggable` and `contenteditable` take `"false"` too, with no
+  error: give a state on one of them a value.
 - **Values.** A value keeps its case. It is not empty and not `any`, does not start with `$`, has no
-  space at either end, and holds no double quote, `\`, `&`, `:global(` or control character.
+  space at either end, and holds no double quote, `\`, `&`, `{`, `/*`, `</`, control character, or
+  `:` or `@` before a letter, `-` or `:`. Builds read these in a string too.
 - **One attribute.** One part may have two states on one attribute if each has values and they share
   none, as with `data-state="open"` and `data-state="closed"`. On two parts they do not meet.
+
+### States on selectors
+
+A state that a component shows in a class or a pseudo-class has a `selector`:
+
+```ts
+const button = defineParts(
+  "acme-button",
+  { root: { states: ["busy", "disabled"] } },
+  {
+    states: {
+      busy: { selector: ".is-busy" },
+      disabled: { selector: ":is(:disabled, .is-disabled, fieldset:disabled *)" },
+    },
+  },
+);
+
+button.root.is.busy; // "&.is-busy"
+button.root.not.busy; // "&:not(.is-busy)"
+button.root.when.disabled; // ".acme-button:is(:disabled, .is-disabled, fieldset:disabled *)"
+```
+
+- It is one compound of classes, pseudo-classes and attribute selectors, on one line. A list, a tag,
+  an id and a space stand in brackets, as above.
+- Write a class as text. In the build the result of `css()` is an object, and a class of a CSS
+  module, such as `styles.disabled`, is `undefined`. A class that needs an escape, such as `md:open`,
+  has no selector here.
+- An attribute selector is `[data-mode]` or `[data-mode="edit"]`: the value in quotes, no spaces, and
+  no flag but `i`, as in `[data-mode="edit" i]`. A string follows the rule for values above.
+- The pseudo-classes are those that Chromium, Firefox and Safari know and whose meaning builds keep:
+  - of links and focus: `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:hover`, `:link`,
+    `:target`, `:visited`;
+  - of form fields: `:autofill`, `:checked`, `:default`, `:disabled`, `:enabled`, `:in-range`,
+    `:indeterminate`, `:invalid`, `:optional`, `:out-of-range`, `:required`, `:user-invalid`,
+    `:user-valid`, `:valid`;
+  - of the place in the document: `:empty`, `:first-child`, `:first-of-type`, `:last-child`,
+    `:last-of-type`, `:only-child`, `:only-of-type`, `:root`, and `:nth-child()`,
+    `:nth-last-child()`, `:nth-of-type()` and `:nth-last-of-type()` without `of`;
+  - of elements that open or are custom: `:defined`, `:modal`, `:open`, `:popover-open`, `:state()`;
+  - with selectors in brackets: `:has()`, `:is()`, `:not()`, `:where()`. A `:has()` holds no other.
+- Any other pseudo-class is an error. A build moves the rules of `:read-only` behind all others of the
+  style, copies `:any-link`, `:fullscreen` and `:placeholder-shown` under older names, with which
+  `not` can match an element that is in the state, and may turn `:dir(rtl)` into a list of languages.
+  - For a read-only field write `{ attribute: "readonly" }`, and for both kinds of links
+    `:is(:link, :visited)`.
+  - For an empty field or an element in fullscreen, let the component set an attribute of its own.
+  - The key of a style takes every selector, such as `"&:dir(rtl)"`, but a build changes it there as
+    well. [Right-to-left styles](./rtl.md) says which builds change `:dir()`.
+- A build for browsers without `:is()`, such as postcss-preset-env 11 with the browsers `defaults`,
+  rewrites an `:is()` inside `:not()`, and `not` can then match too much. Leave such browsers out of
+  its targets.
+- In the [atomic output](./atomic-output.md) one style may set a property under `is.busy` and
+  `not.busy` if the selector is a single class, attribute or pseudo-class. Put a longer one into
+  `:is()`: `:is(.is-open:not(:hover))`.
+
+### States of one part
+
+`localStates` declares states of one part, in the same forms. Two parts may use one name for
+different selectors:
+
+```ts
+defineParts(
+  "acme-combo",
+  {
+    root: { localStates: { disabled: { selector: ".acme-combo-disabled" } } },
+    option: {
+      states: ["open"],
+      localStates: { disabled: { selector: ".acme-combo-option-disabled" } },
+    },
+  },
+  { states: acmeStates },
+);
+```
+
+A part has no local state with the name of a state that it lists.
 
 ## Publish parts
 

@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "accepted": [
+    {
+      "selector": ":focus-visible",
+      "is": "&:focus-visible",
+      "not": "&:not(:focus-visible)",
+      "when": ".acme-select:focus-visible"
+    },
+    {
+      "selector": ".is-disabled",
+      "is": "&.is-disabled",
+      "not": "&:not(.is-disabled)",
+      "when": ".acme-select.is-disabled"
+    },
+    {
+      "selector": ".Is-Größe._2",
+      "is": "&.Is-Größe._2",
+      "not": "&:not(.Is-Größe._2)",
+      "when": ".acme-select.Is-Größe._2"
+    },
+    {
+      "selector": ".is-\ud83d\ude00",
+      "is": "&.is-\ud83d\ude00",
+      "not": "&:not(.is-\ud83d\ude00)",
+      "when": ".acme-select.is-\ud83d\ude00"
+    },
+    {
+      "selector": ".\ud83d\ude00",
+      "is": "&.\ud83d\ude00",
+      "not": "&:not(.\ud83d\ude00)",
+      "when": ".acme-select.\ud83d\ude00"
+    },
+    {
+      "selector": ":is(:disabled, .disabled, fieldset:disabled *)",
+      "is": "&:is(:disabled, .disabled, fieldset:disabled *)",
+      "not": "&:not(:is(:disabled, .disabled, fieldset:disabled *))",
+      "when": ".acme-select:is(:disabled, .disabled, fieldset:disabled *)"
+    },
+    {
+      "selector": ":is(:not([data-x]), [data-x=\"a\"])",
+      "is": "&:is(:not([data-x]), [data-x=\"a\"])",
+      "not": "&:not(:is(:not([data-x]), [data-x=\"a\"]))",
+      "when": ".acme-select:is(:not([data-x]), [data-x=\"a\"])"
+    },
+    {
+      "selector": ":is( .a>.b , .c + .d ~ *, li#one.e )",
+      "is": "&:is( .a>.b , .c + .d ~ *, li#one.e )",
+      "not": "&:not(:is( .a>.b , .c + .d ~ *, li#one.e ))",
+      "when": ".acme-select:is( .a>.b , .c + .d ~ *, li#one.e )"
+    },
+    {
+      "selector": ":is(-a -b, -a.-b)",
+      "is": "&:is(-a -b, -a.-b)",
+      "not": "&:not(:is(-a -b, -a.-b))",
+      "when": ".acme-select:is(-a -b, -a.-b)"
+    },
+    {
+      "selector": ":not(:is(.a, .b *):where([data-x]), .c)",
+      "is": "&:not(:is(.a, .b *):where([data-x]), .c)",
+      "not": "&:not(:not(:is(.a, .b *):where([data-x]), .c))",
+      "when": ".acme-select:not(:is(.a, .b *):where([data-x]), .c)"
+    },
+    {
+      "selector": ":has(> .icon)",
+      "is": "&:has(> .icon)",
+      "not": "&:not(:has(> .icon))",
+      "when": ".acme-select:has(> .icon)"
+    },
+    {
+      "selector": ":has(+ .a, ~ .b)",
+      "is": "&:has(+ .a, ~ .b)",
+      "not": "&:not(:has(+ .a, ~ .b))",
+      "when": ".acme-select:has(+ .a, ~ .b)"
+    },
+    {
+      "selector": ":state(checked)",
+      "is": "&:state(checked)",
+      "not": "&:not(:state(checked))",
+      "when": ".acme-select:state(checked)"
+    },
+    {
+      "selector": ":state(--checked)",
+      "is": "&:state(--checked)",
+      "not": "&:not(:state(--checked))",
+      "when": ".acme-select:state(--checked)"
+    },
+    {
+      "selector": ":nth-child( -n + 3 )",
+      "is": "&:nth-child( -n + 3 )",
+      "not": "&:not(:nth-child( -n + 3 ))",
+      "when": ".acme-select:nth-child( -n + 3 )"
+    },
+    {
+      "selector": ":nth-child(+3n)",
+      "is": "&:nth-child(+3n)",
+      "not": "&:not(:nth-child(+3n))",
+      "when": ".acme-select:nth-child(+3n)"
+    },
+    {
+      "selector": ":nth-child(odd)",
+      "is": "&:nth-child(odd)",
+      "not": "&:not(:nth-child(odd))",
+      "when": ".acme-select:nth-child(odd)"
+    },
+    {
+      "selector": ":nth-of-type(3)",
+      "is": "&:nth-of-type(3)",
+      "not": "&:not(:nth-of-type(3))",
+      "when": ".acme-select:nth-of-type(3)"
+    },
+    {
+      "selector": ":is(:autofill, .is-filled)",
+      "is": "&:is(:autofill, .is-filled)",
+      "not": "&:not(:is(:autofill, .is-filled))",
+      "when": ".acme-select:is(:autofill, .is-filled)"
+    },
+    {
+      "selector": "[data-p~=\"outlined\"]",
+      "is": "&[data-p~=\"outlined\"]",
+      "not": "&:not([data-p~=\"outlined\"])",
+      "when": ".acme-select[data-p~=\"outlined\"]"
+    },
+    {
+      "selector": "[lang|=\"en\"]",
+      "is": "&[lang|=\"en\"]",
+      "not": "&:not([lang|=\"en\"])",
+      "when": ".acme-select[lang|=\"en\"]"
+    },
+    {
+      "selector": "[href^=\"https://\"]",
+      "is": "&[href^=\"https://\"]",
+      "not": "&:not([href^=\"https://\"])",
+      "when": ".acme-select[href^=\"https://\"]"
+    },
+    {
+      "selector": "[href$=\".pdf\"]",
+      "is": "&[href$=\".pdf\"]",
+      "not": "&:not([href$=\".pdf\"])",
+      "when": ".acme-select[href$=\".pdf\"]"
+    },
+    {
+      "selector": "[class*=\"icon-\"i]",
+      "is": "&[class*=\"icon-\"i]",
+      "not": "&:not([class*=\"icon-\"i])",
+      "when": ".acme-select[class*=\"icon-\"i]"
+    },
+    {
+      "selector": "[data-x=\"a)b\"]",
+      "is": "&[data-x=\"a)b\"]",
+      "not": "&:not([data-x=\"a)b\"])",
+      "when": ".acme-select[data-x=\"a)b\"]"
+    },
+    {
+      "selector": "[data-x='it']",
+      "is": "&[data-x='it']",
+      "not": "&:not([data-x='it'])",
+      "when": ".acme-select[data-x='it']"
+    },
+    {
+      "selector": "[aria-busy=true]",
+      "is": "&[aria-busy=true]",
+      "not": "&:not([aria-busy=true])",
+      "when": ".acme-select[aria-busy=true]"
+    },
+    {
+      "selector": "[aria-busy=\"TRUE\" i]",
+      "is": "&[aria-busy=\"TRUE\" i]",
+      "not": "&:not([aria-busy=\"TRUE\" i])",
+      "when": ".acme-select[aria-busy=\"TRUE\" i]"
+    },
+    {
+      "selector": "[aria-busy=TRUE i]",
+      "is": "&[aria-busy=TRUE i]",
+      "not": "&:not([aria-busy=TRUE i])",
+      "when": ".acme-select[aria-busy=TRUE i]"
+    },
+    {
+      "selector": "[focus-ring]",
+      "is": "&[focus-ring]",
+      "not": "&:not([focus-ring])",
+      "when": ".acme-select[focus-ring]"
+    },
+    {
+      "selector": ".before:is(.host, .after)",
+      "is": "&.before:is(.host, .after)",
+      "not": "&:not(.before:is(.host, .after))",
+      "when": ".acme-select.before:is(.host, .after)"
+    },
+    {
+      "selector": ":not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "is": "&:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)",
+      "not": "&:not(:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited))",
+      "when": ".acme-select:not(:active, :autofill, :checked, :default, :defined, :disabled, :empty, :enabled, :first-child, :first-of-type, :focus, :focus-visible, :focus-within, :hover, :in-range, :indeterminate, :invalid, :last-child, :last-of-type, :link, :modal, :only-child, :only-of-type, :open, :optional, :out-of-range, :popover-open, :required, :root, :target, :user-invalid, :user-valid, :valid, :visited)"
+    },
+    {
+      "selector": ".is-open:not(:hover):active",
+      "is": "&.is-open:not(:hover):active",
+      "not": "&:not(.is-open:not(:hover):active)",
+      "when": ".acme-select.is-open:not(:hover):active"
+    },
+    {
+      "selector": ":is(.a  .b)",
+      "is": "&:is(.a  .b)",
+      "not": "&:not(:is(.a  .b))",
+      "when": ".acme-select:is(.a  .b)"
+    },
+    {
+      "selector": ":nth-child(2n+1)",
+      "is": "&:nth-child(2n+1)",
+      "not": "&:not(:nth-child(2n+1))",
+      "when": ".acme-select:nth-child(2n+1)"
+    },
+    {
+      "selector": ":nth-last-child(2n - 1)",
+      "is": "&:nth-last-child(2n - 1)",
+      "not": "&:not(:nth-last-child(2n - 1))",
+      "when": ".acme-select:nth-last-child(2n - 1)"
+    },
+    {
+      "selector": ":nth-last-of-type(even)",
+      "is": "&:nth-last-of-type(even)",
+      "not": "&:not(:nth-last-of-type(even))",
+      "when": ".acme-select:nth-last-of-type(even)"
+    },
+    {
+      "selector": ":where(:link, :visited)",
+      "is": "&:where(:link, :visited)",
+      "not": "&:not(:where(:link, :visited))",
+      "when": ".acme-select:where(:link, :visited)"
+    },
+    {
+      "selector": "[data-x=\"a: b, a */ b}; it's\"]",
+      "is": "&[data-x=\"a: b, a */ b}; it's\"]",
+      "not": "&:not([data-x=\"a: b, a */ b}; it's\"])",
+      "when": ".acme-select[data-x=\"a: b, a */ b}; it's\"]"
+    },
+    {
+      "selector": ":not(:has(> .a), :is(:has(+ .b), .c)):has(.d)",
+      "is": "&:not(:has(> .a), :is(:has(+ .b), .c)):has(.d)",
+      "not": "&:not(:not(:has(> .a), :is(:has(+ .b), .c)):has(.d))",
+      "when": ".acme-select:not(:has(> .a), :is(:has(+ .b), .c)):has(.d)"
+    },
+    {
+      "selector": "[href$=\"@2x.png\"]",
+      "is": "&[href$=\"@2x.png\"]",
+      "not": "&:not([href$=\"@2x.png\"])",
+      "when": ".acme-select[href$=\"@2x.png\"]"
+    },
+    {
+      "selector": "[data-x=\"a @ b // < /d >\"]",
+      "is": "&[data-x=\"a @ b // < /d >\"]",
+      "not": "&:not([data-x=\"a @ b // < /d >\"])",
+      "when": ".acme-select[data-x=\"a @ b // < /d >\"]"
+    }
+  ],
+  "refused": [
+    "",
+    " ",
+    ":hover, :focus",
+    ":hover ",
+    " :hover",
+    ":hover :focus",
+    ".a > .b",
+    "button.a",
+    "*",
+    "*.a",
+    "#id",
+    ".a#id",
+    ":hover::before",
+    ":before",
+    ":is(:BEFORE)",
+    ":not(::part(a))",
+    ":first-line",
+    ":is(:first-letter)",
+    ":after",
+    ":host",
+    ":is(:host(.a))",
+    ":HOST-CONTEXT(.a)",
+    ":read-only",
+    ":not(:Read-Write)",
+    ":is(.a, :read-only)",
+    ":-webkit-any(.a, .b)",
+    ":is(:autofill, :-webkit-autofill)",
+    ":where(.a :not(:PLACEHOLDER-SHOWN))",
+    ":not(:is(.a, :any-link))",
+    ":is(:fullscreen, .a)",
+    "&.a",
+    ":is(& .a)",
+    "[x=\"a&b\"]",
+    "[x=\":global(.a)\"]",
+    ":global(.a)",
+    ":is(:global(.a) *)",
+    ":global",
+    ":local(.a)",
+    ".a/* c */",
+    ":is(.a /* , */, .b)",
+    ".a\\:b",
+    "[x=\"\\61\"]",
+    "[x=\"{\"]",
+    "[x=\"::placeholder\"]",
+    "[x=':read-only']",
+    ".a\n",
+    ":is(.a\n.b)",
+    "[x=\"a b\"]",
+    ":is(.a]",
+    ":is(.a",
+    ".a)",
+    ":is(.a))",
+    "[x",
+    "[x=\"a]",
+    ":is([x=\"a)",
+    ":is((.a))",
+    "(.a)",
+    ":is(.a;b)",
+    ":is(.a{b)",
+    ":is(.a % .b)",
+    ":is(svg|a)",
+    ":is(.a || .b)",
+    "@media",
+    ".a!",
+    ".a..b",
+    ".a.",
+    ":",
+    ".",
+    "[]",
+    ".a(.b)",
+    ":is(.a)(.b)",
+    ":is (.a)",
+    ".1a",
+    ":is(.1a)",
+    ".-1a",
+    ".--a",
+    ":1a",
+    ":not(1a)",
+    ":is(#1)",
+    ".a ",
+    ".a×b",
+    ":not()",
+    ":is( )",
+    ":is(.a,)",
+    ":is(, .a)",
+    ":is(.a,, .b)",
+    ":not(.a >)",
+    ":not(.a > > .b)",
+    ":not(>)",
+    ":not(> .a)",
+    ":is(> .a, .b)",
+    ":nth-child(> .a)",
+    ":has(> > .a)",
+    ":has(>> .a)",
+    ":is(.a*)",
+    ":is(**)",
+    ":is(.a\"b\")",
+    ":lang(\"en\")",
+    ":lang(\"en\", \"fr\")",
+    ":lang(en, fr)",
+    ":LANG(en, fr)",
+    ":nth-child(2n+)",
+    ":nth-child(2n 1)",
+    ":nth-child(.a 2n)",
+    ":nth-child(2n+1 of)",
+    "[data-x=2]",
+    "[x=]",
+    "[x=\"a\"\"b\"]",
+    "[ x ]",
+    "[x = \"a\"]",
+    "[x=\"a\" j]",
+    "[x=\"a\" s]",
+    "[x=a s]",
+    "[x=\"a\" i i]",
+    "[1a]",
+    "[svg|x]",
+    ".is-open:not(:hover):HOVER",
+    ":IS(.a  .b)",
+    ":dir(rtl)",
+    ":lang(en)",
+    ":is(:lang(en), :lang(fr))",
+    ":nth-child(2n+1 of .f .item)",
+    ":nth-last-child(2N - 1 of li, .a)",
+    "[data-mode=\":host\"]",
+    "[data-x=\":before, /* a */ b}; it's\"]",
+    ":hovr",
+    ":dir(ltr)",
+    ":any-link",
+    ":fullscreen",
+    ":nth-child(2)a",
+    ":has(> 2n)",
+    ":not(2)",
+    ":nth-child(> 2n)",
+    ":is(.a:disabledx)",
+    ":state(\"a\")",
+    "[x=&]",
+    "[x=\"a:b\"]",
+    "[x=\"a:-b\"]",
+    ":--checked",
+    ":placeholder-shown",
+    ":not(:placeholder-shown)",
+    ":has(:has(> .a))",
+    ":has(> :has(> .a), + .c)",
+    ":not(:has(~ :has(> .a)))",
+    ":has(:is(.a, :not(:has(.b))))",
+    ":is({, .a)",
+    "{",
+    "[x=\"@charset\"]",
+    "[x='@import url(a);']",
+    "[x=\"@-a\"]",
+    "[x=\"a/*\"]",
+    "[x=\"</style>\"]"
+  ]
+}

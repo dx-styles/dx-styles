@@ -49,6 +49,9 @@ buttonVars.bgg; // error
 export const parts: readonly AnyPart[] = [chip.root, separator.root, toolbar.item, toolbarParts.root];
 export const selectors: readonly string[] = [
   chip.root.is.open,
+  toolbar.item.is.focused,
+  toolbar.item.is.size.any,
+  toolbarParts.item.not.size.large,
   toolbar.root.not.side.any,
   toolbar.root.when.vertical,
   toolbarParts.root.is.side.top,
@@ -61,4 +64,6 @@ createTokenContract({ gap: null }, { declaredOn: [toolbar.root], prefix: "acme-a
 chip.root.is.side; // error
 separator.root.is.open; // error
 toolbar.root.is.side.left; // error
+toolbar.root.is.size; // error
+toolbarParts.item.is.size.medium; // error
 toolbarParts.root.is.side.left; // error
