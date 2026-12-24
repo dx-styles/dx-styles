@@ -163,16 +163,25 @@ export function slotRecipe<
 export { cx };
 
 /**
+ * `TSelection`, in a form that keeps the literal types of the other props. From the property
+ * `type: "button"`, TypeScript would infer `type: string`. Not exported: the declarations of a library then write
+ * it out, and need no name from here.
+ */
+type SelectionProps<TSelection> = {
+  [TAxis in keyof TSelection]?: TSelection[TAxis] | (TSelection[TAxis] & (TAxis | boolean));
+};
+
+/**
  * Splits recipe variant selections from the remaining component props.
  */
 export function splitRecipeProps<TSelection extends object, TProps extends object>(
   recipeValue: (selection?: TSelection) => string,
-  props: TProps & NoInfer<TSelection>,
+  props: TProps & SelectionProps<NoInfer<TSelection>>,
 ): {
   readonly otherProps: Omit<TProps, keyof TSelection>;
   readonly variantProps: TSelection;
 } {
-  return splitRecipePropsRuntime(recipeValue, props);
+  return splitRecipePropsRuntime<TSelection, TProps>(recipeValue, props);
 }
 
 /**
@@ -180,12 +189,12 @@ export function splitRecipeProps<TSelection extends object, TProps extends objec
  */
 export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
   recipeValue: (selection?: TSelection) => Record<string, string>,
-  props: TProps & NoInfer<TSelection>,
+  props: TProps & SelectionProps<NoInfer<TSelection>>,
 ): {
   readonly otherProps: Omit<TProps, keyof TSelection>;
   readonly variantProps: TSelection;
 } {
-  return splitSlotRecipePropsRuntime(recipeValue, props);
+  return splitSlotRecipePropsRuntime<TSelection, TProps>(recipeValue, props);
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   type RecipeVariantProps,
   slotRecipe,
   type SlotRecipeConfig,
+  splitRecipeProps,
 } from "dx-styles";
 
 import { overflowToolbar } from "./extensions.js";
@@ -45,3 +46,6 @@ export const gridHandles = createSlotRecipeStyleHandles(
     variants: { columns: { 2: { root: { gap: 0 } } }, on: { true: { cell: { gap: 0 } } } },
   }),
 );
+
+/** A function of dx-styles with its types filled in. */
+export const splitTone = splitRecipeProps<{ readonly tone?: "danger" }, { readonly id: string }>;

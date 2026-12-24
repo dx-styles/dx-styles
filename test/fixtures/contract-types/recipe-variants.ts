@@ -5,6 +5,7 @@ import {
   type Recipe,
   recipe,
   type RecipeConfig,
+  type RecipeVariantProps,
   type SlotRecipe,
   slotRecipe,
   type SlotRecipeConfig,
@@ -59,6 +60,20 @@ splitRecipeProps(button, { size: "xl" as const }); // error TS2322: Type '"xl"' 
 splitSlotRecipeProps(card, { size: "xl" as const }); // error TS2322: Type '"xl"' is not assignable
 
 // Any recipe, and helpers over any recipe.
+// The other props keep the types that a button has for them.
+interface ButtonProps {
+  readonly hidden?: true;
+  readonly id?: string;
+  readonly type?: "button" | "submit";
+}
+declare const buttonProps: ButtonProps & RecipeVariantProps<typeof button>;
+export const htmlProps: readonly ButtonProps[] = [
+  splitRecipeProps(button, { type: "button", ...buttonProps }).otherProps,
+  splitRecipeProps(button, { ...buttonProps, hidden: true, type: "submit" }).otherProps,
+  splitRecipeProps(plain, { type: buttonProps.id === "x" ? "button" : "submit" }).otherProps,
+  splitSlotRecipeProps(card, { hidden: true, size: "sm", type: "button" }).otherProps,
+];
+
 export const recipes: readonly Recipe[] = [button, plain];
 export const slotRecipes: readonly SlotRecipe[] = [card];
 export const cards: SlotRecipe<"root" | "title"> = card;
@@ -69,6 +84,9 @@ export function split<TVariants extends VariantDefinitions, TProps extends objec
   return value(splitRecipeProps(value, props).variantProps);
 }
 export function valueOf<TVariants extends VariantDefinitions, TAxis extends keyof TVariants>(
+export function splitObject<TRecipe extends Recipe<any>>(value: TRecipe, props: object): object {
+  return splitRecipeProps(value, props).otherProps;
+}
   value: keyof TVariants[TAxis] & string,
 ): VariantSelection<TVariants>[TAxis] {
   return value;

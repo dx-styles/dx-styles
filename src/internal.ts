@@ -1152,7 +1152,7 @@ function splitPropsByVariantOrder<TVariantProps extends object, TProps extends o
 // TypeScript infers what it takes, and not its variants.
 export function splitRecipeProps<TSelection extends object, TProps extends object>(
   recipe: (selection?: TSelection) => string,
-  props: TProps & NoInfer<TSelection>,
+  props: TProps,
 ): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeRecipeDefinition(recipe, "splitRecipeProps()");
   return splitPropsByVariantOrder<TSelection, TProps>(
@@ -1164,7 +1164,7 @@ export function splitRecipeProps<TSelection extends object, TProps extends objec
 
 export function splitSlotRecipeProps<TSelection extends object, TProps extends object>(
   recipe: (selection?: TSelection) => Record<string, string>,
-  props: TProps & NoInfer<TSelection>,
+  props: TProps,
 ): SplitRecipePropsResult<TSelection, TProps> {
   const definition = readRuntimeSlotRecipeDefinition(recipe, "splitSlotRecipeProps()");
   return splitPropsByVariantOrder<TSelection, TProps>(
