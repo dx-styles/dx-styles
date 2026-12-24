@@ -6,9 +6,48 @@ on:
     branches:
       - main
 
+# The jobs run at the same time, and a run takes as long as its longest one. A suite that comes to
+# hold the others up is split here, as `tests`, `type-performance`, `hosts` and `frameworks` are.
 jobs:
+  # `bun run ci` in two jobs, this one and `tests`.
   ci:
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      # Before the tests, which read what it writes.
+      - name: Build
+        run: bun run build
+
+      - name: Test
+        run: bun run test:own
+
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -27,8 +66,12 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      - name: Check
-        run: bun run ci
+      - name: Build dx-styles
+        run: bun run build:wyw && bun run build:js && bun run build:types
+
+      # The timings only balance the shards: a file that they lack still runs in one of them.
+      - name: Test
+        run: bun run test:files --shard=${{ matrix.shard }} --timings=test/timings.json
 
   # The minimum Bun that dx-styles states for `test-support` under `mock.module`, and
   # `checkCascade()` in it without a DOM and under happy-dom.
@@ -58,6 +101,10 @@ jobs:
   # The type cost of token contracts of a large kit with every supported TypeScript.
   type-performance:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -77,6 +124,8 @@ jobs:
 
       - name: Type performance
         run: bun run test:type-performance
+        env:
+          SHARD: ${{ matrix.shard }}
 
   browser:
     runs-on: ubuntu-latest
@@ -141,15 +190,57 @@ jobs:
       - name: Pipeline matrix
         run: bun run test:pipeline
 
+  # Applications of real hosts, each built once and read in the three engines.
+  hosts:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The other hosts are listed from the folder, so that a new file runs without a change here:
+        # Vitest's `--exclude` does not reach the projects of a config, which the engines are.
+        include:
+          - name: Next.js
+            files: test/hosts/next.test.ts
+          - name: other hosts
+            files: $(ls test/hosts/*.test.ts | grep -v /next.test.ts)
+    name: hosts (${{ matrix.name }})
+    # As in the job `browser`.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      options: --user 1001
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.0
+
+      - name: Setup Bun
+        run: npm install --global bun@1.4.3
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
       - name: Install hosts
         run: bun install --frozen-lockfile --cwd test/hosts
 
       - name: Host rows
-        run: bun run test:hosts
+        run: bun run test:hosts ${{ matrix.files }}
 
   # Kits and applications that a framework's own compiler builds, read in Chromium.
   frameworks:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: layer statement
+            files: test/frameworks/statement
+          - name: compilers
+            files: --exclude test/frameworks/statement/statement.test.ts
+    name: frameworks (${{ matrix.name }})
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -181,4 +272,4 @@ jobs:
         run: bunx playwright install --only-shell chromium
 
       - name: Framework fixtures
-        run: bun run test:frameworks
+        run: bun run test:frameworks ${{ matrix.files }}
