@@ -42,7 +42,8 @@ be interpolated into selectors. Group coordinated elements with a
 
 Keys and values go into the stylesheet as written. One that could take the CSS after it along, such
 as `"calc(1px"`, fails the build. Outside strings and `url()` this includes `//`, which stylis reads
-as a comment. dx-styles does not check that browsers know a value.
+as a comment, and with `preprocessor: "none"` too, since the calls do not know the preprocessor.
+dx-styles does not check that browsers know a value.
 
 Use `cx(...)` to join class names at runtime:
 
