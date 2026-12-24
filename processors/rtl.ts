@@ -95,14 +95,15 @@ function isAuthoredRtlKey(key: string): boolean {
   );
 }
 
-/** Whether an item of a key ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
-function dropsNestedKeys(key: string): boolean {
-  return splitSelectorItems(key).some((item) => {
-    const global = readGlobalItem(item);
-    return (
-      global !== null && global.inner !== "" && global.after === "" && /&\s+$/u.test(global.before)
-    );
-  });
+/** Whether a selector ends in `& :global(<selector>)`: WyW drops the keys nested in it. */
+function dropsNestedKeys(selector: string): boolean {
+  const global = readGlobalItem(selector);
+  return (
+    global !== null &&
+    global.inner !== "" &&
+    global.after === "" &&
+    /&\s+$/u.test(stripLiterals(global.before))
+  );
 }
 
 interface StylePart {
@@ -257,13 +258,20 @@ function levelToCSS(style: StyleObject, level: Level): string {
           rtl: isAuthoredRtlKey(key) || isNonElementAtRule(key) ? NO_RTL : rtl,
         };
 
-        if (nextRtlState(value, rtl).enabled && dropsNestedKeys(key)) {
+        const items = nextRtlState(value, rtl).enabled ? splitSelectorItems(key) : [];
+        const dropping = items.filter(dropsNestedKeys);
+
+        if (dropping.length > 0) {
+          const others = items.filter((item) => !dropping.includes(item)).join(",");
           return cutAuthoredRtl(value, rtl)
-            .map(({ isAuthoredRtl, style: part }) =>
-              isAuthoredRtl
-                ? `${RTL_ELEMENT_KEY}{${key}{${levelToCSS(part, { ...nested, rtl: NO_RTL })}}}`
-                : `${key}{${levelToCSS(part, nested)}}`,
-            )
+            .map(({ isAuthoredRtl, style: part }) => {
+              if (!isAuthoredRtl) {
+                return `${key}{${levelToCSS(part, nested)}}`;
+              }
+
+              const css = levelToCSS(part, { ...nested, rtl: NO_RTL });
+              return `${RTL_ELEMENT_KEY}{${dropping.join(",")}{${css}}}${others && `${others}{${RTL_ELEMENT_KEY}{${css}}}`}`;
+            })
             .join("");
         }
 

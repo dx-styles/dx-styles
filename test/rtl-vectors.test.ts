@@ -117,9 +117,13 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ "& :global(.d)": { $rtl: true, left: 1, "@media print": { left: 2, "&:dir(rtl)": { left: 3 }, right: 4 }, right: 5 } }`,
     ".d .x{inset-inline-start:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}.d .x{inset-inline-end:5px;}@media print{.d .x{inset-inline-end:4px;}}",
   ],
-  "&:dir(rtl) below a list with & :global(<selector>)": [
-    `{ $rtl: true, "& :global(.d), &.on": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
-    ".d .x,.x.on{inset-inline-start:1px;}.d .x:dir(rtl),.x:dir(rtl).on{left:2px;}",
+  "&:dir(rtl) below & :global(<selector>) with a comment": [
+    `{ $rtl: true, "& /* a */ :global(.d)": { "&:dir(rtl)": { left: 2 } } }`,
+    ".d .x:dir(rtl){left:2px;}",
+  ],
+  "&:dir(rtl) below a list with & :global(<selector>), for the element of each item": [
+    `{ $rtl: true, "& :global(.d), &.on, & .c": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".d .x,.x.on,.x .c{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}.x.on:dir(rtl),.x .c:dir(rtl){left:2px;}",
   ],
 };
 
