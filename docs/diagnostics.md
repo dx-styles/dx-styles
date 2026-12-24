@@ -83,8 +83,9 @@ keeps every other layer of the page where it is:
 @layer properties, theme, base, acme, components, utilities;
 ```
 
-When the anchors are out of order themselves (`utilities` before `base`), no place fits, and
-`statement` is `null`: the application puts its own layers in order first.
+When the anchors are out of order themselves, such as `utilities` before `base`, no place fits, and
+`statement` is `null`. The message names two layers that are the wrong way round. One statement has
+to order all the layers that the message lists.
 
 On a Tailwind CSS v4 page, the first layer declaration may be Tailwind's own `@layer properties;`,
 above the application's statement. Tailwind writes it when a utility in use needs a registered
@@ -180,6 +181,12 @@ its own. That call covers only the application's layers:
 ```ts
 checkCascade({ layer: "acme-final", anchors: { after: ["utilities"] } });
 ```
+
+**A library with several top-level layers** calls the check for each one whose CSS the page has
+loaded, with its other layers among the anchors; for a layer that is not loaded, the check reports
+`layer-missing`. Each report moves only its own layer or has no statement, so call the check with
+`output: "return"` and, when a report has a `layer-order` problem, print the full statement that the
+library documents.
 
 **A kit built on another kit** belongs between more layers. `after` lists the application's layers
 that the base documents and every layer of the kit's `"dx-styles".layers` field but its own.
