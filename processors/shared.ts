@@ -1771,7 +1771,22 @@ export function collectDependencies(
   });
 }
 
+/**
+ * Leaves a chain such as `css({ … }).concat(" z")` or `recipe({ … })()` to its
+ * inner call. WyW offers both to the processor, and the chain replaced by the
+ * value of the inner call would lose what follows it.
+ */
+export function skipCallOnResult(params: ProcessorParams[0]): void {
+  if (params[1]?.[0] === "call" && params.length > 2) {
+    // WyW's sentinel for a usage that is not the processor's: it is compared by identity.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    throw DxStylesBaseProcessor.SKIP;
+  }
+}
+
 export function getCallExpressions(params: ProcessorParams[0]): ExpressionValue[] {
+  skipCallOnResult(params);
+
   const callParam = params.find((param): param is CallParam => param[0] === "call");
   if (!callParam) {
     throw new Error("dx-styles processors require call expressions.");
