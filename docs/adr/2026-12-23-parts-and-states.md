@@ -13,10 +13,14 @@ record had them under `parts`: blocks and extensions then read alike, and a spre
 the parts that it adds apart from those of the block that it lists, where this record had one list, since a recipe of
 the extension would write the readable class of the first only. `composeParts()` is not in 2.0.0. Recipes with parts are
 in the repository too, with the types of any other recipe, `Recipe` and `SlotRecipe`, where this record had two of their
-own. Their `defaultVariants` and compound variants may name only values that `variants` has. `variantAttributes`, the
-error about two recipes over one part, typed recipe handles and `PartClassNames` are not built yet.
+own. Their `defaultVariants` and compound variants may name only values that `variants` has. The error about two recipes
+over one part, typed recipe handles and `PartClassNames` are not built yet.
 
 Amended: 2026-12-24, with the styling manifest: what its collector compares across files, and what it does not.
+
+Amended: 2026-12-24, with `variantAttributes`, which is in the repository for recipes over parts. The config of a slot
+recipe takes a list of parts only, and not `true` or one key. A recipe that does not declare the option is an error of
+the call and not of the types. Two recipes that write one attribute on one part are not reported.
 
 ## Context
 
@@ -197,7 +201,7 @@ export const select = defineParts(
   `{ className: "AcmeSelect-trigger" }`. Every produced class is one CSS identifier that needs no escaping, is never
   the shape of a generated atom class, and is unique in its block and its extensions, compared ASCII
   case-insensitively, as class selectors match in quirks mode.
-- Part keys, and the variant axes of recipes that declare variant attributes, match `^[a-z][a-zA-Z0-9]*$`; state names
+- Part keys match `^[a-z][a-zA-Z0-9]*$`; state names, and the variant axes of recipes that declare variant attributes,
   match that or `^[a-z][a-z0-9-]*$`; no key has two capitals followed by a lowercase letter (`linkUrlColor`, not
   `linkURLColor`).
 - A block need not have a `root` part; nothing is made up for a missing one.
@@ -493,27 +497,46 @@ const selectRecipe = slotRecipe({
 variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" }, spread on the root and on the popup
 ```
 
-- `variantAttributes: true` targets the root of a slot recipe, or the part of `recipe({ part })`; over a block without a
-  `root`, `true` is an error, and the recipe names the parts; a part key or a list names the parts that carry the
-  attributes, never a private slot. Left out, the option is off, and `variantAttributes()` on such a recipe is a type
-  error and a run-time error that says to add `variantAttributes: true`.
+- A slot recipe lists the parts that carry the attributes, never a private slot, and in `recipe({ part })` the option is
+  `true`. A recipe without parts cannot declare it. Left out, the option is off, and `variantAttributes()` on such a
+  recipe is an error that says to add it. The function takes a recipe of another copy of dx-styles too, so the types do
+  not mark a recipe that declares: they would refuse the recipes of a kit that was built before the mark.
 - Each axis writes `data-` and the axis in kebab case, with the selected value or the default. An axis whose values are
   `"true"` and `"false"` (or one of them) is boolean: present (`""`) or absent. Any other axis writes its value, so a
-  tri-state `checked` axis gives `data-checked="false"` rather than no attribute. The recipe's definition carries the
-  attribute strings that the build computed, so an older 2.x runtime writes what a newer library declared.
-- An axis whose attribute is a state attribute of a part that carries the attributes, two axes with one attribute, an
-  axis key outside the rule, or a value outside the value rule fails the build of a recipe that declares variant
-  attributes. Two recipes whose targets include one part may not write one attribute there. A recipe without parts keeps
-  its 1.x axes, and `variantAttributes` runs the same checks when it is called with that recipe.
+  tri-state `checked` axis gives `data-checked="false"` rather than no attribute.
+- The recipe's definition carries what the build computed for each value,
+  `"variantAttributes": { "size": { "small": { "data-size": "small" } } }`, and the function copies it. So an older 2.x
+  runtime writes what a newer library declared, whatever form a later version gives an axis. A runtime of 1.7 ignores the
+  field. A recipe that does not declare the option keeps its definition, and a page that does not call the function does
+  not load it.
+- An axis is read as a state is, with the rules for its name and its values. An axis whose attribute is a state attribute
+  of a part that carries the attributes, and two axes with one attribute, fail the build. A state on a selector that
+  holds the attribute counts too, at any place in it: `:is([data-size="sm"])` is about the element of the part, and the
+  other element of `:has([data-size="sm"])` may be a part that carries the attributes of the same recipe, which would
+  switch the state. A later release may let some of these pass, and could not add an error. The build of a recipe knows
+  the states of the parts that it was given. A state that an extension in another module adds is found by the collector
+  of the styling manifest.
+- Two recipes over one part may write one attribute there, and nothing reports it: the build of one does not know the
+  other, and an error of the collector would refuse kits whose elements have the classes of only one of them. An element
+  with the classes of both has one value of the attribute, so the guide says to declare it in one recipe, or to rename
+  the axis.
+- In the styling manifest each value has the selector that a reader copies: `[data-size="small"]`, and for a boolean axis
+  `[data-full-width]` and `:not([data-full-width])`. An axis without a default gives no attribute and no class where
+  nothing is chosen, and there `:not([data-full-width])` matches. So the `false` of such an axis has no selector. A
+  selector may be added in a later release, and not taken back.
 - Selections are strings, plus booleans for axes with `"true"` or `"false"` values. A string that an axis does not
-  declare selects no class and writes no attribute. Objects and arrays are reserved for a later form of values per
-  breakpoint: they are type errors, and select nothing at run time.
+  declare selects no class and writes no attribute. So does `null`, and on a boolean axis the selector of `false`, the
+  absence of the attribute, matches it; the types report `null`, and the guide names the case. Objects and arrays are
+  reserved for a later form of values per breakpoint: they are type errors, and select nothing at run time.
 - Across two kits, the later kit's layer wins over the base recipe's whole precedence for normal declarations; a
   base's `!important` beats them (see "A kit built on another kit" in the record on cascade layers). To rank later, a
   kit built on another builds with `cascade.after` naming the layers of the kits it is built on, which each publishes
   in its `package.json`, and lists those kits as peer dependencies (the record on cascade layers). A kit meant to be
   extended declares variant attributes, the one stable selector of its variants for the kits built on it; attribute
   clashes across packages are not checked.
+- An attribute is public API: each part that carries it is a promise. A first value other than `true` and `false`
+  changes the attribute and the selectors of an axis, so it breaks applications as a new name does. The guide says so,
+  and that a style of the library itself is a variant and needs no attribute.
 
 ### Published values
 
@@ -638,6 +661,11 @@ no run.
 | A library that exports recipes with parts, with and without variants, built with declaration emit; an application that type-checks against the declarations | the declarations name only types that the root entry exports; the negative cases fail | `test/published-declarations.test.ts` |
 | What TypeScript reports in a recipe with parts | a misspelled part, slot, axis value or key, an extension or one part as `parts`, a block or a class as `part`; recipes without parts and wrappers over `SlotRecipeConfig` compile as before; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | An application with another version of dx-styles than the library | it reads the library's recipes and makes a recipe over the library's block, and the negative cases still fail | `test/contract-types.test.ts` |
+| Every rule for `variantAttributes` in the config, for the axes and for their values, in the build, without the plugin and in `dx-styles/test-support` | one text in all three | `test/variant-attributes.test.ts` |
+| What `variantAttributes()` gives for a recipe that the build compiled and for one without the plugin: defaults, boolean and valued axes, a value that the axis does not have, `null`, lists and `"constructor"` | equal attributes; nothing for a value that is not there | `test/variant-attributes.test.ts` |
+| A definition with `variantAttributes` in the runtime of 1.7.1 | the classes are those of a recipe without the field | `test/cross-major.test.ts` |
+| A kit that writes the attributes on a trigger and on a popup in a portal, and an application that selects them in plain CSS with the selectors of the kit's manifest | each rule applies where the kit's variant does, in the semantic and the atomic output, with and without `minifyClassNames`; run in Chromium | `test/browser/variant-attributes.test.ts` |
+| The type of the attributes of a recipe, of one of another copy and of one of 1.7.1 | the names of the attributes for its axes; a misspelled axis or value is an error; TypeScript 5.8, 6.0, 7.0 and 7.1 | `test/contract-types.test.ts` |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
 | A kit's extension of a base kit's block, built against the base and then against a base minor that adds a part or a state | an added part with the kit's key stops the build if the kit gives its part a class; without one the kit's entry becomes a placement on the base's part. A state with the kit's name and other selectors stops it, and so does one that the base puts on a part and that reads an attribute of a state that the kit has there. An equal state passes and leaves the kit's `states`. Prefixed keys and names, with a selector state on the attribute, give the same declaration and new part against both | `test/extend-parts.test.ts` |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
@@ -778,6 +806,8 @@ default values, boolean and valued axes, carrying parts and collisions.
   stylis handles it are evaluated while recipes with parts are implemented; it is not part of 2.0 and may be added
   after it.
 - Readable classes for variant values on recipes with parts: not in 2.0; may come in a 2.x minor.
+- `variantAttributes` for recipes without parts, and `true` or one key in the config of a slot recipe.
+- A type error for a recipe that does not declare `variantAttributes`, as a mark on that recipe.
 - A readable output target for markup that is rendered without the library's JavaScript, with both hook forms,
   classes and attributes; until then such markup carries the classes that a recipe call returns.
 - Custom elements: blocks styled from inside their own shadow root, part names and host states. They rest on a WyW

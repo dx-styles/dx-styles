@@ -15,6 +15,7 @@ The authoring API is small:
   `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
 - `defineParts(...)` for the public classes and the states of a component, and `extendParts(...)` to
   add to those of another module.
+- `variantAttributes(...)` for the chosen variants as attributes, which an application can select.
 - `cx(...)` for runtime class name joining without creating CSS.
 
 ## Guides

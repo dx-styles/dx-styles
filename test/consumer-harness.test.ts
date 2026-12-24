@@ -212,7 +212,7 @@ describe("consumer harness", () => {
     // The names come from the values the built application exports, as a caller reads them.
     const values = readBuiltModule(
       join(appRoot, "dist", "main.js"),
-      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupClassName: m.popupClassName }",
+      "{ assignments: m.assignments, button: m.mutedButtonClassName, contracts: m.contracts, dark: m.darkClassName, keyframes: m.keyframesName, panel: m.panel, popup: m.popup, popupAttributes: m.popupAttributes, popupClassName: m.popupClassName }",
       appRoot,
     ) as {
       assignments: Record<string, unknown>;
@@ -224,6 +224,7 @@ describe("consumer harness", () => {
       keyframes: string;
       panel: string;
       popup: string;
+      popupAttributes: unknown;
       popupClassName: string;
     };
     const appCss = readCss(join(appRoot, "dist"));
@@ -251,6 +252,11 @@ describe("consumer harness", () => {
     ]) {
       expect(appCss).toContain(rule);
     }
+
+    expect(values.popupAttributes).toEqual([
+      { "data-size": "md" },
+      { "data-modal": "", "data-size": "sm" },
+    ]);
 
     // The theme module gives the library's own contract and a class that an application may write.
     expect(values.contracts.defaults).toEqual(values.contracts.tokens);
@@ -338,6 +344,7 @@ describe("consumer harness", () => {
     for (const runtime of ["node", process.execPath]) {
       const results = JSON.parse(run(runtime, [script], plainRoot)) as Record<string, unknown>;
       expect(results.assignVars, runtime).toEqual({ "--plain-color-fg": "black" });
+      expect(results.variantAttributes, runtime).toEqual({ "data-wide": "" });
       expect(results.varName, runtime).toMatch(/^--/u);
 
       expectBuiltContracts(

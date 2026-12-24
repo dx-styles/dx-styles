@@ -109,8 +109,10 @@ export const same: [
   Same<typeof root.parseVarRef, typeof testSupport.parseVarRef>,
   Same<typeof root.recipe, typeof testSupport.recipe>,
   Same<typeof root.slotRecipe, typeof testSupport.slotRecipe>,
+  Same<typeof root.variantAttributes, typeof testSupport.variantAttributes>,
+  Same<root.VariantAttributes<{ size: "sm" }>, testSupport.VariantAttributes<{ size: "sm" }>>,
 ] = [
-  true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true,
@@ -409,10 +411,12 @@ describe("the declarations of a library with token contracts, parts and recipes"
           "Part",
           "PartialContractValues",
           "Recipe",
+          "RecipeVariantProps",
           "SlotRecipe",
           "SlotVariantDefinitions",
           "TokenContract",
           "VarAssignments",
+          "VariantAttributes",
           "VariantDefinitions",
         ]);
         expect(text).not.toContain("dx-styles/dist");

@@ -120,6 +120,7 @@ export const RECIPE_KEYS: readonly string[] = [
   "variants",
   "compoundVariants",
   "defaultVariants",
+  "variantAttributes",
 ];
 
 /**

@@ -63,7 +63,8 @@ trigger(); // "acme-select__trigger trigger_1x2y3z__base"
 ```
 
 A slot recipe takes all parts of a component with `parts`: see
-[recipes over parts](./parts.md#recipes-over-parts).
+[recipes over parts](./parts.md#recipes-over-parts). With `variantAttributes: true`, an application can
+select a variant of the part: see [variants as attributes](./parts.md#variants-as-attributes).
 
 ## Exposing variants as component props
 

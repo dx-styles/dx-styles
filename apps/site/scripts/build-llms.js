@@ -15,7 +15,7 @@ const DOCS = [
   ["recipes", "docs/recipes.md", "recipe(): variant-driven styling for one element"],
   ["slot-recipes", "docs/slot-recipes.md", "slotRecipe(): multipart components"],
   ["tokens-and-themes", "docs/tokens-and-themes.md", "createTokenContract() and createTheme()"],
-  ["parts", "docs/parts.md", "defineParts() and extendParts(): public classes and states of a component"],
+  ["parts", "docs/parts.md", "defineParts(), extendParts() and variantAttributes(): public classes, states and variants of a component"],
   ["manifest", "docs/manifest.md", "collectStylingManifest(): one JSON file of what a library lets others style"],
   ["runtime-values", "docs/runtime-values.md", "assignVars(): dynamic values via CSS custom properties"],
   ["rtl", "docs/rtl.md", "Compile-time RTL: logical properties and $rtl markers"],

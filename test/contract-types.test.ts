@@ -34,7 +34,9 @@ interface Program {
 }
 
 const programs: Readonly<Record<string, Program>> = {
-  "one copy": { files: ["contracts.ts", "parts.ts", "recipe-parts.ts", "themes.ts"] },
+  "one copy": {
+    files: ["contracts.ts", "parts.ts", "recipe-parts.ts", "themes.ts", "variant-attributes.ts"],
+  },
   "a kit with another version's types": {
     files: ["other-copy.ts"],
     kit: { copy: "another version", declarations: "kit.d.ts" },
@@ -46,6 +48,14 @@ const programs: Readonly<Record<string, Program>> = {
   "a kit with the types of 1.7.1": {
     files: ["other-copy.ts"],
     kit: { copy: "1.7.1", declarations: "kit.d.ts" },
+  },
+  "a kit with another version's recipes": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "another version", declarations: "attributes-kit.d.ts" },
+  },
+  "a kit with the recipes of 1.7.1": {
+    files: ["other-copy-attributes.ts"],
+    kit: { copy: "1.7.1", declarations: "attributes-kit.d.ts" },
   },
   "a kit with leaf keys of a later version": {
     files: ["later-leaf-keys.ts", "later-leaf-keys-themes.ts"],

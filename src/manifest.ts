@@ -3,6 +3,7 @@ import {
   canOverlap,
   type ManifestArtifact,
   type ManifestDeclaration,
+  readsAttribute,
   readState,
   type State,
   toLowerAscii,
@@ -66,18 +67,27 @@ export interface StylingManifest {
     readonly condition?: readonly string[];
     readonly variables: Readonly<Record<string, string>>;
   }[];
-  /** Empty in this version. */
+  /** The variants of the recipes over parts, by component. The block may be another library's. */
   readonly recipes: readonly {
     readonly block: string;
     readonly parts: readonly {
       readonly key: string;
       readonly className: string;
+      /** The part carries an attribute for each axis, and the selectors of the values match it. */
       readonly variantAttributes?: true;
     }[];
     readonly variants: readonly {
       readonly axis: string;
+      /** The value of a component that chooses none, if it is one of `values`. */
       readonly default?: string;
-      readonly values: readonly { readonly value: string; readonly selector?: string }[];
+      readonly values: readonly {
+        readonly value: string;
+        /**
+         * Follows the class of a part with `variantAttributes`. Not there if no part has it, or for
+         * `false` in an axis without a default, where no attribute tells it apart from no choice.
+         */
+        readonly selector?: string;
+      }[];
     }[];
   }[];
 }
@@ -139,6 +149,11 @@ class Names {
     }
 
     return false;
+  }
+
+  /** The module that has declared a name. */
+  find(name: string): string {
+    return this.known.get(name)?.[1] ?? "";
   }
 
   report(name: string, [one, source]: Meaning, [other, otherSource]: Meaning): void {
@@ -433,6 +448,37 @@ function collectThemes(
   return [...themes.values()];
 }
 
+function collectRecipes(
+  declared: readonly Declared<"recipe">[],
+  blocks: StylingManifest["blocks"],
+  names: Names,
+): StylingManifest["recipes"] {
+  // They come in the order of their texts, which start with the name of the block.
+  return declared.map(({ data: { attributes, block, parts, variants }, source }) => {
+    const blockParts = blocks.find(({ name }) => name === block)?.parts ?? [];
+
+    // A state that the block has itself stops the build of the recipe, and one of an extension,
+    // which the recipe does not know, is found here.
+    for (const { key } of parts.filter(({ variantAttributes }) => variantAttributes)) {
+      const owner = `the part ${quote(key)} of ${quote(block)}`;
+      const states = blockParts.find((part) => part.key === key)?.states ?? [];
+
+      for (const [axis, attribute] of Object.entries(attributes)) {
+        for (const state of states.filter((entry) => readsAttribute(entry, attribute))) {
+          const name = `the state ${quote(state.name)}`;
+          names.report(
+            `the attribute ${attribute} on ${owner}`,
+            [name, names.find(`${name} on ${owner}`)],
+            [`the axis ${quote(axis)}`, source],
+          );
+        }
+      }
+    }
+
+    return { block, parts, variants };
+  });
+}
+
 /**
  * Makes the styling manifest of a library from the `.wyw-in-js.json` files of one build, parsed, in
  * any order. Throws one error that lists the names that are declared twice.
@@ -440,12 +486,13 @@ function collectThemes(
 export function collectStylingManifest(metadata: readonly unknown[]): StylingManifest {
   const read = readDeclarations(metadata);
   const names = new Names();
+  const blocks = collectBlocks(read("parts"), names);
   const manifest: StylingManifest = {
     version: 1,
-    blocks: collectBlocks(read("parts"), names),
+    blocks,
     variables: collectVariables(read("contract"), names),
     themes: collectThemes(read("theme"), names),
-    recipes: [],
+    recipes: collectRecipes(read("recipe"), blocks, names),
   };
 
   if (names.problems.length > 0) {

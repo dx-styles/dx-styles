@@ -1,8 +1,8 @@
 # Styling manifest
 
 A component library can publish one JSON file that says how others may style it: its public classes,
-the selectors of its states, its custom properties and its themes. The library writes the file from
-its own build. A documentation page, an editor or a test reads it and needs no dx-styles.
+the selectors of its states and variants, its custom properties and its themes. The library writes the
+file from its own build. A documentation page, an editor or a test reads it and needs no dx-styles.
 
 ## Write the file
 
@@ -91,7 +91,19 @@ A state of a part has these fields:
 | `condition` | A list of the at-rules that must all hold, the outermost first. Without it the entry always holds. |
 | `variables` | The custom properties and their values. Regular properties are not in the file. |
 
-`recipes` is empty in this version.
+`recipes` has an entry for each [recipe over parts](./parts.md#recipes-over-parts). A recipe without
+parts is not in the file.
+
+| Field | Value |
+| --- | --- |
+| `block` | The name of the block, which may be another library's. |
+| `parts` | The parts that the recipe styles, as `{ key, className }`. One with `variantAttributes: true` [carries the variants as attributes](./parts.md#variants-as-attributes). |
+| `variants` | A list of `{ axis, default, values }`. `default` is the value of a component that chooses none. Without it, such a component has none of the values. |
+| `values` | A list of `{ value, selector }`. The `selector` stands after the class of a part with `variantAttributes`: `[data-size="md"]` gives `.acme-select__popup[data-size="md"]`. |
+
+A value has no `selector` where no part carries the attributes. In an axis without a default, a `false`
+that is the absence of the attribute has none either: the attribute is also absent where nothing is
+chosen.
 
 ## Read the file
 
@@ -148,7 +160,8 @@ It stops at two blocks or two named themes of one name, a property that two cont
 different ways or that an internal and a public one share, and a property that two theme calls set
 on one target in one sublayer. Over several calls that add to one block, it also stops at a part
 with two classes, a class on two parts, a state in two ways on one part, and two states that one
-value of an attribute may match.
+value of an attribute may match. It stops at a variant of a recipe that writes the attribute of a state
+that an extension in another module puts on the part.
 
 A kit that sets its defaults on `:root` and their dark values in a second call on `:root`, in a
 `@media` block, gets this error. Put the block into the `extra` of the first call, or with `cascade`

@@ -177,6 +177,12 @@ describe("style object completions", () => {
     expect(completionsAt(overParts(MARKER)).sort()).toEqual(["fade", "item", "root"]);
   });
 
+  it("offers the parts alone in variantAttributes", () => {
+    const body = overParts("").replace("slots:", `variantAttributes: ["${MARKER}"], slots:`);
+
+    expect(completionsAt(body).sort()).toEqual(["item", "root"]);
+  });
+
   it("offers CSS values, not globals, in value position", () => {
     const names = completionsAt(`css({ display: ${MARKER} });`);
 

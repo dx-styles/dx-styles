@@ -81,6 +81,22 @@ export type ManifestDeclaration =
       readonly value: BlockData;
     }
   | {
+      readonly kind: "recipe";
+      readonly block: string;
+      readonly parts: readonly {
+        readonly key: string;
+        readonly className: string;
+        readonly variantAttributes?: true;
+      }[];
+      readonly variants: readonly {
+        readonly axis: string;
+        readonly default?: string;
+        readonly values: readonly { readonly value: string; readonly selector?: string }[];
+      }[];
+      /** By axis, the attribute that the parts with `variantAttributes` carry. */
+      readonly attributes: Readonly<Record<string, string>>;
+    }
+  | {
       readonly kind: "theme";
       readonly assignments: ThemeDeclarations;
       readonly className?: string;
@@ -179,16 +195,23 @@ function isStateSelector(text: string): boolean {
 /**
  * `owner` starts the messages: the call, or the part that has a local state. Of a
  * published state only the form is checked. The version that built it has checked its
- * texts, by rules that may since have become looser or stricter.
+ * texts, by rules that may since have become looser or stricter. The axis of a recipe that
+ * declares its attributes is read as a state too.
  */
-export function readState(owner: string, name: string, entry: unknown, isPublished = false): State {
+export function readState(
+  owner: string,
+  name: string,
+  entry: unknown,
+  isPublished = false,
+  noun = "state",
+): State {
   if (!isPublished && !isPartKey(name) && !LOWERCASE_NAME.test(name)) {
     throw new Error(
-      `${owner} has the state name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
+      `${owner} has the ${noun} name ${JSON.stringify(name)}. Write it as a part key, such as linkUrlText, or with lowercase letters, digits and "-", a letter first.`,
     );
   }
 
-  const subject = `${owner} state ${JSON.stringify(name)}`;
+  const subject = `${owner} ${noun} ${JSON.stringify(name)}`;
   const ownAttribute = `data-${toKebabCase(name)}`;
   let fields: Readonly<Record<string, unknown>> = {};
 
@@ -300,6 +323,15 @@ export function canOverlap(state: State, other: State): boolean {
     attribute === other.attribute &&
     (values === null || values.some((value) => other.values?.includes(value) ?? true))
   );
+}
+
+/**
+ * Whether the selectors of a state name an attribute. Brackets count too: `:is([data-size])` is
+ * about the element of the part, and the other element of `:has([data-size])` may be a part that
+ * carries the attributes of the same recipe.
+ */
+export function readsAttribute(selectors: unknown, attribute: string): boolean {
+  return new RegExp(`\\[${attribute}[\\]=~|^$*]`, "iu").test(JSON.stringify(selectors));
 }
 
 /** Where the parts of a call find the states that they list. */
@@ -733,6 +765,134 @@ export function buildExtension(base: unknown, parts: unknown, options: unknown =
 
 type Config = Readonly<Record<string, unknown>>;
 
+/** By axis and value, the attributes that `variantAttributes()` gives. */
+export type VariantAttributeTable = Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>
+>;
+
+/** What the definition of a recipe holds of its option `variantAttributes`: nothing without it. */
+export interface RecipeAttributes {
+  readonly variantAttributes?: VariantAttributeTable;
+}
+
+/**
+ * Reads the axes of a recipe over parts that declares `variantAttributes` for `carriers`,
+ * the parts by key.
+ *
+ * Packages publish the table, and every 2.x runtime copies the attributes out of it. So it
+ * holds what is written, and a later form of an attribute needs no new runtime. A value
+ * that writes nothing has no entry.
+ */
+function readVariantAttributes(
+  call: string,
+  { variants }: Config,
+  carriers: ReadonlyMap<string, Config>,
+): RecipeAttributes {
+  const axisByAttribute = new Map<string, string>();
+
+  const table = Object.entries(Object(variants) as Config).flatMap(([axis, styles]) => {
+    const values = Object.keys(Object(styles) as object);
+
+    if (values.length === 0) {
+      return [];
+    }
+
+    const isBoolean = values.every((value) => value === "true" || value === "false");
+    const { attribute = "" } = readState(call, axis, isBoolean || values, false, "axis");
+    const otherAxis = axisByAttribute.get(attribute);
+
+    if (otherAxis !== undefined) {
+      throw new Error(
+        `${call} axes ${JSON.stringify(otherAxis)} and ${JSON.stringify(axis)} both write ${attribute}. Rename one.`,
+      );
+    }
+
+    axisByAttribute.set(attribute, axis);
+
+    for (const [key, { is }] of carriers) {
+      const state = Object.entries(Object(is) as Config).find(([, selectors]) =>
+        readsAttribute(selectors, attribute),
+      );
+
+      if (state !== undefined) {
+        throw new Error(
+          `${call} axis ${JSON.stringify(axis)} writes ${attribute}, which the state ${JSON.stringify(state[0])} of the part ${JSON.stringify(key)} has. Rename the axis or the state.`,
+        );
+      }
+    }
+
+    // The selector of `false` is that the attribute is not there, so `true` writes it in a
+    // recipe that has only `false` too.
+    const written = isBoolean ? [["true", ""]] : values.map((value) => [value, value]);
+    return [
+      [axis, Object.fromEntries(written.map(([value, text]) => [value, { [attribute]: text }]))],
+    ];
+  });
+
+  return { variantAttributes: Object.fromEntries(table) as VariantAttributeTable };
+}
+
+/**
+ * What the styling manifest says of a recipe over parts: those of `partClassNames`, by key.
+ * Each selector is made of what the definition holds, so it matches what a part carries.
+ */
+export function describeRecipe(
+  block: string,
+  partClassNames: ReadonlyMap<string, string>,
+  config: {
+    readonly defaultVariants?: object;
+    readonly variantAttributes?: unknown;
+    readonly variants?: Readonly<Record<string, object>>;
+  },
+  { variantAttributes: table = {} }: RecipeAttributes = {},
+): Extract<ManifestDeclaration, { readonly kind: "recipe" }> {
+  const { defaultVariants = {}, variantAttributes: carriers, variants = {} } = config;
+  const defaults = new Map<string, unknown>(Object.entries(defaultVariants));
+  const attributes = Object.entries(table).map(
+    ([axis, values]) => [axis, Object.keys(Object.values(values)[0])[0]] as const,
+  );
+
+  return {
+    kind: "recipe",
+    block,
+    parts: Array.from(partClassNames, ([key, className]) => ({
+      key,
+      className,
+      variantAttributes:
+        carriers === true || (Array.isArray(carriers) && carriers.includes(key)) ? true : undefined,
+    })),
+    variants: Object.entries(variants).map(([axis, styles]) => {
+      const values = Object.keys(styles);
+      const written = Object.hasOwn(table, axis) ? table[axis] : {};
+      const readSelector = (value: string): string | undefined => {
+        const isWritten = Object.hasOwn(written, value);
+
+        // `false` is that the attribute is not there. So it is where nothing is chosen and the
+        // axis has no default, and the recipe gives no class of `false` there.
+        if (!isWritten && !(Object.hasOwn(written, "true") && defaults.has(axis))) {
+          return undefined;
+        }
+
+        const [[attribute, text]] = Object.entries(written[isWritten ? value : "true"]);
+        const selector = text === "" ? `[${attribute}]` : `[${attribute}="${text}"]`;
+        return isWritten ? selector : `:not(${selector})`;
+      };
+
+      return {
+        axis,
+        default: values.find((value) => value === String(defaults.get(axis))),
+        values: values.map((value) => ({ value, selector: readSelector(value) })),
+      };
+    }),
+    attributes: Object.fromEntries(attributes),
+  };
+}
+
+/** A value that stands where a list of names may, with the names. */
+function describeList(value: unknown): string {
+  return Array.isArray(value) ? `[${value.map(describeValue).join(", ")}]` : describeValue(value);
+}
+
 /** The class of a published part, which stands first in what a recipe over the part returns. */
 function readPartClassName(subject: string, noun: string, handle: Config): string {
   assertPartHandle(subject, noun, handle);
@@ -777,18 +937,27 @@ function checkChosenVariants(call: string, config: Config): void {
   }
 }
 
-/** Checks the keys of the config of `recipe()`, and gives the class of its part if it has one. */
-export function readRecipePart(source: object): string | undefined {
+/** Checks the keys of the config of `recipe()`, and reads its part if it has one. */
+export function readRecipePart(source: object): {
+  readonly attributes?: RecipeAttributes;
+  readonly partClassName?: string;
+} {
   const call = "dx-styles recipe()";
   const config = readConfig(source);
   readFields(call, config, ["part", ...RECIPE_KEYS]);
+  const { part, variantAttributes: option } = config;
 
   if (!Object.hasOwn(config, "part")) {
-    return undefined;
+    if (option !== undefined) {
+      throw new Error(
+        `${call} key "variantAttributes" needs "part", a part, such as select.trigger.`,
+      );
+    }
+
+    return {};
   }
 
   const subject = `${call} key "part"`;
-  const { part } = config;
 
   if (!isPlainObject(part) || typeof part.kind !== "string") {
     throw new Error(
@@ -796,9 +965,23 @@ export function readRecipePart(source: object): string | undefined {
     );
   }
 
-  const className = readPartClassName(subject, "a part handle", part);
+  const partClassName = readPartClassName(subject, "a part handle", part);
   checkChosenVariants(call, config);
-  return className;
+
+  if (option === undefined) {
+    return { partClassName };
+  }
+
+  if (option !== true) {
+    throw new Error(
+      `${call} key "variantAttributes" is ${describeList(option)}. Write true, for the part of the recipe.`,
+    );
+  }
+
+  return {
+    attributes: readVariantAttributes(call, config, new Map([[part.key as string, part]])),
+    partClassName,
+  };
 }
 
 /**
@@ -806,6 +989,7 @@ export function readRecipePart(source: object): string | undefined {
  * parts of a block if it has one, and the class of each part.
  */
 export function readRecipeSlots(source: object): {
+  readonly attributes?: RecipeAttributes;
   readonly partClassNames?: ReadonlyMap<string, string>;
   readonly slots: readonly string[];
 } {
@@ -821,18 +1005,21 @@ export function readRecipeSlots(source: object): {
         "For a part that the extension adds, write recipe({ part }).",
       )
     : undefined;
-  const { slots = block && [] } = config;
+  const { slots = block && [], variantAttributes: option } = config;
 
   if (!Array.isArray(slots) || !slots.every((slot) => typeof slot === "string")) {
-    const value = Array.isArray(slots)
-      ? `[${slots.map(describeValue).join(", ")}]`
-      : describeValue(slots);
     throw new Error(
-      `${call} key "slots" is ${value}. Write a list of names. A block, the result of defineParts(), goes into "parts".`,
+      `${call} key "slots" is ${describeList(slots)}. Write a list of names. A block, the result of defineParts(), goes into "parts".`,
     );
   }
 
   if (block === undefined) {
+    if (option !== undefined) {
+      throw new Error(
+        `${call} key "variantAttributes" needs "parts", the result of defineParts().`,
+      );
+    }
+
     return { slots };
   }
 
@@ -851,5 +1038,24 @@ export function readRecipeSlots(source: object): {
   }
 
   checkChosenVariants(call, config);
-  return { partClassNames, slots: [...partClassNames.keys(), ...slots] };
+  const read = { partClassNames, slots: [...partClassNames.keys(), ...slots] };
+
+  if (option === undefined) {
+    return read;
+  }
+
+  const keys = [...partClassNames.keys()];
+
+  if (
+    !Array.isArray(option) ||
+    option.length === 0 ||
+    !option.every((key) => keys.includes(key as string))
+  ) {
+    throw new Error(
+      `${call} key "variantAttributes" is ${describeList(option)}. Write a list of parts of the block, such as ${JSON.stringify(keys.slice(0, 1))}. Its parts: ${keys.join(", ") || "none"}.`,
+    );
+  }
+
+  const carriers = new Map((option as readonly string[]).map((key) => [key, block.handles[key]]));
+  return { ...read, attributes: readVariantAttributes(call, config, carriers) };
 }
