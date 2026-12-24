@@ -26,6 +26,7 @@ const DOCS = [
 ];
 
 const MIGRATIONS = [
+  ["migration-from-1-x", "docs/migration/from-1.x.md", "What changes in dx-styles 2.0, and what to write"],
   ["migration-from-styled-components", "docs/migration/from-styled-components.md", "Pattern map and incremental plan"],
   ["migration-from-linaria", "docs/migration/from-linaria.md", "Same engine, file-by-file migration"],
   ["migration-from-pigment-css", "docs/migration/from-pigment-css.md", "API mapping from Pigment CSS"],

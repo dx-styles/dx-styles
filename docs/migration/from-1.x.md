@@ -1,0 +1,114 @@
+# Migrating from dx-styles 1.x
+
+Update dx-styles, then run the type check, the build and the tests, and look their messages up
+below. Read the first table in any case: its changes give no message.
+
+For six months after 2.0.0, 1.x gets fixes for regressions and security problems, and nothing new.
+
+## Changes without an error
+
+| Change | Write |
+| --- | --- |
+| An application on 1.7.1 or older with a library on 2.0 loses the values that `createTheme()` and `assignVars()` give to tokens with a [default](../tokens-and-themes.md#defaults) | 1.7.2 or 2.0 in the application |
+| Classes, `createVar()` and `keyframes()` have new hashed names, so CSS and tests that hold an old one miss. The properties of a contract and most atomic classes keep theirs | A selector on a [part](../parts.md#style-a-part-from-an-application). To keep the names of 1.x, set WyW's `classNameSlug` to `"[title]_[hash]"`, or to `"[hash]"` without `displayName` |
+| A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
+| `css(base).concat(" is-open")` has both classes, where `base` comes from `css()`. 1.x lost `is-open` | `cx(css(base), "is-open")` |
+
+## Install
+
+A library can move before its application or after it. An application that stays on 1.x needs 1.7.2
+for a library on 2.0. With 1.7.1, TypeScript also reports TS2345 for the library's tokens.
+
+If npm stops with `ERESOLVE`, the library has dx-styles in its `peerDependencies`:
+
+- **Application on 2.0, library on 1.x.** Add an override to the application's `package.json`:
+
+  ```json
+  {
+    "overrides": { "@acme/ui": { "dx-styles": "$dx-styles" } }
+  }
+  ```
+
+- **Application on 1.x, library on 2.0.** Update the application. An override would give the library
+  a dx-styles without the new functions, such as `defineParts()`.
+
+If you publish the library, list dx-styles in its `dependencies`. npm then installs both versions.
+
+## TypeScript
+
+| Error | Code | Write |
+| --- | --- | --- |
+| TS2769 | A number in `createTheme()` | `"8px"`, or `"8"` for a number without a unit. For a `0` in a constant, `"0"` |
+| TS2322 | A number in an object of the type `ContractValues<T>` | Strings, for a theme. The type `PartialContractValues<T>`, for `assignVars()` |
+| TS2339 | `style.color`, where `style` is the result of `assignVars()` or `setVar()` | `{ ...assignVars(tokens, values), color: "red" }` |
+| TS7053 | `style[name]`, where `name` is a `string` | `const style: Record<string, string \| number> = …` |
+| TS2540 | A write into a contract | A new object: a contract is read only |
+| TS2339, TS2551 | A variant, value or slot that the recipe does not have, in its handles or in `variantProps` | The right name. Nothing, if the recipe has no variants |
+| TS7053 | `handles.variants.size[name]`, where `name` is a `string` | [Handles of any recipe](#handles-of-any-recipe) |
+| TS2322, TS2339, TS2345 | `typeof buttonHandles` for another recipe, `ReturnType<typeof createRecipeStyleHandles>`, a function over `Recipe<V>` | [Handles of any recipe](#handles-of-any-recipe) |
+| TS2339 | Variants of `slotRecipe<"root">({ … })` | `slotRecipe({ … })` |
+| TS2322, TS2345, TS2558 | `splitRecipeProps<…>()`, `createRecipeStyleHandles<…>()`, and the same for slots | No type arguments |
+| TS2344 | `T extends Recipe<infer V> ? RecipeConfig<V> : never` | `infer V extends VariantDefinitions`. For a `SlotRecipe`, `infer V extends SlotVariantDefinitions<string>` |
+| TS2339 | `splitRecipeProps(value, props).variantProps.size`, where `value` is `any` | `value as typeof button` |
+| TS2375, TS2379 | `handles.slots` for a type with optional slots, under `exactOptionalPropertyTypes` | `root?: StyleHandle \| undefined` |
+| TS2322, TS2741 | The type `StyleHandle` for a handle of a library on the other major version | No annotation. `css()` takes the handle |
+
+### Handles of any recipe
+
+```ts
+import { createRecipeStyleHandles, type RecipeStyleHandles } from "dx-styles";
+
+const handles: RecipeStyleHandles = createRecipeStyleHandles(button);
+export const sizeHandle = (name: string) => handles.variants.size[name];
+```
+
+For slot recipes the type is `SlotRecipeStyleHandles`. Without type arguments both take any name, as
+in 1.x.
+
+## Build
+
+The build shows one message at a time.
+
+| Message | Code | Write |
+| --- | --- | --- |
+| `which 1.x wrote as 4px` | A number in a theme, or on a custom property in `css()` or `keyframes()` | `"4px"`, or `"4"` where the property is read as a number, such as a font weight |
+| `is not one complete value` | In a theme: `"calc(1px"`, `"https://acme.example"`, `"4px /* gap */"` | The missing bracket. Quotes or `url()` around the address. The value without the comment |
+| `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
+| `holds an object or undefined` | `` `url(${image})` `` | `` `url(${image.src})` `` |
+| `has an unknown key`, `has an unknown option` | `defaultVariant` in a recipe | `defaultVariants`: the message lists the known names |
+| `holds "."` | `{ "0.5": null }` in a contract | `{ "0.5": { $name: "half" } }`, or another key |
+| `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
+| `must be a CSS layer name` | `layer: "revert-rule"` | Another name |
+| `a name that dx-styles reserves` | `"--dx-styles-empty"` | Another name |
+| `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
+| `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object | `cx(css(red), "is-open")` |
+| `is not a function` | `recipe(config)()` | `const button = recipe(config)`, and `button()` in the component |
+
+## In the browser and in tests
+
+- `assignVars()` throws `is not one var() reference` for a leaf that 1.x left out, such as `"10"` in a
+  contract that you wrote by hand. The build does not see it. Take the leaf out.
+- Without the plugin, as in many tests, the calls throw the messages of the build.
+- Snapshots change once: the hashed names, and some classes that start with `dxs_`, `dxt_` or `dxk_`.
+  In `dx-styles/test-support`, `css(handle)` now keeps the class of the handle.
+
+## New options
+
+You can move without them.
+
+`import "dx-styles"` no longer types the options of dx-styles in WyW's config.
+`dxStylesProcessors()` does:
+
+```ts
+import wyw from "@wyw-in-js/vite";
+import { dxStylesProcessors } from "dx-styles";
+
+wyw({ processors: dxStylesProcessors({ cascade: { layer: "acme" } }) });
+```
+
+[`cascade`](../wyw-integration.md#the-cascade-option) can replace `layer: "acme"`, which still works.
+Tokens, themes and components then have a fixed order inside the layer:
+
+- A component wins over a theme class on the same element. With `layer` the later rule won.
+- `":global(.x) &"` in a style is a build error, and so is any `@layer` but `reset`.
+- The atomic output does not take `cascade`.
