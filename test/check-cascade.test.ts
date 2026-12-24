@@ -319,7 +319,7 @@ describe("layer-order", () => {
       {
         kind: "layer-order",
         message:
-          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after base and before utilities, but the layers come in the order utilities, base, acme. No place fits: utilities comes before base, but belongs after it. One statement has to order all these layers, as the first rule of the first stylesheet the application loads.',
+          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after base and before utilities, but the layers come in the order utilities, base, acme. No place fits: utilities comes before base, but belongs after it. Write one statement that puts every layer named here in the order that the library documents, as the first rule of the first stylesheet the application loads.',
         statement: null,
       },
     ]);
@@ -342,7 +342,7 @@ describe("layer-order", () => {
       {
         kind: "layer-order",
         message:
-          'dx-styles: the cascade layer "globex" is in the wrong place: it belongs after base and before globex-final, but the layers come in the order globex, globex-final, base. No place fits: globex-final comes before base, but belongs after it. One statement has to order all these layers, as the first rule of the first stylesheet the application loads.',
+          'dx-styles: the cascade layer "globex" is in the wrong place: it belongs after base and before globex-final, but the layers come in the order globex, globex-final, base. No place fits: globex-final comes before base, but belongs after it. Write one statement that puts every layer named here in the order that the library documents, as the first rule of the first stylesheet the application loads.',
         statement: null,
       },
     ]);

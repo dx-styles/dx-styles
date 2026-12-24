@@ -44,7 +44,8 @@ declares is ignored, so the same call serves applications with Tailwind CSS and 
 The options:
 
 - `layer`: the library's layer, as in `cascade.layer`. It may be dotted (below).
-- `anchors`: `after` and `before`, lists of the application's top-level layers.
+- `anchors`: `after` and `before`, lists of top-level layers: the application's, and the library's
+  other ones.
 - `root` (default `document`): a document, or a shadow root, which has a layer order of its own.
 - `output` (default `"console"`): print each problem once with `console.warn`; `"return"` prints
   nothing. Both return the report.
@@ -85,7 +86,7 @@ keeps every other layer of the page where it is:
 
 When the anchors are out of order themselves, such as `utilities` before `base`, no place fits, and
 `statement` is `null`. The message names two layers that are the wrong way round. One statement has
-to order all the layers that the message lists.
+to put all the layers that the message lists in the order that the library documents.
 
 On a Tailwind CSS v4 page, the first layer declaration may be Tailwind's own `@layer properties;`,
 above the application's statement. Tailwind writes it when a utility in use needs a registered
@@ -176,17 +177,20 @@ checkCascade({
 ```
 
 **A trailing layer**, which a library writes by hand after the application's layers, gets a call of
-its own. That call covers only the application's layers:
+its own:
 
 ```ts
-checkCascade({ layer: "acme-final", anchors: { after: ["utilities"] } });
+checkCascade({
+  layer: "acme-final",
+  anchors: { after: ["acme", "utilities"] },
+});
 ```
 
 **A library with several top-level layers** calls the check for each one whose CSS the page has
 loaded, with its other layers among the anchors; for a layer that is not loaded, the check reports
 `layer-missing`. Each report moves only its own layer or has no statement, so call the check with
-`output: "return"` and, when a report has a `layer-order` problem, print the full statement that the
-library documents.
+`output: "return"`, print the full statement that the library documents for a `layer-order` problem,
+and `message` for any other.
 
 **A kit built on another kit** belongs between more layers. `after` lists the application's layers
 that the base documents and every layer of the kit's `"dx-styles".layers` field but its own.
