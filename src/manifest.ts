@@ -274,8 +274,8 @@ function collectBlocks(
       let part = block.parts.find((other) => other.key === key);
 
       if (part === undefined) {
-        const isOld = block.extension && basePart !== undefined;
-        part = { key, className, extension: isOld ? true : undefined, states: [] };
+        // The block of this build has all of its parts, so this one is another library's.
+        part = { key, className, extension: basePart ? true : undefined, states: [] };
         block.parts.push(part);
       }
 

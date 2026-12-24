@@ -362,8 +362,8 @@ describe("the order of a manifest", () => {
     `import { select } from "./block";\nexport const more = extendParts(select, { chip: {}, trigger: { states: ["side"] } });`,
     'export const menu = defineParts("acme-menu", { root: {} });',
     'export const gap = createTokenContract({ gap: null }, { prefix: "acme" });\ncreateGlobalTheme(":root", gap, { gap: "1px" });',
-    'export const ink = createTokenContract({ ink: null }, { prefix: "acme" });\ncreateGlobalTheme(":root", ink, { ink: "red" }, { sublayer: "base" });\nexport const night = createTheme(ink, { ink: "blue" }, { name: "acme-night" });',
-    'export const z = createTokenContract({ a: null }, { prefix: "acme-Z" });\ncreateGlobalTheme("html", z, { a: "0" }, { sublayer: "themes" });',
+    'export const ink = createTokenContract({ ink: null }, { prefix: "acme", category: "Color" });\ncreateGlobalTheme(":root", ink, { ink: "red" }, { sublayer: "base" });\nexport const night = createTheme(ink, { ink: "blue" }, { name: "acme-night" });',
+    'export const z = createTokenContract({ a: null }, { prefix: "acme-Z" });\ncreateGlobalTheme("#acme", z, { a: "0" }, { sublayer: "themes" });',
   ];
   const cascade = { layer: "acme", sublayers: ["tokens", "base", "themes", "components"] };
 
@@ -395,8 +395,8 @@ describe("the order of a manifest", () => {
     ).toEqual([
       ["tokens", ":root"],
       ["base", ":root"],
+      ["themes", "#acme"],
       ["themes", "acme-night"],
-      ["themes", "html"],
     ]);
   });
 });
@@ -456,6 +456,24 @@ describe("the blocks of a manifest", () => {
     ]);
   });
 
+  it("has a state of the other library as it was published, and the blocks by name", async () => {
+    const [, ...metadata] = await readMetadata({
+      "a.ts": block,
+      "b.ts": extension('{ popup: { states: ["open"] } }'),
+      "c.ts": 'export const tag = defineParts("acme-tag", { root: {} });',
+    });
+    // A later dx-styles accepts a pseudo-class that this one does not know.
+    const later = JSON.parse(
+      JSON.stringify(metadata)
+        .replaceAll('{"attribute":"data-state","value":"open"}', '{"selector":":later-class"}')
+        .replaceAll('[data-state=\\"open\\"]', ":later-class"),
+    ) as unknown[];
+    const { blocks } = collectStylingManifest(later);
+
+    expect(blocks.map(({ name }) => name)).toEqual(["acme-select", "acme-tag"]);
+    expect(blocks[0].parts[0].states).toStrictEqual([{ name: "open", selector: ":later-class" }]);
+  });
+
   it("takes the forms of one state for one", async () => {
     const { blocks } = await manifestOf({
       "a.ts": block,
@@ -477,12 +495,14 @@ describe("the blocks of a manifest", () => {
   });
 
   it("refuses two blocks of one name", async () => {
-    expect(
-      await problemsOf({
-        "a.ts": select,
-        "b.ts": 'export const s = defineParts("acme-select", { root: {} });',
-      }),
-    ).toEqual(['- the block "acme-select": defineParts() in src/a.ts and in src/b.ts']);
+    const line = '- the block "acme-select": defineParts() in src/a.ts and in src/b.ts';
+    const other = 'defineParts("acme-select", { root: { className: "northwind-select" } })';
+
+    expect(await problemsOf({ "a.ts": select, "b.ts": select })).toEqual([line]);
+    // One line, and none for the parts, which belong to two blocks.
+    expect(await problemsOf({ "a.ts": select, "b.ts": `export const s = ${other};` })).toEqual([
+      line,
+    ]);
   });
 
   it("refuses parts that share a class, and a part with two", async () => {
@@ -720,6 +740,9 @@ describe("the input of the collector", () => {
       [file, "dist/b.wyw-in-js.json"],
       [JSON.stringify(file)],
       [{ name: "acme" }],
+      [{ source: "src/a.ts" }],
+      [{ ...file, source: undefined }],
+      [null],
       file,
       undefined,
     ]) {
