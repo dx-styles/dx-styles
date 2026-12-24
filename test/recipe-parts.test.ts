@@ -307,7 +307,7 @@ describe("a wrong part", () => {
 
   itFails(
     "recipe({ parts: acmeSelect })",
-    'dx-styles recipe() has an unknown key "parts". Known keys: part, base, variants, compoundVariants, defaultVariants. Remove or correct the key.',
+    'dx-styles recipe() has an unknown key "parts". Known keys: part, base, variants, compoundVariants, defaultVariants, variantAttributes. Remove or correct the key.',
   );
 });
 
@@ -353,7 +353,7 @@ describe("wrong parts", () => {
   );
   itFails(
     "slotRecipe({ part: acmeSelect.root })",
-    'dx-styles slotRecipe() has an unknown key "part". Known keys: parts, slots, base, variants, compoundVariants, defaultVariants. Remove or correct the key.',
+    'dx-styles slotRecipe() has an unknown key "part". Known keys: parts, slots, base, variants, compoundVariants, defaultVariants, variantAttributes. Remove or correct the key.',
   );
 });
 

@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue } from "@wyw-in-js/shared";
 
+import type { RecipeAttributes } from "../src/parts-core.js";
 import { createValueNode } from "./serialization.js";
 import {
   assertDxStylesOptions,
@@ -35,6 +36,8 @@ import {
 export default class RecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
 
+  private attributes: RecipeAttributes | undefined;
+
   private partClassName: string | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createRecipeRuntimeDefinition>;
@@ -65,6 +68,7 @@ export default class RecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.attributes = config.attributes;
     this.partClassName = config.partClassName;
     const localRuntimeDefinition = createRecipeRuntimeDefinition(
       this.className,
@@ -341,12 +345,13 @@ export default class RecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles recipe() runtime definition is not available.");
     }
-    const { partClassName, runtimeDefinition } = this;
+    const { attributes, partClassName, runtimeDefinition } = this;
     const definition =
       partClassName === undefined
         ? runtimeDefinition
         : {
             ...runtimeDefinition,
+            ...attributes,
             baseClassName: composeClassNames(partClassName, runtimeDefinition.baseClassName),
           };
 

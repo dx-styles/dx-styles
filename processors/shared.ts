@@ -31,6 +31,7 @@ import {
   type ManifestDeclaration,
   readRecipePart,
   readRecipeSlots,
+  type RecipeAttributes,
 } from "../src/parts-core.js";
 import { ATOM_CLASS_NAME_PATTERN, composeAtomicClassNames } from "../src/style-handle-contract.js";
 import {
@@ -121,12 +122,14 @@ interface LooseRecipeConfig {
   readonly base?: unknown;
   readonly compoundVariants?: readonly LooseCompoundVariant[];
   readonly defaultVariants?: Readonly<Record<string, boolean | string>>;
+  readonly attributes?: RecipeAttributes;
   /** The class of the part that the recipe styles. */
   readonly partClassName?: string;
   readonly variants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface LooseSlotRecipeConfig {
+  readonly attributes?: RecipeAttributes;
   /** The classes of the parts among the slots. */
   readonly partClassNames?: ReadonlyMap<string, string>;
   readonly slots: readonly string[];
@@ -1883,7 +1886,7 @@ function expectCompoundVariantEntry(
 
 export function expectRecipeConfig(config: unknown): LooseRecipeConfig {
   const value: unknown = isPlainObject(config)
-    ? { ...config, partClassName: readRecipePart(config) }
+    ? { ...config, ...readRecipePart(config) }
     : config;
 
   if (!isLooseRecipeConfig(value)) {

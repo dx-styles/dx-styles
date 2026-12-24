@@ -1,6 +1,7 @@
 import type { TailProcessorParams, ValueCache } from "@wyw-in-js/processor-utils";
 import type { ExpressionValue, ICSSRule } from "@wyw-in-js/shared";
 
+import type { RecipeAttributes } from "../src/parts-core.js";
 import type { SlotRecipeExplainEntry } from "./explain-schema.js";
 import { createValueNode } from "./serialization.js";
 import {
@@ -37,6 +38,8 @@ import {
 export default class SlotRecipeProcessor extends BaseProcessor {
   private readonly expressions: readonly ExpressionValue[];
 
+  private attributes: RecipeAttributes | undefined;
+
   private partClassNames: ReadonlyMap<string, string> | undefined;
 
   private runtimeDefinition: null | ReturnType<typeof createSlotRecipeRuntimeDefinition>;
@@ -67,6 +70,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     assertDxStylesOptions(this.options, this.context);
     const [configExpression] = this.expressions;
     const config = expectSlotRecipeConfig(resolveExpressionValue(configExpression, values));
+    this.attributes = config.attributes;
     this.partClassNames = config.partClassNames;
     const localRuntimeDefinition = createSlotRecipeRuntimeDefinition(
       this.className,
@@ -466,12 +470,13 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     if (this.runtimeDefinition === null) {
       throw new Error("dx-styles slotRecipe() runtime definition is not available.");
     }
-    const { partClassNames, runtimeDefinition } = this;
+    const { attributes, partClassNames, runtimeDefinition } = this;
     const definition =
       partClassNames === undefined
         ? runtimeDefinition
         : {
             ...runtimeDefinition,
+            ...attributes,
             baseClassNames: Object.fromEntries(
               Object.entries(runtimeDefinition.baseClassNames).map(([slot, className]) => [
                 slot,

@@ -17,7 +17,7 @@ const unknownKey = (call: string, key: string, known: string) =>
   `dx-styles ${call} has an unknown key "${key}". Known keys: ${known}. Remove or correct the key.`;
 
 describe("the config of recipe()", () => {
-  const known = "part, base, variants, compoundVariants, defaultVariants";
+  const known = "part, base, variants, compoundVariants, defaultVariants, variantAttributes";
 
   itFails(
     'recipe({ base: { color: "red" }, defaultVariant: {} })',
@@ -32,7 +32,7 @@ describe("the config of recipe()", () => {
 });
 
 describe("the config of slotRecipe()", () => {
-  const known = "parts, slots, base, variants, compoundVariants, defaultVariants";
+  const known = "parts, slots, base, variants, compoundVariants, defaultVariants, variantAttributes";
 
   itFails(
     'slotRecipe({ slots: ["root"], compoundVariant: [] })',
