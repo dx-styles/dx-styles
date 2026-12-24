@@ -546,7 +546,7 @@ describe("a property under two conditions of one state", () => {
 });
 
 describe("a value that CSS reads as text", () => {
-  const values = ["a b", "a,b", "a;b", "{a}", "a/* b */", "(a", "]", "it's", "//a", "@media", "é", "A"];
+  const values = ["a b", "a,b", "a;b", "a}", "a/* b */", "(a", "]", "it's", "//a", "@media", "é", "A"];
 
   it("reaches the CSS as written", async () => {
     const block = `defineParts("acme-select", { root: { states: ["on"] } }, { states: { on: ${JSON.stringify(values)} } })`;
@@ -744,18 +744,30 @@ describe("a wrong state", () => {
     itFails(withState(entry), forms);
   }
 
-  itFails(
-    withState('{ attribute: "aria-expanded" }'),
-    'dx-styles defineParts() state "on" is the presence of aria-expanded, which may be there with the value "false". Give it a value, or write { selector: "[aria-expanded]" }.',
-  );
+  for (const attribute of ["aria-expanded", "aria-busy"]) {
+    itFails(
+      withState(`{ attribute: "${attribute}" }`),
+      `dx-styles defineParts() state "on" is the presence of ${attribute}, which may be there with the value "false". Give it a value, or write { selector: "[${attribute}]" }.`,
+    );
+  }
 });
 
 describe("a wrong selector of a state", () => {
   const advice = (selector: string) =>
-    `dx-styles defineParts() state "on" has the selector ${selector}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)" or '[data-mode="edit"]', and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, ":host" or comment, and nowhere "&", "\\", ":global(" or a control character.`;
+    `dx-styles defineParts() state "on" has the selector ${selector}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, vendor prefix, ":host", ":read-only", ":read-write", ":global", ":local" or comment, one name in ":lang()", and nowhere "&", "{", "\\", "::", a line break or another control character. ":any-link", ":fullscreen" and ":placeholder-shown" stand before ":is()" and ":where()", not in them.`;
 
   for (const selector of selectorStates.refused) {
     itFails(withState(`{ selector: ${JSON.stringify(selector)} }`), advice(JSON.stringify(selector)));
+  }
+
+  // In time that grows with the text, not with a power of its names.
+  itFails(withState('{ selector: `:is(${"-a ".repeat(40)}!)` }'), "Write only classes");
+
+  for (const selector of [".${undefined}", ":is(.${{}}, .a)", '[data-x="${{}}"]']) {
+    itFails(
+      withState(`{ selector: \`${selector}\` }`),
+      'which holds an object or undefined. Write each class as text, not as the result of css() or a class of a CSS module, and after a state with a list of values write one of them or "any".',
+    );
   }
 
   itFails(withState('{ selector: ":hover", attribute: "data-on" }'), advice('":hover"'));
@@ -777,7 +789,7 @@ describe("a state with a list of values in place of one of its selectors", () =>
 
 describe("a wrong value of a state", () => {
   const rule = (value: string) =>
-    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", ":global(", control character or line separator.`;
+    `dx-styles defineParts() state "on" has the value ${value}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", "::", ":global(", ":read-", control character or line separator.`;
 
   for (const value of [
     "",
@@ -790,6 +802,9 @@ describe("a wrong value of a state", () => {
     "a\\b",
     "a&b",
     ":global(a)",
+    "a{",
+    "::placeholder",
+    ":read-only",
     "a\nb",
     "a\u0000b",
     "a\u0085b",

@@ -18,8 +18,10 @@ const LOWERCASE_NAME = /^[a-z][a-z0-9-]*$/u;
 const PART_KEYS: readonly string[] = ["className", "states", "localStates"];
 const STATE_KEYS: readonly string[] = ["attribute", "value", "values", "selector"];
 
-// What a build changes also in a string: stylis replaces an `&`, and WyW reads `:global(`.
-const UNSAFE = /[\\&\p{Cc}\u2028\u2029]|:global\(/u;
+// What a build changes, also in a string: stylis replaces an `&`, and moves a rule with `:read-only`
+// or `::placeholder` and a copy of it to the end of the style. WyW reads `:global(`, and its loader
+// for Turbopack ends a selector at a `{`.
+const UNSAFE = /[\\&{\p{Cc}\u2028\u2029]|::|:global\(|:read-/iu;
 // A selector holds the value between double quotes. `any` is a key beside the values.
 const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|"/u;
 
@@ -27,14 +29,21 @@ const WRONG_VALUE = /^(?:any|__proto__)?$|^[\s$]|\s$|"/u;
 // refused, for what is read already. Names hold no code point that a class may not have.
 const NAME = "-?[a-z_\\u{80}-\\u{10ffff}][-\\w\\u{80}-\\u{10ffff}]*";
 const SIMPLE = `(?:[.:#]${NAME}|&)`;
-const COMPOUND = `(?:(?:-?${NAME}|\\*)${SIMPLE}*|${SIMPLE}+)`;
+// `--on` stands in `:state(--on)`. The lookahead leaves one way to read `-on`: with two, the time
+// doubles with each such name in a text that does not match.
+const COMPOUND = `(?:(?:(?:-(?=-))?${NAME}|\\*)${SIMPLE}*|${SIMPLE}+)`;
 const COMPLEX = `${COMPOUND}(?:(?: *[>+~] *| +)${COMPOUND})*`;
 const NTH = `[+-]?(?:\\d*n(?: *[+-] *\\d+)?|\\d+)(?: +of +${COMPLEX})?`;
-const ATTRIBUTE = new RegExp(`\\[${NAME}(?:[~|^$*]?=(?:${NAME}|"")(?: ?[is])?)?\\]`, "giu");
-const BRACKETS = new RegExp(`:${NAME}\\(([^()]*)\\)`, "giu");
-const ITEM = new RegExp(`^ *(?:""|${NTH}|(?:[>+~] *)?${COMPLEX}) *$`, "iu");
+const ATTRIBUTE = new RegExp(`\\[${NAME}(?:[~|^$*]?=(?:${NAME}|"")(?: ?i)?)?\\]`, "giu");
+const BRACKETS = new RegExp(`:(?:(has)|${NAME})\\(([^()]*)\\)`, "giu");
+const ITEM = new RegExp(`^ *(?:${NTH}|${COMPLEX}) *$`, "iu");
 const STATE_SELECTOR = new RegExp(`^(?:[.:]${NAME}|&)+$`, "iu");
-const PSEUDO_ELEMENT_OR_HOST = /:(?:before|after|first-line|first-letter|host)/iu;
+// Beside the pseudo-elements with one colon and `:host`: names with a vendor prefix, whose rules
+// Autoprefixer removes; what CSS Modules read; `:lang()` with a list, whose rule Chromium drops with
+// those that a minifier has joined to it; and in `:is()`, where a browser skips a name that it does
+// not know, what Autoprefixer copies with a vendor prefix.
+const REFUSED =
+  /:(?:-|before|after|first-line|first-letter|host|global|local|lang\([^)]*,|(?:is|where)\(.*:(?:any-link|fullscreen|placeholder-shown))/iu;
 
 /** The value of the call and all it holds: plain data, which a build writes as a literal. */
 export interface BlockData {
@@ -101,7 +110,7 @@ function isStateSelector(text: string): boolean {
 
   if (
     UNSAFE.test(text) ||
-    PSEUDO_ELEMENT_OR_HOST.test(rest) ||
+    REFUSED.test(rest) ||
     !Array.from(rest).every((character) => character < "\x80" || isNameCharacter(character))
   ) {
     return false;
@@ -111,8 +120,10 @@ function isStateSelector(text: string): boolean {
 
   for (let before = ""; before !== rest; ) {
     before = rest;
-    rest = rest.replace(BRACKETS, (brackets, items: string) =>
-      items.split(",").every((item) => ITEM.test(item)) ? "&" : brackets,
+    rest = rest.replace(BRACKETS, (brackets, has: string | undefined, items: string) =>
+      items.split(",").every((item) => ITEM.test(has ? item.replace(/^ *[>+~]/u, "") : item))
+        ? "&"
+        : brackets,
     );
   }
 
@@ -142,13 +153,19 @@ function readState(owner: string, name: string, entry: unknown): State {
   if (fields.selector !== undefined) {
     const { selector } = fields;
 
+    if (typeof selector === "string" && /\[object |\.undefined(?![-\w])/u.test(selector)) {
+      throw new Error(
+        `${subject} has the selector ${describeValue(selector)}, which holds an object or undefined. Write each class as text, not as the result of css() or a class of a CSS module, and after a state with a list of values write one of them or "any".`,
+      );
+    }
+
     if (
       typeof selector !== "string" ||
       Object.keys(fields).length > 1 ||
       !isStateSelector(selector)
     ) {
       throw new Error(
-        `${subject} has the selector ${describeValue(selector)}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)" or '[data-mode="edit"]', and no other key in the entry. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, ":host" or comment, and nowhere "&", "\\", ":global(" or a control character.`,
+        `${subject} has the selector ${describeValue(selector)}. Write only classes, pseudo-classes and attribute selectors, with nothing between them, such as ".is-open:not(:hover)", and no other key in the entry. An attribute selector has its value in quotes, no spaces and no flag but "i", as in '[data-mode="edit"]'. A list or a descendant goes into brackets, as in ":is(:disabled, fieldset:disabled *)". Write no pseudo-element, vendor prefix, ":host", ":read-only", ":read-write", ":global", ":local" or comment, one name in ":lang()", and nowhere "&", "{", "\\", "::", a line break or another control character. ":any-link", ":fullscreen" and ":placeholder-shown" stand before ":is()" and ":where()", not in them.`,
       );
     }
 
@@ -178,7 +195,7 @@ function readState(owner: string, name: string, entry: unknown): State {
   for (const item of (values ?? []) as readonly unknown[]) {
     if (typeof item !== "string" || WRONG_VALUE.test(item) || UNSAFE.test(item)) {
       throw new Error(
-        `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", ":global(", control character or line separator.`,
+        `${subject} has the value ${describeValue(item)}. Write a string that is not empty, "any" or "__proto__", that starts with no "$" and has no space at either end, and that holds no double quote, "\\", "&", "{", "::", ":global(", ":read-", control character or line separator.`,
       );
     }
   }
