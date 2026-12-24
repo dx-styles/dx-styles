@@ -268,6 +268,12 @@ const { itemIndicator, root, scrollFade } = selectStyles({ size: "sm" });
   that an [extension](#add-to-a-block-of-another-module) adds. `parts` takes a block, not an extension.
 - A default or a compound variant with a value that `variants` does not have is an error in a recipe
   over parts. Other recipes pass it and add no class.
+- A style handle that `createRecipeStyleHandles()` or `createSlotRecipeStyleHandles()` makes of such a
+  recipe brings the class of the part. An element styled with `css(handles.slots.popup, { … })` has
+  that class too, so an application finds it as the part, and rules for the part apply to it. A library
+  that moves a published recipe to parts changes this for everyone who uses its handles.
+- The type `SlotRecipeConfig` has no `parts`. Write the config in the call, or in a constant with
+  `as const` and no annotation.
 
 ## Add to a block of another module
 

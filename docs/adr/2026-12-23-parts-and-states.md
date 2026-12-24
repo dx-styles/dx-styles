@@ -458,7 +458,8 @@ no class and reports nothing.
 Without the build plugin, a recipe with parts registers the readable classes as known classes with no style, as a style
 handle's class is. So in tests `css()` composes a recipe's part with more styles and `resolveStyle` returns the part's
 style. A readable class that no recipe has registered is an error of `css()`, as any class it does not know, and in a
-build it always is: a component joins it with `cx()`. A part handle in the place of a style is an error everywhere. In a
+build it always is: a component joins it with `cx()`. A part handle in the place of a style, nested ones included, is an
+error everywhere. A style handle of a recipe with parts brings the readable class to the element that it styles. In a
 build a recipe's result never reaches `css()`, because a recipe is not callable while the build evaluates. Without the
 build plugin (tests, server rendering) the functions return the same readable part classes, handle strings, contract
 property names and named theme classes as the build. Hashed names differ from the build's, because these functions hash
@@ -499,9 +500,9 @@ variantAttributes(selectRecipe, { size: "large" }); // { "data-size": "large" },
   tri-state `checked` axis gives `data-checked="false"` rather than no attribute. The recipe's definition carries the
   attribute strings that the build computed, so an older 2.x runtime writes what a newer library declared.
 - An axis whose attribute is a state attribute of a part that carries the attributes, two axes with one attribute, an
-  axis key outside the rule, or a value outside the value rule fails the build of a recipe with parts. Two recipes whose
-  targets include one part may not write one attribute there. A recipe without parts keeps its 1.x axes, and
-  `variantAttributes` runs the same checks when it is called with that recipe.
+  axis key outside the rule, or a value outside the value rule fails the build of a recipe that declares variant
+  attributes. Two recipes whose targets include one part may not write one attribute there. A recipe without parts keeps
+  its 1.x axes, and `variantAttributes` runs the same checks when it is called with that recipe.
 - Selections are strings, plus booleans for axes with `"true"` or `"false"` values. A string that an axis does not
   declare selects no class and writes no attribute. Objects and arrays are reserved for a later form of values per
   breakpoint: they are type errors, and select nothing at run time.
@@ -548,10 +549,11 @@ tags by their import.
 - A library's styling entry, and a package that re-exports it, use named exports (`export { select } from …`): the
   static reader of WyW 2.7.2, the oldest version that dx-styles supports, does not follow `export *`.
 - The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
-  a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name), so a
-  library's declaration emit names only them (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`,
-  `PartSpecs`, `StateEntry` and `StateVocabulary` serve annotations and inputs. Their names, type parameters and meaning
-  are frozen for 2.x; a minor may add only a trailing parameter with a default. An application whose copy of dx-styles
+  a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name, such as the
+  `VariantDefinitions` of a recipe without variants), so a library's declaration emit names only them
+  (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
+  annotations and inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing
+  parameter with a default. An application whose copy of dx-styles
   has another version accepts the library's blocks and extensions. A package whose declarations name these types depends
   on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
   an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
@@ -632,7 +634,7 @@ no run.
 | The classes of a recipe with parts, in the semantic and the atomic output, with `minifyClassNames` and under a cascade layer, compared with the same recipe without parts | the readable class stands first and whole, on parts without styles too; the other classes and the CSS are equal | `test/recipe-parts.test.ts` |
 | A recipe over the parts of a published package and of another module, under `eval.strategy` `static` and `hybrid` | the same definition; the built module does not import the parts | `test/recipe-parts.test.ts` |
 | The definitions that this version builds, in the runtime of 1.7.1 | it returns the readable classes and makes style handles of them | `test/cross-major.test.ts` |
-| A library that exports recipes with parts, built with declaration emit; an application that type-checks against the declarations | the declarations name `Recipe` and `SlotRecipe`; the negative cases fail | `test/published-declarations.test.ts` |
+| A library that exports recipes with parts, with and without variants, built with declaration emit; an application that type-checks against the declarations | the declarations name only types that the root entry exports; the negative cases fail | `test/published-declarations.test.ts` |
 | What TypeScript reports in a recipe with parts | a misspelled part, slot, axis value or key, an extension or one part as `parts`, a block or a class as `part`; recipes without parts and wrappers over `SlotRecipeConfig` compile as before; TypeScript 5.8, 6.0, 7.0 and 7.1 agree on every line | `test/contract-types.test.ts` |
 | An application with another version of dx-styles than the library | it reads the library's recipes and makes a recipe over the library's block, and the negative cases still fail | `test/contract-types.test.ts` |
 | The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
