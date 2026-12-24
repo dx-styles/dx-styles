@@ -17,13 +17,16 @@ import {
 import { directionForm, readRules, sideForm, type CssRule } from "./css-rows";
 
 // Expected forms: Vite 8.1.6 builds of a `$rtl` style and of an authored `&:dir(rtl)` key at the
-// default target, at an old one, and with each fix below: a raised `build.cssTarget`,
-// `css.lightningcss.exclude: Features.DirSelector`, and esbuild as the CSS minifier. Lightning CSS
-// lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120 and Safari 16.4, and the logical
-// sides below Chrome 87 and Safari 14.1.
+// default target, at old ones (a `build.target` counts for the CSS too), and with each fix below: a
+// raised `build.cssTarget`, `css.lightningcss.exclude: Features.DirSelector`, and esbuild as the CSS
+// minifier. Lightning CSS lowers `:dir()` to `:is(:lang(…))` below Chrome and Edge 120 and Safari
+// 16.4, `left` and `right` of `$rtl` below Chrome 87 and Safari 14.1, and its paddings below Chrome
+// 69 and Safari 12.1.
 type Variant =
   | "default"
   | "old-target"
+  | "old-script-target"
+  | "old-script-target-raised"
   | "raised-target"
   | "dir-selector-excluded"
   | "esbuild-minifier";
@@ -31,6 +34,10 @@ type Variant =
 const variants: Record<Variant, Pick<InlineConfig, "build" | "css">> = {
   default: {},
   "old-target": { build: { cssTarget: ["chrome64", "safari12"] } },
+  "old-script-target": { build: { target: "es2019" } },
+  "old-script-target-raised": {
+    build: { target: "es2019", cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"] },
+  },
   "raised-target": { build: { cssTarget: directionTarget } },
   "dir-selector-excluded": {
     css: { lightningcss: { exclude: Features.DirSelector } },
@@ -73,16 +80,25 @@ describe.each(
       return found;
     };
 
-    test.each(["default", "raised-target", "dir-selector-excluded", "esbuild-minifier"] as const)(
+    test.each([
+      "default",
+      "old-script-target-raised",
+      "raised-target",
+      "dir-selector-excluded",
+      "esbuild-minifier",
+    ] as const)(
       "the side of a $rtl style keeps its logical name, %s",
       (variant) => {
         expect(sideForm(rules(variant), "inlineStart_")).toBe("logical");
       },
     );
 
-    test("at Chrome 64 and Safari 12 the side of a $rtl style follows the language of the page", () => {
-      expect(sideForm(rules("old-target"), "inlineStart_")).toBe("language");
-    });
+    test.each(["old-target", "old-script-target"] as const)(
+      "the side of a $rtl style follows the language of the page, %s",
+      (variant) => {
+        expect(sideForm(rules(variant), "inlineStart_")).toBe("language");
+      },
+    );
 
     test("at the default build.cssTarget, :dir(rtl) is rewritten to :is(:lang(…))", () => {
       expect(directionForm(rules("default"), "rightToLeft_")).toBe("rewritten");
