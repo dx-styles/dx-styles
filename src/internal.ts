@@ -356,20 +356,20 @@ export type ContractValues<TShape> = {
     ? ContractValues<TShape[TKey]>
     : 0 | string;
 } & {
-  [TKey in DefaultedKeys<TShape>]?: 0 | string;
+  [TKey in DefaultedKeys<TShape>]?: 0 | string | undefined;
 };
 
 export type PartialContractValues<TShape> = {
   [TKey in keyof TShape]?: IsGroup<TShape[TKey]> extends true
-    ? PartialContractValues<TShape[TKey]>
-    : CssValue;
+    ? PartialContractValues<TShape[TKey]> | undefined
+    : CssValue | undefined;
 };
 
 /** Values for some leaves of a contract, typed from the contract itself. */
 export type PartialValuesOf<TContract> = {
   [TKey in keyof TContract]?: TContract[TKey] extends string
-    ? CssValue
-    : PartialValuesOf<TContract[TKey]>;
+    ? CssValue | undefined
+    : PartialValuesOf<TContract[TKey]> | undefined;
 };
 
 /** A value of a custom property at run time. */
@@ -388,8 +388,8 @@ export type ThemeValuesOf<TContract> = {
 /** The values of a partial theme, typed from the contract itself: a string or 0 for some leaves. */
 export type PartialThemeValuesOf<TContract> = {
   [TKey in keyof TContract]?: TContract[TKey] extends string
-    ? 0 | string
-    : PartialThemeValuesOf<TContract[TKey]>;
+    ? 0 | string | undefined
+    : PartialThemeValuesOf<TContract[TKey]> | undefined;
 };
 
 /** A value that `extra` leaves out, as `css()` does: `isDark && "dark"`. */
@@ -449,8 +449,10 @@ type VariantAxisValue<TAxis extends Record<string, unknown>> =
   | `${keyof TAxis & number}`
   | ("true" extends keyof TAxis ? boolean : "false" extends keyof TAxis ? boolean : never);
 
+// Here and in the values of a contract `?` alone would refuse an optional prop that a component
+// passes on, under `exactOptionalPropertyTypes`.
 type VariantAxisSelection<TVariants extends Record<string, Record<string, unknown>>> = {
-  [TAxis in keyof TVariants]?: VariantAxisValue<TVariants[TAxis]>;
+  [TAxis in keyof TVariants]?: VariantAxisValue<TVariants[TAxis]> | undefined;
 };
 export type VariantDefinitions = Record<string, Record<string, StylePart>>;
 export type VariantSelection<TVariants extends Record<string, Record<string, unknown>>> =

@@ -34,6 +34,8 @@ const sources = join(projectRoot, "test/fixtures/contract-types");
 type KitCopy = "1.7.1" | "another version" | "the application's";
 
 interface Program {
+  /** More compiler options. */
+  readonly compilerOptions?: Readonly<Record<string, boolean>>;
   readonly files: readonly string[];
   readonly kit?: { readonly copy: KitCopy; readonly declarations: string };
   /** Packages next to dx-styles, by the name the application imports. */
@@ -51,6 +53,10 @@ const programs: Readonly<Record<string, Program>> = {
       "themes.ts",
       "variant-attributes.ts",
     ],
+  },
+  "one copy, with exactOptionalPropertyTypes": {
+    compilerOptions: { exactOptionalPropertyTypes: true },
+    files: ["exact-optional.ts"],
   },
   "a kit that names every type": {
     files: ["every-type.ts"],
@@ -175,6 +181,7 @@ async function writeProgram(name: string, program: Program): Promise<void> {
         strict: true,
         target: "es2022",
         types: [],
+        ...program.compilerOptions,
       },
       files: program.files,
     }),

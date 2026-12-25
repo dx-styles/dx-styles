@@ -1,6 +1,7 @@
 import {
   assertDeclaration,
   assertHasUnit,
+  assertNotReference,
   describePath,
   describeValue,
   flattenContractAssignments,
@@ -282,6 +283,7 @@ function readDeclarations(
     }
 
     const sets = `${subject} sets ${JSON.stringify(key)}`;
+    assertNotReference(subject, key);
 
     if (isBlockKey(caller, key, place)) {
       if (!isPlainObject(value)) {

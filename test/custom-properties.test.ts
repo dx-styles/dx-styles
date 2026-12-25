@@ -190,6 +190,85 @@ export const on = css({ "--acme-on": emptyValue, boxShadow: \`\${vars.ring} 0 1p
   );
 });
 
+describe("a reference in the place of a key", () => {
+  const text = (key: string) => JSON.stringify(key);
+  const message = (call: string, key = "var(--acme-bg)") =>
+    `dx-styles ${call} has the key ${text(key)}, which is a reference to a custom property, not its name. Give the property a value with setVar(), as in { ...setVar(gap, "8px") }.`;
+  const declaration = '{ [contract.bg]: "red" }';
+
+  for (const [expression, call] of [
+    [`css(${declaration})`, "css()"],
+    [
+      `css({ "@media print": { "&:hover": ${declaration} } })`,
+      'css() at "@media print &:hover"',
+    ],
+    [`css({ ":global()": { ".k": ${declaration} } })`, 'css() at ":global() .k"'],
+    ['css({ [contract.bg]: { color: "red" } })', "css()"],
+    [`recipe({ base: ${declaration} })`, "recipe() base"],
+    [
+      `recipe({ variants: { size: { sm: ${declaration} } } })`,
+      'recipe() variant "size.sm"',
+    ],
+    [
+      `recipe({ variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: ${declaration} }] })`,
+      "recipe() compound variant #0",
+    ],
+    [
+      `slotRecipe({ slots: ["root"], base: { root: ${declaration} } })`,
+      'slotRecipe() base slot "root"',
+    ],
+    [
+      `slotRecipe({ slots: ["root"], variants: { size: { sm: { root: ${declaration} } } } })`,
+      'slotRecipe() variant "size.sm" slot "root"',
+    ],
+    [
+      `slotRecipe({ slots: ["root"], variants: { size: { sm: {} } }, compoundVariants: [{ size: "sm", css: { root: ${declaration} } }] })`,
+      'slotRecipe() compound variant #0 slot "root"',
+    ],
+    [`keyframes({ to: ${declaration} })`, 'keyframes() frame "to"'],
+    [
+      `createTheme(contract, { bg: "red", space: { 2: "4px" } }, { extra: ${declaration} })`,
+      "createTheme() extra",
+    ],
+    [
+      `createGlobalTheme(":root", contract, {}, { extra: { "@media print": ${declaration} } })`,
+      'createGlobalTheme() extra at "@media print"',
+    ],
+  ]) {
+    itFails(expression, message(call));
+  }
+
+  itFails(
+    'css({ "var(--acme-gap, 4px)": "8px" })',
+    message("css()", "var(--acme-gap, 4px)"),
+  );
+
+  it("is what createVar() gives in a module", async () => {
+    const source = `import { createVar, css, setVar } from "dx-styles";
+const gap = createVar();
+export const root = css(STYLE);`;
+    const buildStyle = (style: string) =>
+      transformStyles(
+        source.replace("STYLE", style),
+        join(projectRoot, ".tmp", "custom-properties", "reference-key.ts"),
+      );
+
+    expect(await errorOf(() => buildStyle('{ [gap]: "8px" }'))).toMatch(
+      /dx-styles css\(\) has the key "var\(--gap_\w+\)", which is a reference/u,
+    );
+    // What the message says to write.
+    const { cssText } = await buildStyle('{ ...setVar(gap, "8px"), top: 0 }');
+    expect(cssText).toMatch(/\{--gap_\w+:8px;top:0;\}/u);
+  });
+
+  it("may have no value, or stand in a value", async () => {
+    const { cssText } = await build(
+      'css({ [contract.bg]: undefined, "var(--x)": false, width: "var(--x)" })',
+    );
+    expect(cssText).toContain("{width:var(--x);}");
+  });
+});
+
 describe("the reserved name", () => {
   const reserved = "declares --dx-styles-empty, a name that dx-styles reserves for emptyValue.";
 
@@ -233,6 +312,24 @@ describe("a theme that leaves out a leaf", () => {
     expect(cssText).not.toContain("--acme-fg");
     for (const [entryName, entry] of runtimeEntries) {
       expect(run(theme, entry), entryName).toMatch(/^dxt_/u);
+    }
+  });
+
+  it("passes with undefined in its place, as in a partial theme and in assignVars()", async () => {
+    const values = '{ bg: "white", color: { fg: undefined, muted: "gray" } }';
+    const partial = '{ bg: "white", color: undefined }';
+
+    for (const [theme, declarations] of [
+      [`createTheme(${withDefault}, ${values})`, "--acme-bg:white;--acme-muted:gray;"],
+      [`createTheme(${withDefault}, ${partial}, { partial: true })`, "--acme-bg:white;"],
+      [`createGlobalTheme(":root", contract, { bg: "white", space: undefined })`, "--acme-bg:white;"],
+    ]) {
+      expect((await build(theme)).cssText).toContain(`{${declarations}}`);
+    }
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(run(`assignVars(${withDefault}, ${partial})`, entry), entryName).toEqual({
+        "--acme-bg": "white",
+      });
     }
   });
 

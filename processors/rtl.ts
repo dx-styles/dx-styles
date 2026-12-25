@@ -232,8 +232,12 @@ function levelToCSS(style: StyleObject, level: Level): string {
   const rtl = nextRtlState(style, level.rtl);
   // An atom is a rule of its own, so there a minifier has nothing to join.
   const entries = rtl.enabled && !level.forAtoms ? placeBlockSides(style) : Object.entries(style);
+  // stylis writes the declarations of a level before its nested keys. A build without stylis writes
+  // this text, where a declaration after a nested key would win over it.
+  const declarations = entries.filter(([, value]) => !isStyleObject(value));
+  const nestedKeys = entries.filter(([, value]) => isStyleObject(value));
 
-  return entries
+  return [...declarations, ...nestedKeys]
     .map(([key, value]) => {
       if (isRtlMarkerKey(key) || value === undefined || value === null || value === false) {
         return "";

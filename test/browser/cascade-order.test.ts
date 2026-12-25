@@ -43,6 +43,13 @@ describe.each(builds)("the roles under cascade, built with %s", (build) => {
     );
   });
 
+  test("a nested key beats a declaration that the style gives after it", async () => {
+    await inFrameAsync([cssOf(components)], `<div class="${classOf(components, "level")}"></div>`, (frame) => {
+      expect(property(frame, "div", "--acme-probe")).toBe("media");
+      expect(property(frame, "div", "margin-top")).toBe("3px");
+    });
+  });
+
   test("a trailing hand-written layer ranks last, named and not named by the application's statement", async () => {
     const box = classOf(components, "box");
     const trailing = `@layer acme-final { .${box} { --acme-probe: final } }`;
