@@ -41,7 +41,21 @@ export { select } from "./parts";
 export { selectVars } from "./vars";
 ```
 
-An application that writes dx-styles too uses them in its own styles:
+The recipe types the `classNames` prop. Leave the [private slots](./public-names.md) out of it:
+
+```tsx
+type SelectProps = {
+  classNames?: Partial<Omit<ReturnType<typeof selectStyles>, "scrollFade">>;
+};
+
+function Select({ classNames }: SelectProps) {
+  const classes = selectStyles();
+
+  return <div className={cx(classes.popup, classNames?.popup)} />;
+}
+```
+
+An application that writes dx-styles too uses the exported objects in its own styles:
 
 ```ts
 import { select, selectVars } from "acme";

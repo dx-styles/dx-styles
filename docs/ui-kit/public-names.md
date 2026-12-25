@@ -65,6 +65,8 @@ selectStyles().scrollFade; // "selectStyles_s1wftnb5__scrollFade"
 
 The kit's own rules use the generated classes, so you can rewrite them without touching a public name.
 
+In a slot recipe that you already have, replace the slots with `parts: select`, and leave only the private ones in `slots`. If the parts are declared in a module of their own, the generated classes and their rules stay as they were. Only the order of the rules may change.
+
 ## Where names surprise you
 
 - Two kits on one page share one space for names. Start every class, variable and theme with the name of the kit.

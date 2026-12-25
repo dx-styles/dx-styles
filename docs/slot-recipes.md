@@ -44,7 +44,9 @@ return (
 );
 ```
 
-Slot recipes keep class selection explicit and avoid runtime style object allocation.
+Call the recipe once, in the component that owns the elements, and pass the classes down: each call makes
+those of all slots. For an element that repeats many times, such as the cell of a table, write a
+[recipe](./recipes.md) of its own.
 
 In each slot the variants win over the base, as in a recipe: see
 [which style wins](./recipes.md#which-style-wins).

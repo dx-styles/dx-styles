@@ -445,6 +445,13 @@ Replace the whole module rather than some of its exports:
 - Angular: a `paths` alias in `tsconfig.spec.json` that points `dx-styles` to the package's
   `dist/test-support` module.
 
+No CSS is loaded there, so test the attributes and the classes that the styles need:
+
+```ts
+expect(popup.matches(select.popup.when.open)).toBe(true); // the component writes data-state="open"
+expect(popup.className).toContain(selectStyles({ size: "sm" }).popup); // the component got size="sm"
+```
+
 Components of a kit built with dx-styles import `dx-styles/runtime` from their published modules.
 Every subpath of the package has a `default` condition, so Jest in CommonJS mode resolves it
 without a mapper. What such a kit needs in the config of a test runner:
