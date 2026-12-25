@@ -76,6 +76,7 @@ in 1.x.
 | `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
 | `is not complete` | In a style: `"url(var(--image))"` | `"var(--image)"`, with the whole `url("…")` in `--image` |
 | `holds an object or undefined` | `` `url(${image})` ``, `` `& ${missing}` `` | `` `url(${image.src})` ``. A selector that exists |
+| `is a reference to a custom property` | In a style: `{ [gap]: "8px" }`, where `gap` is a `createVar()` or a leaf of a contract | `{ ...setVar(gap, "8px") }` |
 | `has an unknown key`, `has an unknown option` | `defaultVariant` in a recipe | `defaultVariants`: the message lists the known names |
 | `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |

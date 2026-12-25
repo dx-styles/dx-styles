@@ -728,16 +728,32 @@ export function assertDeclaration(subject: string, property: string, value: unkn
 }
 
 /**
+ * Checks that a key is no reference, such as the `var(--gap)` of a `createVar()`: browsers drop
+ * the declaration `var(--gap):8px`, and some minifiers stop at it. `subject` starts the message.
+ */
+export function assertNotReference(subject: string, key: string): void {
+  if (key.startsWith("var(")) {
+    throw new Error(
+      `${subject} has the key ${JSON.stringify(key)}, which is a reference to a custom property, not its name. Give the property a value with setVar(), as in { ...setVar(gap, "8px") }.`,
+    );
+  }
+}
+
+/**
  * Checks a key of a style, or a value with the `property` that it is for. Both go into
  * the CSS as written, so one that takes the CSS after it along is an error, and so is
  * one that holds what an interpolation leaves of an object, or a selector for the tag
  * `undefined`, which no page has. As a class or a value, such as the name of an animation,
- * `undefined` may be meant. `subject` starts the message.
+ * `undefined` may be meant. A key may be no reference either. `subject` starts the message.
  */
 export function assertStyleText(subject: string, text: string, property?: string): void {
   // Any other text is right: most leave here.
   if (!/["'()[\]{}\\/]|undefined/u.test(text)) {
     return;
+  }
+
+  if (property === undefined) {
+    assertNotReference(subject, text);
   }
 
   const outline = readText(text, true);
