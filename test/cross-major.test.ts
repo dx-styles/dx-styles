@@ -334,4 +334,18 @@ export const open = css(base).concat(" is-open");`;
       takesList: false,
     });
   }, 60_000);
+
+  // On its own: 1.x builds one such call in a module, and stops at two.
+  it("keeps a class after a call in a function, with no message", async () => {
+    const body = 'export const open = () => css(red).concat(" is-open");';
+    const read = async (name: string, dxStyles: string) => {
+      const { open } = (await import(await build(name, dxStyles, body))) as {
+        readonly open: () => string;
+      };
+      return open().endsWith(" is-open");
+    };
+
+    expect(await read("function-1x", oneX)).toBe(false);
+    expect(await read("function", await branchCopy(workRoot))).toBe(true);
+  }, 60_000);
 });

@@ -14,7 +14,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | An application on 1.7.1 or older with a library on 2.0 loses the values that `createTheme()` and `assignVars()` give to tokens with a [default](../tokens-and-themes.md#defaults) | 1.7.2 or 2.0 in the application |
 | Classes, `createVar()` and `keyframes()` have new hashed names, so CSS and tests that hold an old one miss. The properties of a contract and most atomic classes keep theirs | A selector on a [part](../parts.md#style-a-part-from-an-application). To keep the names of 1.x, set WyW's `classNameSlug` to `"[title]_[hash]"`, or to `"[hash]"` without `displayName` |
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
-| `css(base).concat(" is-open")` has both classes, where `base` comes from a `css()` call in the same module. 1.x lost `is-open` | `cx(css(base), "is-open")` |
+| `css(base).concat(" is-open")` has both classes. 1.x lost `is-open` | `cx(css(base), "is-open")` |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install
@@ -100,8 +100,8 @@ export const countLeaves = (shape: ContractShape): number =>
 | `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
-| `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
-| `is not a function` | `recipe(config)()` | `const button = recipe(config)`, and `button()` in the component |
+| `is not a function` | `css(red).concat(" is-open")` at the top level of a module, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
+| `is not a function` | `recipe(config)()` at the top level of a module | `const button = recipe(config)`, and `button()` in the component |
 | `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | To keep the side: `$noflip: true`, and under `"&:dir(rtl)"` the other side, with `0` or `auto` for this one. To follow the text: `paddingInlineStart` |
 | `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | `$noflip: true`, and under `"&:dir(rtl)::first-letter"` the other padding, with `0` for this one |
 | `set $rtl: true` | In the atomic output: a recipe that sets a side with `$rtl` in one place and without it in another | `$rtl: true` in both |
