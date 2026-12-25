@@ -178,7 +178,7 @@ const TOOLBOX = [
   ],
   [
     "Right-to-left",
-    "Mark a style with $rtl and the build writes its mirrored side. Logical properties work as they are.",
+    "Mark a style with $rtl and its sides follow the direction of the text. Logical properties work as they are.",
     "/docs/rtl/",
   ],
   [

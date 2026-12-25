@@ -25,7 +25,7 @@ const NOTES = `Key facts for generated code:
 - There is no styled() API. Components accept \`className\`; compose classes with \`cx(...)\`.
 - Truly dynamic values go through \`assignVars(...)\` (CSS custom properties), never new rules at runtime.
 - Variants belong in \`recipe(...)\` / \`slotRecipe(...)\`; theming goes through \`createTokenContract(...)\` + \`createTheme(...)\`.
-- Prefer logical CSS properties; mark safely mirrorable physical declarations with \`$rtl: true\`.`;
+- Prefer logical CSS properties; in a style with physical sides, \`$rtl: true\` writes them as logical properties.`;
 
 const linkList = (entries) =>
   entries
