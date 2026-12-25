@@ -12,6 +12,7 @@ Coming from 1.x, read [Migrating from dx-styles 1.x](https://github.com/dx-style
 - `$rtl: true` writes logical properties, in place of a second rule.
 - A list or an object as the value of a variant selects nothing.
 - `css(base).concat(" is-open")` keeps `is-open`, which 1.x lost.
+- In a build without stylis, an `@media` key or another nested key wins over a declaration after it.
 - An application on 1.7.1 or older loses the values that it gives to tokens with a default in a library on 2.0. It needs 1.7.2 or 2.0.
 
 This version has every change of 1.7.2.

@@ -15,6 +15,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | Classes, `createVar()` and `keyframes()` have new hashed names, so CSS and tests that hold an old one miss. The properties of a contract and most atomic classes keep theirs | A selector on a [part](../parts.md#style-a-part-from-an-application). To keep the names of 1.x, set WyW's `classNameSlug` to `"[title]_[hash]"`, or to `"[hash]"` without `displayName` |
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
 | `css(base).concat(" is-open")` has both classes. 1.x lost `is-open` | `cx(css(base), "is-open")` |
+| With WyW's `preprocessor: "none"` or a function of your own, an `@media` key or another nested key wins over a declaration after it, as with stylis. In 1.x the later one won | The value of the declaration in the nested key too |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install
@@ -56,6 +57,7 @@ If you publish the library, list dx-styles in its `dependencies`. npm then insta
 | TS2344 | `T extends Recipe<infer V> ? RecipeConfig<V> : never` | `infer V extends VariantDefinitions`. For a `SlotRecipe`, `infer V extends SlotVariantDefinitions<string>` |
 | TS2339 | `splitRecipeProps(value, props).variantProps.size`, where `value` is `any` | `value as typeof button` |
 | TS2375, TS2379 | `handles.slots` for a type with optional slots, under `exactOptionalPropertyTypes` | `root?: StyleHandle \| undefined` |
+| TS2322, TS2344, TS2375, TS2379 | `Required<RecipeVariantProps<typeof button>>["size"]`, or `variantProps` for a component with `size?: "sm"`, under `exactOptionalPropertyTypes` | `NonNullable<RecipeVariantProps<typeof button>["size"]>`, and `size?: "sm" \| undefined` in that component |
 | TS2322, TS2741 | The type `StyleHandle` for a handle of a library on the other major version | No annotation. `css()` takes the handle |
 
 ### Handles of any recipe
@@ -96,6 +98,7 @@ export const countLeaves = (shape: ContractShape): number =>
 | `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
 | `is not complete` | In a style: `"url(var(--image))"` | `"var(--image)"`, with the whole `url("…")` in `--image` |
 | `holds an object or undefined` | `` `url(${image})` ``, `` `& ${missing}` `` | `` `url(${image.src})` ``. A selector that exists |
+| `is a reference to a custom property` | In a style: `{ [gap]: "8px" }`, where `gap` is a `createVar()` or a leaf of a contract | `{ ...setVar(gap, "8px") }` |
 | `has an unknown key`, `has an unknown option` | `defaultVariant` in a recipe | `defaultVariants`: the message lists the known names |
 | `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |

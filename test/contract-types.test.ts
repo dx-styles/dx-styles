@@ -35,6 +35,8 @@ const sources = join(projectRoot, "test/fixtures/contract-types");
 type KitCopy = "1.7.1" | "another version" | "the application's";
 
 interface Program {
+  /** More compiler options. */
+  readonly compilerOptions?: Readonly<Record<string, boolean>>;
   readonly files: readonly string[];
   /** Modules that hold a code block of a guide. */
   readonly guides?: Readonly<Record<string, string>>;
@@ -57,6 +59,10 @@ const programs: Readonly<Record<string, Program>> = {
     guides: {
       "walk-a-shape.ts": readGuide("migration/from-1.x.md", "### A walk over a contract shape"),
     },
+  },
+  "one copy, with exactOptionalPropertyTypes": {
+    compilerOptions: { exactOptionalPropertyTypes: true },
+    files: ["exact-optional.ts"],
   },
   "a kit that names every type": {
     files: ["every-type.ts"],
@@ -185,6 +191,7 @@ async function writeProgram(name: string, program: Program): Promise<void> {
         strict: true,
         target: "es2022",
         types: [],
+        ...program.compilerOptions,
       },
       files: [...program.files, ...Object.keys(program.guides ?? {})],
     }),

@@ -58,7 +58,7 @@ async function minified(name: string, target: readonly string[]): Promise<void> 
 
 const FONT = readFileSync(join(checkoutRoot, "node_modules/next/dist/next-devtools/server/font/geist-latin.woff2")).toString("base64");
 
-/** The order of two modules, a theme and a component, and the reset of a part, as built and after each minifier. */
+/** The order of two modules, a theme and a component, of the reset of a part, and of the keys of a style, as built and after each minifier. */
 async function orderCases(): Promise<void> {
   // Without stylis a layer block is nested in its style rule, and at this target every minifier leaves it there.
   const target = ["chrome130", "edge130", "firefox132", "safari18"];
@@ -74,7 +74,9 @@ export const theme = createTheme(tokens, { probe: "themes" });`),
     await library(`order-components-${preprocessor}`, {
       "index.ts": module(`export const box = css({ "--acme-probe": "components" });
 export const part = css({ color: "rgb(1, 2, 3)", "@layer reset": { "& > *": { marginTop: "7px" }, "& > *:not(#acme-never)": { "--acme-probe": "reset" } } });
-export const child = css({ "--acme-probe": "components" });`),
+export const child = css({ "--acme-probe": "components" });
+const narrow = css({ "@media (min-width: 1px)": { "--acme-probe": "media" }, ":where(body) &": { marginTop: "3px" } });
+export const level = css(narrow, { "--acme-probe": "plain", marginTop: "5px" });`),
     }, options);
     await minified(`order-themes-${preprocessor}`, target);
     await minified(`order-components-${preprocessor}`, target);

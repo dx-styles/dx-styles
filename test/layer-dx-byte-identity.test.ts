@@ -120,9 +120,17 @@ describe("the 1.x behaviour of at-rule and :global() keys", () => {
 
   // The metadata holds the class that css() makes without the build plugin. Its hash sorts the keys
   // of a style by code point since 2.0, not by locale, so the style with the keys ":global(.acme-y)"
-  // and ".acme-z" gets another one. No other file holds that class.
+  // and ".acme-z" gets another one. No other file holds that class. The metadata also holds the text
+  // before stylis, where the declarations of a style stand before its nested keys since 2.0.
   const readPublished = (file: string, text: string) =>
-    file.endsWith(".wyw-in-js.json") ? text.replaceAll('"dxs_cg98ym"', '"dxs_bu1v08"') : text;
+    file.endsWith(".wyw-in-js.json")
+      ? text
+          .replaceAll('"dxs_cg98ym"', '"dxs_bu1v08"')
+          .replaceAll(
+            '"@keyframes :global(acme-wave){from{opacity:0;}}animation::global(acme-wave) 1s;"',
+            '"animation::global(acme-wave) 1s;@keyframes :global(acme-wave){from{opacity:0;}}"',
+          )
+      : text;
 
   for (const [row, body] of Object.entries(rows)) {
     const slug = row.replaceAll(/\W+/gu, "-");

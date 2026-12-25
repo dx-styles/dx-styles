@@ -71,6 +71,10 @@ export const form = css({
 });
 ```
 
+A variable from `createVar()` or a token contract is no key: `[gap]` is the text `var(--gap)`, and the
+build stops at it. To give the variable a value in a style, spread `setVar()`:
+`css({ ...setVar(gap, "8px"), display: "grid" })`.
+
 The result of `css()` or `recipe()` is no string during the build. In a key, as in
 `` [`.${parent} &`] ``, or nested as a value it fails the build. Group coordinated elements with a
 [slot recipe](./slot-recipes.md), or target a literal class or `[data-*]` attribute you own.
