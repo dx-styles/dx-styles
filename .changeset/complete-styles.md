@@ -2,7 +2,7 @@
 "dx-styles": major
 ---
 
-**Breaking:** `css()`, `recipe()`, `slotRecipe()` and `keyframes()` refuse a selector, an at-rule or a value that is not complete. 1.x built them with no message, and most of them took the declarations or the styles after them along. The error names the call, the property and the text. These are errors now:
+**Breaking:** `css()`, `recipe()`, `slotRecipe()` and `keyframes()` refuse a selector, an at-rule or a value that is not complete. 1.x built them with no message, and most of them took the declarations or the styles after them along. The error names the call, the property and the text, and in a build the constant of the style, as in `css() "card"`. These are errors now:
 
 - An open bracket, string or comment, or a bracket too many: `"calc(1px + 2px"`, `"&:is(.a"`, `"red }"`.
 - `//` outside strings and `url()`, which stylis reads as a comment: `"red // brand"`, `"https://acme.example"`.

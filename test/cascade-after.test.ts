@@ -85,10 +85,10 @@ const INSTALLED = [
 
 const WHO = scoped("contoso");
 const unpublished = (entry: string, here: string, hints = "") =>
-  `dx-styles: cascade.after of ${WHO} names "${entry}", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${WHO} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: ${here}). The application orders its own layers in its statement, and checkCascade() reports a wrong order.${hints}`;
+  `dx-styles: cascade.after of ${WHO} names "${entry}", which no dependency publishes${here === "" ? "" : ` (${here})`}.${hints} cascade.after lists the layers of the dx-styles kits that ${WHO} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them. The application orders its own layers in its statement, and checkCascade() reports a wrong order.`;
 const NORTHWIND_HERE = `${scoped("northwind")} publishes acme, northwind`;
 const legacyHint = (name: string) =>
-  ` ${scoped(name)} publishes no "dx-styles".layers: a kit built with dx-styles 1.x or another tool publishes none. A kit whose CSS is in a layer (1.x layer) is ordered by the application's statement; over an unlayered kit, every rule of this build loses, so this build stays unlayered until that kit's CSS is in a layer.`;
+  ` If ${scoped(name)} is built with cascade, its package.json needs "dx-styles": { "layers": ["${name}"] }, with the layers of its own bases before "${name}". If it is built with dx-styles 1.x or another tool, leave "${name}" out of cascade.after: the application's statement orders its layer, and CSS without a layer wins over this build.`;
 
 interface Case {
   readonly cascade: { readonly after?: readonly string[]; readonly layer: string };
@@ -124,7 +124,7 @@ const CASES: readonly Case[] = [
   { cascade: { after: ["acme."], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "acme.", which is not a CSS layer name.` }, peers: ["northwind"], title: "a name with an empty segment" },
   { cascade: { after: ["northwind", "northwind"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "northwind" twice.` }, peers: ["northwind"], title: "a name listed twice" },
   { cascade: { after: ["northwind", "legacy"], layer: "contoso" }, expected: { error: unpublished("legacy", NORTHWIND_HERE, legacyHint("legacy")) }, peers: ["northwind", "legacy"], title: "a dependency with no field" },
-  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: unpublished("northwind", "no dependency publishes any", ` ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, peers: [], title: "a base that is only a devDependency" },
+  { cascade: { after: ["northwind"], layer: "contoso" }, expected: { error: unpublished("northwind", "", ` ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${WHO}: list it in peerDependencies.`) }, peers: [], title: "a base that is only a devDependency" },
   ...(
     [
       ["bad-notobject", `dx-styles: package.json "dx-styles" of ${scoped("bad-notobject")} is not an object.`, "a field that is a string"],
@@ -143,6 +143,9 @@ const CASES: readonly Case[] = [
   { cascade: { after: ["owna"], layer: "contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "contoso": ${scoped("own-a")} publishes contoso, owna. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, peers: ["own-a"], title: "a published chain that holds this build's own layer" },
   { cascade: { after: ["ownb"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} reads a published chain that holds this build's own layer "vendor.contoso" (as "vendor"): ${scoped("own-b")} publishes vendor, ownb. A kit cannot be built on a kit whose chain holds its own layer; each kit of a chain has a layer of its own.` }, peers: ["own-b"], title: "a published chain that holds a dotted prefix of this build's own layer" },
   { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": { layers: ["northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["northwind","contoso"], but this build declares ["acme","northwind","contoso"]. Write "dx-styles": { "layers": ["acme","northwind","contoso"] } so that kits built on ${WHO} read the right order.` }, peers: ["northwind"], title: "this package's own field differs" },
+  { cascade: { layer: "contoso" }, changes: { "dx-styles": { layers: ["northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["northwind","contoso"], but this build declares ["contoso"]. Write after: ["northwind"] in cascade. If ${WHO} is not built on northwind, write "dx-styles": { "layers": ["contoso"] } instead.` }, peers: ["northwind"], title: "this package's own field is right, and after is forgotten" },
+  { cascade: { after: ["vendor.acme"], layer: "contoso" }, changes: { "dx-styles": { layers: ["acme", "northwind", "vendor.acme", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["acme","northwind","vendor.acme","contoso"], but this build declares ["vendor.acme","contoso"]. Write after: ["acme","northwind","vendor.acme"] in cascade. If ${WHO} is not built on acme or northwind, write "dx-styles": { "layers": ["vendor.acme","contoso"] } instead.` }, peers: ["northwind", "vendor-acme"], title: "this package's own field is right, and after lacks a base" },
+  { cascade: { after: ["acme", "northwind", "vendor.acme"], layer: "contoso" }, changes: { "dx-styles": { layers: ["acme", "northwind", "vendor.acme", "contoso"] } }, expected: { statement: statementOf(["acme", "northwind", "vendor.acme"], "contoso") }, peers: ["northwind", "vendor-acme"], title: "the after that the message gives" },
   { cascade: { layer: "contoso.utilities" }, changes: { "dx-styles": { layers: ["acme", "northwind", "contoso"] } }, expected: { error: `dx-styles: package.json "dx-styles".layers of ${WHO} is ["acme","northwind","contoso"], but this build, whose layer "contoso.utilities" lies inside "contoso", declares ["contoso"]. List in its cascade.after the kits that the build of "contoso" lists, so that it declares ["acme","northwind","contoso"].` }, peers: ["northwind"], title: "a second build inside the field's last entry without the main build's after" },
   { cascade: { after: ["northwind"], layer: "contoso" }, changes: { "dx-styles": "contoso" }, expected: { error: `dx-styles: package.json "dx-styles" of ${WHO} is not an object.` }, peers: ["northwind"], title: "the reading rule on this package's own field" },
   { cascade: { after: ["vendor"], layer: "vendor.contoso" }, expected: { error: `dx-styles: cascade.after of ${WHO} names "vendor", which holds this build's own layer "vendor.contoso". List only the layers of kits this one is built on.` }, peers: ["vendor-acme"], title: "the outer layer of a published dotted name" },
@@ -352,7 +355,7 @@ describe("the package.json files that cascade.after reads", () => {
     ).toBe(
       unpublished(
         "northwind",
-        "no dependency publishes any",
+        "",
         ` ${scoped("northwind")} is in the dependencies or peerDependencies of ${WHO}, but its package.json was not found in node_modules: install it.`,
       ),
     );
@@ -529,7 +532,7 @@ describe("the walk rule", () => {
 
   it("a folder without a package.json belongs to the named repository root", () => {
     expect(() => resolveFrom(join(repo(), "tools/e.ts"))).toThrow(
-      `dx-styles: cascade.after of ${scoped("repo-root")} names "northwind", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${scoped("repo-root")} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: no dependency publishes any). The application orders its own layers in its statement, and checkCascade() reports a wrong order. ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${scoped("repo-root")}: list it in peerDependencies.`,
+      `dx-styles: cascade.after of ${scoped("repo-root")} names "northwind", which no dependency publishes. ${scoped("northwind")} publishes "northwind" but is only a devDependency of ${scoped("repo-root")}: list it in peerDependencies. cascade.after lists the layers of the dx-styles kits that ${scoped("repo-root")} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them. The application orders its own layers in its statement, and checkCascade() reports a wrong order.`,
     );
   });
 
@@ -658,7 +661,7 @@ describe("an application's Vite build that compiles a workspace package's source
       `dx-styles: package.json "dx-styles".layers of ${scoped("ui-own-field")} is ["acme","northwind","ui"], but this build declares ["acme","northwind","app"]. Write "dx-styles": { "layers": ["acme","northwind","app"] } so that kits built on ${scoped("ui-own-field")} read the right order.`,
     );
     expect(await errorOf(() => buildApp("ui-without-northwind"))).toContain(
-      `dx-styles: cascade.after of ${scoped("ui-without-northwind")} names "northwind", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${scoped("ui-without-northwind")} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: no dependency publishes any). The application orders its own layers in its statement, and checkCascade() reports a wrong order.`,
+      `dx-styles: cascade.after of ${scoped("ui-without-northwind")} names "northwind", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${scoped("ui-without-northwind")} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them. The application orders its own layers in its statement, and checkCascade() reports a wrong order.`,
     );
   }, 120_000);
 });

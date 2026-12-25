@@ -345,8 +345,8 @@ function unpublishedNameMessage(
 ): string {
   const here =
     publishers.length > 0
-      ? publishers.map((publisher) => `${publisher.name} publishes ${publisher.layers.join(", ")}`).join("; ")
-      : "no dependency publishes any";
+      ? ` (${publishers.map((publisher) => `${publisher.name} publishes ${publisher.layers.join(", ")}`).join("; ")})`
+      : "";
   const hints: string[] = [];
   const unscoped = (name: string) => name.replace(/^@[^/]+\//u, "");
   // A dependency with no field that depends on dx-styles itself (a kit built
@@ -366,7 +366,7 @@ function unpublishedNameMessage(
 
   if (legacy.length > 0) {
     hints.push(
-      `${legacy.join(", ")} publish${legacy.length === 1 ? "es" : ""} no "dx-styles".layers: a kit built with dx-styles 1.x or another tool publishes none. A kit whose CSS is in a layer (1.x layer) is ordered by the application's statement; over an unlayered kit, every rule of this build loses, so this build stays unlayered until that kit's CSS is in a layer.`,
+      `If ${legacy.length === 1 ? "" : "one of "}${legacy.join(", ")} is built with cascade, its package.json needs "dx-styles": { "layers": ["${entry}"] }, with the layers of its own bases before "${entry}". If it is built with dx-styles 1.x or another tool, leave "${entry}" out of cascade.after: the application's statement orders its layer, and CSS without a layer wins over this build.`,
     );
   }
 
@@ -415,7 +415,7 @@ function unpublishedNameMessage(
     );
   }
 
-  return `dx-styles: cascade.after of ${who} names "${entry}", which no dependency publishes. cascade.after lists the layers of the dx-styles kits that ${who} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them (here: ${here}). The application orders its own layers in its statement, and checkCascade() reports a wrong order.${hints.length > 0 ? ` ${hints.join(" ")}` : ""}`;
+  return `dx-styles: cascade.after of ${who} names "${entry}", which no dependency publishes${here}.${hints.map((hint) => ` ${hint}`).join("")} cascade.after lists the layers of the dx-styles kits that ${who} is built on, as the "dx-styles".layers field in the package.json of each kit in its dependencies or peerDependencies gives them. The application orders its own layers in its statement, and checkCascade() reports a wrong order.`;
 }
 
 function resolveUncached(
@@ -572,8 +572,17 @@ function checkOwnField(pkg: PackageRecord, layer: string, chain: readonly string
 
   const declares = [...chain, layer];
   if (!sameList(mine, declares)) {
+    const declared = mine.filter((name) => declares.includes(name));
+    const undeclared = mine.filter((name) => !declares.includes(name));
+    const field = `"dx-styles": { "layers": ${JSON.stringify(declares)} }`;
+    // A field that only adds bases to what the build declares is more likely right than wrong.
+    const cure =
+      layer === last && sameList(declared, declares)
+        ? `Write after: ${JSON.stringify(mine.slice(0, -1))} in cascade. If ${pkg.name} is not built on ${undeclared.join(" or ")}, write ${field} instead.`
+        : `Write ${field} so that kits built on ${pkg.name} read the right order.`;
+
     throw new Error(
-      `dx-styles: package.json "dx-styles".layers of ${pkg.name} is ${JSON.stringify(mine)}, but this build declares ${JSON.stringify(declares)}. Write "dx-styles": { "layers": ${JSON.stringify(declares)} } so that kits built on ${pkg.name} read the right order.`,
+      `dx-styles: package.json "dx-styles".layers of ${pkg.name} is ${JSON.stringify(mine)}, but this build declares ${JSON.stringify(declares)}. ${cure}`,
     );
   }
 }

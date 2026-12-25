@@ -901,11 +901,16 @@ export function collectStyleHandleClassNames(parts: readonly StylePart[]): strin
   return getRuntimeStyleHandleRegistry().collectStyleHandleClassNames(parts);
 }
 
+/** Whether `css()`, `recipe()` or `slotRecipe()` of this copy gave the class. */
+export function isKnownClassName(token: string): boolean {
+  return getRuntimeStyleHandleRegistry().hasClassName(token);
+}
+
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
   return composeAtomicClassNames(...classNames);
 }
 
-export function toCssClassName(value: string): CssClassName {
+function toCssClassName(value: string): CssClassName {
   const normalizedClassName = cx(value);
 
   if (normalizedClassName.length === 0) {

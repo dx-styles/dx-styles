@@ -1,5 +1,6 @@
 export interface StyleHandleRegistry<TStyle> {
   collectStyleHandleClassNames(parts: readonly unknown[]): string[];
+  hasClassName(token: string): boolean;
   normalizeStyleParts(parts: readonly unknown[]): TStyle;
   registerStyle(className: string, style: TStyle): void;
 }
@@ -93,6 +94,7 @@ export function createStyleHandleRegistry<TStyle>(
 
       return collected;
     },
+    hasClassName: (token) => handleClassNames.has(token) || styleRegistry.has(token),
     normalizeStyleParts(parts) {
       return options.normalizeStyleParts(parts, readRegisteredStyleToken);
     },

@@ -157,14 +157,15 @@ export function buildModule(
   });
 }
 
-/** Declares that an expression fails with a message, in a build of each output and without the plugin. */
+/**
+ * Declares that an expression fails with a message, in a build of each output and without the
+ * plugin. Only a build knows the name of a style, and `complete-styles.test.ts` covers it.
+ */
 export function itFails(expression: string, message: string): void {
   it(`${expression} fails`, async () => {
     for (const output of ["semantic", "atomic"] as const) {
-      expect(
-        await errorOf(() => buildExpression(expression, { dxStyles: { output } })),
-        output,
-      ).toContain(message);
+      const error = await errorOf(() => buildExpression(expression, { dxStyles: { output } }));
+      expect(error.replace(/(css|ecipe)\(\) "value"/u, "$1()"), output).toContain(message);
     }
 
     for (const [entryName, entry] of runtimeEntries) {

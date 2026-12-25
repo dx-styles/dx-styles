@@ -254,7 +254,7 @@ export const root = css(STYLE);`;
       );
 
     expect(await errorOf(() => buildStyle('{ [gap]: "8px" }'))).toMatch(
-      /dx-styles css\(\) has the key "var\(--gap_\w+\)", which is a reference/u,
+      /dx-styles css\(\) "root" has the key "var\(--gap_\w+\)", which is a reference/u,
     );
     // What the message says to write.
     const { cssText } = await buildStyle('{ ...setVar(gap, "8px"), top: 0 }');

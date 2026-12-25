@@ -243,4 +243,26 @@ describe("the classes of style handles", () => {
     expect(resolveStyle(css(named, { gap: "4px" }))).toEqual({ gap: "4px" });
     expect(resolveStyle(css(root, { gap: "4px" }))).toEqual({ color: "red", gap: "4px" });
   });
+
+  it("resolveStyle() names a class that is not theirs", () => {
+    const { createTheme, css, resolveStyle, slotRecipe } = testSupport;
+    const card = css({ color: "red" });
+    const field = slotRecipe({ slots: ["label", "root"], base: { root: { color: "red" } } });
+    const message = (className: string) =>
+      `dx-styles resolveStyle() does not know the class ${JSON.stringify(className)}. It reads the classes that css(), recipe() and slotRecipe() return without the plugin. Take out every other class, such as that of a theme.`;
+    const theme = createTheme({ bg: "var(--acme-bg)" }, { bg: "white" });
+
+    for (const [classNames, unknown] of [
+      ["acme-dark", "acme-dark"],
+      [theme, theme],
+      [`${card} acme-layout`, "acme-layout"],
+      [`  acme-layout\n${card} acme-other`, "acme-layout"],
+    ]) {
+      expect(() => resolveStyle(classNames)).toThrow(message(unknown));
+    }
+    expect(() => resolveStyle(field().label)).toThrow(
+      "dx-styles resolveStyle() got no class. recipe() and slotRecipe() return an empty string where no style applies.",
+    );
+    expect(resolveStyle(`  ${card}\n`)).toEqual({ color: "red" });
+  });
 });
