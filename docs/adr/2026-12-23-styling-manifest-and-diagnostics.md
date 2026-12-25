@@ -14,6 +14,9 @@ the design is under Follow-up.
 
 Amended: 2026-12-24, with `variantAttributes` for recipes over parts: `recipes` has its entries.
 
+Amended: 2026-12-25: the format of the file is experimental in 2.0, so a breaking change of it may come in a minor
+release.
+
 ## Context
 
 A library's public styling surface (parts, states, variant attributes, custom properties, themes, layers) should be
@@ -76,7 +79,7 @@ compositions, variant attributes and `$rtl` (the record on parts and states).
 
 The manifest holds what has a reader today: a reference page, an editor, and a test that selects a part in a state or
 compares the colors of a theme. Everything else that this record designed before is under Follow-up, since a field can
-be added in any 2.x release and never taken back.
+be added in any release, and to take one back breaks its readers.
 
 ### Format
 
@@ -132,8 +135,12 @@ property, and an empty list does not mean "set by applications". Nothing checks 
   block or a part without `extension` is the library's own.
 - **Open format.** The manifest is informational: no dx-styles API reads it. Readers ignore fields they do not know and
   keep values of enumerated fields that they do not know as strings, and the type `StylingManifest` is open in the same
-  way. Within 2.x, `version` stays `1`, fields are only added, and enumerated fields may gain values; a breaking change
-  of the format is version 2, in a major release.
+  way. Within one `version`, fields are only added, and enumerated fields may gain values.
+- **Experimental format.** A breaking change of the format raises `version`, and may come in a minor release whose
+  changelog says what to change in a reader. No reader outside this repository has used the file yet, and a format that
+  is stable from 2.0.0 on could not change before 3.0. The mark covers the file and the type `StylingManifest`, and not
+  the call of `collectStylingManifest()`. It goes in a minor release, once a reader outside this repository has shown
+  that the format serves it.
 
 A library built on another publishes its own manifest. A tool that joins the two resolves each by its package name,
 `<package>/styling-manifest.json`: the downstream, the bases that it lists in its `peerDependencies` (or
@@ -307,9 +314,9 @@ names the engines that ran it, out of Chromium 160, Firefox 162 and WebKit 27.2.
   and CSS equal to those of a build without metadata, in which the calls make no artifact. It shows each row of the
   format and each error above.
 - The fixture library of `test/consumer-harness.test.ts` collects its manifest from its own build with the packed
-  package. The file is committed, `test/consumer-harness/acme/styling-manifest.json`, and holds the format: a later 2.x
-  may add to it, and never change or remove. A recipe over parts has joined it without another change. It has no
-  `extension` and no `sublayer`, which `test/manifest.test.ts` holds.
+  package. The file is committed, `test/consumer-harness/acme/styling-manifest.json`, and holds the format: within
+  `version: 1` a later release may add to it, and never change or remove. A recipe over parts has joined it without
+  another change. It has no `extension` and no `sublayer`, which `test/manifest.test.ts` holds.
 - `test/browser/variant-attributes.test.ts` writes the CSS of an application with the selectors of `recipes`, and each
   rule applies where the kit's variant does; checked in Chromium. `test/manifest.test.ts` compares each selector with the
   classes that the recipe gives, for each value of each axis.
@@ -342,12 +349,12 @@ Prior art:
   metadata-only pass of WyW's CLI. Builds without metadata do no extra work.
 - A library that builds more than once into one folder points the collector at one build's metadata.
 - The manifest is deterministic: sorted lists, no paths, no line numbers and no values that depend on a machine.
-- Within 2.x the format changes only by added fields and enumerated values; a release that adds one changes the
-  regenerated file of the libraries that have such entries, and its changelog says so. A reader written for 2.0 keeps
-  reading later files.
+- Within one `version` the format changes only by added fields and enumerated values; a release that adds one changes the
+  regenerated file of the libraries that have such entries, and its changelog says so. A reader checks `version`: one
+  written for version 1 keeps reading every file of version 1, and stops at another.
 - A page finds the properties of a component by the prefix of a contract or by `declaredOn`. A library that uses neither
   gets a list by `category`, until the file says which part reads a property.
-- A field takes a place for all of 2.x, so one is added only with a reader. A library that needs one more fact reads
+- A field that goes away breaks its readers, so one is added only with a reader. A library that needs one more fact reads
   WyW's metadata until then.
 - Two packages that extend one block record their own parts and placements. A clash between a base and a package built
   on it surfaces at that package's next build; a clash between two packages that do not build on each other surfaces

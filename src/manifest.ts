@@ -13,11 +13,15 @@ import type { ThemeDeclarations } from "./theme-core.js";
 /**
  * `dx-styles/manifest`: makes one file of what a library declares, from the metadata of its build.
  *
- * Other packages read the file, so within 2.x it gains fields, and none changes its meaning or goes
- * away. What the file cannot state truly is an error, since a reader would not notice it.
+ * Other packages read the file. Its format is experimental: a minor release may change it, and `version`
+ * then goes up. Within one version it gains fields, and none changes its meaning or goes away. What the
+ * file cannot state truly is an error, since a reader would not notice it.
  */
 
-/** What a library lets others style. Later 2.x versions add fields: ignore those that you do not know. */
+/**
+ * What a library lets others style. The format is experimental: a minor release may change it, and
+ * `version` then goes up. Within one version it gains fields: ignore those that you do not know.
+ */
 export interface StylingManifest {
   readonly version: 1;
   /** The components, by name. */

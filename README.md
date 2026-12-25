@@ -130,7 +130,7 @@ Every column is a good library; pick by constraints. Corrections welcome —
 - `checkCascade`, from `dx-styles/diagnostics`: a [development check](./docs/diagnostics.md) of the
   page's cascade layers
 - `collectStylingManifest`, from `dx-styles/manifest`: makes a file of a library's parts, properties
-  and themes for [documentation and tests](./docs/manifest.md)
+  and themes for [documentation and tests](./docs/manifest.md). The format of the file is experimental
 - `dxStylesProcessors`, for the config of the build: types the [options of
   dx-styles](./docs/wyw-integration.md)
 
