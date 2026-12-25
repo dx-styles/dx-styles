@@ -2,7 +2,7 @@
 "dx-styles": patch
 ---
 
-A page no longer loads code of `css()` that it does not call. In 1.x a style handle brought the registry of styles that `css()` reads, and with Vite 8 so did `cx()`, `varName()` or a compiled recipe alone. What each call does is unchanged.
+A page no longer loads code of `css()` that it does not call. In 1.x a style handle brought the registry of styles that `css()` reads, and with Vite 8 so did `cx()`, `varName()` or a compiled recipe alone.
 
 The size of a page that imports one of these, minified and gzipped with Vite 8, in bytes:
 
