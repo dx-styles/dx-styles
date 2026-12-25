@@ -315,6 +315,24 @@ describe("a theme that leaves out a leaf", () => {
     }
   });
 
+  it("passes with undefined in its place, as in a partial theme and in assignVars()", async () => {
+    const values = '{ bg: "white", color: { fg: undefined, muted: "gray" } }';
+    const partial = '{ bg: "white", color: undefined }';
+
+    for (const [theme, declarations] of [
+      [`createTheme(${withDefault}, ${values})`, "--acme-bg:white;--acme-muted:gray;"],
+      [`createTheme(${withDefault}, ${partial}, { partial: true })`, "--acme-bg:white;"],
+      [`createGlobalTheme(":root", contract, { bg: "white", space: undefined })`, "--acme-bg:white;"],
+    ]) {
+      expect((await build(theme)).cssText).toContain(`{${declarations}}`);
+    }
+    for (const [entryName, entry] of runtimeEntries) {
+      expect(run(`assignVars(${withDefault}, ${partial})`, entry), entryName).toEqual({
+        "--acme-bg": "white",
+      });
+    }
+  });
+
   itFails(
     `createTheme(${withDefault}, { bg: "white", color: { fg: "red" } })`,
     'Missing value for "color.muted".',
