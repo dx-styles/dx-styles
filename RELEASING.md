@@ -123,7 +123,7 @@ Merging the version pull request publishes within minutes, so the checks run bef
 7. `npm view dx-styles dist-tags` shows the expected tags (see [Dist-tags](#dist-tags)), and the
    tag `v<version>` exists, points at the version commit and has a GitHub release. Then the release
    is announced with its version and what it holds, and merging resumes.
-8. The cross-version test pins, if there are any, move to the version just published (see
+8. The pin of the cross-version test moves to the version just published (see
    [Cross-version test pins](#cross-version-test-pins)).
 9. After a major release, `examples/vite` and `examples/next` move to it, in `package.json` and
    `package-lock.json`: the site and the README open them from `main`.
@@ -156,8 +156,10 @@ from the same line. For a release from `release/1.x` the tag is `latest-1`.
 
 ## Cross-version test pins
 
-No test pins a release of `main` yet. Once one does, a pull request without a changeset moves that pin
-after each release to the version just published, before the next version pull request merges.
+`test/cross-version.test.ts` builds a library with the previous release and reads it in an application on
+the checkout. The alias `dx-styles-previous` in `devDependencies` pins that release. After each release, a
+pull request without a changeset moves it to the version just published, before the next version pull
+request merges.
 
 ## Dist-tags
 

@@ -14,6 +14,7 @@
     "test/rtl-vectors.test.ts": 6856,
     "test/cross-major.test.ts": 6852,
     "test/recipe-parts.test.ts": 4124,
+    "test/cross-version.test.ts": 3300,
     "test/recipes.test.ts": 3944,
     "test/completions.test.ts": 3524,
     "test/parts.test.ts": 2979,
