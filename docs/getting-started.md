@@ -63,6 +63,9 @@ export default withWyw(
 );
 ```
 
+With Turbopack, the default of Next.js 16, an animation runs only in the module that declares it: see
+[Keyframes](./keyframes.md#nextjs-with-turbopack).
+
 ## A class without CSS
 
 A class that starts with `dxs_` comes from a file that the plugin did not see: the element has no
