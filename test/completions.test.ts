@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,7 +33,7 @@ function isProbePath(fileName: string): boolean {
   );
 }
 
-const IMPORTS = `import { createRecipeStyleHandles, createSlotRecipeStyleHandles, css, defineParts, recipe, slotRecipe } from "./src/index";\n`;
+const IMPORTS = `import { createRecipeStyleHandles, createSlotRecipeStyleHandles, css, defineParts, extendParts, recipe, slotRecipe } from "./src/index";\n`;
 
 const compilerOptions: ts.CompilerOptions = {
   jsx: ts.JsxEmit.ReactJSX,
@@ -215,6 +215,92 @@ describe("style handle completions", () => {
       expect(completionsAt(body + MARKER).sort()).toEqual([...names]);
     });
   }
+});
+
+describe("the comments of parts and states", () => {
+  const blocks = `const select = defineParts(
+    "acme-select",
+    {
+      /** The list. */
+      popup: {
+        localStates: {
+          /** Close to its end. */
+          low: true,
+        },
+        states: ["open", "side"],
+      },
+      /** The button. */
+      root: { states: ["open"] },
+    },
+    {
+      states: {
+        /** It shows. */
+        open: true,
+        /** Where it stands. */
+        side: ["top", "bottom"],
+      },
+    },
+  );
+  const more = extendParts(
+    select,
+    {
+      /** The list with an arrow. */
+      popup: { states: ["busy"] },
+    },
+    {
+      states: {
+        /** It loads. */
+        busy: true,
+      },
+    },
+  );`;
+  const comments: Record<string, string> = {
+    "more.popup": "The list with an arrow.",
+    "more.popup.is.busy": "It loads.",
+    "more.popup.is.side": "Where it stands.",
+    "select.popup": "The list.",
+    "select.popup.not.side": "Where it stands.",
+    "select.popup.when.low": "Close to its end.",
+    "select.root": "The button.",
+    "select.root.is.open": "It shows.",
+  };
+
+  function commentOn(handle: string, module: string): string {
+    const offset = setProbe(`${module}\n${handle}${MARKER};`);
+    const info = service.getQuickInfoAtPosition(probeFileName, offset - 1);
+
+    return ts.displayPartsToString(info?.documentation);
+  }
+
+  for (const [body, comment] of Object.entries(comments)) {
+    it(`show on ${body}`, () => {
+      expect(commentOn(body, blocks)).toBe(comment);
+    });
+  }
+
+  it("show through the declarations of a library as the guide says", () => {
+    const directory = join(projectRoot, ".tmp", "completions");
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, "states.ts"),
+      "export const states = {\n  /** It shows. */\n  open: true,\n} as const;",
+    );
+    setProbe(`import type { Block } from "./src/index";
+import { states } from "./.tmp/completions/states";
+const parts = {
+  /** The list. */
+  popup: { states: ["open"] },
+} as const;
+export const inferred = defineParts("acme-select", parts, { states });
+export const annotated: Block<"acme-select", typeof states, typeof parts> = inferred;`);
+    const [{ text }] = service.getEmitOutput(probeFileName, true, true).outputFiles;
+
+    // TypeScript writes the comments of the module itself, and not those of an imported vocabulary.
+    expect(commentOn("inferred.popup", text)).toBe("The list.");
+    expect(commentOn("inferred.popup.is.open", text)).toBe("");
+    expect(commentOn("annotated.popup", text)).toBe("The list.");
+    expect(commentOn("annotated.popup.is.open", text)).toBe("It shows.");
+  });
 });
 
 describe("style object stays open for authoring", () => {

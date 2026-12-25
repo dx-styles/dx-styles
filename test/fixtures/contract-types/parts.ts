@@ -98,6 +98,13 @@ export const chipStates: StateSelectors<typeof states, "open" | "side"> = {
   ...annotated.root.is,
   ...select.popup.is,
 };
+export type Opened = Part<typeof states, "opened">; // error: Type '"opened"' does not satisfy the constraint
+export type Sides = StateSelectors<typeof states, "sides">; // error: Type '"sides"' does not satisfy the constraint
+export function whenState<TVocab, TName extends keyof TVocab>(part: Part<TVocab, TName>, name: TName) {
+  return part.when[name];
+}
+whenState(select.popup, "open");
+whenState(select.label, "open"); // error
 
 // Without a vocabulary, and with one that is written in the call.
 export const box = defineParts("acme-box", { root: {} });
@@ -185,6 +192,11 @@ extendParts(northwindSelect, { note: {} }); // error: Property '$block' is missi
 extendParts({ popup: select.popup }, { note: {} }); // error
 extendParts(select.popup, { note: {} }); // error: Property '$block' is missing
 extendParts("acme-select", { note: {} }); // error
+extendParts({ ...select, ...northwindSelect }, { note: {} }); // error: is not assignable to type '"pass the block alone"'
 extendParts(select, { note: {} }, { name: "northwind" }); // error: 'name' does not exist
 extendParts(select, { note: { stats: [] } }); // error
 extendParts(select); // error
+
+// The error of a missing state lists the states of the part.
+select.root.is.disbled; // error: does not exist on type '{ readonly disabled: string; }'. Did you mean 'disabled'?
+combo.option.when.opened; // error: readonly open: string;

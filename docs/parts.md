@@ -91,6 +91,11 @@ state with a list of values has a selector for each value, and `any` for all of 
 string; the build does. Under WyW's `eval.strategy: "static"` it says that the value could not be
 resolved.
 
+A `/** */` comment on the line above a part or a state shows in the editor where its handle is read.
+The declarations of a library keep the comments of the module that calls `defineParts()`, and not
+those of a vocabulary that it imports. To keep these too, put the parts into a constant with
+`as const` and annotate the block: `select: Block<"acme-select", typeof acmeStates, typeof parts>`.
+
 Each selector is one compound without a pseudo-element, so they combine:
 
 ```ts
