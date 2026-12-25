@@ -59,7 +59,7 @@ The build knows the names already. `collectStylingManifest()` writes them to one
 }
 ```
 
-The file doesn't depend on the machine or on the order of the modules. Documentation pages and tests can read it too, and they don't need dx-styles for that. A new value of a variable also shows on every variable that falls back to it, even in a kit built on this one.
+The file doesn't depend on the machine or on the order of the modules. Documentation pages and tests can read it too, and they don't need dx-styles for that. A new value of a variable also shows on every variable that falls back to it, even in a kit built on this one. The [format is experimental](../manifest.md), so an update of dx-styles may change the file too.
 
 ## Where the list surprises you
 

@@ -41,7 +41,7 @@ What a component library promises to applications that restyle it, in plain CSS 
 - [WyW integration](./wyw-integration.md): the options of the build, cascade layers, and tests
   with and without the plugin
 - [Styling manifest](./manifest.md): `collectStylingManifest()`, one file that lists what others may
-  style
+  style, in an experimental format
 - [Diagnostics](./diagnostics.md): `checkCascade()`, a check of the page's layers in development
 
 ## Migrate

@@ -4,6 +4,10 @@ A component library can publish one JSON file that says how others may style it:
 the selectors of its states and variants, its custom properties and its themes. The library writes the
 file from its own build. A documentation page, an editor or a test reads it and needs no dx-styles.
 
+**The format of the file is experimental.** A minor release of 2.x may rename or remove a field. The
+`version` in the file then goes up, and the changelog says what to change in a reader. The function
+`collectStylingManifest()` is stable.
+
 ## Write the file
 
 Build the library with `outputMetadata: true` in the options of WyW's Vite plugin, or with
@@ -124,9 +128,9 @@ for (const { name, selector } of trigger?.states ?? []) {
 TypeScript infers the type of the JSON from this one file, without the fields that it happens not to
 have, so use `StylingManifest` in its place. Only this type comes from dx-styles.
 
-- Within 2.x the file only gains fields. Ignore those that you do not know. An absent field, where the
-  tables above give it no meaning, is not recorded: it does not say that the library has no such
-  thing.
+- Check `version`, which is `1`, and stop at one that you do not know. Within one version the file only
+  gains fields. Ignore those that you do not know. An absent field, where the tables above give it no
+  meaning, is not recorded: it does not say that the library has no such thing.
 - Copy the selectors, and do not build them from `attribute` and `value`.
 - To find the properties of a component, look for its block in `contract` or in `declaredOn`. Group
   the others by `category`. A block in `declaredOn` that the file does not have is another library's,
