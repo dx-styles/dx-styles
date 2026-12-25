@@ -1,7 +1,8 @@
 # Migrating from dx-styles 1.x
 
-Update dx-styles, then run the type check, the build and the tests, and look their messages up
-below. Read the first table in any case: its changes give no message.
+Most projects should need few of the changes below, or none. Update dx-styles, then run the type check,
+the build and the tests, and look their messages up here. Read the first table in any case: its changes
+give no message.
 
 2.0 is a prerelease: install it with `bun add dx-styles@next`.
 

@@ -403,6 +403,26 @@ extraction: those of [a file that the plugin did not see](./getting-started.md#a
 build-internal preeval references (visible in explain manifests) and the `dx-styles/test-support`
 runtime mocks.
 
+## Testing with the plugin
+
+Vitest takes the plugin from the Vite config, and tests then get the classes and the CSS of the build.
+Vitest 5 keeps transformed modules between runs, but not the CSS that the plugin made from them, so the
+second run stops at `Cannot find module '/button.wyw-in-js.css'`. Turn that cache off:
+
+```ts
+// vitest.config.ts
+import wyw from "@wyw-in-js/vite";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [wyw({ displayName: true, prefixer: false })],
+  test: { css: true, environment: "jsdom", fsModuleCache: false },
+});
+```
+
+Vitest 4 needs no `fsModuleCache`. `css: true` and jsdom 31 or later are for tests that read computed
+styles.
+
 ## Testing without the plugin
 
 Tests often run without WyW. `dx-styles/test-support` replaces the whole `dx-styles` module there:

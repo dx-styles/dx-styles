@@ -48,6 +48,25 @@ Variant names and values are inferred from the recipe config, so invalid selecti
 An unknown key in the config of `recipe()` or `slotRecipe()`, such as `defaultVariant`, is an error,
 in the build and without the plugin.
 
+## Which style wins
+
+When styles of one recipe set the same property on the element, the later one in this list wins, in the
+order of the config and not of the call:
+
+1. `base`
+2. `variants`: an axis over the axes above it
+3. `compoundVariants`: an entry over the entries above it
+
+So in `button` a `tone` wins over a `size`. As everywhere in CSS, a more specific selector wins first: a
+`"&:hover"` key of the base wins over the plain color of a variant. Repeat the key in the variant to
+change it.
+
+Two recipes, or a recipe and a `css()` style, have no such order. With the classes of both on one
+element, the order of the stylesheets decides, and it changes with the bundler and the imports. In a
+package of your own, write the style as a variant. Between a library and an application,
+[cascade layers](./using-a-library.md) decide. In the [atomic output](./atomic-output.md) the last
+argument of `cx()` wins.
+
 ## Shared styles
 
 A recipe takes the result of `css()` in the place of a style object. To add declarations to a shared
