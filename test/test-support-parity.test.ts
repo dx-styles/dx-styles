@@ -1,12 +1,17 @@
 import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
+
+import ts from "typescript";
 
 import * as root from "../src/index";
 import * as testSupport from "../src/test-support";
+import { projectRoot } from "./wyw-transform";
 
 /**
  * Keeps `dx-styles/test-support` a drop-in replacement for the root entry:
  * every value the root exports exists in `test-support` under the same name and
- * of the same kind, and the APIs that both entries implement behave alike.
+ * of the same kind, every type of the root is there too, and the APIs that both
+ * entries implement behave alike.
  */
 
 type Entry = typeof root | typeof testSupport;
@@ -28,6 +33,29 @@ describe("test-support parity", () => {
     );
 
     expect(missing).toEqual([]);
+  });
+
+  // `paths` of a TypeScript config can put the types of this entry in place of those of the root.
+  it("exports every type of the root", () => {
+    const files = ["index.ts", "test-support.ts"].map((name) =>
+      join(projectRoot, "src", name),
+    );
+    const program = ts.createProgram(files, {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      noEmit: true,
+      target: ts.ScriptTarget.ES2022,
+    });
+    const checker = program.getTypeChecker();
+    const [rootTypes, testSupportTypes] = files.map((file) => {
+      const entry = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
+      return checker.getExportsOfModule(entry).map(({ name }) => name);
+    });
+
+    expect(rootTypes).toContain("StyleObject");
+    expect(
+      rootTypes.filter((name) => !testSupportTypes.includes(name)),
+    ).toEqual([]);
   });
 });
 
