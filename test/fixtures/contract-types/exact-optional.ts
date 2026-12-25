@@ -6,7 +6,9 @@ import {
   createGlobalTheme,
   createTheme,
   createTokenContract,
+  type PartialContractValues,
   type PartialThemeValuesOf,
+  type PartialValuesOf,
   recipe,
   type RecipeVariantProps,
   slotRecipe,
@@ -60,6 +62,14 @@ export const split = (props: Props) => [
   splitSlotRecipeProps(card, props).otherProps.id,
 ];
 
+// `RecipeVariantProps` and `variantProps` hold `undefined` too: the forms that the migration guide
+// gives for them.
+type Size = RecipeVariantProps<typeof button>["size"];
+export const icons: Record<NonNullable<Size>, string> = { sm: "a", lg: "b" };
+export const forwarded = (props: Props): { size?: "lg" | "sm" | undefined } => ({
+  ...splitRecipeProps(button, props).variantProps,
+});
+
 // The values of a theme, where a leaf may be left out.
 declare const brand: Props;
 const { bg, fg } = brand;
@@ -68,3 +78,10 @@ export const partial = createTheme(tokens, palette, { partial: true });
 createGlobalTheme(":root", tokens, { bg, color: undefined });
 createTheme(tokens, { bg: "red", color: { fg: "blue" }, gap: bg });
 createTheme(tokens, { bg, color: { fg: "blue" } }); // error
+
+// The two types of the values of `assignVars()`. In a call either overload would do.
+export const values: PartialValuesOf<typeof tokens>[] = [{ bg }, { color: undefined }];
+export const shapeValues: PartialContractValues<{ bg: null; color: { fg: null } }>[] = [
+  { bg },
+  { color: undefined },
+];

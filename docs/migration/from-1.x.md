@@ -53,6 +53,7 @@ If you publish the library, list dx-styles in its `dependencies`. npm then insta
 | TS2344 | `T extends Recipe<infer V> ? RecipeConfig<V> : never` | `infer V extends VariantDefinitions`. For a `SlotRecipe`, `infer V extends SlotVariantDefinitions<string>` |
 | TS2339 | `splitRecipeProps(value, props).variantProps.size`, where `value` is `any` | `value as typeof button` |
 | TS2375, TS2379 | `handles.slots` for a type with optional slots, under `exactOptionalPropertyTypes` | `root?: StyleHandle \| undefined` |
+| TS2322, TS2344, TS2375, TS2379 | `Required<RecipeVariantProps<typeof button>>["size"]`, or `variantProps` for a component with `size?: "sm"`, under `exactOptionalPropertyTypes` | `NonNullable<RecipeVariantProps<typeof button>["size"]>`, and `size?: "sm" \| undefined` in that component |
 | TS2322, TS2741 | The type `StyleHandle` for a handle of a library on the other major version | No annotation. `css()` takes the handle |
 
 ### Handles of any recipe
