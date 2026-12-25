@@ -77,7 +77,7 @@ actually needs on top of that engine:
   build time.
 - **Two output models** — one class per style by default, or [atomic output](./docs/atomic-output.md)
   with `output: "atomic"`: one shared class per declaration, so CSS stops growing with the number of
-  components, and a build error instead of a silently different cascade.
+  components, and the build checks the order inside each style and recipe.
 
 ## How it compares
 

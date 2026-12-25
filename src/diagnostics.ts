@@ -530,7 +530,7 @@ function resetProblem(
   return {
     href,
     kind: "unlayered-reset",
-    message: `dx-styles: the unlayered rule "${selector}" in ${href ?? "an inline stylesheet"} sets ${properties.join(", ")} and beats the rules of the cascade layer "${library}". An application imports such a stylesheet into a layer declared before "${topLevel(library)}": \`@import "./reset.css" layer(reset);\`. A library moves its own global file into a sublayer before \`themes\`, such as "${library}.base", and opens the file with the statement of all its sublayers.`,
+    message: `dx-styles: the unlayered rule "${selector}" in ${href ?? "an inline stylesheet"} sets ${properties.join(", ")} and beats the rules of the cascade layer "${library}". An application names a layer before "${topLevel(library)}" in the first rule of its first stylesheet, such as \`@layer reset, ${topLevel(library)};\`, and puts such rules into it: \`@layer reset { … }\` around them, or \`@import "./reset.css" layer(reset);\`, except in Next.js with webpack, which drops the import. A library moves its own global file into a sublayer before \`themes\`, such as "${library}.base", and opens the file with the statement of all its sublayers.`,
     properties,
     selector,
   };

@@ -352,6 +352,7 @@ export const SHORTHAND_SUBPROPERTIES: Readonly<Record<string, readonly string[]>
     "text-decoration-thickness",
   ],
   "text-emphasis": ["text-emphasis-style", "text-emphasis-color"],
+  "text-stroke": ["text-stroke-width", "text-stroke-color"],
   "text-wrap": ["text-wrap-mode", "text-wrap-style"],
   "timeline-trigger": [
     "timeline-trigger-name", "timeline-trigger-source", "timeline-trigger-activation-range",

@@ -118,12 +118,16 @@ or a style rule.
 
 There are two fixes:
 
-- An application imports its reset into a layer that stands before the library's:
+- An application puts its reset into a layer that stands before the library's:
 
   ```css
   @layer reset, acme, app;
   @import "./reset.css" layer(reset);
   ```
+
+  Next.js with webpack drops a stylesheet that is imported this way: write `@layer reset { … }` around the
+  rules of the file instead, see
+  [The application's statement](./using-a-library.md#the-applications-statement).
 
 - A library whose own global file has such a rule moves the file into a sublayer before `themes`,
   such as `acme.base`. The name goes into `cascade.sublayers`, and the file opens with the full

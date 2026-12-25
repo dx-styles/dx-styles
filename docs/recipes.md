@@ -103,7 +103,7 @@ export function Button(props: ButtonProps) {
   return (
     <button
       {...otherProps}
-      className={cx(otherProps.className, button(variantProps))}
+      className={cx(button(variantProps), otherProps.className)}
     />
   );
 }

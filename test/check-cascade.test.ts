@@ -512,7 +512,7 @@ describe("unlayered-reset", () => {
         href: "https://app.example/reset.css",
         kind: "unlayered-reset",
         message:
-          'dx-styles: the unlayered rule "button, input" in https://app.example/reset.css sets margin, font, color and beats the rules of the cascade layer "acme". An application imports such a stylesheet into a layer declared before "acme": `@import "./reset.css" layer(reset);`. A library moves its own global file into a sublayer before `themes`, such as "acme.base", and opens the file with the statement of all its sublayers.',
+          'dx-styles: the unlayered rule "button, input" in https://app.example/reset.css sets margin, font, color and beats the rules of the cascade layer "acme". An application names a layer before "acme" in the first rule of its first stylesheet, such as `@layer reset, acme;`, and puts such rules into it: `@layer reset { … }` around them, or `@import "./reset.css" layer(reset);`, except in Next.js with webpack, which drops the import. A library moves its own global file into a sublayer before `themes`, such as "acme.base", and opens the file with the statement of all its sublayers.',
         properties: ["margin", "font", "color"],
         selector: "button, input",
       },

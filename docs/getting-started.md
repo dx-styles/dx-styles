@@ -65,8 +65,14 @@ export default withWyw(
 );
 ```
 
-With Turbopack, the default of Next.js 16, an animation runs only in the module that declares it: see
-[Keyframes](./keyframes.md#nextjs-with-turbopack).
+- Turbopack needs Next.js 16, where it is the default. With Next.js 15, run `next dev` and `next build`
+  without `--turbopack`: `create-next-app` 15 writes this flag into the scripts of `package.json`.
+- With Turbopack an animation runs only in the module that declares it: see
+  [Keyframes](./keyframes.md#nextjs-with-turbopack).
+- With webpack, a file with styles is also built as a client file. So it cannot export `metadata` or
+  `generateMetadata`, hold a `"use server"` action, or import what only a server file may, such as
+  `server-only`, `next/headers`, `after` or `revalidatePath`. The build stops at a `"use client"` or a Client
+  Component that you did not write. Put the styles of such a page or layout into a file of their own.
 
 ## A class without CSS
 

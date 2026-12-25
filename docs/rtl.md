@@ -233,8 +233,8 @@ These builds have such targets:
 
 | Build                                              | What it rewrites                               |
 | -------------------------------------------------- | ---------------------------------------------- |
-| Rspack 2 without Rsbuild, at its defaults          | all sides and `text-align`, in production only |
-| Next.js 15 with Turbopack, at its defaults         | all sides                                      |
+| Rspack 1 and 2 without Rsbuild, at their defaults  | all sides and `text-align`, in production only |
+| Next.js 15 with Turbopack, for the CSS of a kit    | all sides                                      |
 | Rsbuild 1, at its defaults                         | `left` and `right`                             |
 | Vite 8 with `build.target` at `es2020` or `es2021` | `left` and `right`                             |
 | Vite 8 with `build.target` at `es2018` or `es2019` | all sides                                      |
@@ -248,8 +248,22 @@ Raise the targets in the application, whose build also reads the CSS of its kits
 { "browserslist": ["chrome 111", "edge 111", "firefox 114", "safari 16.4"] }
 ```
 
-Vite does not read a browserslist. Set `build.cssTarget` there, which leaves the target of the JavaScript as
-it is. A kit does so in its own build too, since the CSS that it publishes stays rewritten:
+Rspack 2 reads it only if its `target` is left out or names it, such as `["web", "browserslist"]`. In Rspack 1,
+or beside a `target` of your own, list the minimizers with their targets:
+
+```js
+optimization: {
+  minimizer: [
+    new rspack.SwcJsMinimizerRspackPlugin(),
+    new rspack.LightningCssMinimizerRspackPlugin({
+      minimizerOptions: { targets: ["chrome 111", "edge 111", "firefox 114", "safari 16.4"] },
+    }),
+  ],
+},
+```
+
+Vite does not read a browserslist either. Set `build.cssTarget` there, which leaves the target of the
+JavaScript as it is. A kit does so in its own build too, since the CSS that it publishes stays rewritten:
 
 ```ts
 export default defineConfig({

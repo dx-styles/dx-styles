@@ -49,7 +49,7 @@ const Button = styled.button`
 After:
 
 ```tsx
-import { recipe } from "dx-styles";
+import { cx, recipe } from "dx-styles";
 import { tokens } from "./theme";
 
 const button = recipe({
@@ -67,8 +67,8 @@ const button = recipe({
   defaultVariants: { size: "md", appearance: "primary" },
 });
 
-export const Button = ({ size, appearance, ...rest }: ButtonProps) => (
-  <button className={button({ size, appearance })} {...rest} />
+export const Button = ({ size, appearance, className, ...rest }: ButtonProps) => (
+  <button className={cx(button({ size, appearance }), className)} {...rest} />
 );
 ```
 
