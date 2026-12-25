@@ -9,6 +9,8 @@
 Authoring stays in TypeScript; CSS is statically extracted at build time. No style runtime, no
 providers, no FOUC — and class names that are deterministic enough to treat as a contract.
 
+2.0 is a prerelease: install it with `bun add dx-styles@next`.
+
 ```ts
 import { createTheme, createTokenContract, css, recipe } from "dx-styles";
 

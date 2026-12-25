@@ -3,6 +3,8 @@
 Update dx-styles, then run the type check, the build and the tests, and look their messages up
 below. Read the first table in any case: its changes give no message.
 
+2.0 is a prerelease: install it with `bun add dx-styles@next`.
+
 For six months after 2.0.0, 1.x gets fixes for regressions and security problems, and nothing new.
 
 ## Changes without an error

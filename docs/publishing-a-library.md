@@ -101,7 +101,7 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
     "./dist/theme.js"
   ],
   "dx-styles": { "layers": ["acme"] },
-  "dependencies": { "dx-styles": "^2.0.0" },
+  "dependencies": { "dx-styles": "^2.0.0-next.0" },
   "peerDependencies": { "react": "^19.0.0" }
 }
 ```

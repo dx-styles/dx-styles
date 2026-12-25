@@ -234,4 +234,18 @@ console.log(JSON.stringify([before, css("acme-after", { color: "red" })]));`,
     expect(files).toContain("docs/README.md");
     expect(files.filter((file) => file.startsWith("docs/adr/"))).toEqual([]);
   });
+
+  // While 2.0 is a prerelease, the guides say to install `dx-styles@next`.
+  it("carries no guide that names a prerelease, from 2.0.0 on", () => {
+    const { version } = JSON.parse(readFileSync(join(projectRoot, "package.json"), "utf8")) as {
+      readonly version: string;
+    };
+    const naming = listPackedFiles(projectRoot).filter(
+      (file) =>
+        /^(?:docs\/|README\.md$)/u.test(file) &&
+        /@next\b|-next\./u.test(readFileSync(join(projectRoot, file), "utf8")),
+    );
+
+    expect(version.startsWith("1.") || version.includes("-") ? [] : naming).toEqual([]);
+  });
 });

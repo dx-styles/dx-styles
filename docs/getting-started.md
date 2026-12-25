@@ -10,6 +10,8 @@ To write styles, install dx-styles. Then set up the plugin that extracts them, w
 bun add dx-styles
 ```
 
+These pages describe 2.0, which is a prerelease: install it with `bun add dx-styles@next`.
+
 ```ts
 import { css } from "dx-styles";
 
