@@ -122,7 +122,12 @@ another module, in a theme or in an inline style, and nothing reports it. A styl
 of a style. There are two ways out:
 
 - declare the animation in the module whose styles use it;
-- run `next dev --webpack` and `next build --webpack`: with webpack all of these work.
+- run `next dev --webpack` and `next build --webpack`: with webpack all of these work. Some
+  files, such as one that exports `metadata`, then [cannot hold styles](./getting-started.md#nextjs).
+
+In the [atomic output](./atomic-output.md), a style of another module that uses the animation stops it in the
+module that declares it too. A production build can stop it on pages without that style as well, where
+`next dev` still runs it. Declare the animation in each module that uses it.
 
 A built library keeps its names: its components move, and a style of yours that takes its animation
 does not.

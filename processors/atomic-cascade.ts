@@ -681,6 +681,10 @@ function describeAtomicRule(winner: WeighedDeclaration, loser: WeighedDeclaratio
   const winnerFacts = readFacts(winner);
   const loserFacts = readFacts(loser);
 
+  if (winner.key === loser.key) {
+    return "the later declaration of one property and condition replaces the earlier one, with or without !important";
+  }
+
   if (winner.important !== loser.important) {
     return "an !important declaration wins over a normal one";
   }
@@ -862,7 +866,7 @@ function checkValuePair(
   if (atomicWinner !== semanticWinner) {
     const atomicLoser = atomicWinner === earlier ? later : earlier;
     throw new Error(
-      `dx-styles atomic output: ${file}: ${describeDeclaration(parts[earlier.part], x)}, and ${describeDeclaration(parts[later.part], y)}. The semantic model applies "${describeCondition(semanticWinner.declaration)}", but in the atomic model ${describeAtomicRule(atomicWinner.declaration, atomicLoser.declaration)}, so it would apply "${describeCondition(atomicWinner.declaration)}". To fix it, ${describeContradictionHint(semanticWinner.declaration, atomicWinner.declaration, parts[semanticWinner.part], parts[atomicWinner.part])}.`,
+      `dx-styles atomic output: ${file}: ${describeDeclaration(parts[earlier.part], x)}, and ${describeDeclaration(parts[later.part], y)}. The semantic model applies "${describeCondition(semanticWinner.declaration)}" (${readAuthoredName(semanticWinner.declaration)}), but in the atomic model ${describeAtomicRule(atomicWinner.declaration, atomicLoser.declaration)}, so it would apply "${describeCondition(atomicWinner.declaration)}" (${readAuthoredName(atomicWinner.declaration)}). To fix it, ${describeContradictionHint(semanticWinner.declaration, atomicWinner.declaration, parts[semanticWinner.part], parts[atomicWinner.part])}.`,
     );
   }
 }

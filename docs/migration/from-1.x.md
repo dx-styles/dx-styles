@@ -104,10 +104,11 @@ export const countLeaves = (shape: ContractShape): number =>
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
 | `is not a function` | `css(red).concat(" is-open")` at the top level of a module, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
-| `is not a function` | `recipe(config)()` at the top level of a module | `const button = recipe(config)`, and `button()` in the component |
+| `is not a function` | `recipe(config)()`, or `button()` of a recipe, at the top level of a module | `const button = recipe(config)`, and `button()` in the component |
 | `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | To keep the side: `$noflip: true`, and under `"&:dir(rtl)"` the other side, with `0` or `auto` for this one. To follow the text: `paddingInlineStart` |
 | `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | `$noflip: true`, and under `"&:dir(rtl)::first-letter"` the other padding, with `0` for this one |
 | `set $rtl: true` | In the atomic output: a recipe that sets a side with `$rtl` in one place and without it in another | `$rtl: true` in both |
+| `a longhand wins over its shorthand` | In the atomic output: `WebkitTextStrokeColor` or `WebkitTextStrokeWidth` before `WebkitTextStroke`, or in the base of a recipe with `WebkitTextStroke` in a variant | `WebkitTextStroke` first. In the variant, the two longhands in its place |
 
 ## Right-to-left
 
@@ -127,7 +128,7 @@ show in left-to-right too:
 | A side in a `":global()"` key of a style with `$rtl`. A `"&:dir(rtl)"` key there, below `"& :global(.dark)"` | The mirrored side, and the key, apply in right-to-left only. In 1.x they applied in left-to-right too | What left-to-right should have, if your style made up for that |
 | `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or a vertical `writing-mode` | The sides follow the element, not the page, in left-to-right too. In vertical writing they are the top or the bottom | [Both sides](../rtl.md#where-the-sides-need-your-help) |
 | `textAlign: "left"` with `$rtl`, above a child with a `dir` | The child aligns to its own start, in left-to-right too | `"left"` under `$noflip: true`, and `"right"` under `"&:dir(rtl)"` |
-| A build for older browsers, such as Rspack 2 at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
+| A build for older browsers, such as Rspack at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
 | postcss-preset-env from version 8 | Right-to-left is not mirrored | [Its option](../rtl.md#browsers-and-build-targets) that keeps the names |
 | A library on 1.x in an application on 2.0 | Its sides for right-to-left win over your `$rtl` styles too, not only over plain ones | The library on 2.0, or in a lower cascade layer |
 | `getComputedStyle(element).paddingLeft` in jsdom before 31 and in happy-dom | Empty, `0` or `auto` | `paddingInlineStart` |

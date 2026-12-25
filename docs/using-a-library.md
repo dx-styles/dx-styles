@@ -23,6 +23,11 @@ before all other CSS. A later name wins:
 @import "./reset.css" layer(reset);
 ```
 
+Next.js with webpack, the default of Next.js 15, drops a stylesheet that is imported into a layer, and
+nothing reports it. There, leave the `@import` out, write the rules of `reset.css` inside
+`@layer reset { … }`, and import the file right after `layers.css`. Copy a reset that comes from a package
+into such a file.
+
 | You have | Statement |
 | --- | --- |
 | One library, and no layers of your own | none |

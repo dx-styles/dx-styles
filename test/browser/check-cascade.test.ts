@@ -610,6 +610,7 @@ describe("addresses, other origins and imports", () => {
       unreadable: [],
     });
     for (const { message } of report.problems) {
+      expect(message).toContain("`@layer reset { … }`");
       expect(message).toContain('`@import "./reset.css" layer(reset);`');
       expect(message).toContain('"acme.base"');
     }

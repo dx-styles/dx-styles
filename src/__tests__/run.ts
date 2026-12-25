@@ -5826,7 +5826,7 @@ async function testAtomicOrderErrors() {
   await assertAtomicBuildFails(
     `export const box = css({ paddingTop: 4, padding: 0 });`,
     "atomic-errors/longhand-first.ts",
-    /"padding-top: 4px".*"padding: 0".*a longhand wins over its shorthand.*reorder/su,
+    /"padding-top: 4px".*"padding: 0".*applies "&" \(padding\), but.*a longhand wins over its shorthand.*would apply "&" \(padding-top\)\. To fix it, reorder/su,
   );
   await assertAtomicBuildFails(
     `export const grid = css({
@@ -5843,6 +5843,15 @@ async function testAtomicOrderErrors() {
     });`,
     "atomic-errors/recipe-longhand.ts",
     /recipe\(\) "button" base sets "padding-top: 4px".*recipe\(\) "button" variant "size\.lg" sets "padding: 8px"/su,
+  );
+  // One key: the class string keeps the later atom, whatever is important.
+  await assertAtomicBuildFails(
+    `export const button = recipe({
+      base: { color: "red !important" },
+      variants: { tone: { accent: { color: "blue" } } },
+    });`,
+    "atomic-errors/recipe-important.ts",
+    /"color: red !important".*"color: blue".*the later declaration of one property and condition replaces the earlier one.*the same !important/su,
   );
   await assertAtomicBuildFails(
     `export const button = recipe({
@@ -6567,6 +6576,7 @@ const SHORTHAND_FAMILIES = [
   "text-box: text-box-trim text-box-edge",
   "text-decoration: text-decoration-line text-decoration-style text-decoration-color text-decoration-thickness",
   "text-emphasis: text-emphasis-style text-emphasis-color",
+  "-webkit-text-stroke: -webkit-text-stroke-width -webkit-text-stroke-color",
   "text-wrap: text-wrap-mode text-wrap-style",
   "transition: transition-property transition-duration transition-timing-function transition-delay transition-behavior",
   "vertical-align: alignment-baseline baseline-source baseline-shift",

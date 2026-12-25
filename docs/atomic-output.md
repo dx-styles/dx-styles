@@ -8,8 +8,9 @@ dx-styles has two supported output models. Only the default, **semantic**, works
 `.dx-39_vtc9dhbe{color:red;}` and `.dx-9b_dfhgmh3l{padding:4px;}`, and every other style that
 sets `color: red` reuses the first atom. The CSS stops growing with the number of components.
 
-The model is a build option. Nothing changes in how styles are written; the atomic model rejects
-a few forms that it cannot express, listed under [build errors](#build-errors-and-how-to-rewrite).
+The model is a build option. Nothing changes in how styles are written, but the order of the arguments of
+`cx` starts to matter, and the atomic model rejects a few forms that it cannot express, listed under
+[build errors](#build-errors-and-how-to-rewrite).
 
 ```ts
 import wyw from "@wyw-in-js/vite";
@@ -34,6 +35,9 @@ In the atomic model:
   property and condition.
 - `css(a, b)` merges the styles at build time, as before, so the result holds the atom of `b` for
   a property both set.
+- `cx(a, b)` lets `b` win where both set one property under one condition, so put the class that should win
+  last. In the semantic model the order of the arguments does nothing, and the stylesheets decide. `cx`
+  checks nothing else: see [the contract](#cx-and-the-atom-name-contract).
 - Style handles (`createStyleHandle`, `createRecipeStyleHandles`, `createSlotRecipeStyleHandles`)
   are strings of atoms; `css(handle, { ... })` keeps the last atom of each key.
 - `createTheme`, `createGlobalTheme`, `createTokenContract`, `createVar` and `keyframes()` are
@@ -44,14 +48,15 @@ In the atomic model:
 - Inline `@keyframes` in a style keep the name the semantic model gives them
   (`spin-button_bhhycyd`), and the `animation` of that style refers to it. Keyframes inside
   `@media` or `@supports` stay inside it.
-- The cascade of atoms depends only on specificity and `!important`, never on the order of rules
-  in the CSS. The fixed rules below say who wins.
+- Within a style or a recipe that builds, the cascade of atoms depends only on specificity and
+  `!important`, never on the order of rules in the CSS. The fixed rules below say who wins.
 
 For the element of the style itself, a style whose result would depend on the order of its
-declarations, or would differ from the semantic model, fails the build. The atomic model never
-emits such a style looking silently different, and it never falls back to a per-style class. A
-rule of a style for another element (`"& span"`, `"& > summary"`, `"& [data-on]"`) builds without
-that promise: see [rules that style other elements](#rules-that-style-other-elements).
+declarations, or would differ from the semantic model, fails the build. The exception is a pair of
+properties that the check does not know: see [Known limits](#known-limits). The atomic model never
+falls back to a per-style class. A rule of a style for another element (`"& span"`, `"& > summary"`,
+`"& [data-on]"`) builds without that promise: see
+[rules that style other elements](#rules-that-style-other-elements).
 
 ## Order rules
 
@@ -336,6 +341,18 @@ const className = `${base} ${isActive ? active : ""}`;
 const className = cx(base, isActive && active);
 ```
 
+`cx` runs while the page renders and compares keys alone. The build does not check a pair that meets in it,
+so two classes with different keys can give another result than in the semantic model, without a message:
+
+- a later shorthand does not beat an earlier longhand: `cx(css({ paddingLeft: 24 }), css({ padding: 8 }))`
+  keeps `24px`;
+- a later plain value does not beat an earlier one under `@media`;
+- a later `&:hover` does not beat an earlier `&:focus` or `&:active` while both states hold;
+- two properties [without an order rule](#order-rules), such as `borderColor` and `borderTop`, go by the order
+  of the stylesheets.
+
+`css(a, b)` and a recipe check such a pair at build time.
+
 The atom name is `dx-<P><C>_<V>`, in lowercase base36:
 
 - `P`, the property code: two characters from the property code table, or `z` and seven
@@ -370,8 +387,12 @@ Between the two models only CSS applies: a class of the semantic model is a fore
 | atoms joined around `cx`                                                   | the order of the stylesheets (chance)       |
 | a class of a semantic library and an atom of the application               | specificity, then the order of stylesheets  |
 | an atom of a library and a semantic class of the application               | specificity, then the order of stylesheets  |
+| an atom and a theme class with a CSS property in its `extra`               | specificity, then the order of stylesheets  |
 | `css(handle, …)` with a handle from a semantic library                     | specificity, then the order of stylesheets  |
 | `css(handle, …)` with a handle of an atomic build that this build knows    | the model, with the order check             |
+
+On the element of such a theme class, atoms can take one property of `extra` and leave another. So let the
+style read a token there (`color: tokens.fg`), or put the theme on an element without a style.
 
 A handle is known to the build when its atoms were built in the same build process. The check
 compares known handles with each other and with the local style; the build of each handle has
@@ -488,6 +509,11 @@ that gets an atom through a style handle is listed too.
 - `css(handle, …)` with a handle whose atoms the build has not seen composes without the order
   check.
 - Class strings joined around `cx` keep both atoms of a key; nothing at build time sees that.
+- [`cx` compares keys alone](#cx-and-the-atom-name-contract) and does not check the order of the others.
+- The check knows the shorthands of a fixed table. It does not compare a pair outside the table, such as the
+  gap decorations `rule` and `columnRuleColor`, or `-webkit-margin-start` and `margin-inline`.
+- In Next.js with Turbopack, use an animation of `keyframes()` in one module only: see
+  [Keyframes](./keyframes.md#nextjs-with-turbopack).
 - The check of exclusive conditions stops at the four forms above: `height` ranges, mixed units,
   `@supports` and `@container` conditions count as able to meet.
 - Rules of a style for another element are not compared with that element's own style; see

@@ -509,5 +509,14 @@ application's `cascade`. A copied Svelte kit keeps its styles in `.ts` modules.
 ## What is tested
 
 The tests of dx-styles build with WyW's integrations for Vite, Rollup and Next.js, with Turbopack and
-webpack, and with its CLI. These never ran: WyW's esbuild integration, webpack outside Next.js, and
-packagers such as tsup.
+webpack, and with its CLI. For 2.0 one application was also built by hand with Rsbuild, Rspack, Parcel,
+esbuild and webpack outside Next.js, and its page compared in Chromium with that of Vite 8. The tests do not
+repeat that. Packagers such as tsup never ran.
+
+Some of these need a setting:
+
+- Parcel does not read the `exports` of a package by default, so it does not find `dx-styles/runtime`. Turn
+  that on in `package.json`: `"@parcel/resolver-default": { "packageExports": true }`.
+- Rspack, and webpack outside Next.js, write no CSS for the styles of a `.js` file in a package with
+  `"type": "module"`, and the page fails with `require is not defined`. Give `@wyw-in-js/webpack-loader` the
+  option `cssImport: "import"`.

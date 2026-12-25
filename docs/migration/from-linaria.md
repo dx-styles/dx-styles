@@ -83,8 +83,8 @@ const button = recipe({
   defaultVariants: { size: "md" },
 });
 
-export const Button = ({ size, ...rest }: ButtonProps) => (
-  <button className={button({ size })} {...rest} />
+export const Button = ({ size, className, ...rest }: ButtonProps) => (
+  <button className={cx(button({ size }), className)} {...rest} />
 );
 ```
 
