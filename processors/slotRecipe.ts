@@ -193,7 +193,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
     for (const slot of config.slots) {
       const slotStyle = baseStyles[slot];
       if (slotStyle !== undefined && slotStyle !== null && slotStyle !== false) {
-        checkStylePart(this, slotStyle, `slotRecipe() base slot "${slot}"`);
+        const place = `slotRecipe() "${this.displayName}" base slot "${slot}"`;
+        checkStylePart(this, slotStyle, place);
         const normalizedStyle = normalizeStyleParts([slotStyle]);
         const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -204,12 +205,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
               ruleForSelector(
                 localRuntimeDefinition.baseClassNames[slot],
                 `${this.displayName}Base${slot}`,
-                toCascadeCSSStyle(
-                  this.options,
-                  this.context,
-                  normalizedStyle,
-                  `slotRecipe() "${this.displayName}" base slot "${slot}"`,
-                ),
+                toCascadeCSSStyle(this.options, this.context, normalizedStyle, place),
                 this.location,
               ),
               "components",
@@ -236,11 +232,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             continue;
           }
 
-          checkStylePart(
-            this,
-            slotStyle,
-            `slotRecipe() variant "${axis}.${value}" slot "${slot}"`,
-          );
+          const place = `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`;
+          checkStylePart(this, slotStyle, place);
 
           const normalizedStyle = normalizeStyleParts([slotStyle]);
           const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
@@ -252,12 +245,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
                 ruleForSelector(
                   localRuntimeDefinition.variants[axis][value][slot],
                   `${this.displayName}${axis}${value}${slot}`,
-                  toCascadeCSSStyle(
-                    this.options,
-                    this.context,
-                    normalizedStyle,
-                    `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`,
-                  ),
+                  toCascadeCSSStyle(this.options, this.context, normalizedStyle, place),
                   this.location,
                 ),
                 "components",
@@ -292,11 +280,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           continue;
         }
 
-        checkStylePart(
-          this,
-          slotStyle,
-          `slotRecipe() compound variant #${index} slot "${slot}"`,
-        );
+        const place = `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`;
+        checkStylePart(this, slotStyle, place);
 
         const normalizedStyle = normalizeStyleParts([slotStyle]);
         const styleHandleClassNames = collectStyleHandleClassNames([slotStyle]);
@@ -308,12 +293,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
               ruleForSelector(
                 localRuntimeDefinition.compoundVariants[index].classNames[slot],
                 `${this.displayName}Compound${index}${slot}`,
-                toCascadeCSSStyle(
-                  this.options,
-                  this.context,
-                  normalizedStyle,
-                  `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`,
-                ),
+                toCascadeCSSStyle(this.options, this.context, normalizedStyle, place),
                 this.location,
               ),
               "components",
@@ -352,7 +332,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
       const slotBase = baseStyles[slot];
 
       if (isDefined(slotBase)) {
-        checkStylePart(this, slotBase, `slotRecipe() base slot "${slot}"`);
+        const place = `slotRecipe() "${this.displayName}" base slot "${slot}"`;
+        checkStylePart(this, slotBase, place);
         const className = localRuntimeDefinition.baseClassNames[slot];
         nodes.push({
           className,
@@ -365,7 +346,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             slot,
           },
           node: "base",
-          place: `slotRecipe() "${this.displayName}" base slot "${slot}"`,
+          place,
           style: slotBase,
         });
       }
@@ -377,11 +358,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
             continue;
           }
 
-          checkStylePart(
-            this,
-            slotStyle,
-            `slotRecipe() variant "${axis}.${value}" slot "${slot}"`,
-          );
+          const place = `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`;
+          checkStylePart(this, slotStyle, place);
           const className = localRuntimeDefinition.variants[axis][value][slot];
           nodes.push({
             className,
@@ -395,7 +373,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
               variant: { axis, value },
             },
             node: "variant",
-            place: `slotRecipe() "${this.displayName}" variant "${axis}.${value}" slot "${slot}"`,
+            place,
             style: slotStyle,
             variant: { axis, value },
           });
@@ -412,11 +390,8 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           return;
         }
 
-        checkStylePart(
-          this,
-          slotStyle,
-          `slotRecipe() compound variant #${index} slot "${slot}"`,
-        );
+        const place = `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`;
+        checkStylePart(this, slotStyle, place);
         const className = compoundVariant.classNames[slot];
         nodes.push({
           className,
@@ -431,7 +406,7 @@ export default class SlotRecipeProcessor extends BaseProcessor {
           },
           matches: compoundVariant.matches,
           node: "compound",
-          place: `slotRecipe() "${this.displayName}" compound variant #${index} slot "${slot}"`,
+          place,
           style: slotStyle,
         });
       });

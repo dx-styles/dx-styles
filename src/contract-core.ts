@@ -821,8 +821,13 @@ export interface AssignmentRules {
   readonly call: string;
   /** Checks a leaf or a group without a value; every one may have none otherwise. */
   readonly checkMissing?: (contractValue: unknown, path: readonly string[]) => void;
-  /** Checks a value beyond its kind; `subject` starts the message. */
-  readonly checkValue?: (subject: string, value: number | string) => void;
+  /** Checks a value of the property `name` beyond its kind; `subject` starts the message. */
+  readonly checkValue?: (
+    subject: string,
+    value: number | string,
+    name: string,
+    contractValue: unknown,
+  ) => void;
   /** The message for a value whose kind does not fit its place: not an object for a group, not a string or number for a leaf. */
   readonly invalidValue: (path: readonly string[]) => string;
   /**
@@ -881,7 +886,7 @@ export function flattenContractAssignments(
     }
 
     assertDeclaredName(`dx-styles ${rules.call} ${leaf}`, name);
-    rules.checkValue?.(`dx-styles ${rules.call} sets ${leaf}`, value);
+    rules.checkValue?.(`dx-styles ${rules.call} sets ${leaf}`, value, name, contractValue);
     assignments[name] = value;
   }
 
@@ -1076,6 +1081,36 @@ function readText(text: string, isStyle = false): string {
 export function isComplete(text: string, refused?: RegExp): boolean {
   const outline = readText(text);
   return outline.length === text.length && refused?.test(outline) !== true;
+}
+
+// A call with no other brackets in its own.
+const INNERMOST_CALL = /([-\w\u{80}-\u{10ffff}]*)\(([^()]*)\)/gu;
+
+/**
+ * Whether every use of a text reads the property. A browser may skip a read in `attr()`,
+ * `env()`, `if()` and `inherit()`, and in the fallback of another property, so none of these
+ * counts. The text is complete, and no `\` is left in its outline.
+ */
+export function readsProperty(text: string, name: string): boolean {
+  if (!text.includes(name)) {
+    return false;
+  }
+
+  // From the inside out, a `\` takes the place of a read, and a space that of what may be skipped.
+  let rest = readText(text);
+
+  for (let before = ""; before !== rest; ) {
+    before = rest;
+    rest = rest.replace(INNERMOST_CALL, (_call, callee: string, content: string) => {
+      if (/^var$/iu.test(callee) && trimWhitespace(content.split(",")[0]) === name) {
+        return "\\";
+      }
+
+      return /^(?:attr|env|if|inherit|var)$/iu.test(callee) ? " " : ` ${content} `;
+    });
+  }
+
+  return rest.includes("\\");
 }
 
 /**

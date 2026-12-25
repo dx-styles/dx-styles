@@ -95,6 +95,7 @@ export const countLeaves = (shape: ContractShape): number =>
 | --- | --- | --- |
 | `which 1.x wrote as 4px` | A number in a theme, or on a custom property in `css()` or `keyframes()` | `"4px"`, or `"4"` where the property is read as a number, such as a font weight |
 | `is not one complete value` | In a theme: `"calc(1px"`, `"https://acme.example"`, `"4px /* gap */"`, `"4px;"` | The missing bracket. Quotes or `url()` around the address. The value without the comment or the `;` |
+| `the property of the leaf itself` | In a theme: `{ bg: tokens.bg }`, or `` `color-mix(in srgb, ${tokens.bg}, black)` `` for `bg` | The value itself in place of the reference. To keep the value from outside the theme, leave `bg` out, with `{ partial: true }` |
 | `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
 | `is not complete` | In a style: `"url(var(--image))"` | `"var(--image)"`, with the whole `url("…")` in `--image` |
 | `holds an object or undefined` | `` `url(${image})` ``, `` `& ${missing}` `` | `` `url(${image.src})` ``. A selector that exists |

@@ -65,15 +65,14 @@ export default class CssProcessor extends BaseProcessor {
     const resolvedParts = this.expressions.map((expression) =>
       resolveExpressionValue(expression, values),
     );
+    const place = `css() "${this.displayName}"`;
     resolvedParts.forEach((part) => {
-      checkStylePart(this, part, "css()");
+      checkStylePart(this, part, place);
     });
     const composeRefs = collectComposeRefs(resolvedParts);
 
     this.resolvedStyle = normalizeStyleParts(resolvedParts);
-    checkTextFlow(this.context, [
-      { place: `css() "${this.displayName}"`, style: this.resolvedStyle },
-    ]);
+    checkTextFlow(this.context, [{ place, style: this.resolvedStyle }]);
 
     if (readOutputModel(this.options) === "atomic") {
       this.buildAtomic(resolvedParts, composeRefs);
@@ -95,7 +94,7 @@ export default class CssProcessor extends BaseProcessor {
           ruleForSelector(
             this.className,
             this.displayName,
-            toCascadeCSSStyle(this.options, this.context, this.resolvedStyle, `css() "${this.displayName}"`),
+            toCascadeCSSStyle(this.options, this.context, this.resolvedStyle, place),
             this.location,
           ),
           "components",

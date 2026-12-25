@@ -143,6 +143,51 @@ describe("a key that takes the CSS after it along", () => {
   );
 });
 
+describe("an error of a build", () => {
+  const style = '{ width: "calc(1px" }';
+
+  for (const output of ["semantic", "atomic"] as const) {
+    for (const [call, place] of [
+      [`css({ color: "red" }, ${style})`, 'css() "card"'],
+      [`recipe({ base: ${style} })`, 'recipe() "card" base'],
+      [
+        `recipe({ variants: { size: { small: ${style} } } })`,
+        'recipe() "card" variant "size.small"',
+      ],
+      [
+        `recipe({ variants: { size: { small: {} } }, compoundVariants: [{ size: "small", css: ${style} }] })`,
+        'recipe() "card" compound variant #0',
+      ],
+      [
+        `slotRecipe({ slots: ["root"], base: { root: ${style} } })`,
+        'slotRecipe() "card" base slot "root"',
+      ],
+      [
+        `slotRecipe({ slots: ["root"], variants: { size: { small: { root: ${style} } } } })`,
+        'slotRecipe() "card" variant "size.small" slot "root"',
+      ],
+      [
+        `slotRecipe({ slots: ["root"], variants: { size: { small: {} } }, compoundVariants: [{ size: "small", css: { root: ${style} } }] })`,
+        'slotRecipe() "card" compound variant #0 slot "root"',
+      ],
+    ]) {
+      it(`names the style in ${output} output: ${place}`, async () => {
+        const build = () =>
+          buildModule(
+            `import { css, recipe, slotRecipe } from "dx-styles";\nexport const card = ${call};`,
+            "hybrid",
+            {},
+            { dxStyles: { output } },
+          );
+
+        expect(await errorOf(build)).toContain(
+          `dx-styles ${place} sets "width" to "calc(1px", ${incomplete}`,
+        );
+      });
+    }
+  }
+});
+
 describe("a style of another module that only a composition reads", () => {
   // The build removes the import, so no build of the other module reports the style.
   for (const strategy of ["hybrid", "static"] as const) {
@@ -160,10 +205,10 @@ describe("a style of another module that only a composition reads", () => {
         );
 
       expect(await build('css(base, { color: "red" })')).toContain(
-        `dx-styles css() composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
+        `dx-styles css() "value" composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
       );
       expect(await build("recipe({ base })")).toContain(
-        `dx-styles recipe() base composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
+        `dx-styles recipe() "value" base composes a css() style that sets "width" to "calc(1px", ${incomplete}`,
       );
     });
   }

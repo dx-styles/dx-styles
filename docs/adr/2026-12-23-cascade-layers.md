@@ -456,17 +456,19 @@ cascade: { layer: "contoso", after: ["northwind"] } // contoso is built on north
   compiled file that belongs to no package by the walk rule while `after` has entries, whose message names where the
   walk stopped (a nearest `package.json` that declares dependencies or workspaces but no `name`, no `package.json` with
   a `name` in the file's folder or above, a `node_modules` folder that the walk reached first, or a file name that is
-  not a path); and this package's own field when it differs from what the build declares (for a build inside the field's
-  last entry, the message says to list in its `after` the kits that the build of that entry lists, and gives the list
-  that it would then declare). When a dependency publishes no layers (it has no `"dx-styles"` field, or a field without
-  `layers`), and its name without the scope is the `after` entry or it depends on dx-styles itself, the message for that
-  entry adds that a library built with dx-styles 1.x or another tool publishes none: a library whose CSS is in a layer
-  (the 1.x `layer` option) is ordered by the application's statement; over an unlayered library, every rule of this
-  build loses, so this build stays unlayered until that library's CSS is in a layer. When the kit that publishes the
-  name is only a devDependency of this package, the message says so and asks to list it in `peerDependencies`; when a
-  package in this package's `dependencies` or `peerDependencies` is not installed, the message says so and asks to
-  install it (an optional peer only when its name, without the scope, is the entry). A base that moves its CSS into a
-  layer says so in its changelog.
+  not a path); and this package's own field when it differs from what the build declares (when the field lists more bases
+  than the build declares, the message first gives the `after` that declares them, and then the field for a kit that is
+  not built on them; for a build inside the field's last entry, the message says to list in its `after` the kits that
+  the build of that entry lists, and gives the list that it would then declare). When a dependency publishes no layers
+  (it has no `"dx-styles"` field, or a field without `layers`), and its name without the scope is the `after` entry or
+  it depends on dx-styles itself, the message for that entry first gives the field that a library built with `cascade`
+  needs, and says to leave the entry out of `after` for one built with dx-styles 1.x or another tool. A library whose
+  CSS is in a layer (the 1.x `layer` option) is then ordered by the application's statement; over an unlayered library,
+  every rule of this build loses, so this build stays unlayered until that library's CSS is in a layer. When the kit
+  that publishes the name is only a devDependency of this package, the message says so and asks to list it in
+  `peerDependencies`; when a package in this package's `dependencies` or `peerDependencies` is not installed, the
+  message says so and asks to install it (an optional peer only when its name, without the scope, is the entry). A base
+  that moves its CSS into a layer says so in its changelog.
 - So `after` names only layers that a dependency publishes. A kit placed inside an application's layer
   (`layer: "components.acme"`, inside Tailwind's `components`) writes that layer's name into its own CSS and into its
   downstreams' statements, so on a page with a kit built on it, only the application's statement, parsed first and

@@ -2,6 +2,8 @@
 // compile, with the text after it in the message, and every other line must compile.
 import {
   type AnyPart,
+  type Block,
+  type BlockMeta,
   createSlotRecipeStyleHandles,
   defineParts,
   extendParts,
@@ -115,3 +117,24 @@ recipe({ part: select.trigger, defaultVariants: { size: "md" }, variants: { size
 all({ size: "xl" }); // error: Type '"xl"' is not assignable
 all().fade; // error: Property 'fade' does not exist
 own().triger; // error: Property 'triger' does not exist
+
+// Helpers over any block, and a block joined with its extension, which only an application spreads.
+export function overParts<TParts extends { readonly $block: object }>(parts: TParts) {
+  return slotRecipe({ parts, base: {} });
+}
+export function overBlock<TBlock extends string, TVocab, TSpecs>(
+  parts: Block<TBlock, TVocab, TSpecs>,
+) {
+  return slotRecipe({ parts });
+}
+export function withNote<TBlock extends string, TVocab, TSpecs>(block: {
+  readonly $block: BlockMeta<TBlock, TVocab, TSpecs>;
+}) {
+  return extendParts(block, { acmeNote: { className: "acme-note" } });
+}
+export const helped: readonly string[] = [
+  overParts(select)().trigger,
+  overBlock(select)().trigger,
+  withNote(select).acmeNote.className,
+];
+slotRecipe({ parts: { ...select, ...badge } }); // error: is not assignable to type '"pass the block alone"'

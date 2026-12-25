@@ -952,7 +952,7 @@ describe(":global() keys under cascade with stylis", () => {
 
   it("leaves an unclosed :global( to the check of every style, which no option turns off", async () => {
     const body = probe('{ ":global(.acme-a": { color: "red" } }');
-    const message = 'dx-styles css() has the key ":global(.acme-a", which is not complete';
+    const message = 'dx-styles css() "probe" has the key ":global(.acme-a", which is not complete';
 
     for (const dxStyles of [{}, { layer: "dx" }, { cascade: { layer: "acme" } }]) {
       expect(await errorOf(() => build(body, "global-open", dxStyles))).toContain(message);

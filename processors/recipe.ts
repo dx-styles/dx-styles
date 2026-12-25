@@ -139,7 +139,8 @@ export default class RecipeProcessor extends BaseProcessor {
     this.runtimeDefinition = runtimeDefinition;
 
     if (config.base !== undefined && config.base !== null && config.base !== false) {
-      checkStylePart(this, config.base, "recipe() base");
+      const place = `recipe() "${this.displayName}" base`;
+      checkStylePart(this, config.base, place);
       const baseStyle = normalizeStyleParts([config.base]);
       const styleHandleClassNames = collectStyleHandleClassNames([config.base]);
       if (shouldEmitLocalStyleRule(baseStyle, styleHandleClassNames)) {
@@ -150,7 +151,7 @@ export default class RecipeProcessor extends BaseProcessor {
             ruleForSelector(
               localRuntimeDefinition.baseClassName ?? "",
               `${this.displayName}Base`,
-              toCascadeCSSStyle(this.options, this.context, baseStyle, `recipe() "${this.displayName}" base`),
+              toCascadeCSSStyle(this.options, this.context, baseStyle, place),
               this.location,
             ),
             "components",
@@ -168,7 +169,8 @@ export default class RecipeProcessor extends BaseProcessor {
     for (const axis of runtimeDefinition.variantOrder) {
       const valuesByAxis = config.variants?.[axis] ?? {};
       for (const [value, style] of Object.entries(valuesByAxis)) {
-        checkStylePart(this, style, `recipe() variant "${axis}.${value}"`);
+        const place = `recipe() "${this.displayName}" variant "${axis}.${value}"`;
+        checkStylePart(this, style, place);
         const normalizedStyle = normalizeStyleParts([style]);
         const styleHandleClassNames = collectStyleHandleClassNames([style]);
         if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -179,12 +181,7 @@ export default class RecipeProcessor extends BaseProcessor {
               ruleForSelector(
                 localRuntimeDefinition.variants[axis][value],
                 `${this.displayName}${axis}${value}`,
-                toCascadeCSSStyle(
-                  this.options,
-                  this.context,
-                  normalizedStyle,
-                  `recipe() "${this.displayName}" variant "${axis}.${value}"`,
-                ),
+                toCascadeCSSStyle(this.options, this.context, normalizedStyle, place),
                 this.location,
               ),
               "components",
@@ -205,7 +202,8 @@ export default class RecipeProcessor extends BaseProcessor {
     }
 
     (config.compoundVariants ?? []).forEach((entry, index) => {
-      checkStylePart(this, entry.css, `recipe() compound variant #${index}`);
+      const place = `recipe() "${this.displayName}" compound variant #${index}`;
+      checkStylePart(this, entry.css, place);
       const normalizedStyle = normalizeStyleParts([entry.css]);
       const styleHandleClassNames = collectStyleHandleClassNames([entry.css]);
       if (shouldEmitLocalStyleRule(normalizedStyle, styleHandleClassNames)) {
@@ -216,12 +214,7 @@ export default class RecipeProcessor extends BaseProcessor {
             ruleForSelector(
               localRuntimeDefinition.compoundVariants[index].className,
               `${this.displayName}Compound${index}`,
-              toCascadeCSSStyle(
-                this.options,
-                this.context,
-                normalizedStyle,
-                `recipe() "${this.displayName}" compound variant #${index}`,
-              ),
+              toCascadeCSSStyle(this.options, this.context, normalizedStyle, place),
               this.location,
             ),
             "components",
@@ -249,26 +242,28 @@ export default class RecipeProcessor extends BaseProcessor {
     const nodes: (AtomicRecipeNode & { readonly composeRefs: readonly string[] })[] = [];
 
     if (config.base !== undefined && config.base !== null && config.base !== false) {
-      checkStylePart(this, config.base, "recipe() base");
+      const place = `recipe() "${this.displayName}" base`;
+      checkStylePart(this, config.base, place);
       nodes.push({
         className: localRuntimeDefinition.baseClassName ?? "",
         composeRefs: collectComposeRefs([config.base]),
         displayName: `${this.displayName}Base`,
         node: "base",
-        place: `recipe() "${this.displayName}" base`,
+        place,
         style: config.base,
       });
     }
 
     for (const axis of localRuntimeDefinition.variantOrder) {
       for (const [value, style] of Object.entries(config.variants?.[axis] ?? {})) {
-        checkStylePart(this, style, `recipe() variant "${axis}.${value}"`);
+        const place = `recipe() "${this.displayName}" variant "${axis}.${value}"`;
+        checkStylePart(this, style, place);
         nodes.push({
           className: localRuntimeDefinition.variants[axis][value],
           composeRefs: collectComposeRefs([style]),
           displayName: `${this.displayName}${axis}${value}`,
           node: "variant",
-          place: `recipe() "${this.displayName}" variant "${axis}.${value}"`,
+          place,
           style,
           variant: { axis, value },
         });
@@ -277,14 +272,15 @@ export default class RecipeProcessor extends BaseProcessor {
 
     localRuntimeDefinition.compoundVariants.forEach((compoundVariant, index) => {
       const entry = config.compoundVariants?.[index];
-      checkStylePart(this, entry?.css, `recipe() compound variant #${index}`);
+      const place = `recipe() "${this.displayName}" compound variant #${index}`;
+      checkStylePart(this, entry?.css, place);
       nodes.push({
         className: compoundVariant.className,
         composeRefs: collectComposeRefs([entry?.css]),
         displayName: `${this.displayName}Compound${index}`,
         matches: compoundVariant.matches,
         node: "compound",
-        place: `recipe() "${this.displayName}" compound variant #${index}`,
+        place,
         style: entry?.css,
       });
     });

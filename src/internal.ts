@@ -180,8 +180,11 @@ type ListedStates<TSpec> = TSpec extends {
 
 /** The handle of a part. A local state goes before a state of its name that the part does not list. */
 type PartOf<TVocab, TSpec> = TSpec extends { readonly localStates: infer TLocal extends object }
-  ? Part<TLocal & Omit<TVocab, keyof TLocal>, ListedStates<TSpec> | (keyof TLocal & string)>
-  : Part<TVocab, ListedStates<TSpec>>;
+  ? Part<
+      TLocal & Omit<TVocab, keyof TLocal>,
+      (ListedStates<TSpec> | keyof TLocal) & keyof (TLocal & Omit<TVocab, keyof TLocal>)
+    >
+  : Part<TVocab, ListedStates<TSpec> & keyof TVocab>;
 
 type ValuesOf<TEntry> = TEntry extends readonly (infer TValue extends string)[]
   ? TValue
@@ -189,30 +192,32 @@ type ValuesOf<TEntry> = TEntry extends readonly (infer TValue extends string)[]
     ? TValue
     : never;
 
-/** A selector for each state, and for a state with a list of values one per value and `any`. */
-export type StateSelectors<TVocab, TNames extends string> = {
-  readonly [TName in TNames]: [ValuesOf<TVocab[TName & keyof TVocab]>] extends [never]
-    ? string
-    : { readonly [TValue in "any" | ValuesOf<TVocab[TName & keyof TVocab]>]: string };
-};
-
 /** The handle of a part. Each of its strings is one compound selector or a class. */
-export interface Part<TVocab, TNames extends string> {
+export interface Part<TVocab, TNames extends keyof TVocab> {
   readonly block: string;
   /** The class to put on the element. */
   readonly className: string;
+  // An editor shows the comments of the states, since the names are keys of the vocabulary, and
+  // an error lists the names, since this type has no alias.
   /** The keys of a style of the part itself: `&[data-side="top"]`. */
-  readonly is: StateSelectors<TVocab, TNames>;
+  readonly is: {
+    readonly [TName in TNames]: [ValuesOf<TVocab[TName]>] extends [never]
+      ? string
+      : { readonly [TValue in "any" | ValuesOf<TVocab[TName]>]: string };
+  };
   readonly key: string;
   readonly kind: "dx-styles/part";
   /** The keys of a style of the part itself where the state does not hold. */
-  readonly not: StateSelectors<TVocab, TNames>;
+  readonly not: Part<TVocab, TNames>["is"];
   /** The class as a selector: `.acme-select__popup`. */
   readonly selector: string;
   readonly version: 1;
   /** The part in the state, for a style of another element: `.acme-select[disabled]`. */
-  readonly when: StateSelectors<TVocab, TNames>;
+  readonly when: Part<TVocab, TNames>["is"];
 }
+
+/** A selector for each state, and for a state with a list of values one per value and `any`. */
+export type StateSelectors<TVocab, TNames extends keyof TVocab> = Part<TVocab, TNames>["is"];
 
 /** The declaration of a block, as other calls of dx-styles read it. */
 export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
@@ -224,7 +229,7 @@ export interface BlockMeta<TBlock extends string, TVocab, TSpecs> {
 
 /** The value of `defineParts()`: a handle for each part, and the declaration under `$block`. */
 export type Block<TBlock extends string, TVocab, TSpecs> = {
-  readonly [TKey in keyof TSpecs & string]: PartOf<TVocab, TSpecs[TKey]>;
+  readonly [TKey in keyof TSpecs]: PartOf<TVocab, TSpecs[TKey]>;
 } & { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> };
 
 /** The declaration of an extension, as other calls of dx-styles read it. */
@@ -252,7 +257,7 @@ export type Extension<
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
   TStates = {},
 > = {
-  readonly [TKey in keyof TSpecs & string]: (TKey extends keyof TBase ? TBase[TKey] : unknown) &
+  readonly [TKey in keyof TSpecs]: (TKey extends keyof TBase ? TBase[TKey] : unknown) &
     PartOf<TBase["$block"]["states"] & TStates, TSpecs[TKey]>;
 } & { readonly $extension: ExtensionMeta<TBase["$block"]["name"]> };
 
@@ -522,7 +527,8 @@ export type SlotRecipeArgument<
       : SlotVariantDefinitions<NoInfer<TSlot | PartKey<TParts>>>;
   } & (
     | {
-        readonly parts: TParts;
+        // A block joined with its extension has the field, and the text ends its type error.
+        readonly parts: TParts & { readonly $extension?: "pass the block alone" };
         readonly slots?: readonly TSlot[];
         /** The parts that carry what `variantAttributes()` gives for the recipe. */
         readonly variantAttributes?: readonly PartKey<NoInfer<TParts>>[];
@@ -901,11 +907,16 @@ export function collectStyleHandleClassNames(parts: readonly StylePart[]): strin
   return getRuntimeStyleHandleRegistry().collectStyleHandleClassNames(parts);
 }
 
+/** Whether `css()`, `recipe()` or `slotRecipe()` of this copy gave the class. */
+export function isKnownClassName(token: string): boolean {
+  return getRuntimeStyleHandleRegistry().hasClassName(token);
+}
+
 export function cx(...classNames: readonly (false | null | string | undefined)[]): string {
   return composeAtomicClassNames(...classNames);
 }
 
-export function toCssClassName(value: string): CssClassName {
+function toCssClassName(value: string): CssClassName {
   const normalizedClassName = cx(value);
 
   if (normalizedClassName.length === 0) {
@@ -1326,7 +1337,10 @@ export function extendParts<
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an extension without states of its own
   const TStates extends StateVocabulary = {},
 >(
-  block: { readonly $block: BlockMeta<TBlock, TVocab, TSpecs> },
+  block: {
+    readonly $block: BlockMeta<TBlock, TVocab, TSpecs>;
+    readonly $extension?: "pass the block alone";
+  },
   parts: TMore,
   options?: { readonly states?: TStates },
 ): Extension<

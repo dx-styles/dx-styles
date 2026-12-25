@@ -192,6 +192,16 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
       after: 'createTheme(tokens, { gap: "4px" })',
     },
   ],
+  "the property of the leaf itself": [
+    {
+      before: "createTheme(tokens, { gap: `calc(${tokens.gap} * 2)` })",
+      after: 'createTheme(tokens, { gap: "8px" })',
+    },
+    {
+      before: 'createTheme(colors, { ...colors, bg: "red" })',
+      after: 'createTheme(colors, { bg: "red" }, { partial: true })',
+    },
+  ],
   "is not complete": [
     { before: 'css({ width: "calc(1px" })', after: 'css({ width: "calc(1px)" })' },
     { before: 'css({ color: "red // brand" })', after: 'css({ color: "red /* brand */" })' },
@@ -275,6 +285,7 @@ const HEADER = `import {
 } from "dx-styles";
 
 const tokens = createTokenContract({ gap: null }, { prefix: "acme" });
+const colors = createTokenContract({ bg: null, fg: null }, { prefix: "acme" });
 const image = { src: "a.png" };
 const missing = undefined;
 const options = { prefix: "acme", prefx: "acme" };

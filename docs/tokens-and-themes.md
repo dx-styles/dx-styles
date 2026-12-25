@@ -56,7 +56,9 @@ nothing. With [`partial: true`](#theme-options) a theme may leave out any leaf a
 
 A value goes into the CSS as written, and one that can take the CSS after it along is an error, such
 as `"calc(1px"` or `"https://acme.example"`. The rules are those of a string in
-[`extra`](#extra-declarations).
+[`extra`](#extra-declarations). A value that reads the property of its own leaf, such as
+`accent: tokens.color.accent`, is an error too, since CSS gives such a property no value: write the
+value itself, leave the leaf out of a partial theme, or write `"initial"` where it has a default.
 
 A key that the contract does not have is a type error in an object literal. At run time and in the
 build it is ignored.

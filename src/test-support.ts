@@ -13,10 +13,10 @@ import {
   css as cssRuntime,
   cx,
   DX_STYLES_DESCRIPTOR_KEY,
+  isKnownClassName,
   keyframes as keyframesRuntime,
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
-  toCssClassName,
 } from "./internal.js";
 import type {
   ContractObject,
@@ -226,5 +226,21 @@ export function assignVars(contract: object, values: object): VarAssignments {
 }
 
 export function resolveStyle(classNames: string): null | Record<string, unknown> {
-  return readDescriptorStyle(createCssDescriptor(toCssClassName(classNames)));
+  const className = cx(classNames);
+
+  if (className === "") {
+    throw new Error(
+      "dx-styles resolveStyle() got no class. recipe() and slotRecipe() return an empty string where no style applies.",
+    );
+  }
+
+  const unknown = className.split(" ").find((token) => !isKnownClassName(token));
+
+  if (unknown !== undefined) {
+    throw new Error(
+      `dx-styles resolveStyle() does not know the class ${JSON.stringify(unknown)}. It reads the classes that css(), recipe() and slotRecipe() return without the plugin. Take out every other class, such as that of a theme.`,
+    );
+  }
+
+  return readDescriptorStyle(createCssDescriptor(className as CssClassName));
 }

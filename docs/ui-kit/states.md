@@ -58,7 +58,8 @@ const popup = css({
 An application can import `select` and use the same names. A misspelled state doesn't compile:
 
 ```text
-Property 'opened' does not exist on type 'StateSelectors<…>'. Did you mean 'open'?
+Property 'opened' does not exist on type
+'{ readonly open: string; readonly side: { … }; }'. Did you mean 'open'?
 ```
 
 A state on an ARIA attribute without a value stops the build:

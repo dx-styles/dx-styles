@@ -2326,7 +2326,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "css-class-value-in-selector-key.ts",
       ),
-    /dx-styles css\(\) has the key "\.\[object Object\] &", which holds an object or undefined/u,
+    /dx-styles css\(\) "child" has the key "\.\[object Object\] &", which holds an object or undefined/u,
   );
 
   await assert.rejects(
@@ -2345,7 +2345,7 @@ async function testCssTransformRejectsClassValuesInSelectorKeys() {
         `,
         "recipe-class-value-in-selector-key.ts",
       ),
-    /dx-styles css\(\) has the key "\[object Object\] &", which holds an object or undefined/u,
+    /dx-styles css\(\) "child" has the key "\[object Object\] &", which holds an object or undefined/u,
   );
 }
 
