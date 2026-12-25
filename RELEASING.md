@@ -283,8 +283,9 @@ on the other branch names it. Once the naming vectors land, at every prerelease 
    included.
 2. One curated entry for 2.0.0 is written as a new changeset file. A rewritten file would make
    `@changesets/changelog-github` link the commit and pull request that added it.
-3. The lines of `README.md` and `docs/` that name `dx-styles@next` or `^2.0.0-next.0` go. From 2.0.0
-   on, `test/published-package.test.ts` fails while one is left.
+3. The sentences of `README.md` and `docs/` that name `dx-styles@next` go, and `^2.0.0-next.0` in
+   `docs/publishing-a-library.md` becomes `^2.0.0`. From 2.0.0 on, `test/published-package.test.ts`
+   fails while one is left.
 4. `bun run changeset pre exit` leaves pre mode, and the next version pull request gives 2.0.0.
 
 ## 1.x support window
