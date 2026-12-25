@@ -13,15 +13,9 @@ a few forms that it cannot express, listed under [build errors](#build-errors-an
 
 ```ts
 import wyw from "@wyw-in-js/vite";
+import { dxStylesProcessors } from "dx-styles";
 
-wyw({
-  processors: {
-    dxStyles: {
-      output: "atomic",
-      minifyClassNames: true,
-    },
-  },
-});
+wyw({ processors: dxStylesProcessors({ output: "atomic", minifyClassNames: true }) });
 ```
 
 `output` accepts `"semantic"` (the default) and `"atomic"`. `"semantic"` gives the same CSS and

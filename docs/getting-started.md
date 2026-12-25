@@ -33,24 +33,15 @@ import wyw from "@wyw-in-js/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [
-    wyw({
-      displayName: true,
-      prefixer: false,
-      processors: {
-        dxStyles: {
-          minifyClassNames: false,
-        },
-      },
-    }),
-  ],
+  plugins: [wyw({ displayName: true, prefixer: false })],
 });
 ```
 
 - `displayName` puts the name of the constant into the class: `root_c6yov9j`.
 - `prefixer: false` turns off WyW's own prefixes, such as `display: -ms-grid` for Internet Explorer. The
   production builds of Vite 8 and Next.js add the vendor prefixes that your target browsers need.
-- `processors.dxStyles` holds the [options of dx-styles](./wyw-integration.md).
+- A third key, `processors`, takes the [options of dx-styles](./wyw-integration.md), such as the cascade
+  layer of a library.
 
 ## Next.js
 
@@ -64,15 +55,7 @@ Pass one object to both loaders, that of Turbopack and that of webpack:
 // next.config.mjs
 import { withWyw } from "@wyw-in-js/nextjs";
 
-const wyw = {
-  displayName: true,
-  prefixer: false,
-  processors: {
-    dxStyles: {
-      minifyClassNames: false,
-    },
-  },
-};
+const wyw = { displayName: true, prefixer: false };
 
 export default withWyw(
   { reactStrictMode: true },

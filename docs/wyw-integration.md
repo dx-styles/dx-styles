@@ -5,6 +5,7 @@ import extracted APIs from the package root.
 
 ```ts
 import wyw from "@wyw-in-js/vite";
+import { dxStylesProcessors } from "dx-styles";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -12,18 +13,15 @@ export default defineConfig({
     wyw({
       displayName: true,
       prefixer: false,
-      processors: {
-        dxStyles: {
-          minifyClassNames: false,
-        },
-      },
+      processors: dxStylesProcessors({ cascade: { layer: "acme" } }),
     }),
   ],
 });
 ```
 
-The processor option namespace is `dxStyles`. `prefixer: false` disables WyW's built-in stylis
-prefixer, which targets legacy IE-era browsers (see [Getting Started](./getting-started.md)).
+`dxStylesProcessors()` returns its options under the key `dxStyles`, where the processors read them.
+`prefixer: false` disables WyW's built-in stylis prefixer, which targets legacy IE-era browsers (see
+[Getting Started](./getting-started.md)).
 
 The `dxStyles` options are:
 
