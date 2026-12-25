@@ -21,7 +21,7 @@ export const button = css(focusRing, {
 });
 ```
 
-A later argument sets a key anew in the place where the key first stood, as the spread `{ ...a, ...b }`
+A later argument sets a property anew in the place where it first stood, as the spread `{ ...a, ...b }`
 does. So a shorthand does not replace a longhand that came after it. Set the longhand again, with a
 value, since `undefined`, `null` and `false` change nothing:
 
@@ -32,8 +32,14 @@ export const wrong = css(spaced, { margin: 0 }); // margin: 0; margin-top: 20px
 export const right = css(spaced, { margin: 0, marginTop: 0 }); // margin: 0; margin-top: 0
 ```
 
-The same goes for the keys of states and at-rules: a state that is set anew keeps its place among the
-others.
+The block of a state or an at-rule also keeps its place, but a later argument merges into it, where
+the spread would replace it:
+
+```ts
+const link = css({ "&:hover": { color: "blue", textDecoration: "underline" } });
+
+export const quiet = css(link, { "&:hover": { color: "gray" } }); // on hover: gray and underlined
+```
 
 Begin a key for a state of the element with `&`. `":focus-visible"` alone selects the descendants of
 the element, as in nested CSS.
