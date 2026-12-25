@@ -219,9 +219,9 @@ utilities, or above acme's trailing layer.
 
 ## What it does not check
 
-- **The order of a library's own sublayers.** The modules that dx-styles builds carry their
-  statement, but a statement in a file that the library writes by hand is the library's to keep in
-  step with `cascade.sublayers` (see [Extra sublayers](./wyw-integration.md#extra-sublayers)).
+- **The order of a library's own sublayers.** The statement that loads first sets it. So every package
+  of the library builds with the same `cascade.sublayers`, and a file written by hand opens with the
+  same statement (see [Extra sublayers](./wyw-integration.md#extra-sublayers)).
 - **Unlayered rules narrower than a reset** (see [`unlayered-reset`](#unlayered-reset)).
 - **Whether an alternate stylesheet is in use.** In Chromium, a stylesheet that does not apply
   because of its `title`, such as `<link rel="alternate stylesheet" title="dark">`, looks to a script
