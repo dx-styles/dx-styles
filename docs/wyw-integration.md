@@ -102,8 +102,11 @@ dx-styles fixes three roles, routed by name, never by position:
   `<layer>.components`.
 
 `components.reset` is the one nested layer a style may open, `@layer reset { … }`, at any depth of
-the style (inside `@media`, `&:hover` and so on). It ranks below every rule of `components` itself,
-for the rules a library scopes to its own parts. Write the selectors inside it with `&` (`& > *`):
+the style (inside `&:hover`, `& > a` and so on). It ranks below every rule of `components` itself,
+for the rules a library scopes to its own parts. Write an at-rule such as `@media` or `@supports`
+inside the layer, `"@layer reset": { "@media …": { … } }`, and not around it: Lightning CSS, which
+minifies the CSS in Vite 8, moves a later `@layer reset` rule in front of the second form, which then
+wins over it, and nothing reports it. Write the selectors inside the layer with `&` (`& > *`):
 CSS nesting reads a selector without `&` there as a descendant of the style. Such a rule also
 reaches elements that the application, or a base kit's component, puts inside the part. A kit built
 on another kit ranks above it, so its reset takes those styles from the base's component: put what
@@ -350,7 +353,8 @@ Notes:
   the last in the document wins.
 - A `@layer` rule inside a style becomes a sublayer of the option's one: `@layer overrides` emits
   `dx.overrides`, which ranks below the rules of `dx` itself, not with the `overrides` layer of the
-  application.
+  application. Write an at-rule inside such a layer and not around it, for
+  [the same reason as in `reset`](#roles-and-how-calls-reach-them).
 - In layers the priority of `!important` inverts: an `!important` declaration in the layer wins over
   an `!important` one outside it.
 - The layer name is one or more CSS identifiers separated by dots, without escapes. A CSS-wide
@@ -468,7 +472,8 @@ One `:global(<selector>)` key with only declarations and at-rule keys inside, a 
 `& :global(<selector>)` without nested selector keys, `":global() .acme-chip"` with `&` only at the
 start of the keys below it, `@keyframes :global(<name>)` and `:global(…)` names in `animation` values
 stay allowed. The 1.x `layer` option and builds without `cascade` still compile the failing forms as
-before.
+before, except a `:global(` whose bracket never closes, which is [an error in every
+build](./authoring.md).
 
 ## Builds without stylis: `cascade.preprocessor`
 
@@ -486,6 +491,10 @@ style rule, and browsers drop them there. `@scope` is refused too, since nested 
 styles matching elements inside the styled element. Use `keyframes()` for animations, and a
 [hand-written file](#extra-sublayers) for the rest. `:global()` rules need stylis: under `none` their text reaches
 the browser, which drops them.
+
+Two nested keys that each ask for an element around the styled one, such as `.a &` in `.b &`, match in
+either order under `"none"`, and with stylis only where the inner one is further out. [One key for
+both](./parts.md#handles) means the same in every build.
 
 ## Two dx-styles configurations in one build
 

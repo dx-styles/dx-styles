@@ -21,6 +21,20 @@ export const button = css(focusRing, {
 });
 ```
 
+A later argument sets a key anew in the place where the key first stood, as the spread `{ ...a, ...b }`
+does. So a shorthand does not replace a longhand that came after it. Set the longhand again, with a
+value, since `undefined`, `null` and `false` change nothing:
+
+```ts
+const spaced = css({ margin: 8, marginTop: 20 });
+
+export const wrong = css(spaced, { margin: 0 }); // margin: 0; margin-top: 20px
+export const right = css(spaced, { margin: 0, marginTop: 0 }); // margin: 0; margin-top: 0
+```
+
+The same goes for the keys of states and at-rules: a state that is set anew keeps its place among the
+others.
+
 Begin a key for a state of the element with `&`. `":focus-visible"` alone selects the descendants of
 the element, as in nested CSS.
 

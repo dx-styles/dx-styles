@@ -124,6 +124,9 @@ The rule holds the values first, then the declarations of `extra`, then its bloc
 order of the keys. So a declaration of `extra` wins over a value of the same property, and one in a
 block wins where its condition holds. Of two such blocks the later one wins.
 
+To set a property by its reference, write `...setVar(ref, value)`, as above. TypeScript refuses
+`[varName(ref)]: value` in `extra`, since it takes a computed key for any string.
+
 A value is a string or a number, not a list as in `css()`. As there, `undefined`, `null` and `false`
 declare nothing, and a number on a CSS property gets `px` where the property takes a length. A
 selector is an error, and so is any other at-rule.

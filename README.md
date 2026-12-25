@@ -47,8 +47,9 @@ export const button = recipe({
 // <button className={button({ appearance: "ghost" })} />
 ```
 
-At build time this becomes a static `.css` file and plain class-name strings — nothing else ships
-to the browser, and the markup works unchanged in React Server Components.
+At build time this becomes a static `.css` file and plain class-name strings. `css()` and themes ship
+no JavaScript. A recipe ships its table of classes and a small function that picks from it: 0.9 kB
+in this example, with brotli. The markup works unchanged in React Server Components.
 
 ## Try it
 
@@ -130,6 +131,8 @@ Every column is a good library; pick by constraints. Corrections welcome —
   page's cascade layers
 - `collectStylingManifest`, from `dx-styles/manifest`: makes a file of a library's parts, properties
   and themes for [documentation and tests](./docs/manifest.md)
+- `dxStylesProcessors`, for the config of the build: types the [options of
+  dx-styles](./docs/wyw-integration.md)
 
 ## Docs
 
