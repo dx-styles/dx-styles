@@ -13,6 +13,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | Classes, `createVar()` and `keyframes()` have new hashed names, so CSS and tests that hold an old one miss. The properties of a contract and most atomic classes keep theirs | A selector on a [part](../parts.md#style-a-part-from-an-application). To keep the names of 1.x, set WyW's `classNameSlug` to `"[title]_[hash]"`, or to `"[hash]"` without `displayName` |
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
 | `css(base).concat(" is-open")` has both classes, where `base` comes from `css()`. 1.x lost `is-open` | `cx(css(base), "is-open")` |
+| With WyW's `preprocessor: "none"` or a function of your own, an `@media` key or another nested key wins over a declaration after it, as with stylis. In 1.x the later one won | The value of the declaration in the nested key too |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install
