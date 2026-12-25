@@ -18,6 +18,7 @@ import {
   readContracts,
   readLayers,
   readStyles,
+  warnedCalls,
   withoutSublayers,
   withPage,
   type Styles,
@@ -175,9 +176,11 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
     });
   });
 
-  // Two mistakes that leave an element without its styles, with no error in a build or in the browser.
+  // Two mistakes that leave an element without its styles, with no error in a build. Only a development
+  // server says so, in the browser and in its own output. The application's own calls are replaced.
   test("docs: a css() call in a `.svelte` file, and a createVar() in a module that emits no CSS", async () => {
-    await withPage(browser, server.url + "mistakes", true, async (page) => {
+    const url = server.url + "mistakes";
+    await withPage(browser, url, true, async (page, printed) => {
       const expected: Styles = {
         // A class of css() at run time starts with `dxs_`, and no stylesheet has such a class.
         '#note[class^="dxs_"] padding': "0px",
@@ -185,8 +188,16 @@ describe.each(["preview", "dev"] as const)("vite %s", (command) => {
         "#stack column-gap": "normal",
       };
       expect(await readStyles(page, expected)).toEqual(expected);
+      const warned = command === "dev" ? ["createVar", "css"] : [];
+      for (const output of [printed.join("\n"), server.output()])
+        expect([...new Set(warnedCalls(output))].sort()).toEqual(warned);
     });
   });
+});
+
+test("a production build does not hold the text of the warning about these mistakes", () => {
+  const client = filesUnder(join(app, ".svelte-kit/output/client"), ".js");
+  expect(client.join("\n")).not.toContain("ran at run time");
 });
 
 describe("a production build with `inlineStyleThreshold`", () => {

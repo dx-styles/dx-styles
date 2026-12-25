@@ -2,7 +2,8 @@
 // page. What a wrong place does is in host-mistakes.test.ts, which `bun run test:frameworks` leaves out.
 import { describe, expect, test } from "vitest";
 
-import { expectEverywhere, openPage, setUp } from "./applications.ts";
+import { warnedCalls } from "../shared/pages.ts";
+import { expectEverywhere, openPage, setUp, start } from "./applications.ts";
 import {
   hosts,
   independentKits,
@@ -50,6 +51,27 @@ describe("a plain Vite application with two kits that do not know each other", (
       });
     });
   }
+});
+
+test("a plain Vite application without the build plugin, dev: a call of dx-styles warns in the console, once for each function", async () => {
+  const calls = `import { css, keyframes } from "dx-styles";
+
+for (const color of ["red", "blue"]) {
+  css({ color });
+  keyframes({ to: { color } });
+}
+`;
+  const { url } = await start(hosts.vite, "dev", {
+    edits: [["src/probe.js", (text) => calls + text]],
+  });
+  await openPage(`${url}eager`, true, async (page, printed) => {
+    // The server reloads the first page when it finds a dependency late.
+    printed.length = 0;
+    await page.reload({ waitUntil: "networkidle" });
+    const output = printed.join("\n");
+    expect(warnedCalls(output)).toEqual(["css", "keyframes"]);
+    expect(output).toMatch(/Called at .+\/src\/probe\.js:4:3\b/u);
+  });
 });
 
 describe("Next.js App Router", () => {

@@ -175,11 +175,15 @@ describe.each([
   ])(
     "/$route, JavaScript $javaScript",
     async ({ expected, javaScript, route }) => {
-      await withPage(browser, server.url + route, javaScript, async (page) => {
+      const url = server.url + route;
+      await withPage(browser, url, javaScript, async (page, printed) => {
         // The dev server reloads the first page after it has optimized its dependencies.
         await expect.poll(() => readStyles(page, expected)).toEqual(expected);
         if (route === "")
           await expect.poll(() => readContracts(page)).toEqual(contracts);
+        // WyW has replaced every call, for the page and for what it evaluates in development.
+        for (const output of [printed.join("\n"), server.output()])
+          expect(output).not.toContain("ran at run time");
       });
     },
   );

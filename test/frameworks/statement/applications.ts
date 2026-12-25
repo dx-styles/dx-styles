@@ -132,7 +132,7 @@ async function read(page: Page, label: string): Promise<Order> {
 export const openPage = <T>(
   url: string,
   javaScript: boolean,
-  read: (page: Page) => Promise<T>,
+  read: (page: Page, printed: string[]) => Promise<T>,
 ): Promise<T> => withPage(browser, url, javaScript, read);
 
 /** Opens a route, waits until the application runs and reads the page after `then`. */
@@ -141,13 +141,15 @@ export const readRoute = (
   label: string,
   then: (page: Page) => Promise<unknown> = async () => {},
 ): Promise<Order> =>
-  openPage(url, true, async (page) => {
+  openPage(url, true, async (page, printed) => {
     await page.waitForSelector("body[data-hydrated]");
     const loaded = await page.evaluate(() => performance.timeOrigin);
     await then(page);
     const order = await read(page, label);
     // Neither a client navigation nor a hot update loads a document.
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(loaded);
+    // The kits are built, and nothing else here calls dx-styles.
+    expect(printed.join("\n")).not.toContain("ran at run time");
     return order;
   });
 
@@ -185,7 +187,7 @@ export async function expectEverywhere(
   expected: Order,
   variant: Variant = {},
 ): Promise<string> {
-  const { dir, url } = await start(host, mode, variant);
+  const { dir, output, url } = await start(host, mode, variant);
   const label = (what: string) => `${host.title}, ${mode}, ${what}`;
   const server: Record<string, Order> = {};
   const client: Record<string, Order> = {};
@@ -230,6 +232,7 @@ export async function expectEverywhere(
     client: all(client, expected),
     server: all(server, onServer),
   });
+  expect(output()).not.toContain("ran at run time");
   if (mode === "build") await expectLazy(host, `${url}lazy`, variant);
   return url;
 }
