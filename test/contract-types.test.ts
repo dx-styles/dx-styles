@@ -6,6 +6,7 @@ import ts from "typescript";
 
 import { branchCopy } from "./kit-builds.ts";
 import { expectMarkedErrors } from "./marked-errors.ts";
+import { readGuide } from "./read-guide.ts";
 import { typeScriptVersionNames } from "./typescript-versions.ts";
 import { projectRoot } from "./wyw-transform.ts";
 
@@ -37,6 +38,8 @@ interface Program {
   /** More compiler options. */
   readonly compilerOptions?: Readonly<Record<string, boolean>>;
   readonly files: readonly string[];
+  /** Modules that hold a code block of a guide. */
+  readonly guides?: Readonly<Record<string, string>>;
   readonly kit?: { readonly copy: KitCopy; readonly declarations: string };
   /** Packages next to dx-styles, by the name the application imports. */
   readonly packages?: Readonly<Record<string, string>>;
@@ -53,6 +56,9 @@ const programs: Readonly<Record<string, Program>> = {
       "themes.ts",
       "variant-attributes.ts",
     ],
+    guides: {
+      "walk-a-shape.ts": readGuide("migration/from-1.x.md", "### A walk over a contract shape"),
+    },
   },
   "one copy, with exactOptionalPropertyTypes": {
     compilerOptions: { exactOptionalPropertyTypes: true },
@@ -164,6 +170,10 @@ async function writeProgram(name: string, program: Program): Promise<void> {
     await cp(join(sources, file), join(dir, file));
   }
 
+  for (const [file, code] of Object.entries(program.guides ?? {})) {
+    await writeFile(join(dir, file), code);
+  }
+
   await writeFile(
     join(dir, "package.json"),
     JSON.stringify({ name: "acme-app", private: true, type: "module" }),
@@ -183,7 +193,7 @@ async function writeProgram(name: string, program: Program): Promise<void> {
         types: [],
         ...program.compilerOptions,
       },
-      files: program.files,
+      files: [...program.files, ...Object.keys(program.guides ?? {})],
     }),
   );
 }

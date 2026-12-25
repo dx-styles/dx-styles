@@ -101,7 +101,7 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
     "./dist/theme.js"
   ],
   "dx-styles": { "layers": ["acme"] },
-  "dependencies": { "dx-styles": "^2.0.0" },
+  "dependencies": { "dx-styles": "^2.0.0-next.0" },
   "peerDependencies": { "react": "^19.0.0" }
 }
 ```
@@ -109,7 +109,8 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
 - **`sideEffects`.** A bundler drops a module that runs nothing, and its CSS with it, unless this list
   has the module. Your own build reads the list too, so name the source and the built file of:
   - a module that calls `createGlobalTheme()`;
-  - a module whose `keyframes()` other modules use;
+  - a module whose `keyframes()` other modules use, and each barrel through which they import it. If
+    applications use the animation too, export the module: [they import it bare](./keyframes.md#an-animation-of-a-library);
   - a module that only writes [rules with `:global()`](#other-frameworks);
   - a component whose [style handles](./authoring.md#style-handles) you publish. A handle is only a class
     name: an application that uses it without the component writes `import "acme/button";` for the CSS, so

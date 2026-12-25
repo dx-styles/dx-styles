@@ -2,7 +2,8 @@
 
 Use `keyframes(...)` to declare a shareable animation. It returns the animation name as a
 deterministic string — use it as `animationName`, inside an `animation` shorthand, across files,
-in recipe variants, and in theme values.
+in recipe variants, and in theme values. In Next.js, read [Next.js with
+Turbopack](#nextjs-with-turbopack) first.
 
 ```ts
 import { css, keyframes } from "dx-styles";
@@ -81,7 +82,7 @@ Name collisions become your responsibility, as in plain CSS.
 ## An animation of another module
 
 A style that takes an animation from another module needs that module in the bundle, since the
-`@keyframes` rule is there. The build keeps a bare import for it:
+`@keyframes` rule is there. For a module that your own build compiles, it keeps a bare import:
 
 ```ts
 import { css } from "dx-styles";
@@ -93,4 +94,39 @@ export const spinner = css({ animationName: spin });
 
 A package with a `sideEffects` list has to name the module there, the source and the built file:
 `"./src/motion.ts", "./dist/motion.js"`. Otherwise the bundler drops the import with the rule: the
-element does not move, and nothing reports it.
+element does not move, and nothing reports it. Import the animation from its module. If the import goes
+through a barrel, such as `./motion/index.ts`, name the source and the built file of the barrel too.
+
+### An animation of a library
+
+For a module that is already built, such as that of a library, the build keeps no import. Write it
+yourself, for the entry that declares the animation:
+
+```ts
+import "acme/motion";
+import { spin } from "acme/motion";
+import { css } from "dx-styles";
+
+export const spinner = css({ animation: `${spin} 1s linear infinite` });
+```
+
+`import "acme";` is not enough: the index of a library runs nothing, so the bundler drops it. A library
+that shares its animations [exports their module](./publishing-a-library.md#packagejson).
+
+## Next.js with Turbopack
+
+Turbopack, the default of Next.js 16, gives the `@keyframes` of each module names of its own. An
+animation runs in the styles and recipes of the module that declares it. It does not run in those of
+another module, in a theme or in an inline style, and nothing reports it. A style does not find a
+`@keyframes` rule of a plain `.css` file either, and plain CSS does not find a `@keyframes :global(…)`
+of a style. There are two ways out:
+
+- declare the animation in the module whose styles use it;
+- run `next dev --webpack` and `next build --webpack`: with webpack all of these work.
+
+A built library keeps its names: its components move, and a style of yours that takes its animation
+does not.
+
+Turbopack also renames the name in `viewTransitionName` and a counter style of your own in
+`listStyleType`. Rules such as `::view-transition-group(hero)` and `@counter-style` then do not match
+them. Set these two properties in a plain `.css` file.

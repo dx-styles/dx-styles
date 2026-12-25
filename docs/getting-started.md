@@ -10,6 +10,8 @@ To write styles, install dx-styles. Then set up the plugin that extracts them, w
 bun add dx-styles
 ```
 
+These pages describe 2.0, which is a prerelease: install it with `bun add dx-styles@next`.
+
 ```ts
 import { css } from "dx-styles";
 
@@ -62,6 +64,9 @@ export default withWyw(
   { turbopackLoaderOptions: wyw, loaderOptions: wyw },
 );
 ```
+
+With Turbopack, the default of Next.js 16, an animation runs only in the module that declares it: see
+[Keyframes](./keyframes.md#nextjs-with-turbopack).
 
 ## A class without CSS
 

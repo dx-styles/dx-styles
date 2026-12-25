@@ -100,6 +100,19 @@ css({
 });
 ```
 
+Put all that a style asks of the elements around it into one key. Join the selectors for two states of
+one element, and put a space between two elements, the outer one first:
+
+```ts
+css({
+  [`${select.popup.when.open}${select.popup.when.side.top} &`]: { marginTop: "4px" },
+  [`${select.root.when.disabled} ${select.popup.when.open} &`]: { opacity: 0.5 },
+});
+```
+
+Do not nest one such key in another. The inner key then stands for the outer element, so two states of
+one element match nothing, and nothing reports it.
+
 `${select.root.when.disabled} &` matches each element inside a disabled root, also in a second
 component that stands there. It does not match a popup that the page holds outside the root: give
 the popup states of its own.
