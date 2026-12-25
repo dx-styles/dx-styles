@@ -11,11 +11,12 @@ import { checkoutRoot, cssFiles } from "./pipeline/builds";
 
 /** A style module that imports every call it may use. */
 export const module = (body: string) =>
-  `import { createGlobalTheme, createTheme, createTokenContract, css, keyframes, recipe } from "dx-styles";\n${body}\n`;
+  `import { createGlobalTheme, createTheme, createTokenContract, css, defineParts, extendParts, keyframes, recipe, slotRecipe } from "dx-styles";\n${body}\n`;
 
 export interface StyleBuild {
   readonly cascade?: Readonly<Record<string, unknown>>;
   readonly layer?: string;
+  readonly output?: "atomic";
   /** WyW's own preprocessor setting. */
   readonly wywPreprocessor?: "none" | NonNullable<Parameters<typeof wyw>[0]>["preprocessor"];
   readonly cssMinify?: "esbuild" | "lightningcss" | false;
@@ -63,6 +64,7 @@ export async function buildLibrary(
   const dxStyles = {
     ...(options.cascade === undefined ? {} : { cascade: options.cascade }),
     ...(options.layer === undefined ? {} : { layer: options.layer }),
+    ...(options.output === undefined ? {} : { output: options.output }),
   };
   const config: InlineConfig = {
     build: {

@@ -6,6 +6,7 @@ import {
   pseudoElementProblems,
   readRules,
   recipeOrderProblems,
+  sideForm,
 } from "./css-rows";
 
 const recipeParts = {
@@ -103,6 +104,15 @@ describe("the rows read rules, not text", () => {
     expect(
       recipeOrderProblems(readRules([block, ".b_2__base{color:navy}"]), "b_", recipeParts),
     ).toEqual([]);
+  });
+
+  test("the side form tells the logical name and the list of languages apart", () => {
+    const form = (css: string) => sideForm(readRules([css]), "d_");
+    expect(form(".d_1{padding-inline-start:4px}")).toBe("logical");
+    expect(form(".d_1:not(:is(:lang(ar))){padding-left:4px}.d_1:is(:lang(ar)){padding-right:4px}")).toBe("language");
+    expect(form(".d_1{padding-left:4px}.d_1:dir(rtl){padding-right:4px}")).toBe("other");
+    expect(form(".d_1{padding-inline-start:4px}.d_1:dir(rtl){padding-right:4px}")).toBe("other");
+    expect(form(".e_1{padding-inline-start:4px}")).toBe("other");
   });
 
   test("the direction form tells kept, rewritten and missing apart", () => {

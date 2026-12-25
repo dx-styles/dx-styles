@@ -10,8 +10,8 @@ export const item = css({
 });
 ```
 
-When a style object needs physical declarations and those declarations can be mirrored safely, mark
-that subtree with `$rtl: true`.
+When a style is written with physical sides that should swap in right-to-left, mark it with
+`$rtl: true`.
 
 ```ts
 export const arrow = css({
@@ -23,140 +23,34 @@ export const arrow = css({
 });
 ```
 
-The extractor emits the authored declarations and an override in the styled element's own compound,
-in the same at-rule scope: `.arrow:dir(rtl)` for the style itself, `.arrow:hover:dir(rtl)` for a
-`&:hover` key, and, for a key that ends in a pseudo-element, the condition before it:
-`.arrow:dir(rtl)::before` for `&::before`. Declarations inside an at-rule or a nested key of such
-a key get the same selector inside that at-rule or key (`.arrow:dir(rtl)::before:hover`). Each item
-of a selector list gets the condition, and inside a `":global()"` block it goes into each key's own
-selector (`.acme-chip:dir(rtl)`). Below a `& :global(.acme-dark)` key the condition stays on the
-styled element (`.acme-dark .arrow:dir(rtl)`). Nothing inside an at-rule that holds no rules of the
-element is mirrored: `@keyframes`, `@position-try`, `@page`, `@font-face`, `@property`,
-`@counter-style`, `@font-feature-values`, `@font-palette-values` and `@view-transition`.
+The build writes each side under its logical name, in the rule and at the place where it stands:
 
-The override of a style or key comes right after its own declarations, before the at-rule and nested
-keys inside it. So a declaration inside an `@media` key, or inside `&:hover`, wins over the one
-outside it in both directions:
+| In the style                   | In the CSS                                   |
+| ------------------------------ | -------------------------------------------- |
+| `left`, `right`                | `inset-inline-start`, `inset-inline-end`     |
+| `marginLeft`, `marginRight`    | `margin-inline-start`, `margin-inline-end`   |
+| `paddingLeft`, `paddingRight`  | `padding-inline-start`, `padding-inline-end` |
+| `textAlign: "left"`, `"right"` | `text-align: start`, `end`                   |
 
-```ts
-export const badge = css({
-  $rtl: true,
-  left: "8px",
-  "@media (min-width: 600px)": { left: "16px" }, // right-to-left: right 8px, then 16px
-});
-```
+In left-to-right the element looks the same, and in right-to-left the browser swaps the sides. There
+is no second rule: a shorthand, a state, an at-rule key or a later class that wins in left-to-right
+wins in right-to-left too. Values are copied as they are, with `!important`, `var()` and lists of
+fallback values.
 
-The atomic output does not build this example. There, on its own element or its pseudo-element, a
-style with `$rtl` that sets a mirrored side outside an at-rule key may not set a side of that pair
-inside it, directly or with a shorthand or a logical property. With `textAlign: "left"` outside the
-key, only `"right"` builds inside it, and with `"right"` only `"left"`. An `!important` value inside
-the key builds when the one outside is not `!important`, and so does a side in a key such as
-`&:hover` inside the at-rule key, when no such key outside it sets a side of that pair. The other
-side with the same value builds too. Write each value under a range of its own:
+Only one thing moves: a `paddingTop`, `paddingBottom`, `marginTop` or `marginBottom` after such a side is
+written before it. cssnano before 9, which webpack and Next.js run, would otherwise drop the side. Write
+`paddingTop` before an `@media` key that sets `padding`: behind that key it cannot move.
 
-```ts
-export const badge = css({
-  $rtl: true,
-  "@media (width < 600px)": { left: "8px" },
-  "@media (width >= 600px)": { left: "16px" },
-});
-```
+csso can swap a side of `$rtl` and a shorthand, also of two classes, so that the wrong one wins. Set its
+option `restructure: false`, or use another minifier.
 
-An at-rule key that sets only one side keeps, in right-to-left, the other side that the level around
-it sets with a mirrored declaration (the list below). When that level sets the other side with a
-shorthand, a logical property or a list of fallback values, or an authored right-to-left key before
-the at-rule key sets it, the key resets it (`auto` for `left` and `right`, `0` for margins and
-paddings): write both sides in the key. A more specific key, such as `&:hover` or `.acme-page &`, or
-a selector list that holds one, resets the side it does not set, unless it has `$noflip: true`.
-Neither the reset nor a value kept from the level around that is not `!important` wins over an
-`!important` value of the same key: set both sides there too. When such a key sets one side with
-`!important` and the level around it sets the other side with `!important`, the outer value gets the
-weight of the key in right-to-left, so it also wins over a later recipe variant or a later class of
-`cx`: set both sides with `!important` in the same key of the later part.
+Shorthands, borders, corners, `float`, transforms, shadows and CSS variables stay as written.
+Hyphenated names (`"margin-left"`) stay too: use the camel-case ones. So does the property in a
+`transition`, and `left 200ms` does not run in right-to-left: write `inset-inline-start 200ms`, which runs
+in both.
 
-The override weighs one class more than the declarations it mirrors, so in right-to-left it wins
-over a shorthand, a logical property or `textAlign: "center"` that wins over them in left-to-right
-by order alone, or by an element name only (`html &`, `div&`). Inside an at-rule key the build
-repeats such a declaration for right-to-left when a level around the key sets a mirrored one; of
-`margin`, `padding` and `inset` it repeats the left and right sides. It does not do so in these
-places, where you set the physical sides instead, or `textAlign` under `&:dir(rtl)`:
-
-- a shorthand with `var()`, `calc()` or another function, with a keyword other than `auto`, or with
-  a list of fallback values: the build reads only numbers, `0`, `auto`, and lengths and percentages
-  in `ch`, `em`, `px`, `rem`, `vh`, `vw` and `%`;
-- in the atomic output, a shorthand in a key that also sets one side, and any such declaration in an
-  at-rule key inside or after another at-rule key that sets a mirrored value;
-- a property that an authored `&:dir(rtl)` or `:dir(rtl) &` before the at-rule key sets: write the
-  value under `&:dir(rtl)` inside the at-rule key too;
-- an `!important` declaration in an at-rule key, when the mirrored one around the key is
-  `!important` too;
-- in an at-rule key after another at-rule key that sets a mirrored side, when no level around them
-  sets one;
-- in a recipe variant or another part of a composition: `marginLeft: 0, marginRight: 0` with
-  `$rtl: true`, not `margin: 0`, over a base with `marginLeft: "8px"`;
-- in a more specific key before an at-rule key that sets the same sides;
-- in a key that is more specific by an element name only;
-- after an at-rule key, under `cascade.preprocessor: "none"`.
-
-With WyW's `preprocessor: "none"` a declaration after an at-rule key wins over it in left-to-right;
-the build mirrors that only under `cascade.preprocessor: "none"`. Under `"none"`, write
-`&:dir(rtl)`, not `:dir(rtl) &`, inside a key with a pseudo-element: browsers drop the latter there.
-
-Only three authored keys are exempt from mirroring: `&:dir(rtl)`, `&:dir(rtl)` before a
-pseudo-element (`&:dir(rtl)::before`), and `:dir(rtl) &`. Write the value that right-to-left should
-have in them.
-
-An authored `&:dir(rtl)` key in a style with `$rtl`, also inside a `&::before` key, goes with the
-override generated for the style or key that holds it: the author's declarations win, and the
-generated ones the author did not set stay. `&:dir(rtl)::before` beside a `&::before` key is an
-ordinary rule with the specificity of the override: of the two, the later one wins. Under `$noflip`,
-or in a style without `$rtl`, write `&:dir(rtl)::before` beside the `&::before` key: `&:dir(rtl)`
-inside it gives a selector that browsers drop. An authored `:dir(rtl) &` key keeps its selector and
-comes after the generated rule (in a `":global()"` block, see below).
-
-`$rtl` still mirrors a key that holds `:dir(rtl)` in another place, such as `&:hover:dir(rtl)` or
-`.acme-chip:dir(rtl)`: write `&:dir(rtl)` inside the `&:hover` key, or set `$noflip: true`. A key
-with a right-to-left condition on an ancestor, such as `[dir="rtl"] &`, is mirrored like any other
-key, also when `dir` is on `<html>`, where 1.x did not mirror it: write `&:dir(rtl)` or add
-`$noflip: true`. A key such as `.dark &` is now mirrored also when the class and `dir` are both on
-`<html>`, and the side it does not set is reset there.
-
-Inside a `":global()"` block of a style with `$rtl`, an authored `:dir(rtl) &` is read as
-`&:dir(rtl)`, since WyW drops what stands before `&` there. Under `$noflip: true` it is not, as in a
-style without `$rtl`: its values then apply in left-to-right too, so write `&:dir(rtl)` there. The
-override weighs one class more than its key in the block, which it did not in 1.x: a key that is
-more specific by one class and is written before it, or by an element name only (`div.acme-chip`),
-no longer beats it in right-to-left when it sets `padding: 0` or `textAlign: "center"`, so set the
-sides there too, or write the value under `&:dir(rtl)`.
-
-In the atomic output an authored `:dir(rtl) &` that gives another value to a property which the
-`$rtl` override of the same key sets is a build error, also below a key for another element, such as
-`& .acme-icon`, and between the parts of one recipe or composition. Its message says what to write
-instead: the value under `&:dir(rtl)`, inside the same key unless the key is the element itself, in
-a style that sets `$rtl: true` itself. A recipe variant does not take `$rtl` from its base. The
-build does not see what `cx` joins: there the later of the two wins, as in 1.x, but an element with
-its own `dir="rtl"` on a left-to-right page can then lose that side or keep both, so write
-`&:dir(rtl)` there too.
-
-The `$rtl` marker is stripped from emitted CSS.
-
-The override follows the element's own direction where the build keeps `:dir()`, so an `ltr`
-island inside an `rtl` page keeps the authored sides. A build whose CSS targets include browsers
-without `:dir()`, such as a default Vite 8 production build, rewrites `:dir(rtl)` to a list of
-right-to-left languages (`:is(:lang(ar), …)`), and the override then follows the page's language.
-To keep `:dir()` in Vite, set a `build.cssTarget` without Chrome or Edge below 120 and Safari or iOS
-below 16.4, or exclude `Features.DirSelector` in `css.lightningcss`; in Next.js, set such a
-browserslist. A kit needs this in its own build and in the application's build. The CSS `direction`
-property alone does not trigger the override.
-
-Supported mirrored declarations:
-
-- `paddingLeft` and `paddingRight`
-- `marginLeft` and `marginRight`
-- `left` and `right`
-- `textAlign: "left"` and `textAlign: "right"`
-
-Use `$noflip: true` to stop an inherited transform for a nested subtree.
+The marker holds for the keys nested in the style, the states of [parts](./parts.md#states) among them.
+`$noflip: true` stops it for a subtree:
 
 ```ts
 export const icon = css({
@@ -169,11 +63,205 @@ export const icon = css({
 });
 ```
 
-Such a key resets nothing: in right-to-left the element keeps the other side that the level around
-the key mirrors. With `paddingLeft: "8px"` outside and `$noflip: true, paddingLeft: "2px"` in
-`&:hover`, right-to-left has `padding-left: 2px` and `padding-right: 8px` on hover: set both sides
-in the key. Write an at-rule key that sets the same sides before such a key: written after it, the
-at-rule key can win in right-to-left.
+The build removes both markers. Descriptors in `@keyframes`, `@position-try`, `@page` and other
+at-rules that hold no rules of the element keep their sides.
 
-Shorthands, border families, transforms, shadows, arbitrary strings, and CSS variables stay under
-explicit author control.
+## Keys for right-to-left only
+
+`&:dir(rtl)`, `&:dir(rtl)` before a pseudo-element (`&:dir(rtl)::before`) and `:dir(rtl) &` keep
+their sides under `$rtl` too. Write in them what right-to-left should have, and reset the side that
+`$rtl` set:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  left: "8px", // in right-to-left: right 8px
+  "&:dir(rtl)": { left: "4px", right: "auto" },
+});
+```
+
+Many builds turn `:dir(rtl)` into a list of languages: there such a key works on a page with
+`lang="ar" dir="rtl"` and does nothing with `lang="en" dir="rtl"`. [Browsers and build
+targets](#browsers-and-build-targets) names them.
+
+These keys are plain CSS and weigh one class more than the style, so in right-to-left they also win over
+an `@media` key after them. Repeat them in it when it sets the side too. In the atomic output such a pair
+builds only when the conditions exclude each other:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  left: "8px",
+  "&:dir(rtl)": { left: "4px", right: "auto" },
+  "@media (width >= 40rem)": {
+    "&:not(:dir(rtl))": { left: "20px" }, // without it: a build error for atoms
+    "&:dir(rtl)": { left: "auto", right: "20px" },
+  },
+});
+```
+
+In every other key, such as `&:hover:dir(rtl)`, `$rtl` writes the logical names. That goes for a key on
+the attribute or on a class of the page (`.rtl &`) too, so its sides would be swapped once more. Add
+`$noflip: true` to such a key:
+
+```ts
+export const badge = css({
+  $rtl: true,
+  left: "8px",
+  '[dir="rtl"] &': { $noflip: true, left: "auto", right: "4px" }, // without $noflip: left 4px
+});
+```
+
+Such a key works in every build and asks for the attribute on an ancestor, such as `<html>`. `&:dir(rtl)`
+in its place needs a build that keeps `:dir()`.
+
+- Beside a `&::before` key write `&:dir(rtl)::before`. Browsers drop the selector of a `&:dir(rtl)`
+  key inside it.
+- Inside a `":global()"` block of a style with `$rtl`, `:dir(rtl) &` is read as `&:dir(rtl)`, since
+  WyW drops what stands before `&` there. Under `$noflip: true`, or without `$rtl`, write
+  `&:dir(rtl)`.
+- Below a `& :global(.acme-dark)` key, under `$rtl` or `$noflip`, `&:dir(rtl)` gives
+  `.acme-dark .badge:dir(rtl)`. WyW drops other selectors nested there.
+
+## Where the sides need your help
+
+**Classes that meet on one element.** `$rtl` changes the style that has it and no other. With a class
+without `$rtl` on the element, before or after it, right-to-left gets both sides:
+
+```ts
+const base = css({ paddingLeft: "4px" });
+const wide = css({ $rtl: true, paddingLeft: "8px" });
+cx(base, wide); // right-to-left: padding-left 4px and padding-right 8px
+```
+
+Set `$rtl: true` in both. The same holds for a recipe: a variant does not take the marker from its
+base. `css(base, { … })` merges the two styles before `$rtl` is read, so there one marker is enough.
+
+A rule for a tag is such a class too. Under a reset with `ol, ul { padding-left: 2rem }`, a list with
+`{ $rtl: true, paddingLeft: 0 }` keeps 2rem on the left in right-to-left. Write `padding: 0`, or both sides.
+
+A package built with dx-styles 1.x has a separate `:dir(rtl)` rule or atom that is more specific, so
+in right-to-left its sides win over a later class of yours, through `cx` too: build the package with
+2.x, or put its CSS into a lower cascade layer.
+
+**Vertical writing.** With `writing-mode: vertical-rl`, `padding-inline-start` is the top. A style
+that sets a vertical `writingMode` in one place and a side under `$rtl` in another does not build,
+and neither does a recipe whose parts can meet that way. There are three ways out:
+
+- put the sides under `$noflip: true`, and those for right-to-left, with a reset of the first ones, under
+  `&:dir(rtl)`;
+- write the logical property that you mean;
+- move the side into the variants that are horizontal.
+
+When the writing mode comes from another class, an ancestor or another slot, the build cannot see it, and
+the sides turn in left-to-right too: take the first way out there.
+
+A `writingMode` from a token or a variable counts as vertical, since the build does not know its value.
+
+**A `direction` in CSS.** The sides follow the CSS `direction` of the element. A style with
+`direction: "rtl"` (a path that is cut at its start), `direction: "ltr"` (a number) or a `direction` from a
+token or a variable, and a side or `textAlign` under `$rtl`, therefore does not build: `paddingLeft` would
+become the right padding in left-to-right. The ways out are those of vertical writing, also for a
+`direction` from another class, an ancestor or another slot, which the build cannot see.
+
+**Elements with a `dir` of their own.** The sides follow the element, not the page. On a right-to-left page
+`dir="ltr"`, `dir="auto"` with Latin text and `<input type="tel">`, which browsers make left-to-right, keep
+their sides. On a left-to-right page `dir="auto"` turns them when the text is Hebrew or Arabic. An icon
+beside such an input follows the page, so the padding that makes room for it is then on the other side. To
+follow the page too, write both sides yourself:
+
+```ts
+export const phone = css({
+  $noflip: true,
+  paddingLeft: "32px",
+  '[dir="rtl"] &': { paddingLeft: 0, paddingRight: "32px" },
+});
+```
+
+**`text-align`.** `start` is inherited as `start`, so a child with a `dir` of its own aligns to its own
+start, on left-to-right pages too: a Hebrew comment with `dir="auto"` below `textAlign: "left"` moves to
+the right, and so does text under `unicode-bidi: plaintext`. To follow the page, write `textAlign: "left"`
+under `$noflip: true`, and `textAlign: "right"` under `&:dir(rtl)`. `getComputedStyle()` returns
+`start`, not `left`.
+
+**`::first-letter`.** Chromium does not read `padding-inline-start` there, so a padding of
+`&::first-letter` under `$rtl` does not build. Put it under `$noflip: true`, and the padding for
+right-to-left, with `0` for the first one, under `&:dir(rtl)::first-letter`. Margins work.
+
+**Tests.** In jsdom before 31 and in happy-dom up to 21.0.4, `getComputedStyle(element).paddingLeft` is
+empty or 0 when the CSS sets `padding-inline-start`: read `paddingInlineStart` there, or use a browser.
+
+## In the atomic output
+
+A side of `$rtl` is the left or the right one there, never the top, so it builds next to `top` and
+`marginTop`. In left-to-right a later `paddingLeft` replaces an earlier one, with the marker or without it.
+In right-to-left the two are different sides, and an atom cannot keep both. A recipe that sets a pair of
+sides with `$rtl` in one place and without it in another therefore does not build:
+
+```ts
+recipe({
+  base: { paddingLeft: "4px" },
+  variants: { size: { lg: { $rtl: true, paddingLeft: "8px" } } },
+}); // error: set $rtl: true in both
+```
+
+`cx` cannot check this. An atom of `paddingRight` without `$rtl` and one of `paddingLeft` with it both set
+the right padding in right-to-left, and which one wins is chance. Set `$rtl: true` in both styles. The
+build checks a recipe for the styled element only: of a side that it sets for a child (`& .c`) with `$rtl` in
+one place and without it in another, right-to-left has the later one, and there is no error.
+
+For a `&:dir(rtl)` key next to an `@media` key, see [Keys for right-to-left only](#keys-for-right-to-left-only).
+
+## Browsers and build targets
+
+Browsers have these properties since Chrome and Edge 87, Safari 14.1 and Firefox 63. The default builds of
+Vite 8, Next.js 16 and Rsbuild 2 keep the names. Two tools rewrite them for older targets.
+
+**Lightning CSS** writes a side under a list of languages: `.badge:not(:is(:lang(ar), …)) { left: 0 }`.
+It does so for `left` and `right` below Chrome and Edge 87 or Safari 14.1, for margins and paddings below
+Chrome 69, Edge 79 or Safari 12.1, and for `text-align` below Edge 79. Such a rule follows the language of
+the page and not its direction, and where the two disagree an element can get both sides. It is also more
+specific, so in left-to-right too it wins over a later class without `$rtl`, and over a shorthand of the
+same style in an `@media` key or a variant:
+
+```ts
+css({ $rtl: true, paddingLeft: "32px", "@media (width < 40rem)": { padding: "8px" } });
+// for Chrome 68 or Safari 12.0 the left padding is 32px on a narrow screen too
+```
+
+These builds have such targets:
+
+| Build                                              | What it rewrites                               |
+| -------------------------------------------------- | ---------------------------------------------- |
+| Rspack 2 without Rsbuild, at its defaults          | all sides and `text-align`, in production only |
+| Next.js 15 with Turbopack, at its defaults         | all sides                                      |
+| Rsbuild 1, at its defaults                         | `left` and `right`                             |
+| Vite 8 with `build.target` at `es2020` or `es2021` | `left` and `right`                             |
+| Vite 8 with `build.target` at `es2018` or `es2019` | all sides                                      |
+
+**postcss-preset-env** from version 8 writes the sides for left-to-right only at its default browsers, so
+right-to-left is not mirrored.
+
+Raise the targets in the application, whose build also reads the CSS of its kits:
+
+```json
+{ "browserslist": ["chrome 111", "edge 111", "firefox 114", "safari 16.4"] }
+```
+
+Vite does not read a browserslist. Set `build.cssTarget` there, which leaves the target of the JavaScript as
+it is. A kit does so in its own build too, since the CSS that it publishes stays rewritten:
+
+```ts
+export default defineConfig({
+  build: {
+    target: "es2020",
+    cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"],
+  },
+});
+```
+
+For postcss-preset-env, the option `features: { "logical-properties-and-values": false }` also keeps the names.
+
+`&:dir(rtl)`, which you write yourself, needs Chrome and Edge 120 and Safari 16.4. For older targets, such as
+those above and the defaults of Vite 8, Rsbuild 2, Rspack 2 and Next.js 16 with Turbopack (for the CSS that
+the application imports), Lightning CSS turns it into the same list of languages.

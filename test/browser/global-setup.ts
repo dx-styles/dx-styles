@@ -15,6 +15,7 @@ import { installTarball, packPackage } from "../packed-package";
 import { checkoutRoot, cssFiles, directionTarget, minifiers, minify, nestingTarget, viteDefaultCssTarget } from "../pipeline/builds";
 import { createStylis43Preprocessor } from "../stylis-4.3-preprocessor";
 import { buildError, buildLibrary, module, type StyleBuild } from "../style-builds";
+import { buildMirrorCases, type MirrorCases } from "./rtl-mirror-cases";
 
 import { buildSelectApp, type SelectApp } from "./select-app";
 
@@ -27,6 +28,8 @@ export interface BrowserFixtures {
   readonly classes: Record<string, Record<string, string>>;
   /** Build errors by case. */
   readonly errors: Record<string, string>;
+  /** The styles whose values are compared between the two directions, by output. */
+  mirrored: MirrorCases;
   /** The application of `variant-attributes.test.ts`, by the output of its kit. */
   readonly selectApps: Record<string, SelectApp>;
 }
@@ -37,7 +40,7 @@ declare module "vitest" {
   }
 }
 
-const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {}, selectApps: {} };
+const fixtures: BrowserFixtures = { classes: {}, css: {}, errors: {}, mirrored: {}, selectApps: {} };
 
 async function library(name: string, files: Readonly<Record<string, string>>, options: StyleBuild = {}): Promise<void> {
   const built = await buildLibrary(root, name, files, { cssMinify: false, ...options });
@@ -186,16 +189,26 @@ export const transitionName = css({ viewTransitionName: "acme-card", ":global(::
   }
 }
 
-/** `$rtl` under a build that keeps `:dir()` and under a default production build. */
+/** `$rtl` in a default production build, and authored right-to-left keys in one that keeps `:dir()`. */
 async function rtlCases(): Promise<void> {
-  const styles = module(`export const start = css({ $rtl: true, paddingLeft: "4px" });
+  const styles = module(`export const start = css({ $rtl: true, paddingLeft: "4px", textAlign: "left" });
+export const plain = css({ paddingLeft: "2px" });
+export const over = css({ $rtl: true, paddingLeft: "8px" });
 export const before = css({ position: "relative", "&::before": { $rtl: true, content: '""', position: "absolute", left: "3px" } });
 export const list = css({ "&::before, &::after": { $rtl: true, content: '""', paddingLeft: "2px" } });
-export const authored = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px", paddingTop: "6px" } });
 export const globalSet = css({ ":global()": { ".acme-chip": { $rtl: true, paddingLeft: "8px" } } });
 export const globalInherited = css({ $rtl: true, ":global()": { ".acme-tag": { paddingLeft: "9px" } } });`);
-  await library("rtl-kept", { "index.ts": styles }, { cssMinify: "lightningcss", cssTarget: directionTarget });
-  await library("rtl-default", { "index.ts": styles }, { cssMinify: "lightningcss" });
+  await library("rtl", { "index.ts": styles }, { cssMinify: "lightningcss" });
+  await library("rtl-authored", {
+    "index.ts": module(`export const element = css({ $rtl: true, marginLeft: "5px", "&:dir(rtl)": { marginLeft: "7px", marginRight: 0 } });
+export const ancestor = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } });
+export const before = css({ $rtl: true, "&::before": { content: '""', left: "3px" }, "&:dir(rtl)::before": { right: "7px" } });
+export const block = css({ $rtl: true, ":global()": { ".acme-chip": { marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } } } });
+export const dark = css({ $rtl: true, "& :global(.acme-dark)": { marginLeft: "5px", "&:dir(rtl)": { marginRight: "7px" } } });
+export const wide = css({ $rtl: true, "& :global(.acme-dark)": { "@media (min-width: 600px)": { marginLeft: "5px" }, "&:dir(rtl)": { marginRight: "7px" }, marginLeft: "1px" } });
+export const kept = css({ $rtl: true, "& :global(.acme-dark)": { $noflip: true, marginLeft: "5px", "&:dir(rtl)": { marginLeft: 0, marginRight: "7px" } } });`),
+  }, { cssMinify: "lightningcss", cssTarget: directionTarget });
+  fixtures.mirrored = await buildMirrorCases(root);
 }
 
 /** The orders of a list. */

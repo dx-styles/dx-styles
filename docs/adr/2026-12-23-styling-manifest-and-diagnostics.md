@@ -35,12 +35,11 @@ Parts, readable classes, states and variant attributes select elements in the tr
 stylesheet: the document, or a shadow root into which the library's built CSS is adopted. They do not cross a shadow
 boundary. A custom element that renders its own shadow root publishes `part` names, states of its host (attributes,
 classes or custom states, matched from inside as `:host(...)`) and properties scoped to one element, which 2.0 does not
-model. A custom state of an element that carries a part class is an ordinary selector state (`:state(checked)`). In a
-build that keeps `:dir()`, `$rtl` mirrors elements inside a shadow tree by their own directionality. Vite 8's default
-production build rewrites `:dir()` into `:lang()` selectors, which follow the language, not the direction (see the
-record on parts and states). A host form comes with host-rooted blocks. A library of such custom elements builds its
-global CSS (tokens, themes, layers) and any light-DOM components on 2.0; host forms, part names, unprefixed properties
-scoped to one element, and a per-module stylesheet for shadow roots are follow-ups.
+model. A custom state of an element that carries a part class is an ordinary selector state (`:state(checked)`).
+`$rtl` follows the direction of an element inside a shadow tree too, which it takes from the host. A host form comes
+with host-rooted blocks. A library of such custom elements builds its global CSS (tokens, themes, layers) and any
+light-DOM components on 2.0; host forms, part names, unprefixed properties scoped to one element, and a per-module
+stylesheet for shadow roots are follow-ups.
 
 Separately, a layered library depends on the application's layer order, which no build can see: the application writes
 it, and a wrong order shows only in the browser.

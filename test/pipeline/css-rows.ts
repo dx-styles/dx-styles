@@ -223,6 +223,26 @@ export function recipeOrderProblems(
   return problems;
 }
 
+export type SideForm = "language" | "logical" | "other";
+
+/**
+ * How the build wrote the side of a `$rtl` style: `logical` when one rule of the class declares
+ * `padding-inline-start` and none a left or right padding, `language` when every rule with a side
+ * asks for the language of the page.
+ */
+export function sideForm(rules: readonly CssRule[], classPrefix: string): SideForm {
+  const sides = ["padding-inline-start", "padding-left", "padding-right"].map((property) =>
+    rules
+      .filter((rule) => rule.declarations.get(property) === "4px")
+      .flatMap((rule) => rule.selectors.filter((selector) => hasClass(selector, classPrefix))),
+  );
+  const [logical, ...physical] = sides;
+  if (logical.length === 1 && !logical[0].includes(":") && physical.flat().length === 0) return "logical";
+  return logical.length === 0 && physical.every((selectors) => selectors.length > 0 && selectors.every((selector) => selector.includes(":lang(")))
+    ? "language"
+    : "other";
+}
+
 export type DirectionForm = "kept" | "rewritten" | "missing" | "other";
 
 /**

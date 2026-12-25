@@ -31,6 +31,18 @@ export const appButton = recipe({
 
 export const appInlineStart = css({ $rtl: true, paddingLeft: "4px" });
 
+export const appPadded = css({
+  $rtl: true,
+  padding: "8px",
+  paddingLeft: "32px",
+  paddingTop: "12px",
+});
+
+export const appRightToLeft = css({
+  $noflip: true,
+  "&:dir(rtl)": { paddingRight: "4px" },
+});
+
 // The application's own toggle, as the kit's `tile.styles.ts` has one.
 const appTileVars = createTokenContract(
   { raised: null, ring: { $default: emptyValue } },

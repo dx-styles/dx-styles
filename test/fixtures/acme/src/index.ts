@@ -6,6 +6,7 @@ export {
   hostContextDirection,
   hostDirection,
   inlineStart,
+  rightToLeft,
   nthChildDirection,
   slottedDirection,
 } from "./direction.styles";

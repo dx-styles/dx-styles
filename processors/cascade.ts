@@ -189,7 +189,7 @@ export function cascadeStatement(
 
 /** The at-rules a style may hold nested under `cascade.preprocessor: "none"`. */
 const NESTABLE_AT_RULES = new Set(["container", "layer", "media", "starting-style", "supports"]);
-/** The at-rules whose block holds no rules of the styled element: `$rtl` mirrors nothing inside them. */
+/** The at-rules whose block holds no rules of the styled element: `$rtl` writes nothing inside them. */
 const NON_ELEMENT_AT_RULES = new Set([
   "counter-style",
   "font-face",
@@ -219,8 +219,6 @@ export interface RtlState {
 
 export interface StyleKeyCheck {
   readonly cascade: Pick<CascadeConfig, "layer" | "preprocessor">;
-  /** Whether `$rtl` would mirror a declaration of this style object (its override is a nested key). */
-  readonly mirrorsUnderRtl: (style: StyleObject) => boolean;
   /** The `$rtl` state of a style object below a parent of the given state, by the transform's rule. */
   readonly nextRtlState: (style: StyleObject, inherited: RtlState) => RtlState;
   /** The call and its node, as the errors name it: `css() "button"`. */
@@ -402,22 +400,6 @@ function hasNestedSelectorKey(style: StyleObject): boolean {
   });
 }
 
-/** Whether the transform mirrors a declaration of this style object or of an at-rule key below it. */
-function mirrorsAtAnyAtRuleDepth(style: StyleObject, inherited: RtlState, check: StyleKeyCheck): boolean {
-  const state = check.nextRtlState(style, inherited);
-
-  return (
-    (state.enabled && check.mirrorsUnderRtl(style)) ||
-    Object.entries(style).some(
-      ([key, value]) =>
-        key.trim().startsWith("@") &&
-        !isNonElementAtRule(key) &&
-        isNestedStyle(value) &&
-        mirrorsAtAnyAtRuleDepth(value, state, check),
-    )
-  );
-}
-
 interface WalkState {
   /**
    * Where the style object stands to a `":global()"` block: outside one, in it
@@ -443,9 +425,17 @@ function globalKeyMessage(place: string, key: string): string {
   return `dx-styles: ${place} uses "${key}". WyW keeps only the selector inside :global(…) and drops the rest of the key and every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's element, a key without :global() (".acme-dark &").`;
 }
 
-/** The selector without its comments, and with `_` for each escaped character and quoted string. */
-function stripLiterals(selector: string): string {
-  return selector.replace(SELECTOR_LITERAL_PATTERN, (literal) => (literal.startsWith("/*") ? "" : "_"));
+/** A selector or a value without its comments, and with `_` for each escaped character and quoted string. */
+export function stripLiterals(text: string): string {
+  return text.replace(SELECTOR_LITERAL_PATTERN, (literal) => (literal.startsWith("/*") ? "" : "_"));
+}
+
+/** A selector as the keys for right-to-left are compared: with single spaces and one spelling of `:dir(rtl)`. */
+export function normalizeSelector(selector: string): string {
+  return stripLiterals(selector)
+    .trim()
+    .replace(/\s+/gu, " ")
+    .replace(/:dir\( ?rtl ?\)/giu, ":dir(rtl)");
 }
 
 /** Whether `&` stands in a selector outside comments and quoted strings. */
@@ -458,9 +448,9 @@ function hasAmpersandPastStart(key: string): boolean {
   return splitSelectorItems(key).some((item) => stripLiterals(item).trim().includes("&", 1));
 }
 
-/** Whether a selector key is `:dir(rtl) &`, with any white space. */
-function isRtlAncestorKey(key: string): boolean {
-  return key.trim().replace(/\s+/gu, " ") === RTL_ANCESTOR_KEY;
+/** Whether a selector is `:dir(rtl) &`. */
+export function isRtlAncestorKey(selector: string): boolean {
+  return normalizeSelector(selector) === RTL_ANCESTOR_KEY;
 }
 
 /** Whether an item of a selector list is `:global() <selector>`: a global selector, as a key of a block is. */
@@ -500,9 +490,7 @@ function checkGlobalBlockKey(key: string, state: WalkState, rtl: RtlState, place
     return;
   }
 
-  // The second test refuses a comment before `&` as well: `$rtl` does not know
-  // `/* x */ &:dir(rtl)` as the right-to-left key and would mirror its values.
-  if (hasAmpersandPastStart(key) || splitSelectorItems(key).some((item) => hasAmpersand(item.trim().slice(1)))) {
+  if (hasAmpersandPastStart(key)) {
     throw new Error(
       `dx-styles: ${place} uses "${key}" inside "${nearestSelectorKey(state.path)}" in a ":global()" block. WyW reads & in the keys of that block only at the start of a selector: it drops the text before it and breaks a second &. Write the whole selector as a key of the block (".acme-dark .acme-chip").`,
     );
@@ -597,7 +585,7 @@ function checkGlobalKey(
       );
     }
 
-    if (!isBlockSelector && (hasNestedSelectorKey(value) || mirrorsAtAnyAtRuleDepth(value, rtl, check))) {
+    if (!isBlockSelector && hasNestedSelectorKey(value)) {
       throw new Error(globalKeyMessage(check.place, key));
     }
   }

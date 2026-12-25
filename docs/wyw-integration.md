@@ -295,9 +295,10 @@ to sit inside a vendor layer (`vendor.acme`). It need not equal the class prefix
 ### The host matters twice
 
 For a kit author the host matters twice: in the kit's own build, and in every application that
-imports the kit's CSS. A default Vite 8 production build, and a Next.js build with Turbopack at its
-default targets for the stylesheets it imports, rewrite `:dir(rtl)` to `:is(:lang(…))`, so the
-`$rtl` override follows the page's language there (see [RTL authoring](./rtl.md)).
+imports the kit's CSS. The default builds of Vite 8, Rsbuild 2 and Rspack 2, and those of Next.js with
+Turbopack for the stylesheets that the application imports, rewrite an authored `:dir(rtl)` to
+`:is(:lang(…))`, which follows the page's language.
+[RTL authoring](./rtl.md#browsers-and-build-targets) says which builds rewrite the sides of `$rtl`.
 
 ## Cascade layer
 
@@ -426,7 +427,7 @@ without a mapper. What such a kit needs in the config of a test runner:
 WyW's `:global()` handling keeps only the selector inside `:global(…)`. With stylis and `cascade`,
 a style key is a build error when an item of its selector list holds `:global(<selector>)` followed
 by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
-before it other than `&`, a nested selector key or a `$rtl` override inside it, or when it sits
+before it other than `&`, a nested selector key inside it, or when it sits
 below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
 style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
 either spelling below a block is a build error.
@@ -448,8 +449,7 @@ whole style:
   `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
 - below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
   selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
-  without `:global()` (`.acme-page .acme-dark &`). Unlike in a block, `:dir(rtl) &` is an error there
-  also in a style with `$rtl`: write `&:dir(rtl)`;
+  without `:global()` (`.acme-page .acme-dark &`). For `:dir(rtl) &` write `&:dir(rtl)`;
 - `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
   ancestor or `&.acme-on` for a state of the element;
 - a `:global(` whose bracket never closes: close it;

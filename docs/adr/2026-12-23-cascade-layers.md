@@ -3,6 +3,7 @@
 Status: Proposed (2026-12-23).
 
 Amended: 2026-12-23, the diagnostics are built, and so are the options of `createTheme()` and `createGlobalTheme()`.
+Amended: 2026-12-23, a side of `$rtl` is allowed in a `:global(<selector>)` key, since it is no nested rule any more.
 Amended: 2026-12-23, tests read the hosts in development and in a build: the statement moves into the page's head in
 SvelteKit, Nuxt's `noExternal` is confirmed, and the Next.js pages router, Astro and SolidStart have a row.
 Amended: 2026-12-24, a module holds the order statement once, and it names the sublayers inside a block of the
@@ -171,8 +172,7 @@ commas):
 - holds a non-empty `:global(<selector>)` followed by more text: a pseudo-class, a pseudo-element, a combinator, a
   trailing `&`, or a second `:global(…)`;
 - holds text before `:global(` other than a leading `&` or `& `;
-- holds a non-empty `:global(<selector>)` and the key's value holds a nested selector key, or `$rtl`, set there or
-  inherited, over a declaration that `$rtl` mirrors (its override is a nested selector key);
+- holds a non-empty `:global(<selector>)` and the key's value holds a nested selector key;
 - holds `:global(` in either spelling, the `":global()"` block included, below a selector key at any depth, whose
   condition WyW drops;
 - is `&:global(<selector>)`, with no space after `&`, which would reach every element that matches the selector;
@@ -195,9 +195,9 @@ block; and below such a key, `&` anywhere but at the start of a selector (`.acme
 in a style with `$rtl` and outside `$noflip: true`.
 
 Allowed, with no error: one `:global(<selector>)` key with nothing after it and only declarations and at-rule keys
-(`@media`, `@supports`, `@container`) inside, none of them mirrored by `$rtl`; with the same limit on what is inside,
+(`@media`, `@supports`, `@container`) inside, also with `$rtl`; with the same limit on what is inside,
 `:global(.acme-a), :global(.acme-b)` (stylis splits the list first) and an own key next to a global one
-(`&:hover, :global(.acme-chip)`); `& :global(<selector>)` with no nested selector key and no `$rtl`;
+(`&:hover, :global(.acme-chip)`); `& :global(<selector>)` with no nested selector key;
 `:global() .acme-chip`, which is that selector, with `&` only at the start of the keys below it; the `":global()"` block
 at the top level of a style or inside at-rule keys, whose nested keys are the selectors; `@keyframes :global(<name>)`
 keys; `:global(…)` names in `animation` values.
@@ -796,7 +796,7 @@ record is not accepted before the tests pass in all three engines.
 | `after` and the published field, from a kit whose `node_modules` holds packed kits with ESM-only `exports`, under npm and pnpm, through WyW's transform and its CLI | the statement names every library layer below the kit, base first; the direct base and the whole chain give the same statement; a chain that a base has changed since is read from the base's own field; two kits that list the same independent bases in different orders can both be a base; each error of a name in `after`, of the field and of the published chains has its message; the message for a listed base that is not installed is read through the transform only, and those for a file under `node_modules`, a file with no `package.json` above it and a file name that is not a path through dx-styles' resolver only | `test/cascade-after.test.ts`; to come: a `package.json` that is not valid JSON or holds no object |
 | A base inside an outer layer listed in full (`after: ["vendor.acme"]`), both parse orders, also after Lightning CSS 1.33 | `themes` and `components` of the base keep their order and the downstream ranks above the base, in both parse orders, with and without `@layer vendor;` parsed first, in all three engines; after Lightning CSS 1.33, checked in Chromium only | `test/browser/kits-on-kits.test.ts`; to come: the minified CSS |
 | A base's `!important`, in a theme value and in a component rule, and a base's animation with a `forwards` fill, against the declarations of a kit built on it, in both load orders | the base's `!important` wins, also over the downstream's own `!important` and over a more specific one; the animation's end value holds over the downstream's normal declaration and yields to the downstream's own `animation` and to its `!important`; in all three engines | `test/browser/cascade-order.test.ts` |
-| The `:dir()` rewrite in Vite 8 application and library builds, at the default CSS target and with each fix (a raised `build.cssTarget`, Lightning CSS's `DirSelector` feature excluded, esbuild as the CSS minifier); a kit's prebuilt CSS in a Next.js 16.5.1 build with Turbopack | at the default targets `:dir(rtl)` is rewritten to `:is(:lang(…))`; each fix keeps it | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
+| The `:dir()` rewrite of an authored key in Vite 8 application and library builds, at the default CSS target and with each fix (a raised `build.cssTarget`, Lightning CSS's `DirSelector` feature excluded, esbuild as the CSS minifier); a kit's prebuilt CSS in a Next.js 16.5.1 build with Turbopack | at the default targets `:dir(rtl)` is rewritten to `:is(:lang(…))`; each fix keeps it | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
 | A recipe's base, axis and compound-variant rules, through each minifier of the pipeline matrix at both targets | they keep their order | `test/pipeline/matrix.test.ts` |
 | Newer CSS in a style (`@starting-style`, anchor positioning, `@position-try`, view-transition rules), with stylis 4.4.0 and 4.3.6 and with `preprocessor: "none"` | `@starting-style` and anchor positioning apply in all of them, and so does a `@position-try` rule in a hand-written file, inside the library's layer and at the top level; with stylis, a `@position-try` key applies and a `:global()` rule for `::view-transition-group()` is kept; with `"none"`, a `@position-try` key is a build error and the browsers drop the view-transition rule; in all three engines, on this version's output before a minifier; a Vite 8 build keeps the names and their case, read from the text; with stylis, recorded output gives the same after each minifier, in all three engines | `test/browser/cascade-newer-css.test.ts`, `test/pipeline/cascade.test.ts`, `test/browser/fit/at-rules.test.ts` |
 | The sublayer order after Lightning CSS 1.32.0 through Vite 8.1's `build.cssMinify`, at Vite's default CSS target and at a nesting-capable target | every emitted file that has layered rules declares `tokens`, `themes`, an extra sublayer and `components` in that order, for a library in one file, a library with one file per module and an application; read from the text | `test/pipeline/matrix.test.ts` |

@@ -50,7 +50,8 @@ export interface MatrixCase {
 export type NextExampleVariant =
   | "next-default-targets"
   | "browserslist-120"
-  | "dir-selector-excluded";
+  | "dir-selector-excluded"
+  | "webpack";
 
 export interface MatrixManifest {
   readonly cases: readonly MatrixCase[];
@@ -215,6 +216,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
         browserslist: nextDefaultBrowserslist(),
         experimental: { lightningCssFeatures: { exclude: ["dir-selector"] } },
       },
+      webpack: { browserslist: nextDefaultBrowserslist(), webpack: true },
     };
     const examples = withCascade ? nextExampleCascade : nextExample;
     for (const [variant, options] of Object.entries(variants) as [
@@ -223,7 +225,7 @@ export async function buildMatrix(): Promise<MatrixManifest> {
     ][]) {
       const dir = join(pipelineRoot, `next-example--${variantDir}${variant}`);
       await prepareNextExample(dir, kitCss, { ...options, cascade: withCascade });
-      await nextBuild(dir);
+      await nextBuild(dir, options);
       examples[variant] = dir;
     }
 

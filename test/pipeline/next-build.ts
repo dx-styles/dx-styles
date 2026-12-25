@@ -24,6 +24,8 @@ export interface NextAppOptions {
   readonly browserslist: readonly string[];
   /** Extra keys of `experimental` in `next.config.mjs`. */
   readonly experimental?: Record<string, unknown>;
+  /** Builds with webpack, whose CSS minimizer is another than Turbopack's. */
+  readonly webpack?: boolean;
   /** The source of the application's own `next.config.mjs`. The default gives WyW no options. */
   readonly config?: string;
 }
@@ -72,7 +74,10 @@ export interface NextBuildResult {
 }
 
 /** Runs `next build` for the application in `dir` from the checkout root. */
-export async function nextBuild(dir: string): Promise<NextBuildResult> {
+export async function nextBuild(
+  dir: string,
+  options: Pick<NextAppOptions, "webpack"> = {},
+): Promise<NextBuildResult> {
   const nextBin = join(
     checkoutRoot,
     "node_modules",
@@ -83,7 +88,12 @@ export async function nextBuild(dir: string): Promise<NextBuildResult> {
   );
   const { stdout, stderr } = await run(
     process.execPath,
-    [nextBin, "build", relative(checkoutRoot, dir)],
+    [
+      nextBin,
+      "build",
+      ...(options.webpack === true ? ["--webpack"] : []),
+      relative(checkoutRoot, dir),
+    ],
     {
       cwd: checkoutRoot,
       env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", NO_COLOR: "1" },

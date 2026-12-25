@@ -42,11 +42,13 @@ export interface CascadeDeclaration {
   /** At-rule preludes around the declaration, outermost first (`@media (…)`). */
   readonly atRules: readonly string[];
   readonly atomicSpecificity: Specificity;
-  /** The property and the condition as they are written; two forms of `:dir(rtl)` with one atom key differ here. */
+  /** The property and condition codes: of two atoms with one key, a class string keeps the later. */
   readonly key: string;
   /** The properties the atom emits after the vendor prefixer, the property itself included. */
   readonly properties: readonly string[];
   readonly property: string;
+  /** The physical side, when `$rtl` wrote it as `property`; the atom has the key of this side. */
+  readonly rtlSide?: string;
   /** One complex selector relative to the styled element, which is `&`. */
   readonly selector: string;
   readonly semanticSpecificity: Specificity;
@@ -65,8 +67,6 @@ export interface CascadePart {
   /** Whether pairs inside the part are checked; false for known style handles. */
   readonly checkWithin: boolean;
   readonly declarations: readonly CascadeDeclaration[];
-  /** Whether `$rtl` may have written overrides of the part; a known style handle does not say. */
-  readonly mirrors: boolean;
   /** Where the part comes from, for the error message (`recipe() variant "tone.accent"`). */
   readonly place: string;
   /** Recipe node, for the hint about `&:disabled` in a recipe base. */
@@ -652,9 +652,15 @@ function describeCondition(declaration: Pick<CascadeDeclaration, "atRules" | "se
   return [...declaration.atRules, declaration.selector].join(" ");
 }
 
+/** The property as the author wrote it. */
+function readAuthoredName({ property, rtlSide }: Pick<CascadeDeclaration, "property" | "rtlSide">): string {
+  return rtlSide ?? property;
+}
+
 function describeDeclaration(part: CascadePart, declaration: WeighedDeclaration): string {
-  const value = `${declaration.value}${declaration.important ? " !important" : ""}`;
-  return `${part.place} sets "${declaration.property}: ${value}" under "${describeCondition(declaration)}"`;
+  const { important, property, rtlSide, value } = declaration;
+  const written = rtlSide === undefined ? "" : ` (which $rtl writes as "${property}")`;
+  return `${part.place} sets "${readAuthoredName(declaration)}: ${value}${important ? " !important" : ""}"${written} under "${describeCondition(declaration)}"`;
 }
 
 interface DeclarationFacts {
@@ -709,77 +715,29 @@ function describeWritingModeHint(physical: string, flowRelative: string): null |
   return `"${physical}" is physical and "${flowRelative}" flow-relative, and the writing mode is not known at build time, so they can set the same physical property: write both in one system, "${flowRelativeOfPhysical}" instead of "${physical}"${physicalRewrite}`;
 }
 
-/**
- * The key of an override of `$rtl` and of an authored `:dir(rtl) &` of the
- * same key, as `& .c` for `& .c:dir(rtl)` and `:dir(rtl) & .c`, or null for
- * another pair. The override's `:dir(rtl)` is the last one of its selector.
- */
-function readAuthoredRtlPairKey(
-  earlier: Pick<CascadeDeclaration, "atRules" | "property" | "selector">,
-  later: Pick<CascadeDeclaration, "atRules" | "property" | "selector">,
-): null | string {
-  if (
-    earlier.property !== later.property ||
-    earlier.atRules.join("\n") !== later.atRules.join("\n")
-  ) {
+/** What to do about a side that `$rtl` does not write: the marker, and the name that it reads. */
+function describeRtlFix(place: string, side: string): string {
+  const name = side.replace(/-(\w)/gu, (_, letter: string) => letter.toUpperCase());
+  const spelling = name === side ? "" : `, with the name "${name}" ($rtl does not read hyphenated names)`;
+  return `set $rtl: true ${place} (a recipe variant does not take it from its base)${spelling}`;
+}
+
+/** The hint for a side that `$rtl` writes and a declaration that it does not write, under one condition, or null. */
+function describeRtlSideHint(earlier: WeighedDeclaration, later: WeighedDeclaration): null | string {
+  if (describeCondition(earlier) !== describeCondition(later)) {
     return null;
   }
 
-  const withoutElementRtl = (selector: string) => {
-    const match = /^(.*&.*):dir\(rtl\)(.*)$/su.exec(selector);
-    return match === null ? null : `${match[1]}${match[2]}`;
-  };
-  const withoutAncestorRtl = (selector: string) => {
-    const match = /^(|.* ):dir\(rtl\) (.*&.*)$/su.exec(selector);
-    return match === null ? null : `${match[1]}${match[2]}`;
-  };
-
-  for (const [element, ancestor] of [
-    [earlier, later],
-    [later, earlier],
-  ]) {
-    const key = withoutElementRtl(element.selector);
-
-    if (key !== null && key === withoutAncestorRtl(ancestor.selector)) {
-      return key;
-    }
-  }
-
-  return null;
+  const [side, other] = earlier.rtlSide === undefined ? [later, earlier] : [earlier, later];
+  return isFlowRelative(other.property)
+    ? `set the side once: $rtl writes "${side.rtlSide}" as "${side.property}"`
+    : `${describeRtlFix(`where "${other.property}" is set too`, other.property)}: in right-to-left $rtl puts "${side.rtlSide}" on the other side, and "${other.property}" stays`;
 }
 
-/**
- * The hint for the override of `$rtl` (`:dir(rtl)` on the element) and an
- * authored `:dir(rtl) &` of the same key, or null.
- */
-function describeAuthoredRtlHint(
-  earlier: WeighedDeclaration,
-  later: WeighedDeclaration,
-): null | string {
-  const key = readAuthoredRtlPairKey(earlier, later);
-
-  if (key === null) {
-    return null;
-  }
-
-  const merges = "where it merges with the override of $rtl";
-
-  if (key === "&" && earlier.atRules.length === 0) {
-    return `write the value of ":dir(rtl) &" under "&:dir(rtl)" (inside the whole list, if "&" is an item of one), ${merges}`;
-  }
-
-  const keys = [...earlier.atRules, ...(key === "&" ? [] : [key])]
-    .map((name) => `"${name}"`)
-    .join(" > ");
-  return `write the value of ":dir(rtl) &" under "&:dir(rtl)" inside the ${keys} key (the whole list, if it is an item of one), in a style that sets $rtl: true itself (a recipe variant does not take it from its base), ${merges}`;
-}
+const EXCLUSIVE_CONDITIONS =
+  "make the conditions exclusive (an attribute with different values, :x and :not(:x), different tags, width ranges that do not overlap)";
 
 function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration): string {
-  const authoredRtlHint = describeAuthoredRtlHint(earlier, later);
-  if (authoredRtlHint !== null) {
-    return authoredRtlHint;
-  }
-
   const earlierMedia = earlier.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
   const laterMedia = later.atRules.filter((atRule) => /^@media/iu.test(atRule)).join(" ");
 
@@ -788,8 +746,10 @@ function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration)
   }
 
   const writingModeHint =
-    describeWritingModeHint(earlier.property, later.property) ??
-    describeWritingModeHint(later.property, earlier.property);
+    earlier.rtlSide === undefined && later.rtlSide === undefined
+      ? (describeWritingModeHint(earlier.property, later.property) ??
+        describeWritingModeHint(later.property, earlier.property))
+      : describeRtlSideHint(earlier, later);
   if (writingModeHint !== null) {
     return writingModeHint;
   }
@@ -798,7 +758,7 @@ function describeTieHint(earlier: WeighedDeclaration, later: WeighedDeclaration)
     return `"${earlier.property}" and "${later.property}" have no order rule: set the property in one declaration, or both under one condition`;
   }
 
-  return "these conditions have no order rule: set the property under one condition, or make the conditions exclusive (an attribute with different values, :x and :not(:x), different tags, width ranges that do not overlap)";
+  return `these conditions have no order rule: set the property under one condition, or ${EXCLUSIVE_CONDITIONS}`;
 }
 
 function describeContradictionHint(
@@ -817,14 +777,18 @@ function describeContradictionHint(
   ) {
     const atomicSelector = atomicWinner.selector;
     const semanticSelector = semanticWinner.selector;
-    return `move the "${atomicSelector}" declaration of "${atomicWinner.property}" from the recipe base into each variant that sets "${semanticSelector}" on this property, after its "${semanticSelector}": then the rule and the order agree`;
+    return `move the "${atomicSelector}" declaration of "${readAuthoredName(atomicWinner)}" from the recipe base into each variant that sets "${semanticSelector}" on this property, after its "${semanticSelector}": then the rule and the order agree`;
   }
 
   if (atomicWinner.key === semanticWinner.key) {
     return "give both declarations the same !important, or keep only one of them";
   }
 
-  return `reorder the declarations so that the order agrees with the rule: put "${describeCondition(semanticWinner)}" (${semanticWinner.property}) before "${describeCondition(atomicWinner)}" (${atomicWinner.property}), or set the property in one declaration`;
+  if (compareWeight(semanticWinner, atomicWinner, "semanticSpecificity") > 0) {
+    return `${EXCLUSIVE_CONDITIONS}, or set the property in one declaration: "${describeCondition(semanticWinner)}" is more specific, so the order does not matter`;
+  }
+
+  return `reorder the declarations so that the order agrees with the rule: put "${describeCondition(semanticWinner)}" (${readAuthoredName(semanticWinner)}) before "${describeCondition(atomicWinner)}" (${readAuthoredName(atomicWinner)}), or set the property in one declaration`;
 }
 
 interface Placed<T> {
@@ -847,6 +811,33 @@ function haveSameValues(left: CascadeDeclaration, right: CascadeDeclaration): bo
   );
 }
 
+/**
+ * Whether two declarations can set one side of the element. A side that `$rtl`
+ * writes is a left or right one: the build refuses `$rtl` in a style with vertical writing.
+ */
+function canOverlap(x: CascadeDeclaration, y: CascadeDeclaration): boolean {
+  const isHorizontalText = x.rtlSide !== undefined || y.rtlSide !== undefined;
+  return x.properties.some((left) =>
+    y.properties.some((right) => propertiesOverlap(left, right, isHorizontalText)),
+  );
+}
+
+/**
+ * The error for one side set with `$rtl` and without it: in right-to-left these
+ * are two sides, and a class string keeps one atom of the key they share.
+ */
+function describeSplitSide(
+  file: string,
+  parts: readonly CascadePart[],
+  earlier: Placed<CascadeDeclaration>,
+  later: Placed<CascadeDeclaration>,
+): string {
+  const [x, y] = [earlier, later].map(({ declaration, part }) =>
+    describeDeclaration(parts[part], { ...declaration, ...declaration.values[0] }),
+  );
+  return `dx-styles atomic output: ${file}: ${x}, and ${y}. In right-to-left these are two sides, and the semantic model sets both, but the atomic model keeps only the later one. To fix it, ${describeRtlFix("in both places", readAuthoredName(earlier.declaration))}.`;
+}
+
 /** Compares the winners of both models for two values that meet on one element. */
 function checkValuePair(
   file: string,
@@ -863,7 +854,7 @@ function checkValuePair(
 
   if (atomicOrder === 0) {
     throw new Error(
-      `dx-styles atomic output: ${file}: ${describeDeclaration(parts[earlier.part], x)}, and ${describeDeclaration(parts[later.part], y)}. The semantic model applies "${describeCondition(semanticWinner.declaration)}" (${semanticWinner.declaration.property}), but the atomic model has no rule that orders these two declarations. To fix it, ${describeTieHint(x, y)}.`,
+      `dx-styles atomic output: ${file}: ${describeDeclaration(parts[earlier.part], x)}, and ${describeDeclaration(parts[later.part], y)}. The semantic model applies "${describeCondition(semanticWinner.declaration)}" (${readAuthoredName(semanticWinner.declaration)}), but the atomic model has no rule that orders these two declarations. To fix it, ${describeTieHint(x, y)}.`,
     );
   }
 
@@ -880,9 +871,7 @@ function checkValuePair(
  * Checks every pair of declarations that can meet on the styled element. Parts
  * are in class-string order; `canMeet` says whether two parts can be on one
  * element. Declarations of rules for other elements are left out: the build
- * does not know the DOM, so it cannot tell which styles meet there. Only an
- * authored `:dir(rtl) &` and the override of `$rtl` of one such key are
- * compared, within a part and between parts.
+ * does not know the DOM, so it cannot tell which styles meet there.
  * Each value of a fallback array is weighed with its own `!important`: the
  * winners agree for every set of values a browser accepts only when they agree
  * for every pair of values. Throws with the place, the property, both
@@ -893,51 +882,12 @@ export function checkAtomicCascade(
   parts: readonly CascadePart[],
   canMeet: (left: number, right: number) => boolean = () => true,
 ): void {
-  const all: Placed<CascadeDeclaration>[] = parts.flatMap((part, index) =>
-    part.declarations.map((declaration) => ({ declaration, part: index })),
+  const placed: Placed<CascadeDeclaration>[] = parts.flatMap((part, index) =>
+    part.declarations
+      .filter((declaration) => selectsStyledElement(declaration.selector))
+      .map((declaration) => ({ declaration, part: index })),
   );
 
-  // The override of `$rtl` and an authored `:dir(rtl) &` of one key, also of a
-  // key for another element: 1.x wrote them as one rule. They come first, so
-  // that the message names the key to write. Both forms of a key are one text
-  // without `:dir(rtl)` and spaces, so only declarations with one such text are compared.
-  const directed = new Map<string, Placed<CascadeDeclaration>[]>();
-
-  all.forEach((later) => {
-    const { atRules, property, selector } = later.declaration;
-
-    if (!selector.includes(":dir(rtl)")) {
-      return;
-    }
-
-    const name = JSON.stringify([property, atRules, selector.replace(/:dir\(rtl\)|\s/gu, "")]);
-    const sameKey = directed.get(name) ?? [];
-    sameKey.forEach((earlier) => {
-      if (
-        (parts[earlier.part].mirrors || parts[later.part].mirrors) &&
-        readAuthoredRtlPairKey(earlier.declaration, later.declaration) !== null
-      ) {
-        checkPairs(file, parts, [earlier, later], canMeet);
-      }
-    });
-    sameKey.push(later);
-    directed.set(name, sameKey);
-  });
-
-  checkPairs(
-    file,
-    parts,
-    all.filter(({ declaration }) => selectsStyledElement(declaration.selector)),
-    canMeet,
-  );
-}
-
-function checkPairs(
-  file: string,
-  parts: readonly CascadePart[],
-  placed: readonly Placed<CascadeDeclaration>[],
-  canMeet: (left: number, right: number) => boolean,
-): void {
   for (let laterIndex = 1; laterIndex < placed.length; laterIndex += 1) {
     for (let earlierIndex = 0; earlierIndex < laterIndex; earlierIndex += 1) {
       const earlier = placed[earlierIndex];
@@ -948,12 +898,16 @@ function checkPairs(
       if (
         (earlier.part === later.part && !parts[earlier.part].checkWithin) ||
         (earlier.part !== later.part && !canMeet(earlier.part, later.part)) ||
-        !x.properties.some((left) => y.properties.some((right) => propertiesOverlap(left, right))) ||
+        !canOverlap(x, y) ||
         // One property with the same values gives one result whichever declaration wins.
         (x.property === y.property && haveSameValues(x, y)) ||
         areConditionsIncompatible(x, y)
       ) {
         continue;
+      }
+
+      if (x.key === y.key && x.property !== y.property) {
+        throw new Error(describeSplitSide(file, parts, earlier, later));
       }
 
       for (const xValue of x.values) {
