@@ -36,6 +36,7 @@ import {
   readContracts,
   readStatements,
   readStyles,
+  warnedCalls,
   withPage,
   type Styles,
 } from "../shared/pages.ts";
@@ -285,7 +286,7 @@ describe.each([
       );
     },
   },
-])("$name", ({ start }) => {
+])("$name", ({ name, start }) => {
   let server: RunningServer;
 
   beforeAll(async () => {
@@ -346,6 +347,22 @@ describe.each([
       expect(await documentStart()).toBe(start);
     });
   });
+
+  test("docs: a css() call of the application, whose build runs no WyW: no styles, and a warning in development", async () => {
+    const url = server.url + "mistakes";
+    await withPage(browser, url, true, async (page, printed) => {
+      const expected: Styles = { '#own[class^="dxs_"] padding': "0px" };
+      expect(await readStyles(page, expected)).toEqual(expected);
+      expect(warnedCalls(printed.join("\n"))).toEqual(
+        name === "ng serve" ? ["css"] : [],
+      );
+    });
+  });
+});
+
+test("a production build of the application does not hold the text of this warning", () => {
+  const browserJs = filesUnder(join(app, "dist/app/browser"), ".js");
+  expect(browserJs.join("\n")).not.toContain("ran at run time");
 });
 
 describe("docs: what leaves an element without the kit's styles, with no error", () => {

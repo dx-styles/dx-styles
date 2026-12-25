@@ -3,6 +3,8 @@ import type {
   ContractShape,
   ContractValues,
   CssClassName,
+  CssVar,
+  GlobalThemeOptions,
   KeyframesConfig,
   KeyframesName,
   PartialContractValues,
@@ -29,17 +31,20 @@ import {
   assignVars as assignVarsRuntime,
   compileRuntimeRecipeDefinition,
   compileRuntimeSlotRecipeDefinition,
+  createGlobalTheme as createGlobalThemeRuntime,
   createRecipeStyleHandles as createRecipeStyleHandlesRuntime,
   createSlotRecipeStyleHandles as createSlotRecipeStyleHandlesRuntime,
   createStyleHandle as createStyleHandleRuntime,
   createTheme as createThemeRuntime,
   createTokenContract as createTokenContractRuntime,
+  createVar as createVarRuntime,
   css as cssRuntime,
   cx,
   keyframes as keyframesRuntime,
   splitRecipeProps as splitRecipePropsRuntime,
   splitSlotRecipeProps as splitSlotRecipePropsRuntime,
 } from "./internal.js";
+import { warnAtRunTime } from "./run-time-warning.js";
 import {
   createRuntimeRecipe,
   createRuntimeSlotRecipe,
@@ -101,8 +106,6 @@ export type {
   VariantSelection,
 } from "./internal.js";
 export {
-  createGlobalTheme,
-  createVar,
   defineParts,
   emptyValue,
   extendParts,
@@ -116,6 +119,7 @@ export {
  * Composes statically analyzable style parts into a deterministic class name.
  */
 export function css(...parts: StylePart[]): CssClassName {
+  warnAtRunTime("css");
   return cssRuntime(...parts);
 }
 
@@ -126,6 +130,7 @@ export function css(...parts: StylePart[]): CssClassName {
  * `animation` shorthand, across files, recipes, and theme values.
  */
 export function keyframes(frames: KeyframesConfig): KeyframesName {
+  warnAtRunTime("keyframes");
   return keyframesRuntime(frames);
 }
 
@@ -136,6 +141,7 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 export function recipe<TVariants extends VariantDefinitions = Record<never, never>>(
   config: RecipeArgument<TVariants>,
 ): Recipe<TVariants> {
+  warnAtRunTime("recipe");
   return createRuntimeRecipe(compileRuntimeRecipeDefinition(config)) as Recipe<TVariants>;
 }
 
@@ -152,6 +158,7 @@ export function slotRecipe<
 >(
   config: SlotRecipeArgument<TSlot, TVariants, TParts>,
 ): SlotRecipe<NoInfer<TSlot | PartKey<TParts>>, TVariants> {
+  warnAtRunTime("slotRecipe");
   return createRuntimeSlotRecipe(compileRuntimeSlotRecipeDefinition(config)) as SlotRecipe<
     TSlot | PartKey<TParts>,
     TVariants
@@ -273,7 +280,39 @@ export function createTheme<TShape extends ContractShape>(
   values: ContractValues<TShape>,
 ): string;
 export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
+  warnAtRunTime("createTheme");
   return createThemeRuntime(contract, values, options);
+}
+
+/**
+ * Gives values to leaves of a token contract on a selector of your own, such as
+ * `:root` for the defaults of a library or `[data-theme="dark"]` for a theme, and
+ * returns the contract.
+ *
+ * It declares only the leaves it is given. The build writes the rule and leaves
+ * the contract in place of the call, so the contract is a name, such as `tokens`
+ * or `kit.tokens`. It also removes an import that only styles read, so import the
+ * module bare, `import "./tokens"`, and list it in `sideEffects` of a library's
+ * `package.json`: a bundler drops the rule otherwise.
+ */
+export function createGlobalTheme<const TContract extends object>(
+  selector: string,
+  contract: TContract & ContractObject,
+  values: PartialThemeValuesOf<TContract>,
+  options?: GlobalThemeOptions,
+): TContract {
+  warnAtRunTime("createGlobalTheme");
+  return createGlobalThemeRuntime(selector, contract, values, options);
+}
+
+/**
+ * Declares a private CSS custom property. This is a dx-styles WyW tag: at build
+ * time the call is replaced with a slug-scoped hashed name. The runtime body here
+ * is only a fallback for non-extracted paths (e.g. SSR/tests without the plugin).
+ */
+export function createVar(): CssVar {
+  warnAtRunTime("createVar");
+  return createVarRuntime();
 }
 
 /**

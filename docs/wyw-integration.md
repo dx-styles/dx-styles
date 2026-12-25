@@ -406,9 +406,10 @@ runtime mocks.
 ## Testing without the plugin
 
 Tests often run without WyW. `dx-styles/test-support` replaces the whole `dx-styles` module there:
-it exports every value of the root entry under the same name, and adds `cxTest` and
+it exports every value and type of the root entry under the same name, and adds `cxTest` and
 `resolveStyle(classNames)`, which returns the style object behind the class names its functions
-gave. Replace the whole module rather than some of its exports:
+gave. It never prints the [warning about a call without CSS](./getting-started.md#a-class-without-css).
+Replace the whole module rather than some of its exports:
 
 - Bun 1.4 or later: `mock.module("dx-styles", () => testSupport)` before any module imports
   `dx-styles` (in a test preload, for example), with

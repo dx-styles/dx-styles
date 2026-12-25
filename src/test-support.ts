@@ -88,39 +88,8 @@ export function keyframes(frames: KeyframesConfig): KeyframesName {
 
 export { cx };
 export const cxTest = cx;
-export type {
-  AnyPart,
-  Block,
-  BlockMeta,
-  ContractLeaf,
-  ContractObject,
-  ContractShape,
-  ContractValues,
-  CssEmptyValue,
-  CssValue,
-  CssVar,
-  Extension,
-  ExtensionMeta,
-  GlobalThemeOptions,
-  Part,
-  PartialContractValues,
-  PartialThemeValuesOf,
-  PartialValuesOf,
-  PartSpec,
-  PartSpecs,
-  Stability,
-  StateEntry,
-  StateSelectors,
-  StateVocabulary,
-  ThemeAtRules,
-  ThemeExtra,
-  ThemeOptions,
-  ThemeProperties,
-  ThemeValuesOf,
-  TokenContract,
-  TokenContractOptions,
-  VarAssignments,
-} from "./internal.js";
+// Every type of the root, also one that it gets later. The values are the exports by name.
+export type * from "./index.js";
 export {
   createGlobalTheme,
   createVar,
@@ -132,9 +101,7 @@ export {
   setVar,
   varName,
 } from "./internal.js";
-export type { CascadeProblem, CascadeReport, CheckCascadeOptions } from "./diagnostics.js";
-export type { CascadeOptions, DxStylesProcessorOptions } from "./wyw-options.js";
-export { type VariantAttributes, variantAttributes } from "./variants.js";
+export { variantAttributes } from "./variants.js";
 export { dxStylesProcessors } from "./wyw-options.js";
 
 export function recipe<TVariants extends VariantDefinitions = Record<never, never>>(
