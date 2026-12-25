@@ -125,6 +125,10 @@ names.
   `createTheme(tokens, values, { sublayer: "contrast" })` writes there. Its range is `themes` and the
   sublayers between `themes` and `components`; any other name is a build error. The range of
   `createGlobalTheme()` is every sublayer before `components`.
+- Every package of one library builds with the same `layer` and the same `sublayers`, from one shared
+  constant, and publishes the same [`"dx-styles".layers`](#a-kit-built-on-another-kit-cascadeafter). The
+  list that loads first sets the order: after a list without `contrast`, the `contrast` of another package
+  ranks above `components`, and nothing reports it.
 - CSS that a library writes by hand and that ranks below its components goes in a sublayer before
   `components`, such as `base` in `["tokens", "base", "themes", "components"]`, as
   `@layer acme.base { … }` in a file that opens with the library's statement (below). It then keeps
@@ -165,12 +169,13 @@ before its first layered rule:
 @layer acme { @layer tokens, themes, components; }
 ```
 
-The order of the library's sublayers then never depends on which module loads first. The statement
-stands once in a module. A minifier that understands layers may merge or rewrite the statements; the
-order they declare stays, with Lightning CSS, esbuild, and cssnano from 7.0.5. Minify the library's
-CSS, and that of an application that uses it, with one of these. clean-css 5 drops the statement with
-a warning, and the order with it. An older cssnano keeps only the last of the equal statements in a
-file, with no warning, so a file of several modules can lose the order.
+The order of the library's sublayers then does not depend on which module loads first, if
+[all its packages have one list](#extra-sublayers). The statement stands once in a module. A minifier
+that understands layers may merge or rewrite the statements; the order they declare stays, with
+Lightning CSS, esbuild, and cssnano from 7.0.5. Minify the library's CSS, and that of an application
+that uses it, with one of these. clean-css 5 drops the statement with a warning, and the order with it.
+An older cssnano keeps only the last of the equal statements in a file, with no warning, so a file of
+several modules can lose the order.
 
 A dotted layer keeps its dots: `cascade: { layer: "vendor.acme" }` gives
 `@layer vendor.acme { @layer tokens, themes, components; }` and blocks such as
@@ -324,8 +329,8 @@ to a component overrides the component's styles:
 ```
 
 Within the layer the rules keep their order and specificity, so styles of a library keep their
-relative priority. Build every package of the library, and its themes, with the same layer:
-themes outside the layer would win over every component rule. An application that uses layers of
+relative priority. Build [every package of the library](#extra-sublayers), and its themes, with the same
+layer: themes outside the layer would win over every component rule. An application that uses layers of
 its own sets their order with a statement such as `@layer dx, app;`.
 
 Every unlayered rule of the application wins, element selectors and resets included: an unlayered
@@ -403,6 +408,26 @@ extraction: those of [a file that the plugin did not see](./getting-started.md#a
 build-internal preeval references (visible in explain manifests) and the `dx-styles/test-support`
 runtime mocks.
 
+## Testing with the plugin
+
+Vitest takes the plugin from the Vite config, and tests then get the classes and the CSS of the build.
+Vitest 5 keeps transformed modules between runs, but not the CSS that the plugin made from them, so the
+second run stops at `Cannot find module '/button.wyw-in-js.css'`. Turn that cache off:
+
+```ts
+// vitest.config.ts
+import wyw from "@wyw-in-js/vite";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [wyw({ displayName: true, prefixer: false })],
+  test: { css: true, environment: "jsdom", fsModuleCache: false },
+});
+```
+
+Vitest 4 needs no `fsModuleCache`. `css: true` and jsdom 31 or later are for tests that read computed
+styles.
+
 ## Testing without the plugin
 
 Tests often run without WyW. `dx-styles/test-support` replaces the whole `dx-styles` module there:
@@ -420,6 +445,13 @@ Replace the whole module rather than some of its exports:
   only, so let Babel transform it: `transformIgnorePatterns: ["/node_modules/(?!dx-styles/)"]`.
 - Angular: a `paths` alias in `tsconfig.spec.json` that points `dx-styles` to the package's
   `dist/test-support` module.
+
+No CSS is loaded there, so test the attributes and the classes that the styles need:
+
+```ts
+expect(popup.matches(select.popup.when.open)).toBe(true); // the component writes data-state="open"
+expect(popup.className).toContain(selectStyles({ size: "sm" }).popup); // the component got size="sm"
+```
 
 Components of a kit built with dx-styles import `dx-styles/runtime` from their published modules.
 Every subpath of the package has a `default` condition, so Jest in CommonJS mode resolves it

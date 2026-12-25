@@ -105,13 +105,20 @@ css({
 });
 ```
 
+Nest two states of the part, as here. Joined, `${select.popup.is.open}${select.popup.not.side.top}`, they
+repeat the class, and the rule weighs one class more.
+
 Put all that a style asks of the elements around it into one key. Join the selectors for two states of
-one element, and put a space between two elements, the outer one first:
+one element, and put a space between two elements, the outer one first. For a state that must not hold,
+write `:not()` around `when`, which goes into `:is()` and `:where()` too. `not` would ask the styled
+element:
 
 ```ts
 css({
   [`${select.popup.when.open}${select.popup.when.side.top} &`]: { marginTop: "4px" },
+  [`${select.popup.when.open}:not(${select.popup.when.side.top}) &`]: { marginBottom: "4px" },
   [`${select.root.when.disabled} ${select.popup.when.open} &`]: { opacity: 0.5 },
+  [`${select.root.when.disabled} + &`]: { opacity: 0.5 }, // an element right after the select
 });
 ```
 
@@ -121,6 +128,11 @@ one element match nothing, and nothing reports it.
 `${select.root.when.disabled} &` matches each element inside a disabled root, also in a second
 component that stands there. It does not match a popup that the page holds outside the root: give
 the popup states of its own.
+
+To leave the second component out, write the path of the markup, `${select.root.when.disabled} > &`. If the
+path varies, end the scope at the next root:
+`@scope (${select.root.when.disabled}) to (${select.root.selector})`. Older browsers do not know `@scope`,
+and it needs WyW's stylis and the default output.
 
 ## Parts
 
@@ -140,6 +152,9 @@ text, not as the result of `css()` or `createTheme()`, which `cx()` joins to it.
 may not have one class, not even in another case, which a page in quirks mode does not tell apart.
 dx-styles does not compare the classes of two blocks, so give each block a name of its own.
 
+If a union names the parts, end the object of parts with
+`as const satisfies Record<SelectPart, PartSpec>`: a missing part is then a type error.
+
 ## States
 
 | Entry | The state holds for |
@@ -155,7 +170,8 @@ dx-styles does not compare the classes of two blocks, so give each block a name 
 A name of a state is written as the key of a part, or in kebab case: `"focus-ring"`. An entry that
 names no attribute has `data-` and the name in kebab case: `focusRing: true` is
 `[data-focus-ring]`. A vocabulary is plain data, so a package can hold one without depending on
-dx-styles. Keep `as const`: without it the types do not know the values.
+dx-styles. Keep `as const`: without it the types do not know the values. Two parts can share a list of
+states in the same way, such as a button and the button inside a calendar.
 
 - **Presence.** An attribute that is there with the value `"false"` still matches `[data-open]`.
   React renders `data-open={false}` that way. Leave the attribute out,
@@ -345,11 +361,15 @@ function Select({ size, fullWidth }: SelectProps) {
 returns on each part of the list. An element in a portal needs its own, since no selector reaches it
 from the root. The [styling manifest](./manifest.md) of the library has the selectors to copy.
 
+`variantAttributes` gives no typed selectors. If applications need them, declare the attribute as a
+[state with values](#states) in its place, and write it in the component.
+
 | Values of the axis | Attribute | Selectors |
 | --- | --- | --- |
 | Only `true`, only `false`, or both | `data-full-width=""` for `true`, none for `false` | `[data-full-width]`, `:not([data-full-width])` |
 | Any others, also beside `true` and `false` | `data-size="md"` | `[data-size="md"]` |
 
+- A value may be `{}`, for an option whose styles live elsewhere. It gives the attribute and no class.
 - An axis without a choice has the attribute of its default. Without a default it has none, so
   `:not([data-full-width])` also matches where neither `true` nor `false` is chosen.
 - A value that the axis does not have gives no attribute, as it gives no class. TypeScript reports it.
@@ -407,6 +427,12 @@ The result has a handle for each part that the call lists. A part of the block h
 states there, and those that the call adds. As with `defineParts()`, the build leaves a plain object,
 which is published in the same way.
 
+- Recipes for one part in two modules of a library tie, and
+  [the order of the stylesheets decides](./recipes.md#which-style-wins). A style under a state wins over
+  one without. Otherwise name the part in your key: `` [`&${select.popup.selector}`] ``, or
+  `` [`&${select.popup.when.open}`] `` for a state that both have.
+- A recipe needs its class on the element. For a part that another module renders, write a rule in the
+  style of an element around it, such as the root: `` [`& ${northwindSelect.popup.when.northwindLoading}`] ``.
 - Pass a block that is imported or stands in a `const`. A `defineParts()` call in the place of the
   argument stops the build.
 - List a state that the block has, as `disabled` above, and do not define it again. A definition with

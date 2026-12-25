@@ -117,7 +117,9 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
     export that module too.
 - **`dependencies`.** The built modules import `dx-styles/runtime`. An application may have another
   version of dx-styles; [on 1.x it needs 1.7.2 or later](./migration/from-1.x.md#install).
-- **`"dx-styles".layers`** is for libraries built on yours. The build checks it.
+- **`"dx-styles".layers`** is for libraries built on yours. The build checks it. If your library has several
+  packages, each has this field and builds with
+  [the same `layer` and `sublayers`](./wyw-integration.md#extra-sublayers), from one shared constant.
 - **`files`** leaves out WyW's metadata. Only the [styling manifest](./manifest.md) is made of it.
 
 ## The CSS of a theme

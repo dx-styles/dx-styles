@@ -39,7 +39,7 @@ What a component library promises to applications that restyle it, in plain CSS 
   `createGlobalTheme()`
 - [Parts and states](./parts.md): `defineParts()`, `extendParts()` and `variantAttributes()`
 - [WyW integration](./wyw-integration.md): the options of the build, cascade layers, and tests
-  without the plugin
+  with and without the plugin
 - [Styling manifest](./manifest.md): `collectStylingManifest()`, one file that lists what others may
   style
 - [Diagnostics](./diagnostics.md): `checkCascade()`, a check of the page's layers in development

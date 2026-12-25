@@ -68,4 +68,5 @@ The build refuses a default that would break the rule it lands in, such as a `va
   // Property 'text' is missing in type '{ surface: string; }'
   ```
 
+- `$default` doesn't set the variable. A `var(--acme-text, gray)` that someone wrote by hand is gray until a theme sets the text. Before your themes start to leave values out, use the token in such places, or [set the defaults on `:root`](../tokens-and-themes.md#global-themes).
 - A default is what most people see. Changing it restyles every application that never picked a theme.

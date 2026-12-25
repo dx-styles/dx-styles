@@ -63,6 +63,10 @@ value itself, leave the leaf out of a partial theme, or write `"initial"` where 
 A key that the contract does not have is a type error in an object literal. At run time and in the
 build it is ignored.
 
+An object that holds several contracts, or leaves of them, is a contract too, for themes, styles and
+`assignVars()`: `createTheme({ color, space }, { color: { … }, space: { … } })`, or
+`const card = { surface: tokens.color.bg, ...cardVars }`.
+
 ## Theme options
 
 `createTheme()` takes options as its third argument:
@@ -230,6 +234,23 @@ The errors are the same without the plugin, except those that only a build knows
 `createTheme()`, [bind other calls of dx-styles to a constant first](#calls-inside-a-theme), and call
 it at the top of a module.
 
+Plain CSS that reads the properties needs the [defaults](#defaults) of a contract on `:root`. Put
+only plain defaults there: one that reads another leaf no longer follows a theme below `<html>`.
+
+```ts
+const tokens = createTokenContract({ bg: { $default: "#ffffff" } }, { prefix: "acme" });
+
+const defaultsOf = <T extends object>(contract: T): ThemeValuesOf<T> =>
+  Object.fromEntries(
+    Object.entries(contract).map(([key, leaf]) => [
+      key,
+      typeof leaf === "string" ? parseVarRef(leaf)?.fallback : defaultsOf(leaf),
+    ]),
+  ) as ThemeValuesOf<T>;
+
+createGlobalTheme(":root", tokens, defaultsOf(tokens));
+```
+
 ### Which theme wins
 
 In the sublayer `tokens` a global theme loses to every theme class of its library. There a theme on
@@ -315,6 +336,21 @@ each mode in a theme of its own, which works everywhere.
 A default that reads another leaf, such as `surface: contract.color.bg`, takes its colour on `:root`
 in every build. So a theme below `<html>` that sets `bg` sets `surface` again.
 
+A theme that works in both modes, such as an accent, holds `light-dark()` values too. For values that
+are not colours, let each mode [empty](#empty-values) one of two properties:
+
+```ts
+const mode = createTokenContract({ light: null, dark: null }, { prefix: "acme-mode" });
+createGlobalTheme(":root", mode, { light: "initial", dark: emptyValue });
+const darkMode = assignVars(mode, { light: emptyValue, dark: "initial" }); // for `extra` of a dark theme
+
+const byMode = (light: string, dark: string) =>
+  `${fallbackVar(mode.light, light)} ${fallbackVar(mode.dark, dark)}`;
+export const soft = createTheme(tokens, { radius: { md: byMode("8px", "2px") } }, { partial: true });
+```
+
+Put the class of such a theme on the element with the mode or inside it.
+
 ## Leaves
 
 A leaf of the shape is `null`, a name, or an object whose keys all start with `$`:
@@ -364,8 +400,9 @@ letters, digits, `-`, `_` and most non-ASCII letters. Any other character is an 
 Two options change how names are made:
 
 - `case: "kebab"` writes the keys in kebab case: `bgHover` gives `--acme-button-bg-hover`,
-  `URLColor` gives `url-color`, and `step10` stays `step10`. The keys of a path that starts with
-  `--` are converted too. The prefix and explicit names stay as written.
+  `URLColor` gives `url-color`, `bgOn2` gives `bg-on2`, `size2XL` gives `size2-xl`, and `step10` stays
+  `step10`. For another form set a `$name`, or write a group: `{ size: { "2xl": null } }`. The keys of a
+  path that starts with `--` are converted too. The prefix and explicit names stay as written.
 - `naming: "hash"` makes the name from a hash of the prefix and the keys, for properties that only
   the library's own rules use: `bgHover` gives `--acme-button-blpjn6`. The keys may then hold any
   character, and a path that starts with `--` is hashed like any other. The hash takes nothing else
@@ -373,7 +410,9 @@ Two options change how names are made:
   Two contracts that share a prefix and a path share the property.
 
 Two leaves of one contract that get one kebab or hashed name are a build error, and so is a hashed
-name that another contract of the same file has. Set a `$name` on one of them.
+name that another contract of the same file has. Set a `$name` on one of them. Other names are not
+compared: two leaves with one `$name` share the property, and a theme that sets both keeps the value
+of the later leaf.
 
 The names are part of what a library publishes. The rules above do not change within 2.x.
 

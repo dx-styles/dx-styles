@@ -170,3 +170,6 @@ into a later sublayer: see [Which theme wins](./tokens-and-themes.md#which-theme
 A kit with alternatives on one selector, such as two `:root` themes of which an application loads
 one, gets it too: give each theme a class or an attribute of its own, or call the collector once for
 each set of files that an application loads together.
+
+Two extensions that add one part with one class are read as one shared part. Two recipes that style one
+state of a part are not compared.
