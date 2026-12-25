@@ -1267,17 +1267,6 @@ export function createTheme(contract: object, values: object, options?: ThemeOpt
   return buildThemeClassName(buildTheme(contract, values, rules), rules);
 }
 
-/**
- * Gives values to leaves of a token contract on a selector of your own, such as
- * `:root` for the defaults of a library or `[data-theme="dark"]` for a theme, and
- * returns the contract.
- *
- * It declares only the leaves it is given. The build writes the rule and leaves
- * the contract in place of the call, so the contract is a name, such as `tokens`
- * or `kit.tokens`. It also removes an import that only styles read, so import the
- * module bare, `import "./tokens"`, and list it in `sideEffects` of a library's
- * `package.json`: a bundler drops the rule otherwise.
- */
 export function createGlobalTheme<const TContract extends object>(
   selector: string,
   contract: TContract & ContractObject,
@@ -1358,11 +1347,6 @@ export function assignVars(contract: object, values: object): VarAssignments {
 
 let runtimeVarCounter = 0;
 
-/**
- * Declares a private CSS custom property. This is a dx-styles WyW tag: at build
- * time the call is replaced with a slug-scoped hashed name. The runtime body here
- * is only a fallback for non-extracted paths (e.g. SSR/tests without the plugin).
- */
 export function createVar(): CssVar {
   runtimeVarCounter += 1;
   return `var(--dx-r${runtimeVarCounter.toString(36)})` as CssVar;

@@ -77,5 +77,26 @@ export default withWyw(
 
 ## A class without CSS
 
-A class that starts with `dxs_` comes from a file that the plugin did not see: the element has no
-styles, and the build reports nothing. Check that the config of your bundler has the plugin as above.
+A class that starts with `dxs_` comes from a call that the plugin did not process: the element has no
+styles, and the build reports nothing. In development the call warns in the console of the browser, and in
+that of the server when the page is rendered there:
+
+```text
+dx-styles: css() ran at run time, so no CSS from the build backs what it returned. […] Called at […]
+```
+
+- Check that the config of your bundler has the plugin as above. The Angular CLI does not
+  run it: see [Other frameworks](./publishing-a-library.md#other-frameworks).
+- If it has, the call may be in a file that the plugin does not read, such as a `.svelte` file. Move it
+  into a `.ts` module and import the class from there.
+- If the plugin reads the file, it did not recognize the call. Import the function from `dx-styles` itself
+  with an `import` statement, not from a module that exports it again, and call it by the name of the
+  import, not through another variable.
+- If the call is in a library, the library was published with it. See
+  [Publishing a library](./publishing-a-library.md) for the build that a library needs. The plugin runs
+  such a library as it is to compute your styles, so the warning can also appear in the output of the
+  build, even with the plugin's option `transformLibraries`, which processes the library for the page only.
+
+`keyframes()`, `recipe()`, `slotRecipe()`, `createVar()`, `createTheme()` and `createGlobalTheme()` warn
+too. Each function warns once, about its first call: reload the page after a fix, or restart the server
+if the warning was there. Tests and production builds print nothing.
