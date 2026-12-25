@@ -187,6 +187,10 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
       before: 'createTheme(tokens, { gap: "4px /* gap */" })',
       after: 'createTheme(tokens, { gap: "4px" })',
     },
+    {
+      before: 'createTheme(tokens, { gap: "4px;" })',
+      after: 'createTheme(tokens, { gap: "4px" })',
+    },
   ],
   "is not complete": [
     { before: 'css({ width: "calc(1px" })', after: 'css({ width: "calc(1px)" })' },

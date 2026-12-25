@@ -85,6 +85,11 @@ export const wrongCase = createTokenContract({ gap: null }, { case: "camel", pre
 export const unknownOption = createTokenContract({ gap: null }, { catgory: "x", prefix: "acme" }); // error
 export const anyShape: TokenContract<ContractShape> = flat;
 export const leafOfAnyShape: CssVar = anyShape.bg;
+// A leaf may be an object, so a walk that takes every object for a group does not compile.
+export const countStrings = (shape: ContractShape): number =>
+  Object.values(shape)
+    .map((leaf) => (leaf === null || typeof leaf === "string" ? 1 : countStrings(leaf))) // error TS2345
+    .reduce((sum, count) => sum + count, 0);
 
 // Theme values: a leaf with a default may be left out.
 createTheme(flat, { bg: "red" });
@@ -127,6 +132,15 @@ export const testPartial: testSupport.PartialContractValues<{ bg: null }> = {};
 // References.
 const handle: CssVar = createVar();
 export const name: `--${string}` = varName(handle);
+declare const anyString: string;
+let inferredName = varName(handle);
+inferredName = anyString; // error TS2322
+let widerName: string = varName(handle);
+widerName = anyString;
+export const lastNames = [inferredName, widerName];
+[varName(handle)].includes(anyString); // error TS2345
+const names: string[] = [varName(handle)];
+names.includes(anyString);
 export const chain: CssVar = fallbackVar(handle, nested.color.bg, "4px");
 fallbackVar(handle, 0);
 fallbackVar(handle, emptyValue);

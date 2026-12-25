@@ -14,7 +14,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | An application on 1.7.1 or older with a library on 2.0 loses the values that `createTheme()` and `assignVars()` give to tokens with a [default](../tokens-and-themes.md#defaults) | 1.7.2 or 2.0 in the application |
 | Classes, `createVar()` and `keyframes()` have new hashed names, so CSS and tests that hold an old one miss. The properties of a contract and most atomic classes keep theirs | A selector on a [part](../parts.md#style-a-part-from-an-application). To keep the names of 1.x, set WyW's `classNameSlug` to `"[title]_[hash]"`, or to `"[hash]"` without `displayName` |
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
-| `css(base).concat(" is-open")` has both classes, where `base` comes from `css()`. 1.x lost `is-open` | `cx(css(base), "is-open")` |
+| `css(base).concat(" is-open")` has both classes, where `base` comes from a `css()` call in the same module. 1.x lost `is-open` | `cx(css(base), "is-open")` |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install
@@ -46,6 +46,8 @@ If you publish the library, list dx-styles in its `dependencies`. npm then insta
 | TS2339 | `style.color`, where `style` is the result of `assignVars()` or `setVar()` | `{ ...assignVars(tokens, values), color: "red" }` |
 | TS7053 | `style[name]`, where `name` is a `string` | `const style: Record<string, string \| number> = …` |
 | TS2540 | A write into a contract | A new object: a contract is read only |
+| TS2322, TS2345, TS2367, TS2769 | The result of `varName()` beside any other string: `let name = varName(ref)` that is set again, `names.includes(name)` for `const names = [varName(ref)]`, `expect(varName(ref)).toBe(name)` | The type `string`: `let name: string = varName(ref)`, `const names: string[] = [varName(ref)]`, `expect<string>(varName(ref)).toBe(name)` |
+| TS2322, TS2345 | A function that walks a `ContractShape` down to its strings | [A walk over a contract shape](#a-walk-over-a-contract-shape) |
 | TS2339, TS2551 | A variant, value or slot that the recipe does not have, in its handles or in `variantProps` | The right name. If the recipe has no variants, remove that code |
 | TS7053 | `handles.variants.size[name]`, where `name` is a `string`. Also `handles.variants.columns[2]` of a library on 1.x | [Handles of any recipe](#handles-of-any-recipe) |
 | TS2322, TS2339, TS2345 | `typeof buttonHandles` for another recipe, `ReturnType<typeof createRecipeStyleHandles>`, a function over `Recipe<V>` | [Handles of any recipe](#handles-of-any-recipe) |
@@ -68,12 +70,29 @@ export const sizeHandle = (name: string) => handles.variants.size[name];
 For slot recipes the type is `SlotRecipeStyleHandles`. Without type arguments both take any name, as
 in 1.x.
 
+### A walk over a contract shape
+
+A leaf of a shape may now be an [object whose keys all start with `$`](../tokens-and-themes.md#leaves).
+Tell it from a group before you go down:
+
+```ts
+import type { ContractLeaf, ContractShape } from "dx-styles";
+
+const isGroup = (value: ContractLeaf | ContractShape): value is ContractShape =>
+  typeof value === "object" && value !== null && !Object.keys(value)[0]?.startsWith("$");
+
+export const countLeaves = (shape: ContractShape): number =>
+  Object.values(shape)
+    .map((value) => (isGroup(value) ? countLeaves(value) : 1))
+    .reduce((sum, count) => sum + count, 0);
+```
+
 ## Build
 
 | Message | Code | Write |
 | --- | --- | --- |
 | `which 1.x wrote as 4px` | A number in a theme, or on a custom property in `css()` or `keyframes()` | `"4px"`, or `"4"` where the property is read as a number, such as a font weight |
-| `is not one complete value` | In a theme: `"calc(1px"`, `"https://acme.example"`, `"4px /* gap */"` | The missing bracket. Quotes or `url()` around the address. The value without the comment |
+| `is not one complete value` | In a theme: `"calc(1px"`, `"https://acme.example"`, `"4px /* gap */"`, `"4px;"` | The missing bracket. Quotes or `url()` around the address. The value without the comment or the `;` |
 | `is not complete` | In a style: `"calc(1px"`, `"red // brand"`, `"url(data:image/svg+xml,<svg fill='red'/>)"` | The missing bracket. `/* brand */`. Quotes around the address in `url()` |
 | `is not complete` | In a style: `"url(var(--image))"` | `"var(--image)"`, with the whole `url("…")` in `--image` |
 | `holds an object or undefined` | `` `url(${image})` ``, `` `& ${missing}` `` | `` `url(${image.src})` ``. A selector that exists |
@@ -81,7 +100,7 @@ in 1.x.
 | `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
-| `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object | `cx(css(red), "is-open")` |
+| `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
 | `is not a function` | `recipe(config)()` | `const button = recipe(config)`, and `button()` in the component |
 | `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | To keep the side: `$noflip: true`, and under `"&:dir(rtl)"` the other side, with `0` or `auto` for this one. To follow the text: `paddingInlineStart` |
 | `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | `$noflip: true`, and under `"&:dir(rtl)::first-letter"` the other padding, with `0` for this one |
@@ -101,6 +120,7 @@ show in left-to-right too:
 | A `'[dir="rtl"] &'` or `".rtl &"` key in a style with `$rtl` | Its sides are swapped | `$noflip: true` in the key |
 | A `"&:dir(rtl)"` key in a style with `$rtl` | Its sides stay as you wrote them. 1.x mirrored them | The sides for right-to-left, and a reset of the other ones: `auto` for `left` and `right`, `0` for paddings and margins |
 | `$noflip: true` in an `@media` or `"&:hover"` key of a style with `$rtl` | Right-to-left has the side of the key and the one around it | Both sides in the key |
+| A list, `paddingLeft: ["4px", "var(--gap)"]`, or `!important` in `textAlign` under `$rtl`. A `".dark &"` key there, with the class on `<html>` | Right-to-left is mirrored. 1.x did not mirror it | `$noflip: true`, if the sides must stay |
 | `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or a vertical `writing-mode` | The sides follow the element, not the page, in left-to-right too. In vertical writing they are the top or the bottom | [Both sides](../rtl.md#where-the-sides-need-your-help) |
 | `textAlign: "left"` with `$rtl`, above a child with a `dir` | The child aligns to its own start, in left-to-right too | `"left"` under `$noflip: true`, and `"right"` under `"&:dir(rtl)"` |
 | A build for older browsers, such as Rspack 2 at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
