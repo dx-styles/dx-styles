@@ -81,26 +81,33 @@ in 1.x.
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
 | `is not a function` | `css(red).concat(" is-open")`, where `red` is a style object | `cx(css(red), "is-open")` |
 | `is not a function` | `recipe(config)()` | `const button = recipe(config)`, and `button()` in the component |
-| `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | The logical property, `paddingInlineStart`. Or the side under `$noflip: true`, and the one for right-to-left under `"&:dir(rtl)"` |
-| `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | The padding under `$noflip: true`, and the one for right-to-left under `"&:dir(rtl)::first-letter"` |
-| `In right-to-left these are two sides` | In the atomic output: a recipe that sets a side with `$rtl` in one place and without it in another | `$rtl: true` in both |
+| `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | To keep the side: `$noflip: true`, and under `"&:dir(rtl)"` the other side, with `0` or `auto` for this one. To follow the text: `paddingInlineStart` |
+| `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | `$noflip: true`, and under `"&:dir(rtl)::first-letter"` the other padding, with `0` for this one |
+| `set $rtl: true` | In the atomic output: a recipe that sets a side with `$rtl` in one place and without it in another | `$rtl: true` in both |
 
 ## Right-to-left
 
 `$rtl: true` writes `left` as `inset-inline-start`, `paddingRight` as `padding-inline-end` and
 `textAlign: "left"` as `start`, in the same rule. 1.x wrote a second rule for right-to-left, which often won
-over an `@media` key or a later class, and no longer does. These changes give no message:
+over an `@media` key or a later class, and no longer does. These changes give no message, and some of them
+show in left-to-right too:
 
 | Code | In 2.0 | Write |
 | --- | --- | --- |
-| `cx(css({ paddingLeft: 4 }), css({ $rtl: true, paddingLeft: 8 }))`, or a recipe with `$rtl` in the base and not in a variant | Right-to-left has a padding on both sides | `$rtl: true` in both |
-| `{ $rtl: true, paddingLeft: 0 }` on a list, under a reset with `ul { padding-left: 2rem }` | Right-to-left keeps 2rem on the left | `padding: 0` |
-| A `'[dir="rtl"] &'` key in a style with `$rtl` | Its sides are swapped | `$noflip: true` in the key |
-| A `"&:dir(rtl)"` key in a style with `$rtl` | Its sides stay as you wrote them. 1.x mirrored them | The sides for right-to-left, and `auto` or `0` for the other ones |
-| `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or `writing-mode` | The sides follow the element, not the page | [Both sides](../rtl.md#where-the-sides-need-your-help) |
-| A build for older browsers, such as Rspack 2 at its defaults or `build.target: "es2020"` in Vite | The sides follow the language of the page, and win over a later class in left-to-right too | [Newer targets](../rtl.md#browsers-and-build-targets) |
-| A library on 1.x in an application on 2.0 | Its sides for right-to-left win over yours, as before | The library on 2.0, or in a lower cascade layer |
-| `getComputedStyle(element).paddingLeft` in jsdom before 31 | Empty | `paddingInlineStart` |
+| A side with `$rtl` in one place and without it in another, in either order: `cx(css({ paddingLeft: 4 }), css({ $rtl: true, paddingLeft: 8 }))`, or the base and a variant of a recipe | Right-to-left has a padding on both sides | `$rtl: true` in both |
+| `{ $rtl: true, paddingLeft: 0 }` on a list, under a reset with `ul { padding-left: 2rem }` | Right-to-left keeps 2rem on the left | `padding: 0`, before the side if you set one |
+| A `'[dir="rtl"] &'` or `".rtl &"` key in a style with `$rtl` | Its sides are swapped | `$noflip: true` in the key |
+| A `"&:dir(rtl)"` key in a style with `$rtl` | Its sides stay as you wrote them. 1.x mirrored them | The sides for right-to-left, and a reset of the other ones: `auto` for `left` and `right`, `0` for paddings and margins |
+| `$noflip: true` in an `@media` or `"&:hover"` key of a style with `$rtl` | Right-to-left has the side of the key and the one around it | Both sides in the key |
+| `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or a vertical `writing-mode` | The sides follow the element, not the page, in left-to-right too. In vertical writing they are the top or the bottom | [Both sides](../rtl.md#where-the-sides-need-your-help) |
+| `textAlign: "left"` with `$rtl`, above a child with a `dir` | The child aligns to its own start, in left-to-right too | `"left"` under `$noflip: true`, and `"right"` under `"&:dir(rtl)"` |
+| A build for older browsers, such as Rspack 2 at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
+| postcss-preset-env from version 8 | Right-to-left is not mirrored | [Its option](../rtl.md#browsers-and-build-targets) that keeps the names |
+| A library on 1.x in an application on 2.0 | Its sides for right-to-left win over your `$rtl` styles too, not only over plain ones | The library on 2.0, or in a lower cascade layer |
+| `getComputedStyle(element).paddingLeft` in jsdom before 31 and in happy-dom | Empty, `0` or `auto` | `paddingInlineStart` |
+
+If csso minifies your CSS, or cssnano before 9, as in webpack and Next.js, read [what they do to a
+side](../rtl.md) too.
 
 ## In the browser and in tests
 

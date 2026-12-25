@@ -1399,7 +1399,7 @@ export function checkTextFlow(context: ProcessorFileContext, styles: readonly Pl
       if (other !== undefined && written !== undefined) {
         const isOwn = other.node === node;
         throw new Error(
-          `dx-styles: ${readModuleFile(context)}: ${node.place} sets "${property}: ${value}", and $rtl writes ${written.authored}${isOwn ? "" : ` of ${other.node.place}`} as ${written.logical}, ${effect}. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write ${written.logical} yourself${isOwn ? "" : `, or move it into the variants that do not set "${property}"`}.`,
+          `dx-styles: ${readModuleFile(context)}: ${node.place} sets "${property}: ${value}", and $rtl writes ${written.authored}${isOwn ? "" : ` of ${other.node.place}`} as ${written.logical}, ${effect}. To keep the physical side, put it under $noflip: true, and the side for right-to-left, with a reset of this one, under "&:dir(rtl)"; to follow the text, write ${written.logical} yourself${isOwn ? "" : `, or move it into the variants that do not set "${property}"`}.`,
         );
       }
     }
@@ -1421,7 +1421,7 @@ export function checkTextFlow(context: ProcessorFileContext, styles: readonly Pl
   placed.forEach(({ facts: { firstLetterPadding: padding }, node }) => {
     if (padding !== undefined) {
       throw new Error(
-        `dx-styles: ${readModuleFile(context)}: ${node.place} sets ${padding.authored} for ::first-letter, and $rtl writes it as ${padding.logical}, which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`,
+        `dx-styles: ${readModuleFile(context)}: ${node.place} sets ${padding.authored} for ::first-letter, and $rtl writes it as ${padding.logical}, which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left, with a reset of this one, under "&:dir(rtl)::first-letter".`,
       );
     }
   });

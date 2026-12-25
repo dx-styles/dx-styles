@@ -293,9 +293,9 @@ describe("$rtl adds no rule and moves only a top or a bottom before a side", () 
 describe("$rtl and the flow of the text", () => {
   const file = "test/fixtures/rtl-vectors/styles.ts";
   const message = (place: string, mode: string, side: string, logical: string) =>
-    `${file}: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write "${logical}" yourself`;
+    `${file}: ${place} sets "writing-mode: ${mode}", and $rtl writes ${side} as "${logical}", which is the top or the bottom in vertical writing. To keep the physical side, put it under $noflip: true, and the side for right-to-left, with a reset of this one, under "&:dir(rtl)"; to follow the text, write "${logical}" yourself`;
   const directionMessage = (direction: string, side: string, logical: string) =>
-    `${file}: css() "root" sets "direction: ${direction}", and $rtl writes "${side}" as "${logical}", which follows that direction, not the one of the page. To keep the physical side, put it under $noflip: true, and the side for right-to-left under "&:dir(rtl)"; to follow the text, write "${logical}" yourself.`;
+    `${file}: css() "root" sets "direction: ${direction}", and $rtl writes "${side}" as "${logical}", which follows that direction, not the one of the page. To keep the physical side, put it under $noflip: true, and the side for right-to-left, with a reset of this one, under "&:dir(rtl)"; to follow the text, write "${logical}" yourself.`;
 
   const refused: Readonly<Record<string, readonly [string, string]>> = {
     "on one level": [
@@ -395,7 +395,7 @@ export const root = css({ $rtl: true, ${declaration}, paddingLeft: 4 });`,
   });
 
   it("fails for a padding of ::first-letter, which browsers do not read under its logical name", async () => {
-    const expected = `${file}: css() "root" sets "paddingRight" for ::first-letter, and $rtl writes it as "paddingInlineEnd", which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left under "&:dir(rtl)::first-letter".`;
+    const expected = `${file}: css() "root" sets "paddingRight" for ::first-letter, and $rtl writes it as "paddingInlineEnd", which Chromium ignores there. Put it under $noflip: true, and the padding for right-to-left, with a reset of this one, under "&:dir(rtl)::first-letter".`;
 
     for (const key of ["&::first-letter", "&.lead:first-letter", "&::FIRST-LETTER"]) {
       const style = `{ $rtl: true, "${key}": { marginRight: 8, "@media print": { paddingRight: 4 } } }`;

@@ -244,6 +244,11 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
       after: 'css({ writingMode: "vertical-rl", paddingInlineStart: 4 })',
     },
     {
+      before: 'css({ $rtl: true, direction: "rtl", paddingLeft: 24 })',
+      after:
+        'css({ $noflip: true, direction: "rtl", paddingLeft: 24, "&:dir(rtl)": { paddingLeft: 0, paddingRight: 24 } })',
+    },
+    {
       before: 'css({ $rtl: true, direction: "ltr", textAlign: "left" })',
       after:
         'css({ $noflip: true, direction: "ltr", textAlign: "left", "&:dir(rtl)": { textAlign: "right" } })',
@@ -251,7 +256,7 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
     {
       before: 'css({ $rtl: true, "&::first-letter": { paddingRight: 4 } })',
       after:
-        'css({ $noflip: true, "&::first-letter": { paddingRight: 4 }, "&:dir(rtl)::first-letter": { paddingLeft: 4 } })',
+        'css({ $noflip: true, "&::first-letter": { paddingRight: 4 }, "&:dir(rtl)::first-letter": { paddingLeft: 4, paddingRight: 0 } })',
     },
   ],
   // Of WyW up to 2.8.1. When a later one builds these, take the two rows out of the guide.

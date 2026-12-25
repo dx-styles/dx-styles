@@ -101,7 +101,8 @@ export const badge = css({
 ```
 
 In every other key, such as `&:hover:dir(rtl)`, `$rtl` writes the logical names. That goes for a key on
-the attribute too, so its sides would be swapped once more. Add `$noflip: true` to such a key:
+the attribute or on a class of the page (`.rtl &`) too, so its sides would be swapped once more. Add
+`$noflip: true` to such a key:
 
 ```ts
 export const badge = css({
@@ -147,7 +148,8 @@ in right-to-left its sides win over a later class of yours, through `cx` too: bu
 that sets a vertical `writingMode` in one place and a side under `$rtl` in another does not build,
 and neither does a recipe whose parts can meet that way. There are three ways out:
 
-- put the sides under `$noflip: true`, and those for right-to-left under `&:dir(rtl)`;
+- put the sides under `$noflip: true`, and those for right-to-left, with a reset of the first ones, under
+  `&:dir(rtl)`;
 - write the logical property that you mean;
 - move the side into the variants that are horizontal.
 
@@ -184,7 +186,7 @@ under `$noflip: true`, and `textAlign: "right"` under `&:dir(rtl)`. `getComputed
 
 **`::first-letter`.** Chromium does not read `padding-inline-start` there, so a padding of
 `&::first-letter` under `$rtl` does not build. Put it under `$noflip: true`, and the padding for
-right-to-left under `&:dir(rtl)::first-letter`. Margins work.
+right-to-left, with `0` for the first one, under `&:dir(rtl)::first-letter`. Margins work.
 
 **Tests.** In jsdom before 31 and in happy-dom up to 21.0.4, `getComputedStyle(element).paddingLeft` is
 empty or 0 when the CSS sets `padding-inline-start`: read `paddingInlineStart` there, or use a browser.
