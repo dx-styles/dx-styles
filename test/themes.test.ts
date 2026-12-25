@@ -116,6 +116,65 @@ describe("a value of the wrong kind", () => {
   );
 });
 
+describe("a value that reads the property of its own leaf", () => {
+  const withFg = (value: string) =>
+    theme(`{ color: { fg: ${JSON.stringify(value)} } }`, '{ name: "acme-dark", partial: true }');
+
+  // Each leaves the property without a value in browsers, whatever the default is.
+  for (const value of [
+    "var(--acme-fg, black)",
+    "VAR( --acme-fg )",
+    "var(--acme-fg, black) !important",
+    "color-mix(in srgb, var(--acme-fg, black), white 50%)",
+    "calc((1px + var(--acme-fg)) * 2)",
+    "var(--acme-bg, red) var(--acme-fg)",
+    "var(--acme-fg, var(--acme-bg))",
+  ]) {
+    itFails(
+      withFg(value),
+      `dx-styles createTheme() sets leaf "color.fg" to ${JSON.stringify(value)}, which reads --acme-fg, the property of the leaf itself. In CSS that is a cycle, and the property gets no value. Write the value itself in place of the reference, or "initial" to go back to the default of the leaf. If the theme does not change the leaf, leave it out.`,
+    );
+  }
+
+  // A leaf without a default: "initial" would leave the property without a value too.
+  itFails(
+    "createTheme(contract, contract)",
+    'the property gets no value. Write the value itself in place of the reference. If the theme does not change the leaf, leave it out, with { partial: true }.',
+  );
+  itFails(
+    'createGlobalTheme(":root", contract, contract)',
+    'dx-styles createGlobalTheme() sets leaf "bg" to "var(--acme-bg)", which reads --acme-bg, the property of the leaf itself. In CSS that is a cycle, and the property gets no value. Write the value itself in place of the reference. If the theme does not change the leaf, leave it out.',
+  );
+
+  it("passes where the browser may leave the read out, and where it is none", async () => {
+    for (const value of [
+      "var(--acme-fg-hover, var(--acme-fg, black))",
+      "var(--acme-fg-hover, color-mix(in srgb, var(--acme-fg), white))",
+      "env(acme-fg, var(--acme-fg))",
+      "attr(data-fg type(<color>), var(--acme-fg))",
+      "if(style(--acme-dense: 1): red; else: var(--acme-fg))",
+      '"var(--acme-fg)"',
+      "--acme-var(--acme-fg)",
+      "var(--acme-fg-hover)",
+      "var(--ACME-FG)",
+      "initial",
+    ]) {
+      const { cssText } = await buildExpression(withFg(value), { preprocessor: "none" });
+      expect(cssText).toContain(`--acme-fg:${value};`);
+      expect(runInEntries(withFg(value))).toEqual(["acme-dark", "acme-dark"]);
+    }
+  });
+
+  it("passes in assignVars() and in css()", async () => {
+    const own = "assignVars(contract, { bg: contract.bg })";
+
+    expect((await buildExpression(`css(${own})`)).cssText).toContain("--acme-bg:var(--acme-bg);");
+    expect(runInEntries(own)).toEqual(
+      runtimeEntries.map(() => ({ "--acme-bg": "var(--acme-bg)" })),
+    );
+  });
+});
+
 describe("a named theme", () => {
   const named = `createTheme(tokens, { bg: "black" }, { name: "acme-dark", partial: true, extra: { colorScheme: "dark" } })`;
 

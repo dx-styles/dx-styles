@@ -11,6 +11,7 @@ import {
   isPlainObject,
   NAME_ADVICE,
   parseVarRef,
+  readsProperty,
   stableStringify,
 } from "./contract-core.js";
 import { ATOM_CLASS_NAME_PATTERN } from "./style-handle-contract.js";
@@ -387,22 +388,32 @@ export function buildTheme(
     throw new Error("dx-styles theme values must be an object.");
   }
 
+  const hasDefault = (contractValue: unknown) =>
+    typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
+
   const assignments = flattenContractAssignments(contract, values, {
     call: `${call}()`,
     checkMissing(contractValue, path) {
-      const hasDefault =
-        typeof contractValue === "string" && parseVarRef(contractValue)?.fallback !== undefined;
-
-      if (!isPartial && !hasDefault) {
+      if (!isPartial && !hasDefault(contractValue)) {
         throw new Error(
           `${caller}: Missing value for ${describePath(path)}. Give it a value, or pass { partial: true }.`,
         );
       }
     },
-    checkValue(subject, value) {
+    checkValue(subject, value, name, contractValue) {
       assertFinite(subject, value);
       assertHasUnit(subject, value);
       assertComplete(subject, value);
+
+      if (readsProperty(String(value), name)) {
+        const cure = hasDefault(contractValue)
+          ? `, or "initial" to go back to the default of the leaf. If the theme does not change the leaf, leave it out.`
+          : `. If the theme does not change the leaf, leave it out${isPartial ? "" : ", with { partial: true }"}.`;
+
+        throw new Error(
+          `${subject} to ${describeValue(value)}, which reads ${name}, the property of the leaf itself. In CSS that is a cycle, and the property gets no value. Write the value itself in place of the reference${cure}`,
+        );
+      }
     },
     invalidValue: (path) =>
       `${caller}: Invalid value for ${describePath(path)}. A leaf takes a string or 0, and a group takes an object of values.`,
