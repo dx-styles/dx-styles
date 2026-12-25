@@ -3,7 +3,14 @@
 import { describe, expect, test } from "vitest";
 
 import { expectEverywhere, openPage, setUp } from "./applications.ts";
-import { hosts, modes, rows, STATEMENT, TAILWIND } from "./hosts.ts";
+import {
+  hosts,
+  independentKits,
+  modes,
+  rows,
+  STATEMENT,
+  TAILWIND,
+} from "./hosts.ts";
 
 setUp("statement");
 
@@ -22,6 +29,28 @@ for (const host of rows)
           });
         });
   });
+
+describe("a plain Vite application with two kits that do not know each other", () => {
+  const host = {
+    ...hosts.vite,
+    kits: independentKits,
+    title: "Vite with independent kits",
+  };
+  // The kit that the statement names last has its CSS first.
+  const kit = "northwind";
+
+  for (const mode of modes) {
+    test(`${mode}: the statement ranks them`, async () => {
+      await expectEverywhere(host, mode, STATEMENT, { kit });
+    });
+    test(`${mode}: the statement above \`@import "tailwindcss"\` ranks them below Tailwind's utilities`, async () => {
+      await expectEverywhere(host, mode, TAILWIND, {
+        kit,
+        stylesheet: "tailwind",
+      });
+    });
+  }
+});
 
 describe("Next.js App Router", () => {
   test.each([hosts.nextWebpack, hosts.nextTurbopack])(

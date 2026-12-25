@@ -1,8 +1,8 @@
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
+import { Prose } from "../components/Prose";
 import { Title } from "../components/Title";
 import { heading, lead, textLink, wrap } from "../styles/layout.styles";
-import { prose } from "../styles/prose.styles";
 import { docsIndex, docsPage } from "./Docs.styles";
 import { Pager } from "./Pager";
 import type { DocGroup, View } from "./views";
@@ -19,12 +19,22 @@ export const DocsIndex = ({ groups }: { readonly groups: readonly DocGroup[] }):
           <a className={textLink} href="/docs/getting-started/">
             Getting started
           </a>
-          . Component library authors will want the guides under “Build a library”.
+          . Component library authors will want the guides under{" "}
+          <a className={textLink} href="#style-a-ui-kit">
+            Style a UI kit
+          </a>{" "}
+          and{" "}
+          <a className={textLink} href="#build-a-library">
+            Build a library
+          </a>
+          .
         </p>
         <div className={classes.groups}>
           {groups.map((group) => (
             <section key={group.title} className={classes.group}>
-              <h2 className={classes.title}>{group.title}</h2>
+              <h2 className={classes.title} id={group.id}>
+                {group.title}
+              </h2>
               <ul className={classes.list} role="list">
                 {group.docs.map((doc) => (
                   <li key={doc.slug}>
@@ -56,7 +66,7 @@ export const DocPage = ({
     <>
       <Header current="docs" />
       <div className={`${wrap} ${classes.root}`}>
-        <aside className={classes.side}>
+        <aside className={classes.side} data-guides="">
           <details className={classes.menu}>
             <summary className={classes.menuTitle}>All guides</summary>
             <nav aria-label="Guides">
@@ -85,7 +95,7 @@ export const DocPage = ({
           <h1 className={classes.title}>
             <Title>{doc.title}</Title>
           </h1>
-          <div className={prose} dangerouslySetInnerHTML={{ __html: doc.html }} />
+          <Prose html={doc.html} />
           <p className={classes.foot}>
             <a href={doc.editUrl}>Edit this page on GitHub</a>
             <a href={`/llms/${doc.slug}.md`}>Read it as Markdown</a>

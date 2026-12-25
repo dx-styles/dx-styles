@@ -289,7 +289,7 @@ describe("layer-order", () => {
       {
         kind: "layer-order",
         message:
-          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after theme, base and before components, utilities, but the layers come in the order acme, properties, theme, base, components, utilities. Write this statement as the first rule of the first stylesheet the application loads: @layer properties, theme, base, acme, components, utilities;',
+          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after theme, base and before components, utilities, but the layers come in the order acme, properties, theme, base, components, utilities. Write this statement as the first rule of the first stylesheet the application loads: @layer properties, theme, base, acme, components, utilities; It moves only "acme"; check the place of every other layer in it.',
         statement:
           "@layer properties, theme, base, acme, components, utilities;",
       },
@@ -310,7 +310,7 @@ describe("layer-order", () => {
     );
   });
 
-  it("gives no statement when the application's layers are out of order themselves", () => {
+  it("gives no statement when the anchors are out of order themselves", () => {
     const { problems } = check([[statement("utilities", "base"), acmeRules]], {
       anchors: tailwindAnchors,
     });
@@ -319,7 +319,30 @@ describe("layer-order", () => {
       {
         kind: "layer-order",
         message:
-          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after base and before utilities, but the layers come in the order utilities, base, acme. No place fits: utilities comes before base. Put the application\'s own layers in order first.',
+          'dx-styles: the cascade layer "acme" is in the wrong place: it belongs after base and before utilities, but the layers come in the order utilities, base, acme. No place fits: utilities comes before base, but belongs after it. Write one statement that puts every layer named here in the order that the library documents, as the first rule of the first stylesheet the application loads.',
+        statement: null,
+      },
+    ]);
+  });
+
+  it("does not say whose the anchors are, since a library may have several top-level layers", () => {
+    const { problems } = check(
+      [
+        [block("globex.components", style("p"))],
+        [block("globex-final", style("p"))],
+        [block("base", style("p"))],
+      ],
+      {
+        anchors: { after: ["base"], before: ["globex-final"] },
+        layer: "globex",
+      },
+    );
+
+    expect(problems).toEqual([
+      {
+        kind: "layer-order",
+        message:
+          'dx-styles: the cascade layer "globex" is in the wrong place: it belongs after base and before globex-final, but the layers come in the order globex, globex-final, base. No place fits: globex-final comes before base, but belongs after it. Write one statement that puts every layer named here in the order that the library documents, as the first rule of the first stylesheet the application loads.',
         statement: null,
       },
     ]);

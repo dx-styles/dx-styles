@@ -45,24 +45,29 @@ stays in `.changeset/` until pre mode ends.
 
 ## CI
 
-Pull requests and pushes to `main` run:
-
-```sh
-bun run ci
-```
+Pull requests and pushes to `main` run `bun run ci`, split into jobs, and the suites that need
+browsers or take long. A run takes as long as its longest job, so a suite that holds the others up
+is split into parallel jobs, which together run every test once.
 
 The workflows and the versions they pin:
 
 - `ci.yml`, on pull requests and pushes to `main`:
-  - `ci` (Bun 1.4.3, Node 24.22.0) installs with `bun install --frozen-lockfile` and runs
-    `bun run ci`: lint, typecheck, tests and build.
+  - `ci` (Bun 1.4.3, Node 24.22.0) installs with `bun install --frozen-lockfile` and runs lint,
+    typecheck, the build and `bun run test:own`.
+  - `tests` (Bun 1.4.3, Node 24.22.0) runs `bun run test:files` in two shards. `test/timings.json`
+    has the time of each file and only balances the shards: a file that it lacks still runs.
+    `bun run test:files --timings=test/timings.json --update-timings` writes it anew.
   - `browser` (Bun 1.4.3, Node 24.22.0) runs the browser tests in Chromium, Firefox and WebKit,
     and the pipeline matrix. It runs in Playwright's image, which has the three engines; the tag of
     the image is the version of `playwright` in the lockfile, and both move together.
+  - `hosts` (Bun 1.4.3, Node 24.22.0) runs the host rows in the same image, Next.js in one job and
+    the other hosts in another. Each application is built once and read in the three engines.
   - `frameworks` (Bun 1.4.3, Node 24.22.0) builds the kits and applications of `test/frameworks`
-    with their frameworks' own compilers and reads their pages in Chromium.
+    with their frameworks' own compilers and reads their pages in Chromium, the tests of the layer
+    statement in one job and the other ones in another.
   - `type-performance` (Bun 1.4.3, Node 24.22.0) checks the type cost of generated token contracts
-    with every supported TypeScript. `bun run test:type-performance` runs the same check.
+    with every supported TypeScript, a third of the cases in each of three jobs.
+    `bun run test:type-performance` runs all of them, and `SHARD=1/3` before it the first third.
   - `mixed-mock-minimum-bun` (Bun 1.4.0) runs the mixed-mock test on the oldest Bun that
     `dx-styles/test-support` supports under `mock.module`.
 - `host-mistakes.yml`, on pull requests and pushes to `main` that change an application of
@@ -282,4 +287,4 @@ on the other branch names it. Once the naming vectors land, at every prerelease 
 
 ## 1.x support window
 
-To be decided before 2.0.0.
+For six months after 2.0.0, 1.x gets fixes for regressions and security problems, and nothing new.

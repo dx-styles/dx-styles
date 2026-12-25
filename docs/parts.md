@@ -43,11 +43,31 @@ const popup = css({
 takes neither a part nor its class, so join the class with `cx()`. Call `defineParts()` at the top of
 a module: in a function that takes the name or the parts as parameters the build fails.
 
-An application imports the parts from the library:
+## Style a part from an application
+
+In plain CSS, write a rule on the class of the part: see
+[Restyle a component](./using-a-library.md#restyle-a-component).
+
+In `css()`, import the parts from the library, with [dx-styles and its plugin](./getting-started.md)
+installed. Most components put the `className` that they are given on their root, and `when` reaches
+another part inside the root:
 
 ```ts
 import { select } from "acme";
+import { css } from "dx-styles";
 
+export const wide = css({
+  [`& ${select.popup.when.open}`]: { padding: "16px" },
+});
+// <Select className={wide} />
+```
+
+`[select.popup.is.open]` does nothing in such a style: it asks for a root with the state of the
+popup.
+
+An element of your own can follow the state of a component around it:
+
+```ts
 export const hint = css({
   [`${select.root.when.disabled} &`]: { opacity: 0.5 },
 });
@@ -205,23 +225,6 @@ defineParts(
 ```
 
 A part has no local state with the name of a state that it lists.
-
-## Publish parts
-
-In a build the call becomes a plain object. An application reads it from the published module
-without running the library. WyW's CLI replaces the call only in a module that also emits CSS, so
-keep the parts in such a module if the CLI builds the library. WyW's `eval.strategy: "static"` reads
-only a `const` that is exported by its name. It does not follow `export *` or read a frozen object,
-and a bundler may write `const` as `var`: see
-[tokens and themes](./tokens-and-themes.md#publish-a-contract), which holds for parts too.
-
-```ts
-export { acmeStates, select } from "./parts.js";
-```
-
-The classes, the names of states and their attributes are part of what the library publishes. An
-application breaks when one of them changes. The [styling manifest](./manifest.md) lists them in a
-file, for documentation and tests.
 
 ## Recipes over parts
 

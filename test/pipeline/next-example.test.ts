@@ -59,6 +59,11 @@ describe.each([
     expect(declarations.indexOf("padding-inline-start")).toBeGreaterThan(shorthand);
   });
 
+  // `prefixer: false` in the options for Turbopack and in those for webpack.
+  test("holds no prefix of WyW's own, such as -ms-grid", async () => {
+    expect((await nextCss(variant)).join("\n")).not.toContain("-ms-");
+  });
+
   test("keeps :dir(rtl) in the application's own WyW output", async () => {
     expect(
       directionForm(readRules(await nextCss(variant)), "appRightToLeft_"),

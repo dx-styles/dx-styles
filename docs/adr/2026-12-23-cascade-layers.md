@@ -10,6 +10,9 @@ Amended: 2026-12-24, a module holds the order statement once, and it names the s
 library's layer: an application that runs cssnano on each file and joins the files, as Nuxt does, failed on the
 statements between the rules.
 Amended: 2026-12-24, with the styling manifest, which has no `cascade` entry and no list of `!important` declarations.
+Amended: 2026-12-24, corrected after more runs: a library's lower top-level layer needs a place in a statement also in
+an application without layers, `after` orders only the layers that builds declare, a statement that SvelteKit's layout
+imports can lose in development, and SolidStart needs `noExternal` only for a library without a `solid` condition.
 
 ## Context
 
@@ -365,7 +368,8 @@ CSS always wins. A library that needs some rules to beat an application's utilit
 - **Hand-written layers before and between.** A library may also keep CSS it writes in top-level layers of its own
   before or between the application's layers, not only after the build's layer. The application's statement names
   every such layer and is parsed before any of the library's CSS, and each such layer gets its own call of the
-  diagnostics. The build's own output still sits only in `cascade.layer`.
+  diagnostics. The build's own output still sits only in `cascade.layer`. CSS that only has to rank below the components
+  goes into a sublayer before `components` instead, which the build's statement orders.
 - **A layered `!important`**, as a last resort. It beats unlayered normal and important declarations, important
   utilities in later application layers and normal inline styles. Only an `!important` in an application layer
   declared before the library's, or an inline `!important`, beats it. For a kit built on another kit, the base's
@@ -403,6 +407,9 @@ cascade: { layer: "contoso", after: ["northwind"] } // contoso is built on north
   each base's own list (below) does the same when only the direct base is listed (under Yarn PnP, when this package
   provides the base's peers). Every kit of the chain then keeps its order whatever order the bundle loads them in, also
   without an application statement, when every kit of the chain builds with `after` and its bases' fields are current.
+  This holds for the layers that the kits' builds declare. A top-level layer that a base writes by hand is in no
+  published list: `acme-base`, meant to rank below `acme`, ranks above a downstream whose CSS loads first, unless a
+  package of its own publishes that layer and `acme` lists it in `after`, or the application's statement names it.
   Bases that do not build on each other keep the order in which they are listed; on the page, such kits rank in the
   order the page first loads them.
 - A kit may list a base inside its own outer layer: `cascade: { layer: "vendor.northwind", after: ["vendor.acme"] }`
@@ -483,7 +490,7 @@ first rule of the first stylesheet they load:
 
 | Setup | Statement |
 | --- | --- |
-| No layers of its own | none while no library on the page has a trailing layer and every kit built on another builds with `after`: unlayered application rules always win over the library; only element resets move into a layer (the diagnostics warn). A library with a trailing layer needs `@layer acme, acme-final;` (with a downstream, the row "A base with a trailing layer, and a kit built on it"). A downstream built without `after` needs `@layer acme, northwind;`: a bundle that imports each module's own CSS first declares the downstream's layer before its base's, and every downstream override loses |
+| No layers of its own | none while no library on the page has a hand-written top-level layer and every kit built on another builds with `after`: unlayered application rules always win over the library; only element resets move into a layer (the diagnostics warn). A library with a trailing layer needs `@layer acme, acme-final;` (with a downstream, the row "A base with a trailing layer, and a kit built on it"). One with a layer below its build's needs `@layer acme-base, acme;`, since `acme-base` ranks above the components when a component's CSS loads first, unless the library orders the two itself: with one stylesheet that opens with `acme-base`, while no kit built on the library loads before it, or with a package of its own that publishes `acme-base` for the library's `after`. A downstream built without `after` needs `@layer acme, northwind;`: a bundle that imports each module's own CSS first declares the downstream's layer before its base's, and every downstream override loses |
 | Tailwind CSS v4 | `@layer properties, theme, base, acme, components, utilities;`, above `@import "tailwindcss"` in the Tailwind entry file (a separate reset goes into `base` or a layer before it) |
 | Tailwind CSS v4, a library inside its `components` (`layer: "components.acme"`) | none when Tailwind's CSS is parsed first (Tailwind's own file declares these layers); otherwise this statement, first: `@layer properties, theme, base, components, utilities;`. This placement writes the application's layer name into the library's CSS and its downstreams' statements. With a kit built on it, the application always needs a statement, first, that names that kit: `@layer properties, theme, base, components, northwind, utilities;` |
 | A library with a trailing layer (`acme-final`) | `@layer properties, theme, base, acme, components, utilities, acme-final;` |
@@ -528,20 +535,21 @@ it, and SvelteKit 3.5.2, whose build loads the CSS of two kits that only one pag
 | Next.js App Router | first import of `app/layout.tsx` | Next.js 16.5.1, with libraries imported from server or client components: the statement stayed first in `next dev` and `next build`, Turbopack and webpack, on eager, lazy (`next/dynamic`, `await import()`) and navigated routes. It also stayed first with `experimental.cssChunking` `"strict"` (webpack), with `"graph"` (a Turbopack build) and with `inlineCss`. A module that uses a library, imported above that file, puts the library first under Turbopack. Under webpack it does so when the library's CSS is imported through server components only; webpack kept the layout's CSS first when a `"use client"` module sat before the library's CSS import. `"strict"` is webpack-only: under Turbopack, `next dev` exits with an error and `next build` fails |
 | Next.js pages router | first import of `pages/_app.tsx`; the libraries in `transpilePackages` | Next.js 16.5.1, Turbopack and webpack, in development and in a build. Without `transpilePackages` a route that uses a library answers 500 in development, and the build fails with `Unknown file extension ".css"`. A module that uses a library, imported above that file, puts the library first. webpack's development server sends a page without stylesheets, which JavaScript adds |
 | React Router framework mode | first import of `app/root.tsx`; the libraries in Vite's `ssr.noExternal` | React Router 8.5.4 and 7.18.7: dev follows module order after hydration (its first paint is right); the build follows it when only the root uses the library |
-| SvelteKit | a `<style>` element with the statement, first in the head of `src/app.html`, above `%sveltekit.head%`; the libraries in `ssr.noExternal` | SvelteKit 3.5.2, in development and in a build. A statement in the file that `src/routes/+layout.svelte` imports first is right in development, which follows import order after hydration. In the build it loses once the layout and a page use the same library: the build links that library's CSS before the layout's, whatever the order of the imports |
+| SvelteKit | a `<style>` element with the statement, first in the head of `src/app.html`, above `%sveltekit.head%`; the libraries in `ssr.noExternal` | SvelteKit 3.5.2, in development and in a build; 3.5.3 and 3.7.0 too. A statement in the file that `src/routes/+layout.svelte` imports first is not reliably right in development: SvelteKit loads the layout and the page side by side, and the page's CSS came first in 5 of 200 loads, and in 94 of 96 loads of a page that imports a plain CSS file. In the build it loses once the layout and a page use the same library: the build links that library's CSS before the layout's, whatever the order of the imports. Below `%sveltekit.head%`, the `<style>` element loses in the build. A build whose Content Security Policy forbids inline styles (`style-src 'self'`) blocks the element, which development does not show; a `<link>` in its place, to a file in `static/` with the statement, holds under that policy (3.7.0) |
 | Nuxt | first entry of `css` in `nuxt.config`; the libraries in `vite.ssr.noExternal` | Nuxt 4.7.1: without `noExternal` a route that uses a library answers 500, in development and in a build; the `css` option stays first in dev and build; in dev, a route that does not load a library's JavaScript keeps that library's server-rendered links ahead of the application's CSS |
 | Astro | a `<style is:inline>` element with the statement, first in the layout's `<head>`; the libraries in `vite.resolve.noExternal` | Astro 7.5.2, in development and in a static build, with `<ClientRouter />`. A statement in a file that the layout imports first is right in development and loses in the build, which orders stylesheets by how deep in the page's imports they are |
-| SolidStart | first import of `src/app.tsx`; the libraries in `ssr.noExternal` | SolidStart 2.2.5, which runs on Solid 1.9, in development and in a build. In development the server's page has none of the libraries' CSS until hydration. Without `noExternal` a route that uses a library never finishes loading in development, and no error is printed |
+| SolidStart | first import of `src/app.tsx`; a library without a `solid` export condition in `ssr.noExternal` | SolidStart 2.2.5, which runs on Solid 1.9, in development and in a build. In development the server's page has none of the libraries' CSS until hydration by default. It has it with an import of the library's joined stylesheet in `src/app.tsx`, or with `solidStart({ css: { filter: { exclude: /node_modules\/(?!@acme\/solid\/)/ } } })`. Without `noExternal` a route that uses a library without a `solid` condition never finishes loading in development, and no error is printed |
 | Tailwind CSS v4, in any host above | the first rule of the Tailwind entry file, above `@import "tailwindcss"`: `@layer properties, theme, base, acme, components, utilities;`; the entry file is the first import above | Tailwind 4.3.5 (`@tailwindcss/postcss`, `@tailwindcss/turbopack`, `@tailwindcss/vite`) writes `@layer properties;` above the statement when a utility in use needs one of its registered properties. It writes its own `@layer theme, base, components, utilities;` where the import was. Neither changes the order the statement sets (Next.js 16.5.1 with Turbopack and webpack, and React Router 8.5.4, dev and build). Written below the import, the statement comes after Tailwind's, and every library layer beats Tailwind's utilities (Next.js Turbopack dev, React Router 8.5.4 dev) |
 
-The docs promise no bundler's tolerance of a wrong import order. Turbopack follows import order, and so do React Router,
-SvelteKit and a Vite application in development. Their builds follow it inside one CSS file; when the library's CSS is a
-file of its own, React Router links the root's CSS first, and SvelteKit and a Vite application link the library's first.
-webpack follows import order too for a library's CSS that the root layout reaches through server components only, and
-keeps the layout's CSS first when a `"use client"` module sits between the layout and the library's CSS import, a client
-header or a library component module with the directive. Nuxt's `css` option keeps the application first. With kits
-built on others, the statement names every kit of a chain, bases included, and Vite's server-rendering hosts list every
-kit of the chain in the setting that the table names.
+The docs promise no bundler's tolerance of a wrong import order. Turbopack follows import order, and so do React Router
+and a Vite application in development; SvelteKit in development loads the layout and the page side by side, so either
+can come first. The builds of the last three follow it inside one CSS file; when the library's CSS is a file of its own,
+React Router links the root's CSS first, and SvelteKit and a Vite application link the library's first. webpack follows
+import order too for a library's CSS that the root layout reaches through server components only, and keeps the layout's
+CSS first when a `"use client"` module sits between the layout and the library's CSS import, a client header or a
+library component module with the directive. Nuxt's `css` option keeps the application first. With kits built on others,
+the statement names every kit of a chain, bases included, and in Vite's server-rendering hosts the setting that the
+table names lists every kit of the chain that needs it.
 
 Naming the library's layer: name it after the library or its package scope, so the layer says whose CSS it is (`acme`,
 `acme-ui`); avoid the top-level words of applications' usual layers (Tailwind's `properties`, `theme`, `base`,
@@ -850,9 +858,9 @@ Prior art:
   and `@keyframes` at the top level, or come from `keyframes()`.
 - Applications that layer their own CSS write one statement as the first rule of the first stylesheet they load. Its
   place matters, and a wrong place fails silently, which the diagnostics report in development.
-- A kit built on another kit keeps its order over its base with `after`, without the application's help. A kit meant
-  to be extended publishes `"dx-styles": { "layers": [...] }`, and renaming its layer, or building it on another kit,
-  is a breaking change for the kits built on it. A base that moves its CSS into a layer says so in its changelog.
+- A kit built on another kit keeps its order over its base's build with `after`, without the application's help. A kit
+  meant to be extended publishes `"dx-styles": { "layers": [...] }`, and renaming its layer, or building it on another
+  kit, is a breaking change for the kits built on it. A base that moves its CSS into a layer says so in its changelog.
 - A library or an application whose CSS sits inside an outer layer keeps that place with a dotted `cascade.layer`.
 - The layer name, the sublayers, the published values and the manifest come from the library's build; applications
   cannot rename a library's layers.

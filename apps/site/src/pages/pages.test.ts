@@ -34,7 +34,9 @@ describe("the pages of the site", () => {
     const guides = files
       .filter((file) => file.endsWith(".md") && !file.startsWith("adr/"))
       .map((file) => `docs/${file}`);
-    const listed = DOC_GROUPS.flatMap(({ docs }) => docs.map(([, path]) => path));
+    const listed = DOC_GROUPS.flatMap(({ docs }) => docs.map(([, path]) => path)).filter((path) =>
+      path.startsWith("docs/"),
+    );
     expect([...listed, ...DOCS_WITHOUT_PAGE].sort()).toEqual(guides.sort());
   });
 

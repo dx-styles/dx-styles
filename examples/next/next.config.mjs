@@ -1,5 +1,17 @@
 import { withWyw } from "@wyw-in-js/nextjs";
 
-export default withWyw({
-  reactStrictMode: true,
-});
+const wyw = {
+  displayName: true,
+  prefixer: false,
+  processors: {
+    dxStyles: {
+      minifyClassNames: false,
+    },
+  },
+};
+
+export default withWyw(
+  { reactStrictMode: true },
+  // Turbopack reads the first, webpack the second.
+  { turbopackLoaderOptions: wyw, loaderOptions: wyw },
+);

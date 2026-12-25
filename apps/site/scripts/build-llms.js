@@ -3,9 +3,9 @@
 // (https://llmstxt.org convention). Runs after the client build.
 import { mkdir, writeFile } from "node:fs/promises";
 
-import { DOC_GROUPS, readSource } from "./docs-lib.js";
+import { SITE_ORIGIN } from "./blog-lib.js";
+import { DOC_GROUPS, readSource, toPlainCopy } from "./docs-lib.js";
 
-const SITE_ORIGIN = "https://dx-styles.dev";
 const DIST_DIR = new URL("../dist/", import.meta.url);
 
 const MIGRATION_GROUP = "Move to dx-styles";
@@ -42,7 +42,7 @@ const main = async () => {
 
   const contents = new Map();
   for (const [slug, path] of [...DOCS, ...MIGRATIONS]) {
-    const text = await readSource(path);
+    const text = toPlainCopy(await readSource(path), path);
     const heading = text.match(/^# (.+)$/m);
     titles.set(slug, heading ? heading[1].trim() : slug);
     contents.set(slug, text);

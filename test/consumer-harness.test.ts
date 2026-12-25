@@ -6,21 +6,25 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { installTarball, listPackedFiles, packPackage } from "./packed-package";
+import { readGuide } from "./read-guide";
 import { errorOf, transformStyles } from "./wyw-transform";
 
 /**
  * The consumer harness: a fixture library built the way UI kits ship, and
  * applications that install the packed library and the packed dx-styles.
  *
- * - `acme`: Vite library mode with `preserveModules` and WyW's `outputMetadata`,
- *   declarations by `tsc -b`, and a `files` list that keeps WyW's metadata out and
- *   has the styling manifest that the package makes of it.
+ * - `acme`: built with the `vite.config.ts` and the `package.json` of
+ *   `docs/publishing-a-library.md`, declarations by `tsc -b`, and the styling
+ *   manifest that the package makes of WyW's metadata. A second build runs `tsc`
+ *   and the command of that page.
  * - `app`: builds with WyW, reads the library's values in its own styles and
  *   type-checks against the emitted declarations.
  * - `northwind`: a kit on the packed library that extends one of its blocks.
  * - `jest-app` and `vitest-app`: render the library's component under Jest
- *   (jsdom, CommonJS mode) and Vitest (jsdom), and replace `dx-styles` with
- *   `dx-styles/test-support` for a component module.
+ *   (jsdom, CommonJS mode) and Vitest (jsdom), with the configs of
+ *   `docs/using-a-library.md`, and replace `dx-styles` with
+ *   `dx-styles/test-support` for a component module. `vitest-app` reads the
+ *   computed styles that the page's `app.css` gives.
  * - `bun-app`: the same replacement with Bun's `mock.module`.
  * - `plain`: imports the root under Node and Bun without the plugin and without
  *   a DOM and calls every value export.
@@ -42,6 +46,7 @@ const bin = {
   tsc: join(projectRoot, "node_modules", "typescript", "bin", "tsc"),
   vite: join(projectRoot, "node_modules", "vite", "bin", "vite.js"),
   vitest: join(projectRoot, "node_modules", "vitest", "vitest.mjs"),
+  wyw: join(projectRoot, "node_modules", "@wyw-in-js", "cli", "bin", "wyw-in-js.js"),
 };
 
 const SHARED_MODULES = ["card.js", "contract-errors.js", "contracts.js"];
@@ -61,8 +66,17 @@ let acmeRoot = "";
 /** The exports of `shared/contracts.js` in the application's build. */
 let builtContracts: Omit<ContractResults, "messages"> | null = null;
 
-function run(command: string, args: readonly string[], cwd: string): string {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8" });
+function run(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>> = {},
+): string {
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
 
   if (result.status !== 0) {
     throw new Error(
@@ -79,8 +93,9 @@ async function setUpFixture(
   packages: Readonly<Record<string, string>>,
   /** Modules of `shared` to copy, by the folder they go to. */
   shared: Readonly<Record<string, readonly string[]>> = {},
+  copyName = name,
 ): Promise<string> {
-  const target = join(workRoot, name);
+  const target = join(workRoot, copyName);
   await cp(join(fixturesRoot, name), target, { recursive: true });
 
   for (const [folder, files] of Object.entries(shared)) {
@@ -92,6 +107,15 @@ async function setUpFixture(
   for (const [packageName, tarball] of Object.entries(packages)) {
     await installTarball(tarball, join(target, "node_modules"), packageName);
   }
+
+  return target;
+}
+
+/** Copies `acme` with the `package.json` of the guide. */
+async function setUpAcme(copyName: string): Promise<string> {
+  const target = await setUpFixture("acme", { "dx-styles": dxStylesTarball }, {}, copyName);
+  const manifest = readGuide("publishing-a-library.md", "## `package.json`", "json");
+  await writeFile(join(target, "package.json"), manifest);
 
   return target;
 }
@@ -150,7 +174,11 @@ beforeAll(async () => {
   workRoot = await mkdtemp(join(tempRootBase, "run-"));
   dxStylesTarball = packPackage(projectRoot, workRoot);
 
-  acmeRoot = await setUpFixture("acme", { "dx-styles": dxStylesTarball });
+  acmeRoot = await setUpAcme("acme");
+  await writeFile(
+    join(acmeRoot, "vite.config.mjs"),
+    readGuide("publishing-a-library.md", "## Build with Vite"),
+  );
   run(
     "node",
     [bin.vite, "build", "--config", join(acmeRoot, "vite.config.mjs"), acmeRoot],
@@ -302,11 +330,63 @@ describe("consumer harness", () => {
     expect(built).not.toMatch(/createTokenContract|declaredOn|Palette/u);
   }, 120_000);
 
+  it("builds the fixture library with tsc and WyW's CLI, for the same application", async () => {
+    const cliRoot = await setUpAcme("acme-cli");
+    const heading = "## Build without Vite";
+    await writeFile(
+      join(cliRoot, "wyw.config.mjs"),
+      readGuide("publishing-a-library.md", heading, "js"),
+    );
+    run(
+      "node",
+      [bin.tsc, "-p", "tsconfig.json", "--emitDeclarationOnly", "false", "--outDir", "dist"],
+      cliRoot,
+    );
+    const command = readGuide("publishing-a-library.md", heading, "sh");
+    expect(command).toStartWith("wyw-in-js ");
+    run("sh", ["-c", command.replace("wyw-in-js", `node "${bin.wyw}"`)], cliRoot);
+
+    const built = (file: string) => readFileSync(join(cliRoot, "dist", file), "utf8");
+    expect(built("theme.js")).toContain('import "./theme.css";');
+    expect(built("tokens.js")).not.toContain("createTokenContract(");
+    // This module emits no CSS, so its calls stay.
+    expect(built("parts.js")).toContain("defineParts(");
+
+    const appRoot = await setUpFixture(
+      "app",
+      {
+        acme: packPackage(cliRoot, await mkdtemp(join(workRoot, "pack-"))),
+        "dx-styles": dxStylesTarball,
+      },
+      { src: ["contracts.js"] },
+      "app-cli",
+    );
+    run(
+      "node",
+      [bin.vite, "build", "--config", join(appRoot, "vite.config.mjs"), appRoot],
+      appRoot,
+    );
+    const { button, keyframes } = readBuiltModule(
+      join(appRoot, "dist", "main.js"),
+      "{ button: m.mutedButtonClassName, keyframes: m.keyframesName }",
+      appRoot,
+    ) as { button: string; keyframes: string };
+    const appCss = readCss(join(appRoot, "dist"));
+    for (const rule of [...button.split(" ").map((name) => `.${name}{`), `@keyframes ${keyframes}{`]) {
+      expect(appCss).toContain(rule);
+    }
+    expect(appCss).toContain(".acme-dark{--acme-color-surface:black;");
+  }, 120_000);
+
   it("renders the packed library's component under Jest and replaces dx-styles with test-support", async () => {
     const jestRoot = await setUpFixture(
       "jest-app",
       { acme: acmeTarball, "dx-styles": dxStylesTarball },
       { ".": SHARED_MODULES },
+    );
+    await writeFile(
+      join(jestRoot, "library.config.cjs"),
+      readGuide("using-a-library.md", "## Tests", "js"),
     );
     run("node", [bin.jest, "--ci", "--config", join(jestRoot, "jest.config.cjs")], jestRoot);
     expectBuiltContracts("Jest", readContracts(jestRoot));
@@ -318,8 +398,18 @@ describe("consumer harness", () => {
       { acme: acmeTarball, "dx-styles": dxStylesTarball },
       { ".": SHARED_MODULES },
     );
-    const output = run("node", [bin.vitest, "run", "--root", vitestRoot], vitestRoot);
-    expect(output).toContain("3 passed");
+    for (const [file, code] of Object.entries({
+      "app.css": readGuide("using-a-library.md", "## Restyle a component", "css"),
+      "layers.css": readGuide("using-a-library.md", "## The application's statement", "css"),
+      "vitest.config.mjs": readGuide("using-a-library.md", "## Tests"),
+    })) {
+      await writeFile(join(vitestRoot, file), code);
+    }
+    const output = run("node", [bin.vitest, "run", "--root", vitestRoot], vitestRoot, {
+      // The jsdom of this repository is the one that Jest installs, which ignores rules in layers.
+      NODE_OPTIONS: `--import ${pathToFileURL(join(vitestRoot, "use-jsdom-31.mjs")).href}`,
+    });
+    expect(output).toContain("5 passed");
     expectBuiltContracts("Vitest", readContracts(vitestRoot));
   }, 120_000);
 

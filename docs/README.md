@@ -1,43 +1,52 @@
 # dx-styles Docs
 
-`dx-styles` is a compiler-backed CSS-in-TS package for deterministic static CSS extraction.
+Styles are written in TypeScript, and the build extracts them into static CSS.
 
-The authoring API is small:
+## Use a library built with dx-styles
 
-- `css(...)` for static style objects and composition.
-- `keyframes(...)` for shareable animation names.
-- `recipe(...)` for one-element variant selectors.
-- `slotRecipe(...)` for multipart variant selectors.
-- `splitRecipeProps(...)` and `splitSlotRecipeProps(...)` for variant-driven component props.
-- `createTokenContract(...)`, `createTheme(...)`, `createGlobalTheme(...)`, and `assignVars(...)` for
-  CSS variable contracts.
-- `createVar(...)` and `setVar(...)` for single CSS variables, and `varName(...)`, `parseVarRef(...)`,
-  `fallbackVar(...)` and `emptyValue` for the references that they and contracts hold.
-- `defineParts(...)` for the public classes and the states of a component, and `extendParts(...)` to
-  add to those of another module.
-- `variantAttributes(...)` for the chosen variants as attributes, which an application can select.
-- `cx(...)` for runtime class name joining without creating CSS.
+- [Use a library](./using-a-library.md): the `@layer` statement that puts its CSS and yours in order, how to
+  restyle its components, and tests
 
-## Guides
+## Write styles
 
-- [Getting started](./getting-started.md)
-- [Authoring styles](./authoring.md)
-- [Keyframes](./keyframes.md)
-- [Recipes](./recipes.md)
-- [Slot recipes](./slot-recipes.md)
-- [Tokens and themes](./tokens-and-themes.md)
-- [Parts and states](./parts.md)
-- [Runtime values](./runtime-values.md)
-- [RTL authoring](./rtl.md)
-- [WyW integration](./wyw-integration.md)
-- [Styling manifest](./manifest.md)
-- [Diagnostics](./diagnostics.md)
-- [Atomic output](./atomic-output.md)
-- [Explain tooling](./explain.md)
-- [Release process](./release-process.md)
+- [Getting started](./getting-started.md): install, with Vite or Next.js
+- [Authoring styles](./authoring.md): `css()`, `cx()` and style handles
+- [Recipes](./recipes.md): `recipe()` and `splitRecipeProps()`, the variants of one element
+- [Slot recipes](./slot-recipes.md): `slotRecipe()`, the variants of several elements
+- [Keyframes](./keyframes.md): `keyframes()`
+- [Runtime values](./runtime-values.md): `assignVars()`, `setVar()`, and `createVar()` for a single
+  variable
+- [RTL authoring](./rtl.md): right-to-left styles
+- [Atomic output](./atomic-output.md): one class for each declaration
 
-## Migration
+## Style a UI kit
 
+What a component library promises to applications that restyle it, in plain CSS and with `dx-styles`.
+
+- [Decide what is public before the first release](./ui-kit/public-names.md)
+- [One layer for the kit, placed by the application](./ui-kit/one-layer.md)
+- [Show a state as an attribute](./ui-kit/states.md)
+- [Give people a variable, not just a property](./ui-kit/variables.md)
+- [Let a component work without a theme](./ui-kit/defaults.md)
+- [Let a theme set text and background, and reach the popup](./ui-kit/themes.md)
+- [Export the public names as code](./ui-kit/exported-names.md)
+- [Review public names like any other API](./ui-kit/review-names.md)
+
+## Publish a library
+
+- [Publish a library](./publishing-a-library.md): the build, `package.json`, and what to tell applications
+- [Tokens and themes](./tokens-and-themes.md): `createTokenContract()`, `createTheme()` and
+  `createGlobalTheme()`
+- [Parts and states](./parts.md): `defineParts()`, `extendParts()` and `variantAttributes()`
+- [WyW integration](./wyw-integration.md): the options of the build, cascade layers, and tests
+  without the plugin
+- [Styling manifest](./manifest.md): `collectStylingManifest()`, one file that lists what others may
+  style
+- [Diagnostics](./diagnostics.md): `checkCascade()`, a check of the page's layers in development
+
+## Migrate
+
+- [From dx-styles 1.x](./migration/from-1.x.md): what changes in 2.0, and what to write
 - [From styled-components](./migration/from-styled-components.md)
 - [From Linaria](./migration/from-linaria.md)
 - [From Pigment CSS](./migration/from-pigment-css.md)
@@ -50,7 +59,7 @@ properties.
 
 These calls emit CSS: `css`, `recipe`, `slotRecipe`, `keyframes`, `createTheme` and
 `createGlobalTheme`. An application gets the CSS of a library only from the modules that its bundler
-keeps (see [Publish global themes](./tokens-and-themes.md#publish-global-themes)).
+keeps (see [`sideEffects`](./publishing-a-library.md#packagejson)).
 
 Use direct package imports for extracted APIs:
 

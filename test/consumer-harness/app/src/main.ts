@@ -4,15 +4,14 @@ import {
   buttonVars,
   fadeIn,
   field,
-  internals,
   menu,
   select,
   selectStyles,
   surface,
   theme,
-  tokens,
 } from "acme";
 import { dark, defaults } from "acme/theme";
+import { internals, tokens } from "acme/tokens";
 import {
   assignVars,
   css,

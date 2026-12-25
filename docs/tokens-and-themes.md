@@ -47,7 +47,8 @@ export const darkTheme = createTheme(tokens, {
 });
 ```
 
-Apply the class at any stable boundary, such as the document root or an application shell.
+Put the class on `<html>`, and the whole page has the theme. On an element inside the page, it does
+not reach a popup that a portal puts outside that element: give the popup the class too.
 
 A theme sets every leaf that has no default. A leaf with a [default](#defaults) may be left out: the
 theme then declares nothing for it. A group may not: write `{}` for one in which the theme sets
@@ -209,7 +210,7 @@ listing every leaf again.
 In an application, import such a module bare, `import "./tokens";`, once, for example in its entry.
 An import of `tokens` that only styles read does not bring the rule: the build puts the references
 into the CSS and removes the import. A library needs more: see
-[Publish global themes](#publish-global-themes).
+[The CSS of a theme](./publishing-a-library.md#the-css-of-a-theme).
 
 - **Contract.** Write a name or a chain of members, such as `tokens` or `tokens.color`. Any other
   expression is a build error: bind it to a constant first.
@@ -226,10 +227,10 @@ it at the top of a module.
 
 ### Which theme wins
 
-In the sublayer `tokens` a global theme loses to every theme class. There a theme on an attribute or
-a class also ties with the defaults on `:root`, and the one that loads last wins: give such a theme
-`sublayer: "themes"`. In `themes` it ranks like a class of the same specificity, and dx-styles
-promises no order between two equal ones. A theme that must win over the others of the library on the
+In the sublayer `tokens` a global theme loses to every theme class of its library. There a theme on
+an attribute or a class also ties with the defaults on `:root`, and the one that loads last wins:
+give such a theme `sublayer: "themes"`. In `themes` it ranks like a class of the same specificity,
+and dx-styles promises no order between two equal ones. A theme that must win over the others of the library on the
 same element goes in a later sublayer, such as `contrast`:
 
 ```ts
@@ -247,6 +248,20 @@ Write the defaults on `:where(:root)` there. It has no specificity, so a theme c
 whatever loads first; on `:root` they tie. A second rule on `:where(:root)`, such as the one above,
 ties with the defaults. So put the values of a media condition into the `extra` of the defaults and
 of each theme, where they follow the values of the call.
+
+A kit built on the library has a later layer, so its global themes win over every theme of its base
+on the same element, theme classes too. Its brand on `:root` would also replace the base's dark
+values on `<html>`. So the kit writes the brand again for each mode of its base:
+
+```ts
+import { tokens } from "acme";
+import { createGlobalTheme } from "dx-styles";
+
+createGlobalTheme(":root", tokens, { color: { accent: "#0f766e" } });
+createGlobalTheme('[data-acme-theme="dark"]', tokens, { color: { accent: "#5eead4" } }, {
+  sublayer: "themes",
+});
+```
 
 Two calls on one selector both apply. To add declarations to a named theme of the library or of a
 kit it is built on, write a global theme on its class, with `sublayer: "themes"`:
@@ -440,62 +455,3 @@ not set, the whole declaration is invalid and the card has no shadow.
 `emptyValue` is a reference to `--dx-styles-empty`, a property that nothing may declare. dx-styles
 reports a declaration of it as an error. An empty string is no empty value: `"--x": ""` declares
 nothing.
-
-## Publish a contract
-
-The build replaces `createTokenContract()` with a plain object of references, so an application
-reads a library's contract in its own build without running the library. WyW's CLI does so only in a
-module that also emits CSS. In any other module the call stays and runs in the application, where it
-gives the same names and defaults.
-
-- List dx-styles in the `dependencies` of the library. An application may have another version: its
-  styles, `createTheme()`, `assignVars()`, `setVar()` and `varName()` take a contract of any version.
-- An application on dx-styles 1.x needs 1.7.2 or later to pass these four functions a contract that
-  has defaults, and for the types of a contract with groups. Its styles take the references as they
-  are.
-- Between two versions of dx-styles, TypeScript checks the keys of a contract that has groups, and a
-  full theme needs its leaves with a default too, unless it is `partial`. A contract without groups
-  accepts an unknown key there, and a full theme of it a missing leaf; the build reports the leaf.
-- WyW's `eval.strategy: "static"` reads only an exported `const` that holds a plain object. Do not
-  wrap the contract in `Object.freeze()`, and keep the `const` in the published file: Vite 8 writes
-  a top-level `const` as `var` unless `build.rollupOptions.output.topLevelVar` is `false`. The
-  default strategy, `"hybrid"`, reads both.
-- `"static"` cannot read a call that WyW's CLI left in place when the library is installed outside
-  the folder of the build, as in a workspace that hoists its packages. For such applications keep
-  the contract in a module that also emits CSS.
-
-## Publish global themes
-
-A bundler drops a module that runs nothing, with its CSS, unless the package lists the module in
-`sideEffects`. The module of a global theme is such a module. A component that reads `tokens` in its
-styles does not keep it either: the build puts the references into the CSS and leaves no import that a
-bundler keeps. Three ways bring the CSS into an application:
-
-- **An entry of its own**, for a theme that no component reads. Export the module from the package,
-  list it in `sideEffects`, and let the application import it once, in its root:
-  `import "acme/dark";`. Import it after the CSS file that holds the application's
-  [`@layer` statement](./wyw-integration.md#the-applications-statement).
-- **A bare import**, for defaults that every component needs. Write `import "./tokens";` in each
-  component module, next to its other imports, and list the module in `sideEffects`. An entry that
-  only exports components, such as `index.js`, runs nothing itself: a bare import there needs the
-  entry in the list too, and then every import of the entry brings the CSS.
-- **A read in code that runs**, such as `fill={tokens.color.fg}` in a component. It needs no list.
-
-List the source and the built file. The library's own build reads the list too, and drops the bare
-import of a source that is not in it:
-
-```json
-{
-  "sideEffects": [
-    "**/*.css",
-    "./src/tokens.ts",
-    "./dist/tokens.js",
-    "./src/dark.ts",
-    "./dist/dark.js"
-  ],
-  "exports": { ".": "./dist/index.js", "./tokens": "./dist/tokens.js", "./dark": "./dist/dark.js" }
-}
-```
-
-The same holds for a kit that gives its base's theme new values with
-`createGlobalTheme(".acme-dark", …)`: give that module an entry of its own.

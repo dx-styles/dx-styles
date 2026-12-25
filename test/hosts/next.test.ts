@@ -7,13 +7,13 @@ import {
   APP_RENDERED_CALLS,
   HOST_UNIVERSE,
   appStylesModule,
+  buildHost,
   expectedWinners,
   filesUnder,
   firstStatement,
   freePort,
   hostKits,
   plainHostKits,
-  prepareHost,
   readHostPage,
   renderedValues,
   renderedValuesScript,
@@ -26,6 +26,7 @@ import {
 
 const engines = { chromium, firefox, webkit } as const;
 const quiet = { NEXT_TELEMETRY_DISABLED: "1" };
+const build = (bundler: "turbopack" | "webpack") => (dir: string) => void runIn(dir, "next", ["build", `--${bundler}`], quiet);
 
 for (const bundler of ["turbopack", "webpack"] as const) {
   describe(`Next.js App Router with ${bundler}, next build and next start`, () => {
@@ -34,8 +35,7 @@ for (const bundler of ["turbopack", "webpack"] as const) {
     let dir: string;
 
     beforeAll(async () => {
-      ({ dir } = await prepareHost(`next-${bundler}`, { "app/styles.ts": appStylesModule() }, hostKits, "next"));
-      runIn(dir, "next", ["build", `--${bundler}`], quiet);
+      dir = await buildHost(`next-${bundler}`, build(bundler), { "app/styles.ts": appStylesModule() }, hostKits, "next");
       const port = await freePort();
       server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
       browser = await engines[inject("hostEngine")].launch();
@@ -111,8 +111,7 @@ export default function RootLayout({ children }) {
 
 for (const bundler of ["turbopack", "webpack"] as const) {
   test(`docs: with ${bundler}, an import that uses the kit above the statement puts the kit's CSS first`, async () => {
-    const { dir } = await prepareHost(`next-${bundler}-above`, { "app/layout.jsx": LAYOUT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
-    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const dir = await buildHost(`next-${bundler}-above`, build(bundler), { "app/layout.jsx": LAYOUT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
     const port = await freePort();
     const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
     const browser = await engines[inject("hostEngine")].launch();
@@ -150,8 +149,7 @@ export default function RootLayout({ children }) {
 for (const bundler of ["turbopack", "webpack"] as const) {
   const outcome = bundler === "turbopack" ? "puts the kit's CSS first" : "keeps the application's statement first";
   test(`docs: with ${bundler}, the kit's "use client" module imported above the statement ${outcome}`, async () => {
-    const { dir } = await prepareHost(`next-${bundler}-client-above`, { "app/layout.jsx": LAYOUT_CLIENT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
-    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const dir = await buildHost(`next-${bundler}-client-above`, build(bundler), { "app/layout.jsx": LAYOUT_CLIENT_ABOVE, "app/styles.ts": appStylesModule() }, hostKits, "next");
     const port = await freePort();
     const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
     const browser = await engines[inject("hostEngine")].launch();
@@ -175,8 +173,7 @@ for (const bundler of ["turbopack", "webpack"] as const) {
 
 for (const bundler of ["turbopack", "webpack"] as const) {
   test(`with ${bundler} and northwind built without cascade.after, the application's statement still ranks northwind above acme`, async () => {
-    const { dir } = await prepareHost(`next-${bundler}-plain`, { "app/styles.ts": appStylesModule() }, plainHostKits, "next");
-    runIn(dir, "next", ["build", `--${bundler}`], quiet);
+    const dir = await buildHost(`next-${bundler}-plain`, build(bundler), { "app/styles.ts": appStylesModule() }, plainHostKits, "next");
     const port = await freePort();
     const server = await startServer(dir, "next", ["start", "-H", "127.0.0.1", "-p", String(port)], port, quiet);
     const browser = await engines[inject("hostEngine")].launch();

@@ -174,7 +174,8 @@ it belongs after theme, base and before components, utilities,
 but the layers come in the order acme, theme, base, components,
 utilities. Write this statement as the first rule of the first
 stylesheet the application loads:
-@layer theme, base, acme, components, utilities;`;
+@layer theme, base, acme, components, utilities;
+It moves only "acme"; check the place of every other layer in it.`;
 
 export const INSTALL = `npm install dx-styles
 npm install --save-dev @wyw-in-js/vite`;

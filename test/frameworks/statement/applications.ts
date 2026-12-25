@@ -56,7 +56,7 @@ function copyOf(host: Host): Promise<{ readonly dir: string }> {
         // React Router installs isbot into an application that does not name it.
         "package.json": `{ "type": "module", "dependencies": { "isbot": "5.2.5" } }\n`,
       },
-      kits,
+      host.kits ?? kits,
       source(host),
     );
   copies.set(folder, copy);
@@ -69,7 +69,7 @@ export type Edit = readonly [file: string, edit: (text: string) => string];
 export interface Variant {
   readonly stylesheet?: keyof typeof stylesheets;
   readonly edits?: readonly Edit[];
-  /** The module of acme that `kit.js`, which the root imports, uses. */
+  /** The module of a kit that `kit.js`, which the root imports, uses. */
   readonly kit?: string;
   readonly env?: NodeJS.ProcessEnv;
 }
@@ -165,11 +165,16 @@ export const click = (route: string) => (page: Page) =>
  * Checks on the built page of the lazy route that it is lazy. Development serves the same files, and there
  * Nuxt links the kits' CSS on every page.
  */
-async function expectLazy({ lazyMark }: Host, url: string): Promise<void> {
+async function expectLazy(
+  { lazyMark }: Host,
+  url: string,
+  { kit = "acme" }: Variant,
+): Promise<void> {
   if (lazyMark === undefined) {
     const layers = await readServerLayers(url);
-    // Only the routes use northwind.
-    expect(layers.filter((name) => name.startsWith("northwind."))).toEqual([]);
+    // Only the routes use the kit that the root does not use.
+    const lazy = kit === "acme" ? "northwind." : "acme.";
+    expect(layers.filter((name) => name.startsWith(lazy))).toEqual([]);
   } else expect(await (await fetch(url)).text()).toContain(lazyMark);
 }
 
@@ -225,6 +230,6 @@ export async function expectEverywhere(
     client: all(client, expected),
     server: all(server, onServer),
   });
-  if (mode === "build") await expectLazy(host, `${url}lazy`);
+  if (mode === "build") await expectLazy(host, `${url}lazy`, variant);
   return url;
 }

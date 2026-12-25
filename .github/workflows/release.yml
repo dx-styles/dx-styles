@@ -82,7 +82,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Cloudflare deploys dx-styles.dev from the branch `latest` and from no other
-      # (see docs/release-process.md). A prerelease goes under `next` and leaves it.
+      # (see RELEASING.md). A prerelease goes under `next` and leaves it.
       - name: Move the site to the release
         if: steps.publish.outputs.published == 'true'
         run: |
