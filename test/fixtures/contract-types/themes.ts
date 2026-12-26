@@ -154,6 +154,7 @@ export function themeOfContract<const C extends TokenContract<ContractShape>>(
   return createTheme(contract, values, options);
 }
 themeOfContract(flat, { bg: "red", gap: "8px", weight: "600" });
+themeOfContract(nested, { color: { bg: "red", fg: "white" }, font: { weight: "600" } });
 
 // Options typed `ThemeOptions` may hold `partial: true`, which the form of 1.7.1 does not take: a helper
 // over the shape and a theme without a default leaf need `Omit<ThemeOptions, "partial">`.

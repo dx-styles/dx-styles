@@ -16,6 +16,10 @@ Amended: 2026-12-24, with the styling manifest: it has the labels, and nothing c
 Amended: 2026-12-24, with one reader for styles, themes and references: the grammar of a fallback has the address in
 `url()`, and an escape of hex digits takes one white space after it, a line break included.
 
+Amended: 2026-12-26, with what a later 2.x may name: the names that the rules give are frozen, their build errors are
+not, and `$root` is reserved for a group's own token, which the types read as a group. The counts of the type check are
+measured again.
+
 ## Context
 
 A library built with dx-styles exposes custom properties of several sorts: design tokens that themes set; component
@@ -156,8 +160,9 @@ A leaf's list replaces the contract's.
 
 ### Names
 
-These rules are part of the dx-styles 2.x contract; shared test vectors pin their output, and a change is a major
-release.
+These rules are part of the dx-styles 2.x contract; shared test vectors pin their output, and a change of a name that
+they give is a major release. A build error of these rules gives no name. So a minor may give a name in its place, if
+every 2.x copy reads that name, and every contract that builds today keeps its names.
 
 - **Name characters**: the code points that CSS Syntax Level 3 allows in an identifier without escapes, read by code
   point: ASCII letters and digits, `-`, `_`, and the non-ASCII ranges that its definition of an ident code point
@@ -332,7 +337,8 @@ comment   = "/*", ? any characters up to the first "*/" ?, "*/";
 - **A word for run-time writers inside `declaredOn`**, such as `"script"`. It would change the type of a list that
   typed manifest readers already switch on; facts about run time, if they come, get a field of their own.
 - **Escaped characters in names** (`--a\.b`). Every such name would have two forms, the escaped CSS text and the name
-  that `style.setProperty()` takes, and the frozen test vectors would change; only a major release could add them.
+  that `style.setProperty()` takes. A copy of 2.0 does not read a reference to such a name, so only a major release
+  could add them.
 - **`{group.token}` references inside `$default`**, as design-token files write them. A `$default` already names
   another leaf through its reference; a generator resolves the paths when it writes the contract.
 - **A stronger hash for hashed names.** A second hash function to maintain; with one function, a collision is a
@@ -389,7 +395,7 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | `test/browser/empty-values.test.ts` |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71) |
 | The same 100 modules reading the contract, the contract with a default on every third leaf, and a plain object of the same references | five alternating runs on Node 24.4.1, on one machine: medians of 170, 172 and 166 ms; the CSS from the plain object is byte-identical to that from the contract | measured once, with no test |
-| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()`, `createTheme()` and `createGlobalTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.00, 1.47, 0.31 and 0.36 million instantiations against ceilings of 1.50, 2.20, 0.48 and 0.54 million | `test/type-performance/contract-cases.test.ts` |
+| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()`, `createTheme()` and `createGlobalTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 0.96, 1.47, 0.26 and 0.32 million instantiations against ceilings of 1.50, 2.20, 0.48 and 0.54 million | `test/type-performance/contract-cases.test.ts` |
 | `style={assignVars(…)}` when the result type carries a brand property, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 with @types/react 19.2 | a type error for an optional and for a required property; ``Record<`--${string}`, string \| number>`` compiles, also in spreads | `test/contract-types.test.ts` |
 | A nested contract typed by another version of dx-styles, passed to a function typed from the shape alone, and to `assignVars()` | rejected by the first; accepted by `assignVars()`, which still rejects an unknown key | `test/contract-types.test.ts`, and `test/cross-major.test.ts` for a library built with 1.7.1 |
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |
@@ -430,17 +436,22 @@ Prior art:
   `setVar()` or `varName()` need dx-styles 2, or a 1.7 patch release that reads references with fallbacks and has the
   same two overloads; the documentation names the minimum version. That patch release is planned and not yet released;
   its version number goes here when it ships.
-- The naming rules, the hash, the reference grammar and the way a default is written are frozen for 2.x; one file of
-  test vectors is shared by the 1.7 patch release and 2.0.
+- The names that the naming rules give, the hash, the reference grammar and the way a default is written are frozen for
+  2.x; one file of test vectors is shared by the 1.7 patch release and 2.0. What the rules reject is not frozen: see
+  "Names".
 - `category`, `stability`, `deprecated`, `$description` and `declaredOn` never change CSS, names or the published
   contract. Unknown `$` keys are build errors, so a later 2.x can add leaf keys without changing what a contract that
   builds today means. A leaf object with a new `$` key stays a leaf for the types of every 2.x copy of dx-styles.
-- A later key on a group or on the contract as a whole (a category for a group, a key for a group's own token, run-time
-  facts or aliases for the whole contract), and a later kind of `$default` value (a function, say), force an upgrade
+- A later key on a group or on the contract as a whole (a category for a group, run-time facts or aliases
+  for the whole contract), and a later kind of `$default` value (a function, say), force an upgrade
   on applications and libraries that type-check against a library that uses them, and are accepted as such. A
   library's declarations print the contract's whole shape, and an older copy's types read a group's `$` key as a
   required leaf, and a `$default` that is not a string or `0` as no contract at all in a flat contract and as a
   required leaf in a nested one. Type tests pin both with a hand-written declaration file.
+- The key `$root` is reserved for a group's own token, by the name that design-token files give it, and forces no
+  such upgrade. It fails the build of 2.0 as any other `$` key on a group does, but the types of 2.0 read an object with this
+  key as a group, also where it is the only key. Otherwise they would read such a group as one leaf, and
+  `css({ color: tokens.brand })` would compile against a library of a later 2.x and write no color.
 - WyW can deprecate `token-contract-call`; that is WyW's decision.
 
 ## Verification
@@ -473,5 +484,9 @@ by 2.0, in its build, at run time and in its types; the build time of a 1,000-le
   contracts across versions of dx-styles, the minimum dx-styles version for applications that use a library built
   with 2.0, and a mapping from design-token files in the Design Tokens Format Module to contracts, with a generator
   recipe.
+- With a reader of design-token files, in a later 2.x: a readable name for a key that holds other characters
+  (`"extra small"`), and `$root` as the value of its group. Until then both are build errors. A leaf under a key with
+  other characters takes a `$name`, and the value of a group takes another key and a `$name`:
+  `{ accent: { base: { $name: "accent" }, hover: null } }`.
 - A WyW issue proposing to deprecate `token-contract-call`
   ([wyw-in-js/wyw-in-js issue 558](https://github.com/wyw-in-js/wyw-in-js/issues/558)).

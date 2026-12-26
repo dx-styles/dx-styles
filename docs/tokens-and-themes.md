@@ -414,7 +414,8 @@ name that another contract of the same file has. Set a `$name` on one of them. O
 compared: two leaves with one `$name` share the property, and a theme that sets both keeps the value
 of the later leaf.
 
-The names are part of what a library publishes. The rules above do not change within 2.x.
+The names are part of what a library publishes: a name that these rules give does not change within 2.x.
+A key that is an error today may get a name in a later 2.x.
 
 ## Describe the properties
 

@@ -1,5 +1,5 @@
 // Themes over the contracts of `later-kit.d.ts`, in one copy of dx-styles.
-import { functionDefault, groupKey, nestedFunctionDefault, today } from "acme-kit";
+import { functionDefault, groupKey, nestedFunctionDefault, ownValue, today } from "acme-kit";
 import { createTheme } from "dx-styles";
 
 createTheme(today, { color: { bg: "white" } });
@@ -15,3 +15,9 @@ createTheme(functionDefault, {});
 createTheme(nestedFunctionDefault, { color: { bg: "black", fg: "white" } });
 createTheme(nestedFunctionDefault, { color: { fg: "white" } }); // error
 createTheme(nestedFunctionDefault, { color: { fg: "white" } }, { partial: true });
+
+// The value of a group itself is a leaf of the group.
+createTheme(ownValue, { accent: { $root: "red", hover: "blue" }, brand: { $root: "red" }, gap: {} });
+createTheme(ownValue, { brand: { $root: "red" } }, { partial: true });
+createTheme(ownValue, { brand: "red" }, { partial: true }); // error
+createTheme(ownValue, { accent: { hover: "blue" }, brand: { $root: "red" }, gap: {} }); // error
