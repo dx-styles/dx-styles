@@ -242,9 +242,14 @@ describe("two WyW plugin instances in one Vite build", () => {
       });
     });
 
-    test(`with disjoint include patterns (${variant}) and no statement, the kit's rule wins: pinned`, async () => {
-      await inFrameAsync([cssOf(name(variant))], element2(variant), (frame) => {
-        expect(property(frame, "div", "--acme-probe")).toBe("ui");
+    // The CSS that the bundler puts first differs between versions of WyW.
+    test(`with disjoint include patterns (${variant}) and no statement, the layer that the file opens last wins`, async () => {
+      const css = cssOf(name(variant));
+      const layers = new Set([...css.matchAll(/@layer (app|ui)\b/gu)].map(([, layer]) => layer));
+
+      expect(layers.size).toBe(2);
+      await inFrameAsync([css], element2(variant), (frame) => {
+        expect(property(frame, "div", "--acme-probe")).toBe([...layers][1]);
       });
     });
   }

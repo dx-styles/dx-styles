@@ -25,6 +25,8 @@ Amended: 2026-12-24, with the styling manifest: what its collector compares acro
 Amended: 2026-12-24, with `variantAttributes`, which is in the repository for recipes over parts. The config of a slot
 recipe takes a list of parts only, and not `true` or one key. A recipe that does not declare the option is an error of
 the call and not of the types. Two recipes that write one attribute on one part are not reported.
+Amended: 2026-12-26: what this record says of WyW and `:global()` holds for WyW before 2.9, and a key with
+`& :global(<selector>)` builds only in the semantic output without `cascade`.
 
 ## Context
 
@@ -376,12 +378,12 @@ northwindSelect.northwindBadge.className; // "northwind-select__badge"
   String methods on handle strings are not statically analyzable: WyW 2.7.2 and 2.8.0 evaluate only `Math.round`,
   `toLowerCase` and `toUpperCase` among member calls, so a `.slice()` makes the default `hybrid` strategy evaluate the
   module in Node and makes `static` fail.
-- `when` gives a descendant prefix, so `${select.root.when.disabled} &` also matches the parts of a block nested in the
-  root. A library that nests a block in itself writes a child combinator where that matters. Below a key of a
-  `":global()"` block, such a prefix is a build error under the `cascade` option with stylis, because its `&` does not
-  stand first; there the whole selector is a key of the block (see the record on cascade layers). A popup portaled out
-  of the root is not inside it: no prefix of the root or the trigger reaches it, so the popup is a part with its own
-  states (`select.popup.is.closed`).
+- `when` gives a descendant prefix, so `${select.root.when.disabled} &` also matches the parts of a block nested in
+  the root. A library that nests a block in itself writes a child combinator where that matters. Below a key of a
+  `":global()"` block, such a prefix is a build error under the `cascade` option with stylis and in the atomic output,
+  because its `&` does not stand first; there the whole selector is a key of the block (see the record on cascade
+  layers). A popup portaled out of the root is not inside it: no prefix of the root or the trigger reaches it, so the
+  popup is a part with its own states (`select.popup.is.closed`).
 - Parts are elements. A pseudo-element (`::before`, `::placeholder`, `::backdrop`, `::picker(select)`, a range thumb,
   `::scroll-marker`, …) is styled from its originating part: the part's handle, then the pseudo-element
   (`${part.is.open}::backdrop`). A pseudo-element's own state is a pseudo-class written after it, where the browser
@@ -401,7 +403,8 @@ northwindSelect.northwindBadge.className; // "northwind-select__badge"
   horizontal writing, so the order means nothing to a browser. Nothing moves over an entry that sets the top or the
   bottom of the family too, such as an `@media` key with `padding`. csso, which no host here runs by default, also moves
   a shorthand of one class over a side of another. No order in a style prevents that: the guide says to turn its
-  `restructure` option off. Nothing moves in the atomic output, where each declaration is a rule of its own.
+  `restructure` option off. Nothing moves among atoms, where each declaration is a rule of its own; in the rules of a
+  `":global()"` block it does.
 
   In vertical writing the inline start is the top or the bottom, in both directions. A style that sets a vertical
   `writing-mode` at any of its levels and a side under `$rtl` at any other is therefore a build error, and so is a
@@ -725,7 +728,7 @@ gives as "expected" or "not run" comes from no run.
 | Whole styles with `$rtl`, written ones and random ones with states, at-rules, children, pseudo-elements and shorthands, states of parts, recipes with and without parts, and joined classes: without `cascade`, with it, and as atoms, at two widths | in right-to-left every element, its `::before` and its child have the values of left-to-right with the sides swapped, on a right-to-left page, on an island and by the `direction` property; a left-to-right island of a right-to-left page has the values of left-to-right; checked in Chromium; the other engines run it in CI | `test/browser/rtl-mirror.test.ts` |
 | `$rtl` on a class with one without it on the element, in both orders, and in vertical writing set by an ancestor | right-to-left has both sides; the left padding is the top one; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
 | The names of the sides in builds: Vite 8 at its default target, at a raised one, at Chrome 64 and Safari 12, with a `build.target` of `es2019` alone and beside a raised `build.cssTarget`, with esbuild as the minifier and in the dev server; Next.js 16.5.1 with Turbopack and with webpack, a kit's CSS and the application's own | the logical names are kept in all of them but the one at Chrome 64 and Safari 12 and the one with `es2019` alone, where each side asks for the language; the webpack build joins `padding` and `padding-top` and keeps the side of `$rtl` behind them | `test/pipeline/rtl-vite.test.ts`, `test/pipeline/next-example.test.ts` |
-| The keys `&:dir(rtl)`, `:dir(rtl) &` and `&:dir(rtl)::before` beside a side of `$rtl`, also in a `":global()"` block and below a `& :global(<selector>)` key, on a Vite 8 library build that keeps `:dir()` | they do nothing in left-to-right and give the sides that the author wrote in right-to-left; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
+| The keys `&:dir(rtl)`, `:dir(rtl) &` and `&:dir(rtl)::before` beside a side of `$rtl`, also in a `":global()"` block and below a key for an ancestor, on a Vite 8 library build that keeps `:dir()` | they do nothing in left-to-right and give the sides that the author wrote in right-to-left; checked in Chromium; the other engines run it in CI | `test/browser/cascade-rtl.test.ts` |
 | A mirrored `::before`, written `.x:dir(rtl)::before` and `:dir(rtl) .x::before` in hand-written CSS, on a right-to-left page, on a left-to-right island and on an element with its own `dir=rtl` | both forms are valid, and on the right-to-left page both mirror; on the island and on the element with its own `dir`, the element form follows the element's direction and 1.7's form does not; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
 | The order `.x::before:dir(rtl)`, a pseudo-class after the pseudo-element | the rule is dropped, and `::before` keeps its unmirrored margins (`5px / 0px`); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |
 | The routes for kits that key right-to-left in another way, in hand-written CSS: the selector state `:is(.acme-rtl, .acme-rtl *, [dir=rtl], [dir=rtl] *)`, the `:where()` forms, a direction-sign custom property under `[dir=ltr]` and `[dir=rtl]`, and logical properties | the selector state matches under the class and under the attribute, also in a left-to-right island of a `dir="rtl"` page, and not under `dir="auto"` with right-to-left text, at (0,2,0); `.x:where(:dir(rtl))` and `:where(.northwind-rtl) .x` weigh (0,1,0); the sign follows the nearest `dir="ltr"` or `dir="rtl"` only when both selectors set it, and does not follow `dir="auto"`, where `:dir(rtl)` on the element does; `padding-inline-start` follows the element's direction however it is set; checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |

@@ -96,6 +96,8 @@ A package with a `sideEffects` list has to name the module there, the source and
 `"./src/motion.ts", "./dist/motion.js"`. Otherwise the bundler drops the import with the rule: the
 element does not move, and nothing reports it. Import the animation from its module. If the import goes
 through a barrel, such as `./motion/index.ts`, name the source and the built file of the barrel too.
+WyW before 2.8 loses the rule when the barrel has `export * from "./spin"`, in any package. Write
+`export { spin } from "./spin"` there.
 
 ### An animation of a library
 

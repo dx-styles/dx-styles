@@ -50,7 +50,7 @@ describe("a call on the result of a call", () => {
 
   it.each(cases)("does not lose what follows %s()", async (name, args, rest) => {
     const call = await build(name, args, "");
-    // Up to 2.8.1, WyW gives the arguments of the inner call to the chain only, and the build stops.
+    // WyW 2.9.0 and older give the arguments of the inner call to the chain only, and the build stops.
     const chain = await build(name, args, rest).catch((error: unknown) => error as Error);
 
     if (chain instanceof Error) {

@@ -17,10 +17,11 @@ import {
   type StylePrimitive,
 } from "../style-primitives.js";
 import {
+  isAuthoredRtlKey,
   isNonElementAtRule,
   isRtlAncestorKey,
+  NO_RTL,
   normalizeSelector,
-  readGlobalItem,
   type RtlState,
   splitSelectorItems,
   stripLiterals,
@@ -47,8 +48,6 @@ export const LOGICAL_ALIGNMENTS: ReadonlyMap<string, string> = new Map([
   ["left", "start"],
   ["right", "end"],
 ]);
-
-const NO_RTL: RtlState = { disabled: true, enabled: false };
 
 export function isRtlMarkerKey(key: string): boolean {
   return key === RTL_MARKER || key === NOFLIP_MARKER;
@@ -81,24 +80,10 @@ export function isWrittenByRtl(key: string, value: StyleEntry): boolean {
     : values.length > 0 && LOGICAL_SIDES.has(key);
 }
 
-/**
- * Whether a key holds what the author wrote for right-to-left, which keeps its
- * sides: `:dir(rtl) &`, or `&:dir(rtl)`, also right before a pseudo-element.
- */
-function isAuthoredRtlKey(key: string): boolean {
-  return splitSelectorItems(key).every(
-    (item) =>
-      isRtlAncestorKey(item) ||
-      /^&:dir\(rtl\)(?:$|::|:(?:after|before|first-letter|first-line))/u.test(
-        normalizeSelector(item),
-      ),
-  );
-}
-
-/** Whether a selector is `& :global(<selector>)`, whatever stands before or after it: WyW drops the keys nested in it. */
+/** Whether a selector is `& :global(<selector>)`, whatever stands before or after it: WyW before 2.9 drops the keys nested in it. */
 function dropsNestedKeys(selector: string): boolean {
-  const global = readGlobalItem(selector);
-  return global !== null && /&\s+$/u.test(stripLiterals(global.before));
+  const [before, ...rest] = selector.split(":global(");
+  return rest.length > 0 && /&\s+$/u.test(stripLiterals(before));
 }
 
 interface StylePart {
@@ -223,15 +208,16 @@ export function readMarkedSide(property: string): MarkedSide | null {
 
 interface Level {
   readonly forAtoms: boolean;
-  /** Whether a `":global()"` block is above, where WyW drops what stands before `&`. */
+  /** Whether a `":global()"` block is above, where WyW before 2.9 drops what stands before `&`. */
   readonly inGlobalBlock: boolean;
   readonly rtl: RtlState;
 }
 
 function levelToCSS(style: StyleObject, level: Level): string {
   const rtl = nextRtlState(style, level.rtl);
-  // An atom is a rule of its own, so there a minifier has nothing to join.
-  const entries = rtl.enabled && !level.forAtoms ? placeBlockSides(style) : Object.entries(style);
+  // An atom is a rule of its own, so there a minifier has nothing to join. The rules of a block are no atoms.
+  const areAtoms = level.forAtoms && !level.inGlobalBlock;
+  const entries = rtl.enabled && !areAtoms ? placeBlockSides(style) : Object.entries(style);
   // stylis writes the declarations of a level before its nested keys. A build without stylis writes
   // this text, where a declaration after a nested key would win over it.
   const declarations = entries.filter(([, value]) => !isStyleObject(value));

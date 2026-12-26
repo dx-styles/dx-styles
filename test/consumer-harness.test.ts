@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { installTarball, listPackedFiles, packPackage } from "./packed-package";
 import { readGuide } from "./read-guide";
 import { errorOf, transformStyles } from "./wyw-transform";
+import { isWywAtLeast } from "./wyw-version";
 
 /**
  * The consumer harness: a fixture library built the way UI kits ship, and
@@ -524,21 +525,25 @@ describe("consumer harness", () => {
         { classNameSlug: "[title]", pluginOptions: { eval: { strategy } }, root: appRoot },
       );
 
+    const cssText = [
+      '.box[data-side="top"]{color:red;}',
+      ".acme-select[disabled] .box{color:green;}",
+      '.box:not([data-state="open"])>span{color:blue;}',
+      ".box:not(:is(:focus-visible, .acme-focused *)){color:navy;}",
+      ".acme-menu.acme-menu-current .box{color:teal;}",
+    ].join("");
+
     for (const strategy of ["static", "hybrid"]) {
-      expect((await build("northwind", strategy)).cssText.trim(), strategy).toBe(
-        [
-          '.box[data-side="top"]{color:red;}',
-          ".acme-select[disabled] .box{color:green;}",
-          '.box:not([data-state="open"])>span{color:blue;}',
-          ".box:not(:is(:focus-visible, .acme-focused *)){color:navy;}",
-          ".acme-menu.acme-menu-current .box{color:teal;}",
-        ].join(""),
-      );
+      expect((await build("northwind", strategy)).cssText.trim(), strategy).toBe(cssText);
     }
 
-    expect(await errorOf(() => build("northwind/all", "static"))).toContain(
-      'eval.strategy: "static" cannot fall back to the build-time evaluator',
-    );
+    if (isWywAtLeast("2.8.0")) {
+      expect((await build("northwind/all", "static")).cssText.trim()).toBe(cssText);
+    } else {
+      expect(await errorOf(() => build("northwind/all", "static"))).toContain(
+        'eval.strategy: "static" cannot fall back to the build-time evaluator',
+      );
+    }
   }, 60_000);
 
   it("reads a second kit's extension of the packed library, with and without evaluation", async () => {

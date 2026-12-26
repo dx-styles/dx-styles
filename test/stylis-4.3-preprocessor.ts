@@ -8,6 +8,7 @@ import type { Preprocessor } from "@wyw-in-js/transform";
 import { projectRoot } from "./wyw-transform.ts";
 
 const STYLIS_IMPORT = 'from "stylis";';
+const RELATIVE_IMPORT = /from "(\.{1,2}\/[^"]+)";/gu;
 
 interface StylisPreprocessorModule {
   readonly createStylisPreprocessor: (options: {
@@ -25,8 +26,8 @@ const loaded = new Map<StylisCopy, Promise<StylisPreprocessorModule>>();
 
 async function loadCopy(copy: StylisCopy): Promise<StylisPreprocessorModule> {
   // WyW's own stylis preprocessor, its middleware included, with its one
-  // import of stylis pointed at the copy; the rest of the file is
-  // WyW's code as installed.
+  // import of stylis pointed at the copy; the rest of the file is WyW's code
+  // as installed, and the files that it imports beside it are WyW's own.
   const transformEntry = createRequire(join(projectRoot, "package.json")).resolve("@wyw-in-js/transform");
   const source = join(dirname(transformEntry), "transform/generators/createStylisPreprocessor.js");
   const text = await readFile(source, "utf8");
@@ -34,11 +35,16 @@ async function loadCopy(copy: StylisCopy): Promise<StylisPreprocessorModule> {
   const manifestPath = createRequire(join(projectRoot, "package.json")).resolve(`${copy}/package.json`);
   const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { readonly module: string };
   const entry = pathToFileURL(join(dirname(manifestPath), manifest.module)).href;
-  const patched = text.replace(STYLIS_IMPORT, `from ${JSON.stringify(entry)};`);
+  const pointed = text.replace(STYLIS_IMPORT, `from ${JSON.stringify(entry)};`);
 
-  if (patched === text) {
+  if (pointed === text) {
     throw new Error(`${source} has no line importing ${STYLIS_IMPORT}; the route on another stylis cannot be built.`);
   }
+
+  const patched = pointed.replaceAll(
+    RELATIVE_IMPORT,
+    (_, path: string) => `from ${JSON.stringify(pathToFileURL(join(dirname(source), path)).href)};`,
+  );
 
   const target = join(projectRoot, ".tmp", copy, "createStylisPreprocessor.mjs");
   await mkdir(dirname(target), { recursive: true });
@@ -48,7 +54,7 @@ async function loadCopy(copy: StylisCopy): Promise<StylisPreprocessorModule> {
 }
 
 /**
- * WyW 2.7's stylis preprocessor running on another copy of stylis, for WyW's
+ * WyW's stylis preprocessor running on another copy of stylis, for WyW's
  * `preprocessor` option: what a build that resolves that version gets.
  */
 export async function createStylisPreprocessorOn(

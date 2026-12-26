@@ -401,7 +401,7 @@ describe("the selector of a global theme", () => {
     ".a &",
     ":global(.a)",
     ":root :global(.a)",
-    // WyW reads this one in a string and behind an escape as well.
+    // WyW before 2.9 reads this one in a string and behind an escape as well.
     '[data-x=":global(.a)"]',
     ".a\\:global(.b)",
     ":is(:root",

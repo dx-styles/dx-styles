@@ -79,8 +79,8 @@ const bodies: Readonly<Record<string, readonly [body: string, count: number]>> =
       `export const root = css({ $rtl: true, "@media print": { "&:dir(rtl)": { left: 1 }, left: 2, padding: 1, paddingRight: 3, paddingTop: 4 }, left: 5 });`,
       6,
     ],
-    "css() with $rtl below & :global()": [
-      `export const root = css({ $rtl: true, "& :global(.d)": { "@media print": { left: 1, "&:dir(rtl)": { left: 2 }, right: 3 }, left: 4 }, left: 5 });`,
+    "css() with $rtl below an ancestor's key": [
+      `export const root = css({ $rtl: true, ".d &": { "@media print": { left: 1, "&:dir(rtl)": { left: 2 }, right: 3 }, left: 4 }, left: 5 });`,
       5,
     ],
     "recipe()": [

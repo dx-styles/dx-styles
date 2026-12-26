@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { cx } from "../src/index.ts";
 import { generateRtlStyles } from "./rtl-styles.ts";
+import { isWywAtLeast } from "./wyw-version.ts";
 import { errorOf, projectRoot, type StyleTransformOptions, transformStyles } from "./wyw-transform.ts";
 
 const filename = join(projectRoot, "test/fixtures/rtl-vectors/styles.ts");
@@ -26,6 +27,9 @@ const buildStyle = async (style: string, options?: StyleTransformOptions) =>
 
 const errorOfStyle = (style: string, options?: StyleTransformOptions) =>
   errorOf(() => build(`export const root = css(${style});`, options));
+
+/** What WyW 2.9 and later make of a `:global()` key, or what the versions before it do. */
+const since29 = (css: string, before: string) => (isWywAtLeast("2.9.0") ? css : before);
 
 /** A style with `$rtl: true` and its CSS. A second text is the one of the atomic output. */
 const vectors: Readonly<Record<string, readonly [style: string, semantic: string, atomic?: string]>> = {
@@ -114,6 +118,11 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, ":global()": { ".k": { left: 1, ":dir(rtl) /* a */ &": { left: 2 }, "/* b */ &:dir(rtl)": { top: 3 } } } }`,
     ".k{inset-inline-start:1px;}.k:dir(rtl){left:2px;}.k:dir(rtl){top:3px;}",
   ],
+  'a ":global()" block with a top padding after a side, which goes before it in the atomic output too': [
+    `{ $rtl: true, ":global()": { ".k": { padding: 8, paddingLeft: 32, paddingTop: 12 } } }`,
+    ".k{padding:8px;padding-top:12px;padding-inline-start:32px;}",
+    ".k{padding:8px;padding-top:12px;padding-inline-start:32px;}",
+  ],
   'a ":global()" block under $noflip': [
     `{ $rtl: true, ":global()": { ".k": { $noflip: true, left: 1, "&:dir(rtl)": { left: 2 } } } }`,
     ".k{left:1px;}.k:dir(rtl){left:2px;}",
@@ -124,7 +133,7 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
   ],
   'a ":global()" block without $rtl, where ":dir(rtl) &" stays what WyW makes of it': [
     `{ ":global()": { ".k": { left: 1, ":dir(rtl) &": { left: 2 } } } }`,
-    ".k{left:1px;}.k{left:2px;}",
+    since29(".k{left:1px;}:dir(rtl) .k{left:2px;}", ".k{left:1px;}.k{left:2px;}"),
   ],
   "a key that is :global(<selector>)": [
     `{ $rtl: true, ":global(.k)": { left: 1 }, "& :global(.d)": { left: 2 } }`,
@@ -142,29 +151,45 @@ const vectors: Readonly<Record<string, readonly [style: string, semantic: string
     `{ $rtl: true, "& :global(.d)": { $noflip: true, left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } } }`,
     ".d .x{left:1px;}.d .x:dir(rtl){left:2px;}@media print{.d .x{left:3px;}}",
   ],
+  "&:dir(rtl) below & :global(<selector>) under $noflip at the top": [
+    `{ $noflip: true, "& :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
+    ".d .x{left:1px;}.d .x:dir(rtl){left:2px;}",
+  ],
   "&:dir(rtl) below & :global(<selector>) with $rtl in an at-rule": [
     `{ "& :global(.d)": { left: 1, "@media print": { $rtl: true, left: 2, "&:dir(rtl)": { left: 3 } } } }`,
     ".d .x{left:1px;}@media print{.d .x{inset-inline-start:2px;}}@media print{.d .x:dir(rtl){left:3px;}}",
   ],
-  "&:dir(rtl) below a key that WyW drops below & :global(<selector>)": [
+  "&:dir(rtl) below a key that WyW before 2.9 drops below & :global(<selector>)": [
     `{ $rtl: true, "& :global(.d)": { left: 1, "&:hover": { left: 2, "&:dir(rtl)": { left: 3 } } } }`,
-    ".d .x{inset-inline-start:1px;}.d .x{inset-inline-start:2px;}.d .x:dir(rtl){left:3px;}",
+    since29(
+      ".d .x{inset-inline-start:1px;}.d .x:hover{inset-inline-start:2px;}.d .x:dir(rtl):hover{left:3px;}",
+      ".d .x{inset-inline-start:1px;}.d .x{inset-inline-start:2px;}.d .x:dir(rtl){left:3px;}",
+    ),
   ],
   "&:dir(rtl) below & :global(<selector>) without $rtl, which stays what WyW makes of it": [
     `{ "& :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 }, "@media print": { left: 3 } } }`,
-    ".d .x{left:1px;}.d .x{left:2px;}@media print{.d .x{left:3px;}}",
+    since29(
+      ".d .x{left:1px;}.d .x:dir(rtl){left:2px;}@media print{.d .x{left:3px;}}",
+      ".d .x{left:1px;}.d .x{left:2px;}@media print{.d .x{left:3px;}}",
+    ),
   ],
   "an at-rule below & :global(<selector>) with no &:dir(rtl) in it, which stays one": [
     `{ "& :global(.d)": { "@media print": { left: 1, "&:hover": { left: 2 }, "&:focus": { left: 3 } } } }`,
-    "@media print{.d .x{left:1px;}.d .x{left:2px;}.d .x{left:3px;}}",
+    since29(
+      "@media print{.d .x{left:1px;}.d .x:hover{left:2px;}.d .x:focus{left:3px;}}",
+      "@media print{.d .x{left:1px;}.d .x{left:2px;}.d .x{left:3px;}}",
+    ),
   ],
   "&:dir(rtl) below & :global(<selector>) with a comment": [
     `{ $rtl: true, "& /* a */ :global(.d)": { "&:dir(rtl)": { left: 2 } } }`,
     ".d .x:dir(rtl){left:2px;}",
   ],
-  "&:dir(rtl) below & :global(<selector>) and what WyW drops after it": [
+  "&:dir(rtl) below & :global(<selector>) and what WyW before 2.9 drops after it": [
     `{ $rtl: true, "& :global(.d):hover": { left: 1, "&:dir(rtl)": { left: 2 } } }`,
-    ".d .x{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}",
+    since29(
+      ".d .x:hover{inset-inline-start:1px;}.d .x:dir(rtl):hover{left:2px;}",
+      ".d .x{inset-inline-start:1px;}.d .x:dir(rtl){left:2px;}",
+    ),
   ],
   "&:dir(rtl) below another ancestor and :global(<selector>)": [
     `{ $rtl: true, ".e & :global(.d)": { left: 1, "&:dir(rtl)": { left: 2 } } }`,

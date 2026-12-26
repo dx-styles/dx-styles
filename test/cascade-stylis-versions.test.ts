@@ -183,12 +183,12 @@ export const floating = css({
       expect(layerOfDeclaration(cssText, "bottom", "anchor(--acme-Anchor-A top)")).toBe("acme.components");
     });
 
-    it("passes view-transition-name with a :global(::view-transition-group()) rule", async () => {
+    it("passes view-transition-name with a ::view-transition-group() rule in a :global() block", async () => {
       const { cssText } = await buildOn(
         copy,
         `export const card = css({
   viewTransitionName: "acme-card",
-  ":global(::view-transition-group(acme-card))": { animationDuration: "1s" },
+  ":global()": { "::view-transition-group(acme-card)": { animationDuration: "1s" } },
 });
 `,
         "view-transition",

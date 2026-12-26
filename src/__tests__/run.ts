@@ -5470,8 +5470,8 @@ async function testAtomicSelectorsMatchTheSemanticModel() {
 
     export const page = css({
       color: "black",
-      ":global(body)": { margin: 0 },
-      "& :global(.dark)": { color: "white" },
+      ":global()": { body: { margin: 0 } },
+      ".dark &": { color: "white" },
     });
     export const labelled = css({ '&[data-label="a  b"]': { color: "teal" } });
     export const ampersand = css({
@@ -5485,7 +5485,7 @@ async function testAtomicSelectorsMatchTheSemanticModel() {
   const atomicCss = atomic.cssText ?? "";
   const page = readExportedClassName(atomic.code, "page");
 
-  // A :global() selector without & is a global rule in both models.
+  // A key of a ":global()" block is a global rule in both models.
   const [globalRule] = /body\s*\{[^}]*\}/u.exec(semanticCss) ?? [];
   assert.ok(globalRule, semanticCss);
   assert.ok(atomicCss.includes(globalRule), atomicCss);

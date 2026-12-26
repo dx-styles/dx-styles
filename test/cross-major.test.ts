@@ -273,7 +273,7 @@ const MESSAGES: Readonly<Record<string, readonly Break[]>> = {
         'css({ $noflip: true, "&::first-letter": { paddingRight: 4 }, "&:dir(rtl)::first-letter": { paddingLeft: 4, paddingRight: 0 } })',
     },
   ],
-  // Of WyW up to 2.8.1. When a later one builds these, take the two rows out of the guide.
+  // Of WyW 2.9.0 and older. When the oldest WyW that dx-styles supports builds these, take the two rows out of the guide.
   "is not a function": [
     { before: 'css(red).concat(" is-open")', after: 'cx(css(red), "is-open")' },
     { before: "recipe(sizes)()", after: "recipe(sizes)" },

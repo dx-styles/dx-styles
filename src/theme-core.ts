@@ -181,8 +181,8 @@ function assertComplete(sets: string, value: number | string): void {
  * browsers and in stylis: it ends where the text ends, and stylis and WyW read no
  * character of it as anything else. No comment is taken, since in `[]` stylis reads a
  * quote in it as the start of a string, nor `--` at the start, which stylis takes for a
- * custom property, nor `:global(`, which WyW reads in a string too. Whether browsers know
- * the selector is not checked: they drop the rule of one they do not know, and no other.
+ * custom property, nor `:global(`, which WyW before 2.9 reads in a string too. Whether browsers
+ * know the selector is not checked: they drop the rule of one they do not know, and no other.
  */
 export function assertSelector(selector: unknown): asserts selector is string {
   const subject = `dx-styles createGlobalTheme() got the selector ${describeValue(selector)}`;

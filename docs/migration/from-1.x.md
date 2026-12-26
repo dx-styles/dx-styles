@@ -105,11 +105,13 @@ export const countLeaves = (shape: ContractShape): number =>
 | `holds "."` | `{ space: { "0.5": null } }` in a contract | `{ space: { "0.5": { $name: "space-half" } } }`, or another key |
 | `Keys that start with "$"` | `{ $gap: null }` in a contract | `{ gap: null }` |
 | `is not one var() reference` | `"var(--acme gap)"` in a contract that you wrote by hand | `"var(--acme-gap)"` |
-| `is not a function` | `css(red).concat(" is-open")` at the top level of a module, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
-| `is not a function` | `recipe(config)()`, or `button()` of a recipe, at the top level of a module | `const button = recipe(config)`, and `button()` in the component |
+| `is not a function`, `Unexpected token` | `css(red).concat(" is-open")` at the top level of a module, where `red` is a style object or an imported `css()` result | `cx(css(red), "is-open")` |
+| `is not a function`, `Unexpected token` | `recipe(config)()`, or `css(button())` with a recipe, at the top level of a module | `const button = recipe(config)`, and `button()` in the component |
 | `and $rtl writes` | A side or `textAlign` under `$rtl`, with a vertical `writingMode` or a `direction` in the same style or recipe | To keep the side: `$noflip: true`, and under `"&:dir(rtl)"` the other side, with `0` or `auto` for this one. To follow the text: `paddingInlineStart` |
 | `and $rtl writes` | A padding of `&::first-letter` under `$rtl` | `$noflip: true`, and under `"&:dir(rtl)::first-letter"` the other padding, with `0` for this one |
 | `set $rtl: true` | In the atomic output: a recipe that sets a side with `$rtl` in one place and without it in another | `$rtl: true` in both |
+| `Versions of WyW read :global() keys`, `the selector around a :global() rule` | In the atomic output: a selector key with `:global(` that is no `":global()"` block, such as `":global(body)"`, `"& :global(.dark)"` or `":global(.dark) &"`, or such a block below `"&:hover"` | `":global()": { body: { … } }`, and `".dark &"` for the other two. Below `"&:hover"`: `"&:hover .chip"`. A list for this element has `&` in every item, `".dark &, .dim &"`, and a list for the page is one key of the block, `"html, body"`. A build names one key at a time, so search your sources for `:global(`; `"@keyframes :global(wave)"` stays. [What to write](../wyw-integration.md#global-keys) |
+| `a ":global()" block` | In the atomic output: in such a block, `":global(.chip)"`, a declaration of its own, `"&:hover"` or `"> .chip"` as its key, or `".dark &"` below `".chip"` | For this element, the key outside the block. For the page, the whole selector as a key of the block: `".dark .chip"` |
 | `a longhand wins over its shorthand` | In the atomic output: `WebkitTextStrokeColor` or `WebkitTextStrokeWidth` before `WebkitTextStroke`, or in the base of a recipe with `WebkitTextStroke` in a variant | `WebkitTextStroke` first. In the variant, the two longhands in its place |
 
 ## Right-to-left
@@ -127,7 +129,7 @@ show in left-to-right too:
 | A `"&:dir(rtl)"` key in a style with `$rtl` | Its sides stay as you wrote them. 1.x mirrored them | The sides for right-to-left, and a reset of the other ones: `auto` for `left` and `right`, `0` for paddings and margins |
 | `$noflip: true` in an `@media` or `"&:hover"` key of a style with `$rtl` | Right-to-left has the side of the key and the one around it | Both sides in the key |
 | A list, `paddingLeft: ["4px", "var(--gap)"]`, or `!important` in `textAlign` under `$rtl`. A `".dark &"` key there, with the class on `<html>`. A pseudo-element there, such as `"&::before"`, under WyW's `preprocessor: "none"` | Right-to-left is mirrored. 1.x did not mirror it | `$noflip: true`, if the sides must stay |
-| A side in a `":global()"` key of a style with `$rtl`. A `"&:dir(rtl)"` key there, below `"& :global(.dark)"` | The mirrored side, and the key, apply in right-to-left only. In 1.x they applied in left-to-right too | What left-to-right should have, if your style made up for that |
+| A side in a `":global()"` key of a style with `$rtl`. A `"&:dir(rtl)"` key below `"& :global(.dark)"`, with `$rtl` or `$noflip` | The mirrored side, and the key, apply in right-to-left only. In 1.x they applied in left-to-right too, except in the semantic output with WyW 2.9. In the atomic output `"& :global(.dark)"` is a build error now: `".dark &"` | What left-to-right should have, if your style made up for that |
 | `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or a vertical `writing-mode` | The sides follow the element, not the page, in left-to-right too. In vertical writing they are the top or the bottom | [Both sides](../rtl.md#where-the-sides-need-your-help) |
 | `textAlign: "left"` with `$rtl`, above a child with a `dir` | The child aligns to its own start, in left-to-right too | `"left"` under `$noflip: true`, and `"right"` under `"&:dir(rtl)"` |
 | A build for older browsers, such as Rspack at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
@@ -165,5 +167,6 @@ wyw({ processors: dxStylesProcessors({ cascade: { layer: "acme" } }) });
 Tokens, themes and components then have a fixed order inside the layer:
 
 - A component wins over a theme class on the same element. With `layer` the later rule won.
-- `":global(.x) &"` in a style is a build error, and so is any `@layer` but `reset`.
+- Any selector key with `:global(` but a [`":global()"` block](../wyw-integration.md#global-keys) is a build
+  error, and so is any `@layer` but `reset`.
 - The atomic output does not take `cascade`.
