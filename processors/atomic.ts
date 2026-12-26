@@ -111,63 +111,6 @@ function hasRelativeUrl(value: string): boolean {
   );
 }
 
-// The :global() rule of the WyW stylis preprocessor, which the semantic model
-// goes through (`stylisGlobalPlugin` of @wyw-in-js/transform, not exported).
-// The atomizer needs the selector it produces to tell a rule that selects the
-// element of the style from a global rule.
-const GLOBAL_SELECTOR_PATTERN = /(&\f( )?)?:global\(/u;
-
-function readNonMediaParent(element: Element): Element | null {
-  let { parent } = element;
-  while (parent !== null) {
-    if (parent.type !== "@media") {
-      return parent;
-    }
-    parent = parent.parent;
-  }
-  return null;
-}
-
-function readGlobalSelectorModifiers(element: Element): { base: boolean; space: boolean } {
-  const parent = readNonMediaParent(element);
-
-  if (
-    parent !== null &&
-    (((parent.children as Element[]).length === 0 && parent.value.includes(":global(")) ||
-      !element.value.includes(":global("))
-  ) {
-    return readGlobalSelectorModifiers(parent);
-  }
-
-  const match = GLOBAL_SELECTOR_PATTERN.exec(element.value);
-  if (match === null) {
-    throw new Error(`dx-styles atomic output cannot read the :global() selector "${element.value}".`);
-  }
-
-  return { base: match[1] !== undefined, space: match[2] !== undefined };
-}
-
-function resolveGlobalSelector(element: Element, selector: string): string {
-  if (!selector.includes(":global(")) {
-    return selector;
-  }
-
-  const { base, space } = readGlobalSelectorModifiers(element);
-  const tokens = tokenize(selector);
-  const index = tokens.findIndex((token, at) => token === ":" && tokens[at + 1] === "global");
-
-  if (index < 0) {
-    return "";
-  }
-
-  return [
-    ...(tokens[index + 2] === "()" ? tokens.slice(index + 4) : [tokens[index + 2].slice(1, -1)]),
-    space ? " " : "",
-    ...(base ? tokens.slice(0, index - 1) : []),
-    space ? "" : " ",
-  ].join("");
-}
-
 /** Replaces the `&` that stands for the styled element; an `&` in a string is text. */
 function replaceStyleMarker(selector: string, replacement: string): string {
   const tokens = tokenizeSelector(selector);
@@ -302,9 +245,8 @@ function readRtlSides(
 }
 
 interface CollectedStyle {
-  readonly className: string;
   readonly rtlSides: ReadonlyMap<Element, string>;
-  /** Rules whose :global() selector leaves the element of the style out. */
+  /** The rules of a `":global()"` block. */
   readonly globalRules: string[];
   readonly groups: DeclarationGroup[];
   readonly passthrough: PassthroughRule[];
@@ -325,15 +267,8 @@ function collectDeclarationGroups(
       const globalSelectors: string[] = [];
 
       (element.props as string[]).forEach((selector) => {
-        const resolved = resolveGlobalSelector(element, selector);
-        if (
-          resolved === selector ||
-          findStyledElementToken(tokenizeSelector(resolved), style.className) !== undefined
-        ) {
-          selectors.push(resolved);
-        } else {
-          globalSelectors.push(selector);
-        }
+        // checkGlobalStyleKeys() lets no `:global(` through but the key of a block, whose rules are global.
+        (selector.includes(":global()") ? globalSelectors : selectors).push(selector);
       });
 
       if (globalSelectors.length > 0) {
@@ -501,7 +436,6 @@ export function atomizeStyle(input: AtomizeStyleInput): AtomizedStyle {
   const elements = compile(`.${input.className}{${input.cssText}}`);
   const collected: CollectedStyle = {
     rtlSides: readRtlSides(elements),
-    className: input.className,
     globalRules: [],
     groups: [],
     passthrough: [],

@@ -164,7 +164,7 @@ export const scopedAnchor = css({ anchorName: "--acme-Scoped", position: "absolu
 export const scopedPlaced = css({ position: "absolute", positionAnchor: "--acme-Scoped", top: "anchor(bottom)", left: "anchor(left)", width: "5px", height: "5px" });
 export const tryAnchor = css({ anchorName: "--acme-Try", position: "absolute", top: "120px", left: "10px", width: "20px", height: "20px" });
 export const tryPlaced = css({ position: "absolute", positionAnchor: "--acme-Try", top: "anchor(bottom)", left: "anchor(left)", width: "20px", height: "100px", positionTryFallbacks: "--acme-Flip-Up" });
-export const transitionName = css({ viewTransitionName: "acme-card", ":global(::view-transition-group(acme-card))": { animationDuration: "3s" } });`);
+export const transitionName = css({ viewTransitionName: "acme-card", ":global()": { "::view-transition-group(acme-card)": { animationDuration: "3s" } } });`);
   const tryKey = module(`export const tryKeyPlaced = css({ position: "absolute", positionAnchor: "--acme-Try", top: "anchor(bottom)", left: "anchor(left)", width: "20px", height: "100px", positionTryFallbacks: "--acme-Flip-Up", "@position-try --acme-Flip-Up": { top: "auto", bottom: "anchor(top)" } });`);
   // The hand-written @position-try, inside the library's layer and at the top level.
   fixtures.css["handwritten-position-try-layer"] = "@layer acme.components { @position-try --acme-Flip-Up { top: auto; bottom: anchor(top); } }";
@@ -206,9 +206,9 @@ export const globalInherited = css({ $rtl: true, ":global()": { ".acme-tag": { p
 export const ancestor = css({ $rtl: true, marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } });
 export const before = css({ $rtl: true, "&::before": { content: '""', left: "3px" }, "&:dir(rtl)::before": { right: "7px" } });
 export const block = css({ $rtl: true, ":global()": { ".acme-chip": { marginLeft: "5px", ":dir(rtl) &": { marginRight: "7px" } } } });
-export const dark = css({ $rtl: true, "& :global(.acme-dark)": { marginLeft: "5px", "&:dir(rtl)": { marginRight: "7px" } } });
-export const wide = css({ $rtl: true, "& :global(.acme-dark)": { "@media (min-width: 600px)": { marginLeft: "5px" }, "&:dir(rtl)": { marginRight: "7px" }, marginLeft: "1px" } });
-export const kept = css({ $rtl: true, "& :global(.acme-dark)": { $noflip: true, marginLeft: "5px", "&:dir(rtl)": { marginLeft: 0, marginRight: "7px" } } });`),
+export const dark = css({ $rtl: true, ".acme-dark &": { marginLeft: "5px", "&:dir(rtl)": { marginRight: "7px" } } });
+export const wide = css({ $rtl: true, ".acme-dark &": { "@media (min-width: 600px)": { marginLeft: "5px" }, "&:dir(rtl)": { marginRight: "7px" }, marginLeft: "1px" } });
+export const kept = css({ $rtl: true, ".acme-dark &": { $noflip: true, marginLeft: "5px", "&:dir(rtl)": { marginLeft: 0, marginRight: "7px" } } });`),
   }, { cssMinify: "lightningcss", cssTarget: directionTarget });
   fixtures.mirrored = await buildMirrorCases(root);
 }

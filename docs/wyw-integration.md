@@ -460,53 +460,49 @@ without a mapper. What such a kit needs in the config of a test runner:
 
 ## `:global()` keys
 
-WyW's `:global()` handling keeps only the selector inside `:global(…)`. With stylis and `cascade`,
-a style key is a build error when an item of its selector list holds `:global(<selector>)` followed
-by more text (a pseudo-class, a pseudo-element, a combinator, `&`, a second `:global()`), text
-before it other than `&`, a nested selector key inside it, or when it sits
-below a selector key. Write such selectors as keys of a `":global()"` block at the top level of the
-style or inside an at-rule key. The keys of a block are already global selectors: a `:global()` in
-either spelling below a block is a build error.
-
-These forms are build errors as well, since WyW turns each into a rule for the whole page, for the
-wrong element or with no selector, turns it into CSS that breaks the rules after it, or drops the
-whole style:
-
-- `&:global(<selector>)` with no space after `&`: write `&.acme-on`;
-- `& :global(.acme-a, .acme-b)`: write `& :global(.acme-a), & :global(.acme-b)`;
-- a list with both `:global(…)` and `& :global(…)`, also with `:global() .acme-a` for the first: write
-  two keys;
-- `:global()` with something before it, inside its brackets or right after it, or as one item of a
-  list, and a second `:global(…)` after it: the key of a block is `":global()"` alone, and with one
-  selector after a space, `":global() .acme-chip"`, it is that selector;
-- a declaration directly in a block, also inside an at-rule key there: write it under a selector;
-- `&` in a key that stands directly in a block, and below such a key any `&` but one at the start of
-  a selector (`.acme-b &`, `& + &`): write the whole selector as a key of the block. In a style with
-  `$rtl`, `:dir(rtl) &` below a key of the block stays allowed;
-- below a `":global() .acme-chip"` key, any `&` but one at the start of a selector: write the whole
-  selector as a key of a `":global()"` block, or, if it needs `&` for the style's element, as a key
-  without `:global()` (`.acme-page .acme-dark &`). For `:dir(rtl) &` write `&:dir(rtl)`;
-- `&` inside `:global(…)`: write it outside the brackets, `.acme-dark &` for a condition on an
-  ancestor or `&.acme-on` for a state of the element;
-- a `:global(` whose bracket never closes: close it;
-- a quote or a round bracket without its pair in a comment inside `:global(…)`, which WyW reads as
-  part of the selector: remove the comment, or that character from it.
+Class names in a style key stay as you write them, so a rule of the style's own element needs no
+`:global()`: `.acme-dark &`, `&.acme-on`, `& > .acme-chip`. For a rule of the whole page, write its
+selectors as keys of a `":global()"` block, at the top level of the style or inside an at-rule key:
 
 ```ts
 export const base = css({
-  "@layer reset": {
-    ":global()": {
-      ".acme-chip": { margin: 0, "&:hover": { margin: 1 } },
-    },
+  ":global()": {
+    ".acme-chip": { margin: 0, "&:hover": { margin: 1 } },
   },
 });
 ```
 
-One `:global(<selector>)` key with only declarations and at-rule keys inside, a list of globals,
-`& :global(<selector>)` without nested selector keys, `":global() .acme-chip"` with `&` only at the
-start of the keys below it, `@keyframes :global(<name>)` and `:global(…)` names in `animation` values
-stay allowed. The 1.x `layer` option and builds without `cascade` still compile the failing forms as
-before, except a `:global(` whose bracket never closes, which is [an error in every
+With `cascade` and stylis, and always in the [atomic output](./atomic-output.md), every other selector key
+with `:global(` is a build error, because versions of WyW read such keys in different ways. For one,
+`":global(.acme-dark) &"` is this element inside `.acme-dark` with WyW 2.9, and `.acme-dark` itself with
+earlier versions. What to write:
+
+| In place of | Write |
+| --- | --- |
+| `":global(body)": { … }`, `":global() body": { … }` | `":global()": { body: { … } }` |
+| `"& :global(.acme-dark)"`, `":global(.acme-dark) &"` | `".acme-dark &"` |
+| `"&:hover"` inside `"& :global(.acme-dark)"` | `".acme-dark &:hover"` |
+| `":global(.acme-a, .acme-b) &"` | `".acme-a &, .acme-b &"`: every item of a list has its own `&` |
+| `"&:hover, :global(.acme-chip)"` | Two keys: `"&:hover"`, and `":global()": { ".acme-chip": { … } }` |
+| `"&:global(.acme-on)"` | `"&.acme-on"` |
+| `":global(.acme-chip)"` or a block inside `"&:hover"` | `"&:hover .acme-chip"` |
+
+The keys of the block are global selectors already. With the same options these are errors in it:
+
+- a selector key with `:global(`: write the selector without it;
+- a declaration directly in the block, or in an at-rule key there: write it under a selector;
+- `&` in a key that stands directly in the block: a rule of this style's element goes outside the block,
+  and a rule of the whole page has no `&`;
+- below such a key, any `&` but one at the start of a selector (`.acme-b &`, `& + &`): write the whole
+  selector as a key of the block. In a style with `$rtl`, `:dir(rtl) &` stays allowed there;
+- a key directly in the block with an empty item, or with a combinator at its start or end
+  (`> .acme-chip`): write the whole selector, in `@scope` with `:scope` before the combinator.
+
+`@keyframes :global(<name>)`, and `:global(<name>)` in the value of `animation`, build with stylis and
+every option.
+
+The 1.x `layer` option and semantic builds without `cascade` leave all these keys to WyW, so such a style
+can change when you update WyW to 2.9. Only a `:global(` whose bracket never closes is [an error in every
 build](./authoring.md).
 
 ## Builds without stylis: `cascade.preprocessor`

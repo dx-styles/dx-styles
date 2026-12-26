@@ -147,26 +147,31 @@ export function hasStatementInsideStyleRule(cssText: string): boolean {
 }
 
 /**
- * The selector of the rule that holds a declaration, its items trimmed and
- * joined by ", ", and each class that matches `ownClass` written `.x`.
+ * The selectors of the rules that hold a declaration, in order: their items
+ * trimmed and joined by ", ", and each class that matches `ownClass` written `.x`.
  */
-export function selectorOfDeclaration(cssText: string, property: string, value: string, ownClass: RegExp): string {
-  let selector: null | string = null;
+export function selectorsOfDeclaration(cssText: string, property: string, value: string, ownClass: RegExp): string[] {
+  const selectors: string[] = [];
 
   parse(cssText).walkDecls(property, (declaration: Declaration) => {
-    if (selector !== null || declaration.value !== value || declaration.parent?.type !== "rule") {
-      return;
+    if (declaration.value === value && declaration.parent?.type === "rule") {
+      selectors.push(
+        (declaration.parent as Rule).selector
+          .split(",")
+          .map((item) => item.trim().replace(/\s+/gu, " ").replace(ownClass, ".x"))
+          .join(", "),
+      );
     }
-
-    selector = (declaration.parent as Rule).selector
-      .split(",")
-      .map((item) => item.trim().replace(/\s+/gu, " ").replace(ownClass, ".x"))
-      .join(", ");
   });
 
-  if (selector === null) {
+  if (selectors.length === 0) {
     throw new Error(`No rule with ${property}: ${value} in ${cssText}`);
   }
 
-  return selector;
+  return selectors;
+}
+
+/** The first of the selectors that `selectorsOfDeclaration` finds. */
+export function selectorOfDeclaration(cssText: string, property: string, value: string, ownClass: RegExp): string {
+  return selectorsOfDeclaration(cssText, property, value, ownClass)[0];
 }

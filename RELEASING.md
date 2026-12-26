@@ -82,9 +82,9 @@ The workflows and the versions they pin:
   without a commit. Other pull requests skip it.
   - `mixed-mock-latest-bun` runs the mixed-mock test on the latest Bun.
   - `newest-wyw` (Bun 1.4.3, Node 24.22.0) installs without the frozen lockfile, moves to the
-    newest WyW packages in dx-styles' ranges and the newest Lightning CSS, and runs the published
-    package tests, the pipeline matrix, the CLI and Rollup builds, and the host rows and the tests
-    of `host-mistakes.yml` with the hosts of the lockfile.
+    newest WyW packages in dx-styles' ranges and the newest Lightning CSS, and runs `bun run test`,
+    the pipeline matrix, the browser tests in Chromium, and the host rows and the tests of
+    `host-mistakes.yml` with the hosts of the lockfile.
 - `release.yml`, on pushes to the branch of its line: `version` (Bun 1.4.3) and `publish`
   (Bun 1.4.3, Node 24.22.0), see [Publishing](#publishing).
 - `site.yml` (Bun 1.4.3), see [The site](#the-site).

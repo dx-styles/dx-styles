@@ -13,6 +13,9 @@ Amended: 2026-12-24, with the styling manifest, which has no `cascade` entry and
 Amended: 2026-12-24, corrected after more runs: a library's lower top-level layer needs a place in a statement also in
 an application without layers, `after` orders only the layers that builds declare, a statement that SvelteKit's layout
 imports can lose in development, and SolidStart needs `noExternal` only for a library without a `solid` condition.
+Amended: 2026-12-26, with WyW 2.9, which reads most `:global()` keys as they are written. What this record says of WyW
+and `:global()` holds for WyW before 2.9. One rule takes the place of a list of refused forms: outside a `":global()"`
+block a key holds no `:global(`. The rule holds in the atomic output too.
 
 ## Context
 
@@ -162,59 +165,41 @@ order statement" refuses them first; a custom preprocessor that flattens nesting
   @stylistic and @swash blocks, and the rule when no other block is left. Write it in a CSS file inside @layer
   <components layer> { … }.`
 
-With `cascade` and WyW's stylis preprocessor, the selector keys below, which WyW's `:global()` handling breaks, are
-build errors too. WyW keeps only the selector inside `:global(<selector>)`: it drops the text after it, the text before
-it unless that text is `& `, every selector nested under it, and the condition of a selector key above it. So the rule
-styles the wrong element, applies without its condition, comes out as a rule that browsers drop, or breaks the rules
-after it, with no message. A style key at any depth is an error when any item of its selector list (split at top-level
-commas):
+With `cascade` and WyW's stylis preprocessor, and in the atomic output, one `:global()` key builds: the whole key
+`":global()"`, at the top level of a style or inside at-rule keys, whose nested keys are the selectors. Any other
+selector key with `:global(` is a build error: `dx-styles: <place> uses "<key>". Versions of WyW read :global() keys
+in different ways, so one form builds: the whole key ":global()", at the top level of a style or inside an at-rule
+key, with selectors of the whole page as its keys ({ ":global()": { ".acme-chip": { … } } }). A rule of this style's
+element needs no :global(), since class names in a key stay as you write them: ".acme-dark &" (also in place of "&
+:global(.acme-dark)"), "&.acme-on", "& > .acme-chip".` Below a selector key the message is about the condition:
+`dx-styles: <place> uses "<key>" inside "<parent key>". WyW can drop the selector around a :global() rule, which then
+applies without its condition. Write one key without :global(): ".acme-dark &:hover" for an element around this one,
+"&:hover .acme-chip" for an element inside it.`
 
-- holds a non-empty `:global(<selector>)` followed by more text: a pseudo-class, a pseudo-element, a combinator, a
-  trailing `&`, or a second `:global(…)`;
-- holds text before `:global(` other than a leading `&` or `& `;
-- holds a non-empty `:global(<selector>)` and the key's value holds a nested selector key;
-- holds `:global(` in either spelling, the `":global()"` block included, below a selector key at any depth, whose
-  condition WyW drops;
-- is `&:global(<selector>)`, with no space after `&`, which would reach every element that matches the selector;
-- holds a selector list inside `& :global(…)`, or stands in a list that mixes `:global(…)` with `& :global(…)`;
-- holds `:global()` that is not the whole key: with white space in its brackets, with text before it or directly after
-  it, or as one item of a list. With one selector after a space, `:global() .acme-chip` is that selector: it is allowed,
-  and is an error with a second `:global(…)` after it or in one list with `& :global(…)`;
-- holds `&` anywhere but at its start, below a `:global() .acme-chip` key at any depth (`.acme-dark &`, `& + &`): WyW
-  drops the text before `&` and breaks a second one. That includes `:dir(rtl) &` in a style with `$rtl`, which is read
-  as `&:dir(rtl)` only in a `":global()"` block; the message says to write `&:dir(rtl)`;
-- holds `&` inside `:global(…)`, outside a quoted string: WyW leaves it there as text, and browsers read it as the root
-  element;
-- holds a `:global(` whose bracket never closes, or a quote or a round bracket without its pair in a comment inside
-  `:global(…)`. WyW and stylis read a comment there as text, so in both cases the brackets end in the wrong place: the
-  whole style is dropped, or the CSS no longer parses and the rules after it are lost.
+The supported versions of WyW start at 2.7.2, and a processor cannot tell which one runs. Those before 2.9 keep only
+the selector inside `:global(<selector>)`: they drop the text after it, the text before it unless that text is `& `,
+the selectors nested under it, and the condition of a selector key above it. So the rule styles the wrong element,
+applies without its condition, comes out as a rule that browsers drop, or breaks the rules after it, with no message.
+WyW 2.9 keeps most of that text. A few forms mean the same in every version: `:global(<selector>)` and
+`& :global(<selector>)` with declarations and at-rule keys inside, and `:global() <selector>`. They are errors too. Each
+has a spelling without `:global()` or in a block, and a rule that lets them through has to list what may stand around,
+below and inside them: a second item, a comment, white space in the name, an escaped bracket. A later version can allow
+them again without breaking a style, and could not refuse them. The test is on the text, so `:global(` in a quoted string
+or in a comment is refused as well: WyW before 2.9 can drop the rule there.
 
 The keys of a `":global()"` block are already global selectors. Inside it, also inside its at-rule keys, these are
-errors too: `:global(` in either spelling; a declaration directly in the block; `&` in a key that stands directly in the
-block; and below such a key, `&` anywhere but at the start of a selector (`.acme-dark &`, `& + &`), except `:dir(rtl) &`
-in a style with `$rtl` and outside `$noflip: true`.
+errors, each with a message of its own that names the key and what to write:
 
-Allowed, with no error: one `:global(<selector>)` key with nothing after it and only declarations and at-rule keys
-(`@media`, `@supports`, `@container`) inside, also with `$rtl`; with the same limit on what is inside,
-`:global(.acme-a), :global(.acme-b)` (stylis splits the list first) and an own key next to a global one
-(`&:hover, :global(.acme-chip)`); `& :global(<selector>)` with no nested selector key;
-`:global() .acme-chip`, which is that selector, with `&` only at the start of the keys below it; the `":global()"` block
-at the top level of a style or inside at-rule keys, whose nested keys are the selectors; `@keyframes :global(<name>)`
-keys; `:global(…)` names in `animation` values.
+- a key with `:global(`;
+- a declaration directly in the block;
+- `&` in a key that stands directly in the block, and below such a key `&` anywhere but at the start of a selector
+  (`.acme-dark &`, `& + &`), except `:dir(rtl) &` in a style with `$rtl` and outside `$noflip: true`;
+- an empty item, or a combinator at the start or the end, in a key that stands directly in the block.
 
-The messages, the first for a key of the first three forms, the second for a key below a selector key; each other form
-has a message of its own that names the key and what to write:
+`@keyframes :global(<name>)` keys and `:global(…)` names in `animation` values build as before.
 
-- `dx-styles: <place> uses "<key>". WyW keeps only the selector inside :global(…) and drops the rest of the key and
-  every selector nested under it, so the rule styles the wrong element. Write the selectors as keys inside a
-  ":global()" block ({ ":global()": { ".acme-chip": { … } } }), or, for a condition on an ancestor of this style's
-  element, a key without :global() (".acme-dark &").`
-- `dx-styles: <place> uses "<key>" inside "<parent key>". WyW drops the parent selector of a :global() rule, so the
-  rule applies without its condition. Write the condition into the selectors of a ":global()" block at the top level
-  of the style.`
-
-The 1.x `layer` option and builds without `cascade` accept these keys with no error and, in a style without `$rtl`,
-compile them as 1.7 does; the docs warn about them.
+The 1.x `layer` option and semantic builds without `cascade` accept these keys with no error and, in a style without
+`$rtl`, compile them as 1.7 does; the docs warn about them.
 
 A `@scope (<root>)` key gives `@scope (<root>) { <the style's selector> { … } }`: it styles the style's element inside
 a `<root>`. The docs say so, next to the caveat for builds without stylis.
@@ -633,8 +618,8 @@ An error on a style first names the module's file and the call, the `<place>` of
   `@starting-style`.
 - With stylis, a `@keyframes` key whose name is not `:global(…)` inside a nested key of a style, and any
   `@font-feature-values` key.
-- With stylis, a style key that WyW's `:global()` handling breaks, as "At-rule keys that stylis breaks" lists, with the
-  message for its form.
+- With stylis, a style key with `:global(` other than a `":global()"` block, and in a block the keys that "At-rule keys
+  that stylis breaks" lists.
 - An unknown key in `cascade`. For `anchors` and `placement`, which would place the library among the application's
   layers, the message points to the diagnostics and to the statement that applications write.
 
@@ -771,7 +756,7 @@ record is not accepted before the tests pass in all three engines.
 | `@position-try`, `@font-face`, `@property`, `@counter-style`, `@page`, `@font-feature-values` and `@font-palette-values` in a hand-written file inside the library's layer, and `@keyframes` at the top level | kept by every minifier at both CSS targets (Vite's default and a nesting-capable one) and in effect where read, in all three engines; for `@page`, `@font-feature-values` and `@font-palette-values` only the rule's presence in the CSSOM was read | `test/browser/fit/at-rule-keys.test.ts`, `test/browser/fit/at-rules.test.ts` |
 | Every at-rule key in a style of a build with `cascade`, with stylis 4.4.0 and with `preprocessor: "none"`; unminified and after Lightning CSS 1.32 and 1.33, esbuild 0.28 and cssnano 10, at both CSS targets | with stylis, a top-level `@keyframes` key and `@font-face`, `@property`, `@counter-style`, `@position-try`, `@media`, `@supports`, `@container`, `@layer reset` and `@starting-style` keys apply, `@scope` styles the style's element inside its root, and a `:global(…)` keyframes name runs inside a selector key and inside `@media`; without stylis, `@media`, `@supports`, `@container`, `@layer reset` and `@starting-style` keys apply; in all three engines; `@page` and `@font-palette-values` keys are kept with stylis in a default Vite 8 build, read from its CSS; a `@keyframes` key with another name inside a nested key, a `@font-feature-values` key and, without stylis, every other at-rule key are build errors | `test/browser/cascade-at-rule-keys.test.ts`; `test/pipeline/cascade.test.ts` and `test/cascade-option.test.ts` for the kept rules and the errors |
 | The at-rule keys that `cascade` refuses, in recorded output of WyW's transform without that check, with stylis 4.4.0 and without stylis | with stylis, a `@keyframes` key in a selector key never runs, and a `@font-feature-values` rule whose only block is `@styleset` is dropped; without stylis, a nested `@scope` applies with the reverse meaning, and after Lightning CSS at Vite's default CSS target it matches every scope root on the page; the other keys have no effect, or Lightning CSS refuses them, except `@property` and `@position-try`, which apply after Lightning CSS at that target; in all three engines | `test/browser/fit/at-rule-keys.test.ts` |
-| Selector keys with `:global(…)` in a style, with stylis | under `cascade`, each refused form listed above is a build error with its message, and the allowed forms and the `":global()"` block compile to their selectors in `acme.components`; under the 1.x `layer` option and without an option the refused forms build with no error, and a set of them without `$rtl` gives the same CSS as 1.7.1; read from the built CSS | `test/cascade-option.test.ts`, `test/pipeline/cascade.test.ts`, `test/layer-dx-byte-identity.test.ts`; to come: what the refused forms compile to |
+| Selector keys with `:global(…)` in a style, with stylis | under `cascade`, keys with `:global(` outside a block, and the refused keys of a block, are build errors with their messages, and a `":global()"` block compiles to its selectors in `acme.components`; what the message advises gives the selectors that `:global(<selector>)` and `& :global(<selector>)` have without `cascade`; under the 1.x `layer` option and without an option the refused forms build with no error, and a set of them without `$rtl` gives the same CSS as 1.7.1; read from the built CSS | `test/cascade-option.test.ts`, `test/pipeline/cascade.test.ts`, `test/layer-dx-byte-identity.test.ts`; to come: what the refused forms compile to |
 | `:global()` element rules and `& :where(<element>)` rules inside `@layer reset` | the first styles every matching element of the page and beats the application's base layers declared before the library's; the second styles the matching descendants of the library's part, an application child inside it included, on a property that the application does not set, and leaves application elements outside the part alone; with `preprocessor: "none"` the first is dropped; in all three engines | `test/browser/fit/library-layer.test.ts`, `test/browser/cascade-order.test.ts` |
 | A downstream's `& :where(button)` reset, with a base's button inside the downstream's part, in both load orders | the reset's padding replaces the base button's own; a reset with a child combinator still strips the border of a base button that is a direct child of the part, read with the base loaded first; a reset rule on `&` alone, in the style of the downstream's own part, leaves the base button's padding alone; in all three engines | `test/browser/cascade-order.test.ts` |
 | A trailing layer that the application's statement does not name | appended after every named layer when the statement is parsed first, in all three engines, also over the component rules of this version's output, in both load orders; the same in Next.js and React Router 8 builds, checked in Chromium only; when the library's CSS is parsed first, it loses to the application's `utilities`, in all three engines | `test/browser/fit/one-layer-limit.test.ts`, `test/browser/library-layers.test.ts`, `test/browser/cascade-order.test.ts`; to come: the Next.js and React Router builds |
@@ -852,10 +837,9 @@ Prior art:
 - A style holds `@media`, `@supports`, `@container`, `@layer` and `@starting-style` keys in every build. With stylis it
   may also hold a top-level `@keyframes` key, `@scope`, and `@font-face`, `@property`, `@counter-style`, `@page`,
   `@font-palette-values` and `@position-try` keys, which stylis moves into the layer block; a `@keyframes` key inside a
-  nested key, unless its name is `:global(…)`, and any `@font-feature-values` key are build errors, and so are the
-  `:global()` keys listed under "At-rule keys that stylis breaks", which WyW would compile to the wrong selector,
-  without their condition, to a rule that browsers drop or to CSS that breaks the rules after it; each message names the
-  fix, for many of them a `":global()"` block whose keys are whole selectors. Without stylis every other at-rule key is
+  nested key, unless its name is `:global(…)`, and any `@font-feature-values` key are build errors, and so is every key
+  with `:global(` but a `":global()"` block whose keys are whole selectors; the message says what to write. Without
+  stylis every other at-rule key is
   a build error. Rules that a style cannot carry in every build go in a hand-written file inside the library's layer,
   and `@keyframes` at the top level, or come from `keyframes()`.
 - Applications that layer their own CSS write one statement as the first rule of the first stylesheet they load. Its
@@ -930,5 +914,5 @@ Prior art:
   in a selector key out of the layer.
 - A diagnostics check of a library's own sublayer order, and one check for a group of dependent layers.
 - The guide "Cascade layers": the roles, the statement for each setup and where it goes, the routes around one layer,
-  kits built on kits and the published field, the at-rule keys a style may hold and the `:global()` keys that stylis
-  breaks, and builds without stylis.
+  kits built on kits and the published field, the at-rule keys a style may hold, `:global()` keys, and builds without
+  stylis.

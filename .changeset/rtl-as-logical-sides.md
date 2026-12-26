@@ -16,6 +16,6 @@ Snapshots of `$rtl` styles change. Most other differences give no message, and s
 - **Packages built with 1.x** keep their second rule, which wins over your `$rtl` styles in right-to-left. Build them with 2.0, or put their CSS into a lower cascade layer.
 - **Tests** in jsdom before 31 and in happy-dom do not read `paddingLeft` from `padding-inline-start`. Read `paddingInlineStart`.
 
-The sides of a `":global()"` key are mirrored in right-to-left only. In 1.x the mirrored rule applied in left-to-right too.
+The sides of a `":global()"` key are mirrored in right-to-left only. In 1.x the mirrored rule applied in left-to-right too, except in the semantic output with WyW 2.9.
 
 In the atomic output a side of `$rtl` is one atom instead of three, with a new name, and more styles build, such as a side and the other one in an `@media` key. A recipe that sets a pair of sides with `$rtl` in one place and without it in another is a build error.

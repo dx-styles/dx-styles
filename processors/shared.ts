@@ -46,6 +46,7 @@ import {
   type CascadeConfig,
   cascadeStatement,
   checkCascadeStyleKeys,
+  checkGlobalStyleKeys,
   isCssLayerName,
   parseCascadeOption,
   type RtlState,
@@ -1277,6 +1278,8 @@ const emptyAtomizedStyle: AtomizedStyle = {
 export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicStylePart {
   const styleHandleClassNames = collectStyleHandleClassNames(request.parts);
   const style = normalizeStyleParts(request.parts);
+  const place = `${readModuleFile(request.context)}: ${request.place}`;
+  checkGlobalStyleKeys(style, { nextRtlState, place });
   const atomized = hasStyleEntries(style)
     ? atomizeStyle({
         className: request.className,
@@ -1286,7 +1289,7 @@ export function createAtomicStylePart(request: AtomicStylePartRequest): AtomicSt
         // The absolute directory: the same relative path under two build roots
         // names two different resources.
         moduleDirectory: dirname(resolve(request.context.filename ?? "unknown")),
-        place: `${readModuleFile(request.context)}: ${request.place}`,
+        place,
       })
     : emptyAtomizedStyle;
   // Each argument keeps its own part: the build of a handle checked the pairs

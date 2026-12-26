@@ -48,7 +48,8 @@ export default defineConfig({
   Keep the styles of such a component in a module of their own.
 - **`topLevelVar: false`** keeps `const`, which Vite 8 writes as `var`. An application with WyW's
   `eval: { strategy: "static" }` reads your contracts and parts only from an exported `const` with a
-  plain object. For it, also export them by name, not with `export *`, and do not freeze them.
+  plain object. For it, do not freeze them, and export them by name: WyW before 2.8 does not follow
+  `export *`.
 - **`minify: false`** leaves the CSS as you wrote it. The application's build minifies it.
 
 Write the declarations with `tsc` after `vite build`, which empties `dist`.
@@ -132,6 +133,12 @@ references into the CSS and drops the import. Three ways load it:
 - **A bare import**, for defaults that every component needs: `import "./tokens.js";` in each component
   module. An `index.ts` that only exports runs nothing, so there the import is dropped.
 - **A read in code that runs**, such as `fill={tokens.color.fg}`. It needs no entry in `sideEffects`.
+
+A theme may be made of two classes, a mode and an accent. Do not export every pair from one module: a
+bundler keeps a call such as `cx(dark, mint)` at the top of a module, so an application that uses one
+pair loads the CSS of all of them. Give each pair a module of its own, or export the single classes and
+let the application join them. esbuild loads the CSS of every module that the imported entry reaches;
+for it, give each theme its own entry in `exports`.
 
 ## Fonts
 

@@ -276,28 +276,32 @@ describe(":global() keys as text", () => {
     expect(css).toMatch(/@media \(min-width: 1px\)\s*\{\s*\.acme-chip/u);
   });
 
-  test("the allowed forms compile unchanged: the selectors that a build without cascade writes", async () => {
-    const allowed = module(
-      `export const chip = css({ ":global(.acme-a), :global(.acme-b)": { color: "rgb(6, 0, 0)" }, "& :global(.acme-c)": { color: "rgb(7, 0, 0)" }, ":global(.acme-d)": { color: "rgb(8, 0, 0)", "@media (min-width: 1px)": { color: "rgb(9, 0, 0)" } } });`,
+  test("the forms that the errors advise write the selectors that the 1.x forms have without cascade", async () => {
+    const styles = (keys: string) => module(`export const chip = css({ ${keys} });`);
+    const before = styles(
+      `":global(.acme-a), :global(.acme-b)": { color: "rgb(6, 0, 0)" }, "& :global(.acme-c)": { color: "rgb(7, 0, 0)" }, ":global(.acme-d)": { color: "rgb(8, 0, 0)", "@media (min-width: 1px)": { color: "rgb(9, 0, 0)" } }`,
+    );
+    const after = styles(
+      `":global()": { ".acme-a, .acme-b": { color: "rgb(6, 0, 0)" }, ".acme-d": { color: "rgb(8, 0, 0)", "@media (min-width: 1px)": { color: "rgb(9, 0, 0)" } } }, ".acme-c &": { color: "rgb(7, 0, 0)" }`,
     );
     const selectors = (css: string) => {
       const found: string[] = [];
       parse(css).walkRules((rule) => {
-        found.push(rule.selector.replaceAll(/\s+/gu, " ").trim());
+        found.push(rule.selector.replaceAll(/\s+/gu, " ").replace(/chip_[\w-]+/u, "chip").trim());
       });
-      return found;
+      return found.sort();
     };
-    const [layered] = await buildStyles("global-allowed", { "index.ts": allowed }, { cascade: { layer: "acme" }, cssMinify: false });
-    const [plain] = await buildStyles("global-allowed-plain", { "index.ts": allowed }, { cssMinify: false });
+    const [layered] = await buildStyles("global-advised", { "index.ts": after }, { cascade: { layer: "acme" }, cssMinify: false });
+    const [plain] = await buildStyles("global-advised-plain", { "index.ts": before }, { cssMinify: false });
 
     expect(selectors(layered)).toEqual(selectors(plain));
     expect(selectors(layered).length).toBe(4);
   });
 
-  test("the forms that WyW breaks are build errors under cascade and build under the 1.x layer option", async () => {
+  test("any other :global() key is a build error under cascade and builds under the 1.x layer option", async () => {
     const broken = module(`export const chip = css({ ":global(.acme-dark) &": { color: "rgb(8, 0, 0)" } });`);
     expect(await buildErrorOf("global-broken", { "index.ts": broken }, { cascade: { layer: "acme" } })).toContain(
-      `css() "chip" uses ":global(.acme-dark) &". WyW keeps only the selector inside :global(…)`,
+      `css() "chip" uses ":global(.acme-dark) &". Versions of WyW read :global() keys in different ways, so one form builds`,
     );
     const [css] = await buildStyles("global-broken-1x", { "index.ts": broken }, { cssMinify: false, layer: "dx" });
     expect(css).toContain("@layer dx");

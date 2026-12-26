@@ -118,10 +118,11 @@ in its place needs a build that keeps `:dir()`.
 - Beside a `&::before` key write `&:dir(rtl)::before`. Browsers drop the selector of a `&:dir(rtl)`
   key inside it.
 - Inside a `":global()"` block of a style with `$rtl`, `:dir(rtl) &` is read as `&:dir(rtl)`, since
-  WyW drops what stands before `&` there. Under `$noflip: true`, or without `$rtl`, write
+  WyW before 2.9 drops what stands before `&` there. Under `$noflip: true`, or without `$rtl`, write
   `&:dir(rtl)`.
-- Below a `& :global(.acme-dark)` key, under `$rtl` or `$noflip`, `&:dir(rtl)` gives
-  `.acme-dark .badge:dir(rtl)`. WyW drops other selectors nested there.
+- For an ancestor and the direction together write `&:dir(rtl)` inside `.acme-dark &`. Inside
+  `& :global(.acme-dark)`, which builds only in the semantic output without `cascade`, it works under
+  `$rtl` or `$noflip`, and WyW before 2.9 drops any other selector there.
 
 ## Where the sides need your help
 

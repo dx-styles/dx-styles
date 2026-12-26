@@ -115,7 +115,7 @@ describe.each(variants)("newer CSS under cascade, %s", (label, name) => {
       expect(fixtures().errors["newer-try-key-none"]).toContain(`uses "@position-try --acme-Flip-Up"`);
     });
 
-    test(`the :global(::view-transition-group()) rule of view-transition-name is dropped, ${label}`, async () => {
+    test(`the ::view-transition-group() rule of a :global() block is dropped, ${label}`, async () => {
       await inFrameAsync([cssOf(name)], `<div class="${cls("transitionName")}">a</div>`, (frame) => {
         expect(property(frame, `.${cls("transitionName")}`, "view-transition-name")).toBe("acme-card");
         expect(styleRules(frame).some((selector) => selector.includes("::view-transition-group"))).toBe(false);
@@ -138,7 +138,7 @@ describe.each(variants)("newer CSS under cascade, %s", (label, name) => {
       );
     });
 
-    test(`view-transition-name keeps its :global(::view-transition-group()) rule, ${label}`, async () => {
+    test(`view-transition-name keeps the ::view-transition-group() rule of its :global() block, ${label}`, async () => {
       await inFrameAsync([cssOf(name)], `<div class="${cls("transitionName")}">a</div>`, (frame) => {
         expect(property(frame, `.${cls("transitionName")}`, "view-transition-name")).toBe("acme-card");
         expect(styleRules(frame)).toContain("::view-transition-group(acme-card)");

@@ -42,9 +42,10 @@ In the atomic model:
   are strings of atoms; `css(handle, { ... })` keeps the last atom of each key.
 - `createTheme`, `createGlobalTheme`, `createTokenContract`, `createVar` and `keyframes()` are
   unchanged.
-- A `:global()` selector means what it means in the semantic model. A rule that `:global()` takes
-  off the styled element (`":global(body)"`) stays a global rule; one that keeps it
-  (`"& :global(.dark)"`) becomes an atom.
+- The keys of a `":global()"` block are rules of the whole page, as in the semantic model. Every other
+  selector key with `:global(` is a build error: write `".dark &"` for `"& :global(.dark)"`, and
+  `":global()": { body: { … } }` for `":global(body)"`. See
+  [`:global()` keys](./wyw-integration.md#global-keys).
 - Inline `@keyframes` in a style keep the name the semantic model gives them
   (`spin-button_bhhycyd`), and the `animation` of that style refers to it. Keyframes inside
   `@media` or `@supports` stay inside it.
@@ -301,6 +302,12 @@ and `":is(&):hover"` ranks as `"&:hover"`. A reference only inside `:not()` or `
 `:is()` or `:where()` next to other selectors (`":is(&, .card)"`), selects other elements and
 fails the build. Move such rules to a regular stylesheet, or build in the semantic model.
 
+**A `:global()` key other than the block.** Versions of WyW differ in what they make of a key such as
+`":global(.dark) &"`. Write `".dark &"`, and a rule of the whole page as a key of a `":global()"` block.
+[What to write](./wyw-integration.md#global-keys). A rule of another element with a condition on this one,
+`":global(body):has(&)"`, has no form here: give this element a class of your own and write
+`":global()": { "body:has(.acme-dialog)": { … } }`.
+
 **`@layer` and `@scope` inside a style.** Atoms are shared between styles, so the atomic model
 cannot express a layer order or a scope proximity. Move such rules to a regular stylesheet, or
 build in the semantic model. For the same reason the `layer` and `cascade` options of the semantic
@@ -554,3 +561,8 @@ const item = css({ "&[data-on]": { opacity: "var(--item-opacity, 0.5)" } });
 ```
 
 A variable from `createVar` works the same way.
+
+A `":global()"` block can also name a class of the styled element itself. `{ paddingLeft: 1,
+":global()": { ".acme-wide": { paddingLeft: 2 } } }` on an element with `acme-wide` gives `2px` in the
+semantic model, where the later rule wins, and `1px` in the atomic one, where the atom repeats its class.
+Write `"&.acme-wide"`.
