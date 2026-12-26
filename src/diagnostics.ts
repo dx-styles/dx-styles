@@ -305,8 +305,8 @@ function walk(
   const resetTargets = createResetTargets(root.ownerDocument ?? root);
   let found = false;
 
-  // The classes are those of the root's window: the rules of another window, such as a frame's, are
-  // no instances of the classes of this one, and a DOM may lack any of them.
+  // An adopted shadow tree can keep CSS rules from its original window. In that case the
+  // browser's interface tag identifies the rule even though its prototype belongs to that window.
   const isRule = <
     TName extends
       | "CSSContainerRule"
@@ -321,7 +321,13 @@ function walk(
     name: TName,
   ): rule is InstanceType<DomWindow[TName]> => {
     const ruleClass: unknown = view[name];
-    return typeof ruleClass === "function" && rule instanceof ruleClass;
+    if (typeof ruleClass !== "function") return false;
+    return (
+      rule instanceof ruleClass ||
+      (typeof view.CSSRule === "function" &&
+        !(rule instanceof view.CSSRule) &&
+        Object.prototype.toString.call(rule) === `[object ${name}]`)
+    );
   };
 
   // A stub of `matchMedia` in a test setup may return nothing.

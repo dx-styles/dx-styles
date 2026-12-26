@@ -681,6 +681,33 @@ describe("addresses, other origins and imports", () => {
 });
 
 describe("roots", () => {
+  test.each(["open", "closed"] as const)(
+    "reports layers in a shadow tree adopted from another window (%s)",
+    (mode) => {
+      inFrame([], "", (frame) => {
+        const host = frame.document.createElement("section");
+        const root = host.attachShadow({ mode });
+        document.body.appendChild(document.adoptNode(host));
+
+        try {
+          const sheet = document.createElement("style");
+          root.appendChild(sheet);
+          sheet.textContent = layersCss + acme;
+          const inspect = () =>
+            checkCascade({ ...acmeCall, root, output: "return" });
+
+          expect(inspect()).toEqual(nothing(correct));
+          sheet.textContent = tailwind + acme;
+          expect(found(inspect().problems)).toEqual([
+            ["layer-order", layersCss],
+          ]);
+        } finally {
+          host.remove();
+        }
+      });
+    },
+  );
+
   test("a shadow root has layers of its own", () => {
     inFrame([tailwind, acme], '<div id="host"></div>', (frame) => {
       const root = frame.document
