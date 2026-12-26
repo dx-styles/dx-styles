@@ -17,7 +17,8 @@ Amended: 2026-12-24, with one reader for styles, themes and references: the gram
 `url()`, and an escape of hex digits takes one white space after it, a line break included.
 
 Amended: 2026-12-26, with what a later 2.x may name: the names that the rules give are frozen, their build errors are
-not, and `$root` is reserved for a group's own token, which the types read as a group.
+not, and `$root` is reserved for a group's own token, which the types read as a group. The counts of the type check are
+measured again.
 
 ## Context
 
@@ -394,7 +395,7 @@ result that has run in one engine only says so: "checked in Chromium only".
 | A space toggle set to `var(--dx-styles-empty,)`: declared, inherited, as a fallback, inside `@media`, in an inline style and with `style.setProperty()` | the empty value; checked in Chromium only | `test/browser/empty-values.test.ts` |
 | 100 modules reading a generated 1,000-leaf contract, transform time with `preeval-call` against `token-contract-call` | five alternating runs on Node 24.22.0, on one machine: a median of 166 ms with each, and byte-identical CSS for all 100 modules | the measurement of [dx-styles/dx-styles pull request 71](https://github.com/dx-styles/dx-styles/pull/71) |
 | The same 100 modules reading the contract, the contract with a default on every third leaf, and a plain object of the same references | five alternating runs on Node 24.4.1, on one machine: medians of 170, 172 and 166 ms; the CSS from the plain object is byte-identical to that from the contract | measured once, with no test |
-| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()`, `createTheme()` and `createGlobalTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 1.00, 1.47, 0.31 and 0.36 million instantiations against ceilings of 1.50, 2.20, 0.48 and 0.54 million | `test/type-performance/contract-cases.test.ts` |
+| Type-check cost of a flat contract of 2,600 leaves, a nested one of 2,688, a package of 85 contracts and that package with defaults that refer to a global contract, through `createTokenContract()`, `assignVars()`, `createTheme()` and `createGlobalTheme()`, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 | every case grows at most 2.5 times when its size doubles, and stays below its instantiation ceiling; on 6.0.3: 0.96, 1.47, 0.26 and 0.32 million instantiations against ceilings of 1.50, 2.20, 0.48 and 0.54 million | `test/type-performance/contract-cases.test.ts` |
 | `style={assignVars(…)}` when the result type carries a brand property, on TypeScript 5.8.3, 6.0.3, 7.0.2 and 7.1.2 with @types/react 19.2 | a type error for an optional and for a required property; ``Record<`--${string}`, string \| number>`` compiles, also in spreads | `test/contract-types.test.ts` |
 | A nested contract typed by another version of dx-styles, passed to a function typed from the shape alone, and to `assignVars()` | rejected by the first; accepted by `assignVars()`, which still rejects an unknown key | `test/contract-types.test.ts`, and `test/cross-major.test.ts` for a library built with 1.7.1 |
 | A published contract, as a plain object literal and wrapped in `Object.freeze()`, read by an application under `eval.strategy: "static"` with WyW 2.7.2 | the literal is read from an exported `const`; a frozen object fails, and so does a `var` | `test/consumer-harness.test.ts` |
