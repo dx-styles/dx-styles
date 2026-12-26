@@ -1281,7 +1281,7 @@ export function createTheme(contract: object, values: object, options?: ThemeOpt
 export function createGlobalTheme<const TContract extends object>(
   selector: string,
   contract: TContract & ContractObject,
-  values: PartialThemeValuesOf<TContract>,
+  values: NoInfer<PartialThemeValuesOf<TContract>>,
   options?: GlobalThemeOptions,
 ): TContract {
   const rules = readRuntimeThemeOptions("createGlobalTheme", options);
