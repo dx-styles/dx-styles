@@ -8,6 +8,7 @@ import {
   createGlobalTheme,
   createTheme,
   createTokenContract,
+  type CssVar,
   type GlobalThemeOptions,
   type PartialContractValues,
   type PartialThemeValuesOf,
@@ -51,6 +52,18 @@ createTheme(nested.color, { bg: "red" }, { partial: true });
 createTheme(nested, { color: { fgg: "white" } }, { partial: true }); // error: 'fgg' does not exist
 createTheme(nested, { colour: { fg: "white" } }, { partial: true }); // error
 createTheme(nested, { color: "white" }, { partial: true }); // error
+
+// Values typed for another contract do not say which leaves this one needs.
+declare const otherValues: ThemeValuesOf<TokenContract<{ readonly bg: null }>>;
+declare const otherFlatValues: ContractValues<{ readonly bg: null }>;
+declare const otherNestedValues: ContractValues<{ readonly color: { readonly bg: null } }>;
+createTheme(flat, otherValues); // error: Property 'weight' is missing
+createTheme(flat, otherFlatValues); // error: Property 'weight' is missing
+createTheme(flat, otherFlatValues, { name: "acme-dark" }); // error
+createTheme(flat, otherValues, { partial: true });
+createTheme(nested, otherNestedValues); // error
+createTheme(nested, otherNestedValues, { name: "acme-dark" }); // error
+export const weightOfWhole: CssVar = createGlobalTheme(":root", flat, otherValues).weight;
 
 // Options.
 createTheme(flat, { bg: "red", weight: "600" }, {});

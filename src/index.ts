@@ -262,22 +262,22 @@ export function createTokenContract<const TShape extends ContractShape>(
  */
 export function createTheme<const TContract extends object>(
   contract: TContract & ContractObject,
-  values: ThemeValuesOf<TContract>,
+  values: NoInfer<ThemeValuesOf<TContract>>,
   options?: ThemeOptions,
 ): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
+  values: NoInfer<ContractValues<TShape>>,
   options: undefined | (ThemeOptions & { readonly partial?: undefined }),
 ): string;
 export function createTheme<const TContract extends object>(
   contract: TContract & ContractObject,
-  values: PartialThemeValuesOf<TContract>,
+  values: NoInfer<PartialThemeValuesOf<TContract>>,
   options: ThemeOptions & { readonly partial: true },
 ): string;
 export function createTheme<TShape extends ContractShape>(
   contract: TokenContract<TShape>,
-  values: ContractValues<TShape>,
+  values: NoInfer<ContractValues<TShape>>,
 ): string;
 export function createTheme(contract: object, values: object, options?: ThemeOptions): string {
   warnAtRunTime("createTheme");
@@ -298,7 +298,7 @@ export function createTheme(contract: object, values: object, options?: ThemeOpt
 export function createGlobalTheme<const TContract extends object>(
   selector: string,
   contract: TContract & ContractObject,
-  values: PartialThemeValuesOf<TContract>,
+  values: NoInfer<PartialThemeValuesOf<TContract>>,
   options?: GlobalThemeOptions,
 ): TContract {
   warnAtRunTime("createGlobalTheme");
