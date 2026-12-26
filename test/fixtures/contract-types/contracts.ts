@@ -85,6 +85,10 @@ export const wrongCase = createTokenContract({ gap: null }, { case: "camel", pre
 export const unknownOption = createTokenContract({ gap: null }, { catgory: "x", prefix: "acme" }); // error
 export const anyShape: TokenContract<ContractShape> = flat;
 export const leafOfAnyShape: CssVar = anyShape.bg;
+// A contract with groups goes where any contract goes, also from a helper over its shape.
+export const anyNestedShape: TokenContract<ContractShape> = nested;
+export const passOn = <T extends ContractShape>(contract: TokenContract<T>): TokenContract<ContractShape> =>
+  contract;
 // A leaf may be an object, so a walk that takes every object for a group does not compile.
 export const countStrings = (shape: ContractShape): number =>
   Object.values(shape)

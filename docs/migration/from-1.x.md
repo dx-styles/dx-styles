@@ -82,7 +82,10 @@ Tell it from a group before you go down:
 import type { ContractLeaf, ContractShape } from "dx-styles";
 
 const isGroup = (value: ContractLeaf | ContractShape): value is ContractShape =>
-  typeof value === "object" && value !== null && !Object.keys(value)[0]?.startsWith("$");
+  typeof value === "object" &&
+  value !== null &&
+  // "$root" is reserved for the value of a group itself.
+  Object.keys(value).every((key) => !key.startsWith("$") || key === "$root");
 
 export const countLeaves = (shape: ContractShape): number =>
   Object.values(shape)

@@ -37,6 +37,12 @@ export declare const today: TokenContract<{
 export declare const groupKey: TokenContract<{
   readonly surface: { readonly $category: "Surface"; readonly bg: null; readonly fg: null };
 }>;
+// The value of a group itself, beside other leaves and alone.
+export declare const ownValue: TokenContract<{
+  readonly accent: { readonly $root: null; readonly hover: null };
+  readonly brand: { readonly $root: null };
+  readonly gap: { readonly $root: { readonly $default: "4px" } };
+}>;
 export declare const functionDefault: TokenContract<{
   readonly bg: { readonly $default: () => string };
   readonly fg: null;

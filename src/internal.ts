@@ -315,8 +315,11 @@ export interface TokenContractOptions {
 /**
  * Whether a value of a shape is a group: an object that is not an array, unless
  * every key starts with `$`. An object leaf with a key of a later version stays
- * a leaf. The test does not distribute, so `TokenContract<ContractShape>` is a
- * record of leaves.
+ * a leaf. An object with the key `$root` is a group: no contract of this version
+ * has one, and a later 2.x may take it as the value of the group itself. The test
+ * does not distribute, so `TokenContract<ContractShape>` is a record of leaves.
+ * No type that depends on `TValue` stands on the right of an `extends`: with one there,
+ * TypeScript no longer takes `TokenContract<T>` for a `TokenContract<ContractShape>`.
  */
 type IsGroup<TValue> = [TValue] extends [object]
   ? [TValue] extends [readonly unknown[]]
@@ -324,7 +327,9 @@ type IsGroup<TValue> = [TValue] extends [object]
     : [keyof TValue] extends [never]
       ? true
       : [keyof TValue] extends [`$${string}`]
-        ? false
+        ? [TValue] extends [{ readonly $root: unknown }]
+          ? true
+          : false
         : true
   : false;
 

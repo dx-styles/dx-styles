@@ -10,7 +10,8 @@
  *
  * The name rules, the hash and its input, and the way a reference is read and
  * written are part of the dx-styles 2.x contract: `test/naming-vectors.json`
- * pins them, and a change to one of them is a major release.
+ * pins them, and a change of a name or a reference that they give is a major
+ * release. A minor may give a name to a key that is an error today.
  */
 
 /** A contract as a value, whichever copy of dx-styles typed it. */
