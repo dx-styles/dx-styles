@@ -4,8 +4,6 @@ Most projects should need few of the changes below, or none. Update dx-styles, t
 the build and the tests, and look their messages up here. Read the first table in any case: its changes
 give no message.
 
-2.0 is a prerelease: install it with `bun add dx-styles@next`.
-
 For six months after 2.0.0, 1.x gets fixes for regressions and security problems, and nothing new.
 
 ## Changes without an error
@@ -17,6 +15,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
 | `css(base).concat(" is-open")` has both classes. 1.x lost `is-open` | `cx(css(base), "is-open")` |
 | With WyW's `preprocessor: "none"` or a function of your own, an `@media` key or another nested key wins over a declaration after it, as with stylis. In 1.x the later one won | The value of the declaration in the nested key too |
+| In the atomic output, `WebkitTextStrokeWidth` and `WebkitTextStrokeColor` win over a rule of your own with one class | One more class in the selector of your rule |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install
@@ -135,6 +134,7 @@ show in left-to-right too:
 | A side in a `":global()"` key of a style with `$rtl`. A `"&:dir(rtl)"` key below `"& :global(.dark)"`, with `$rtl` or `$noflip` | The mirrored side, and the key, apply in right-to-left only. In 1.x they applied in left-to-right too, except in the semantic output with WyW 2.9. In the atomic output `"& :global(.dark)"` is a build error now: `".dark &"` | What left-to-right should have, if your style made up for that |
 | `$rtl` on `<input type="tel">`, on an element with a `dir`, or under a class that sets `direction` or a vertical `writing-mode` | The sides follow the element, not the page, in left-to-right too. In vertical writing they are the top or the bottom | [Both sides](../rtl.md#where-the-sides-need-your-help) |
 | `textAlign: "left"` with `$rtl`, above a child with a `dir` | The child aligns to its own start, in left-to-right too | `"left"` under `$noflip: true`, and `"right"` under `"&:dir(rtl)"` |
+| `$rtl` in a build that turned the `:dir(rtl)` of 1.x into a list of languages, such as Vite 8 at its defaults | The sides follow the direction of the element, not its `lang`: a page with `lang="en" dir="rtl"` is mirrored now, and one with `lang="ar"` and no `dir` is not | `dir="rtl"` on `<html>` |
 | A build for older browsers, such as Rspack at its defaults or `build.target: "es2020"` in Vite | In left-to-right too the sides win over a later class without `$rtl`, and over a shorthand in an `@media` key | [Newer targets](../rtl.md#browsers-and-build-targets) |
 | postcss-preset-env from version 8 | Right-to-left is not mirrored | [Its option](../rtl.md#browsers-and-build-targets) that keeps the names |
 | A library on 1.x in an application on 2.0 | Its sides for right-to-left win over your `$rtl` styles too, not only over plain ones | The library on 2.0, or in a lower cascade layer |

@@ -123,6 +123,10 @@ import { css } from "dx-styles";
 export const toolbarButton = css(buttonHandles.variants.size.sm, { margin: 0 });
 ```
 
+The CSS of a handle comes with its component. An application that does not render the component also
+writes `import "acme/button";`, if the library
+[exports that module](./publishing-a-library.md#packagejson).
+
 TypeScript knows the axes, the values and the slots of the recipe: `buttonHandles.variants.sizze` is
 an error, and an editor lists the right names. The annotation is optional. Its argument is what the
 recipe takes, `RecipeVariantProps<typeof button>`, and not `typeof button`. The type for a slot

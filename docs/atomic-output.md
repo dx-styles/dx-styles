@@ -22,8 +22,8 @@ wyw({ processors: dxStylesProcessors({ output: "atomic", minifyClassNames: true 
 `output` accepts `"semantic"` (the default) and `"atomic"`. `"semantic"` gives the same CSS and
 class names as no option. The runtime is the same with every value: `cx`, which recipes and style
 handles use too, recognizes atoms in any model
-(see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so the JavaScript of an
-application that imports dx-styles is slightly larger than before this option existed.
+(see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so `cx` is
+a little larger than a function that only joins strings.
 
 ## What changes and what does not
 
@@ -377,9 +377,10 @@ css({ paddingLeft: "8px" }); // dx-9j_7loalr1z
 css({ paddingLeft: "9px" }); // dx-9j_7703deh3, the same key
 ```
 
-`cx` matches `^dx-(?:[0-9a-y][0-9a-z]|z[0-9a-z]{7})(?:[0-9a-z]{7})?_[0-9a-z]{8}$`. The name does
-not depend on the file, `displayName`, `minifyClassNames` or the build mode, so atoms of a
-library and of an application built separately are the same and `cx` merges them. The format and
+`cx` matches `^dx-(?:[0-9a-y][0-9a-z]|z[0-9a-z]{7})(?:[0-9a-z]{7})?_[0-9a-z]{8}$`. Apart from
+a relative `url()`, the name does not depend on the file, `displayName`, `minifyClassNames` or the
+build mode, so atoms of a library and of an application built separately are the same and `cx`
+merges them. The format and
 the property code table are a contract between packages: they change only in a major release.
 
 ## Two models on one page

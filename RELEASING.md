@@ -5,12 +5,10 @@ release lines publish from it.
 
 ## Release lines
 
-- `main` is the 2.0 line. Changesets is in pre mode with the tag `next`, so `main` publishes
-  prereleases `2.0.0-next.N`, starting at `2.0.0-next.0`, under the `next` dist-tag.
-- `release/1.x` is the 1.x line, cut at the tag `v1.7.1`. It publishes 1.7.x patches. Fixes for
-  1.x are released only from `release/1.x`, never from `main`.
-
-`latest` stays on 1.x until 2.0.0 is published.
+- `main` is the 2.x line. It publishes under the `latest` dist-tag.
+- `release/1.x` is the 1.x line, cut at the tag `v1.7.1`. It publishes 1.7.x patches under
+  `latest-1`, for the time that [1.x support window](#1x-support-window) states. Fixes for 1.x are
+  released only from `release/1.x`, never from `main`.
 
 ## Changesets
 
@@ -29,19 +27,6 @@ bun run changeset --empty
 
 A change to tests, CI or benchmarks alone, which leaves the published package unchanged, gets no
 changeset.
-
-While `main` is in pre mode, every version pull request on it gives the next `2.0.0-next.N`,
-whatever the bumps of the pending changesets: the `major` changeset that opened the 2.0 line
-stays in `.changeset/` until pre mode ends.
-
-## Versioning cadence
-
-- One version pull request is merged on `main` per milestone, and one per fix release.
-- A prerelease is named by what it holds: the cascade prerelease, the parts prerelease, the
-  manifest prerelease. Each version is recorded when it is released, and each release note says
-  what the prerelease holds.
-- A fix between milestones is the next `next.N`. Pre mode releases every changeset merged by then,
-  so a fix release also ships the unfinished work of the next milestone that has merged.
 
 ## CI
 
@@ -86,7 +71,7 @@ The workflows and the versions they pin:
     the pipeline matrix, the browser tests in Chromium, and the host rows and the tests of
     `host-mistakes.yml` with the hosts of the lockfile.
 - `release.yml`, on pushes to the branch of its line: `version` (Bun 1.4.3) and `publish`
-  (Bun 1.4.3, Node 24.22.0), see [Publishing](#publishing).
+  (Bun 1.4.3, and on `main` Node 24.22.0), see [Publishing](#publishing).
 - `site.yml` (Bun 1.4.3), see [The site](#the-site).
 
 A move of the pinned Bun changes every 1.4.3 together, on both release lines, and the
@@ -105,16 +90,13 @@ The release workflow (`release.yml`) runs on pushes to the branch of its line an
   `bun run ci`, then `changeset publish` through the action, in the `npm` environment, whose
   deployment branches are `main` and `release/1.x`.
 
-In pre mode the changesets already released are listed in `.changeset/pre.json`, so they do not
-count as pending, and `publish` runs after the version pull request merges.
-
 Publishing authenticates through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers)
 (OIDC) instead of a long-lived token, so no repository secret is required. The trust relationship is
 configured on npmjs.com for the `dx-styles` package and has to name this repository, the
 `release.yml` workflow and the `npm` environment. The publish job needs:
 
 - `permissions: id-token: write` (grants the OIDC token)
-- npm >= 11.5.1 at publish time (the job updates the npm of its pinned Node to the newest npm 11,
+- npm >= 11.5.1 at publish time (the job updates the npm of its Node to the newest npm 11,
   and `changeset publish` runs that npm)
 
 The package has public `publishConfig` with npm provenance enabled. Only the release workflow
@@ -134,14 +116,17 @@ Merging the version pull request publishes within minutes, so the checks run bef
    checkout, then `bun install --frozen-lockfile && bun run build` with the pinned Bun, then
    `npm pack`. The built files are gitignored and the package has no `prepack` script, so a reused
    checkout would pack a stale build.
-5. The npm owner merges the version pull request.
+5. When the `version` job of the last push to `main` has finished, the npm owner merges the version
+   pull request.
 6. The release run is watched. If its `publish` job fails, that run is re-run: it publishes from
    the version commit even after `main` has moved.
 7. `npm view dx-styles dist-tags` shows the expected tags (see [Dist-tags](#dist-tags)), and the
    tag `v<version>` exists, points at the version commit and has a GitHub release. Then the release
    is announced with its version and what it holds, and merging resumes.
-8. The cross-version test pins move to the version just published (see
+8. The cross-version test pins, if there are any, move to the version just published (see
    [Cross-version test pins](#cross-version-test-pins)).
+9. After a major release, `examples/vite` and `examples/next` move to it, in `package.json` and
+   `package-lock.json`: the site and the README open them from `main`.
 
 ### When a check fails before the merge
 
@@ -151,45 +136,35 @@ the new head of the version pull request.
 
 ### 1.x patches
 
-Before 2.0.0, a 1.x patch reaches every `^1` install under `latest`. Its release therefore runs the
-checks of downstream projects too, on a clean build of the head of the `release/1.x` version pull
-request, before the npm owner merges it, next to the CI checks of `release/1.x` and the dist-tag
-check.
+A 1.x patch reaches every new `^1` install, whatever its dist-tag: npm takes the highest version in
+the range when `latest` is outside it. Its release therefore runs the checks of downstream projects
+too, on a clean build of the head of the `release/1.x` version pull request, before the npm owner
+merges it, next to the CI checks of `release/1.x` and the dist-tag check.
 
 ## A broken release
 
-A prerelease found broken after it is published is not announced. The npm owner deprecates it and
-moves `next` back to the previous prerelease, from their own npm login:
+When a release is found broken after it is published, the npm owner deprecates it and moves its
+dist-tag back to the previous version, from their own npm login:
 
 ```sh
 npm deprecate dx-styles@<version> "<reason>"
-npm dist-tag add dx-styles@<previous version> next
+npm dist-tag add dx-styles@<previous version> latest
 ```
 
-The workflow can do neither: npm's trusted publishing serves only `npm publish`. A fix
-prerelease, the next `next.N`, follows.
-
-A 1.x release found broken goes the same way: the npm owner runs `npm deprecate` on that version
-from their own npm login, and a fix patch follows from `release/1.x`.
+The workflow can do neither: npm's trusted publishing serves only `npm publish`. A fix patch follows
+from the same line. For a release from `release/1.x` the tag is `latest-1`.
 
 ## Cross-version test pins
 
-Once they land, the cross-version tests pin the previous prerelease. After each prerelease, a pull request without a
-changeset moves that pin to the version just published, before the next version pull request
-merges.
+No test pins a release of `main` yet. Once one does, a pull request without a changeset moves that pin
+after each release to the version just published, before the next version pull request merges.
 
 ## Dist-tags
 
-- `next`: prereleases from `main`. In pre mode `changeset publish` passes `--tag next` itself:
-  "the tag is what is in versions and is the npm dist tag" (the `pre` command in the
-  [`@changesets/cli` README](https://github.com/changesets/changesets/blob/main/packages/cli/README.md);
-  see also [Prereleases](https://github.com/changesets/changesets/blob/main/docs/prereleases.md)).
-- `latest`: 1.x patches until 2.0.0. npm installs the version that `latest` names whenever it
-  satisfies the range, so a 1.x patch under another tag would not reach `^1` installs.
+- `latest`: releases from `main`.
 - `latest-1`: 1.x patches from 2.0.0 on. `release/1.x` chooses the tag when it publishes: its
-  `release` script, which the first 1.x patch adds, reads `npm view dx-styles dist-tags.latest`
-  and publishes under `latest` while that is 1.x, under `latest-1` once it is 2.x, and stops when
-  the registry cannot be read.
+  `release` script reads `npm view dx-styles dist-tags.latest` and publishes under `latest` while
+  that is 1.x, under `latest-1` once it is 2.x, and stops when the registry cannot be read.
 
 Why not `v1`: npm refuses a dist-tag that is a valid semver range, and `v1` is one.
 
@@ -206,13 +181,9 @@ If `latest` ever lands on a wrong version, only the npm owner can repair it, fro
 npm dist-tag add dx-styles@<version> latest
 ```
 
-After 2.0.0, `next` moves to 2.0.0 only if the npm owner moves it the same way; the dist-tag check
-of the release run then covers it.
-
 ## GitHub releases
 
-`main` keeps the default of `changesets/action` (`createGithubReleases: true`). Prereleases cannot
-be the Latest release on GitHub.
+`main` keeps the default of `changesets/action` (`createGithubReleases: true`).
 
 In `changesets/action` v1 a single-package repository pushes the tag `v<version>` and creates the
 GitHub release only under `createGithubReleases`. `changeset publish` makes only a local tag, the
@@ -240,14 +211,14 @@ from no other branch. A merge into `main` or `release/1.x` does not change the s
 
 The branch follows npm's `latest`, so the site describes the version that an install gets. When the
 `publish` job on `main` has published a version that is not a prerelease, its last step moves the
-branch to the release commit. If that step fails, move it by hand:
+branch to the release commit. If that step fails, or is skipped, as in a re-run after npm
+already has the version, move it by hand:
 
 ```sh
 git push --force origin <release commit>:refs/heads/latest
 ```
 
-Until 2.0.0 is published, the branch stands on a commit of `main`: the site already describes 2.0,
-while `latest` on npm installs 1.x. Releases from `release/1.x` do not move it.
+Releases from `release/1.x` do not move the branch.
 
 A change that the site needs between two releases, such as a blog post or a corrected typo, merges
 into `main` first and then goes onto `latest`:
@@ -272,21 +243,8 @@ On `main` it runs by hand, on `release/1.x` on pushes to that branch.
 ## Fixes for both lines
 
 A fix that applies to both lines lands first on the branch it belongs to, and its twin pull request
-on the other branch names it. Once the naming vectors land, at every prerelease the `1.x` cases of `test/naming-vectors.json` on
-`main` are compared with those on `release/1.x`.
-
-## Leaving pre mode
-
-2.0.0 is released with `pre exit`:
-
-1. The pending changesets of the pre period are deleted, the `major` one that opened the 2.0 line
-   included.
-2. One curated entry for 2.0.0 is written as a new changeset file. A rewritten file would make
-   `@changesets/changelog-github` link the commit and pull request that added it.
-3. The sentences of `README.md` and `docs/` that name `dx-styles@next` go, and `^2.0.0-next.0` in
-   `docs/publishing-a-library.md` becomes `^2.0.0`. From 2.0.0 on, `test/published-package.test.ts`
-   fails while one is left.
-4. `bun run changeset pre exit` leaves pre mode, and the next version pull request gives 2.0.0.
+on the other branch names it. At every release the `1.x` cases of `test/naming-vectors.json`
+on `main` are compared with those on `release/1.x`.
 
 ## 1.x support window
 

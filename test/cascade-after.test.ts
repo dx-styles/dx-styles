@@ -221,7 +221,7 @@ async function writeCase(layout: "npm" | "pnpm", testCase: Case): Promise<{ dir:
     name: WHO,
     version: "1.0.0",
     type: "module",
-    dependencies: { "dx-styles": "^2.0.0-next.0" },
+    dependencies: { "dx-styles": "^2.0.0" },
     devDependencies: Object.fromEntries(INSTALLED.map((short) => [scoped(short), "^1.0.0"])),
     ...(testCase.peers.length > 0
       ? { peerDependencies: Object.fromEntries(testCase.peers.map((short) => [scoped(short), "^1.0.0"])) }

@@ -145,7 +145,7 @@ describe("cascade option errors", () => {
     expect(
       await cascadeError(plainStyle, "sublayer-empty", { layer: "acme", sublayers: [] }),
     ).toBe(
-      `dx-styles: cascade.sublayers is empty. cascade always declares the roles "tokens", "themes" and "components": leave sublayers out for those three, add your own names around them, or use the 1.x layer option for one layer without sublayers.`,
+      `dx-styles: cascade.sublayers is empty. cascade always declares the roles "tokens", "themes" and "components": leave sublayers out for those three, add your own names around them, or use the layer option for one layer without sublayers.`,
     );
   });
 
@@ -153,7 +153,7 @@ describe("cascade option errors", () => {
     expect(
       await errorOf(() => build(plainStyle, "layer-and-cascade", { cascade: { layer: "acme" }, layer: "acme" })),
     ).toBe(
-      `dx-styles: processors.dxStyles sets both layer and cascade. cascade.layer takes the name of the 1.x layer option and adds the roles and the order statement: remove layer, or remove cascade to keep the 1.x output.`,
+      `dx-styles: processors.dxStyles sets both layer and cascade. cascade.layer takes the name of the layer option and adds the roles and the order statement: remove layer, or remove cascade to keep one layer without sublayers.`,
     );
   });
 
@@ -575,7 +575,7 @@ describe("nested layers other than reset", () => {
         expect(
           await styleKeyError(`export const probe = css(${style});\n`, "nested-layer", { layer: "acme" }, preprocessor),
         ).toBe(
-          `dx-styles: css() "probe" uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
+          `dx-styles: css() "probe" uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the layer option, without cascade, for free nested layer names.`,
         );
       }
     });
@@ -603,7 +603,7 @@ describe("nested layers other than reset", () => {
   for (const [site, [body, place]] of Object.entries(callSites)) {
     it(`checks the keys of ${site}, naming its place`, async () => {
       expect(await styleKeyError(`${body}\n`, "nested-layer-call-sites")).toBe(
-        `dx-styles: ${place} uses "@layer inner". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; another name is not allowed. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
+        `dx-styles: ${place} uses "@layer inner". Under cascade a style may open one nested layer, @layer reset { … }, which lands in acme.components.reset and ranks below the component rules; another name is not allowed. Rename the layer reset if it normalizes the library's own parts, or keep the layer option, without cascade, for free nested layer names.`,
       );
     });
   }

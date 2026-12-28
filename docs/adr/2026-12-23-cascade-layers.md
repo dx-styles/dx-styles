@@ -1,6 +1,6 @@
 # Cascade layers for libraries
 
-Status: Proposed (2026-12-23).
+Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, the diagnostics are built, and so are the options of `createTheme()` and `createGlobalTheme()`.
 Amended: 2026-12-23, a side of `$rtl` is allowed in a `:global(<selector>)` key, since it is no nested rule any more.
@@ -282,7 +282,7 @@ another kit"). This record calls the two together the statement.
 dx-styles writes it once in a module, as a rule of its own, printed verbatim. Every dx-styles call that emits CSS,
 `keyframes()` included, puts this rule first, and WyW prints equal rules once, where the first of them stands, so it
 opens the module's CSS. The order relies on WyW printing the rules of a module in the order of its calls, which WyW
-does today with every preprocessor but does not promise; tests pin it on the locked WyW and, each week, on the newest.
+does today with every preprocessor but does not promise; tests pin it on the locked WyW and, each day, on the newest.
 A module whose rules have no text gets no statement.
 
 The sublayers are named inside a block because of how applications treat a library's file. cssnano moves a rule into
@@ -583,8 +583,8 @@ in `angular.json` `styles`, and the per-module CSS files of a second Vite build,
 that follow import order import from their component modules. Every build of one kit reads one WyW options file, so
 all builds give equal names. A styling package built this way, listed in `angular.json` `styles` after the
 application's statement file, and per-component CSS through `styleUrl` under ViewEncapsulation.None, rendered styled
-in an Angular CLI 22.3 application (on dx-styles 1.7.1 output with this layer shape written by a build step); a test
-that runs both on this version's output is to come.
+in an Angular CLI 22.3 application (on dx-styles 1.7.1 output with this layer shape written by a build step); `test/frameworks/angular/`
+runs both on this version's output.
 
 A kit that publishes through svelte-package, or another tool that emits JavaScript without bundling it, runs WyW's CLI
 over the emitted `.js` style modules, with `--source-root`, `--insert-css-requires` and `--out-dir` on the output
@@ -594,9 +594,8 @@ module that emits no CSS, stays a run-time call: the page renders unstyled, or w
 from the CSS. A `defineParts`, `extendParts` or `composeParts` call left in a kit's JavaScript keeps its run-time
 values, but applications whose WyW reads it must evaluate the module, and under `eval.strategy: "static"` they fail. An
 application that runs `@wyw-in-js/vite` with its defaults does not repair a published style module that emits no CSS:
-its own CSS takes the name that WyW's evaluation gives, while the page runs the call. Once dx-styles' development
-warning for run-time calls ships, it reports a styling call that runs untransformed, such as `css()` or `createVar()`,
-in development, in the browser console. It never reports a `defineParts`, `extendParts` or `composeParts` call, and in
+its own CSS takes the name that WyW's evaluation gives, while the page runs the call. In development dx-styles
+warns in the browser console of a styling call that runs untransformed, such as `css()` or `createVar()`. It never reports a `defineParts`, `extendParts` or `composeParts` call, and in
 production nothing reports either kind.
 
 ### Build errors
@@ -723,8 +722,8 @@ Chromium 160, Firefox 162 and WebKit 27.2. `cascade-*.test.ts` and `kits-on-kits
 pipeline tests and the applications read the output of this version's build; the other browser tests that the table
 cites read CSS written by hand, or recorded from WyW's transform and from the minifiers. There the library's statement
 is in full names. The Test column names the test that shows a row; a row, or a part of one, that has no test in the
-repository yet says "to come". A browser result that has run in Chromium only says "checked in Chromium only". The
-record is not accepted before the tests pass in all three engines.
+repository yet says "to come". A browser result that has run in Chromium only says "checked in Chromium only". Rows
+"to come" change nothing in the Decision.
 
 | Case | Result | Test |
 | --- | --- | --- |

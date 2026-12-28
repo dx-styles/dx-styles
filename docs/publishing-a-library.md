@@ -76,6 +76,9 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
 - Write relative imports with the extension, `./tokens.js`: `tsc` leaves them as they are, and webpack
   needs it.
 - Do not run the CLI over `src`: it then writes TypeScript into `.js` files.
+- Compile to ES modules, into one folder. The CLI writes `import` into CommonJS files too, and the path of a
+  module is part of its hashed names, so two folders have different classes. To publish CommonJS as well,
+  build with Vite and `formats: ["es", "cjs"]`.
 - The CLI rewrites only modules that emit CSS. Keep every call, `defineParts()` and
   `createTokenContract()` too, in a module with a `css()`, a recipe or a theme. In another module the call
   stays and runs in the application, where a `createVar()` gives another name than the CSS has.
@@ -102,7 +105,7 @@ wyw-in-js -c wyw.config.mjs -r dist -o dist -i dist -t -m esnext --no-prefixer -
     "./dist/theme.js"
   ],
   "dx-styles": { "layers": ["acme"] },
-  "dependencies": { "dx-styles": "^2.0.0-next.0" },
+  "dependencies": { "dx-styles": "^2.0.0" },
   "peerDependencies": { "react": "^19.0.0" }
 }
 ```

@@ -235,7 +235,7 @@ console.log(JSON.stringify([before, css("acme-after", { color: "red" })]));`,
     expect(files.filter((file) => file.startsWith("docs/adr/"))).toEqual([]);
   });
 
-  // While 2.0 is a prerelease, the guides say to install `dx-styles@next`.
+  // Only a prerelease may tell its readers to install `dx-styles@next`.
   it("carries no guide that names a prerelease, from 2.0.0 on", () => {
     const { version } = JSON.parse(readFileSync(join(projectRoot, "package.json"), "utf8")) as {
       readonly version: string;
