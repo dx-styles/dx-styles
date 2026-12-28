@@ -15,6 +15,7 @@ For six months after 2.0.0, 1.x gets fixes for regressions and security problems
 | A list or an object as the value of a variant selects nothing. 1.x took `["sm"]` for `"sm"` | `button({ size: "sm" })` |
 | `css(base).concat(" is-open")` has both classes. 1.x lost `is-open` | `cx(css(base), "is-open")` |
 | With WyW's `preprocessor: "none"` or a function of your own, an `@media` key or another nested key wins over a declaration after it, as with stylis. In 1.x the later one won | The value of the declaration in the nested key too |
+| In the atomic output, `WebkitTextStrokeWidth` and `WebkitTextStrokeColor` win over a rule of your own with one class | One more class in the selector of your rule |
 | `$rtl: true` writes the sides of a style as logical properties | See [Right-to-left](#right-to-left). Read it also if only a library of yours has `$rtl`: some build targets change its sides in left-to-right |
 
 ## Install

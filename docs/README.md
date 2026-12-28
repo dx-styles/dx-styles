@@ -67,8 +67,7 @@ Use direct package imports for extracted APIs:
 import { css, recipe, slotRecipe } from "dx-styles";
 ```
 
-Runtime helpers are also available from the package root. The low-level runtime entrypoint is
-`dx-styles/runtime`, and static evaluation code uses `dx-styles/preeval-runtime`. Development checks
-that a library calls in the browser are in `dx-styles/diagnostics` (see
+Runtime helpers are also available from the package root. Development checks that a library calls in
+the browser are in `dx-styles/diagnostics` (see
 [Diagnostics](./diagnostics.md)), and the function that describes a library in one file after its
 build is in `dx-styles/manifest` (see [Styling manifest](./manifest.md)).

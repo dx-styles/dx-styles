@@ -376,13 +376,15 @@ Notes:
 The public entrypoints are:
 
 - `dx-styles`
-- `dx-styles/runtime`
-- `dx-styles/preeval-runtime`
 - `dx-styles/diagnostics`, development checks that a library calls in the browser (see
   [Diagnostics](./diagnostics.md))
 - `dx-styles/manifest`, which makes a library's [styling manifest](./manifest.md) after its build
 - `dx-styles/test-support`, a replacement of the whole root entry for tests (see
   [Testing without the plugin](#testing-without-the-plugin))
+
+Two more are for the build, and nothing else should import them: compiled modules import
+`dx-styles/runtime`, and WyW evaluates `dx-styles/preeval-runtime`. Any release may change them. What a
+published library imports from `dx-styles/runtime` goes on working within 2.x.
 
 Extracted class names come from WyW's slug generation: with `displayName: true` they read as
 `{displayName}_{slug}` (for example `button_bhhycyd`), and recipe/slot recipe entries append
