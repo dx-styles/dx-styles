@@ -1,6 +1,6 @@
 # Parts, states and variant attributes
 
-Status: Proposed (2026-12-23).
+Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, `$rtl` writes the sides of a style under their flow-relative names, in place of a second rule under
 `:dir(rtl)`.

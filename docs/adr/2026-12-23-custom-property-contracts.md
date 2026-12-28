@@ -1,6 +1,6 @@
 # Custom property contracts: leaves, names, references and empty values
 
-Status: Proposed (2026-12-23).
+Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, with the contracts, which are now in the repository: the Evidence names their tests, a `var()`
 inside a default must be a reference too, `varName()`, `setVar()` and `assignVars()` read the name of a reference alone,

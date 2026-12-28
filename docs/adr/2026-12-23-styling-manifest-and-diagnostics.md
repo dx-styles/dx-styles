@@ -1,6 +1,6 @@
 # Styling manifest and cascade diagnostics
 
-Status: Proposed (2026-12-23).
+Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, with the diagnostics, which are now in the repository: the DOM of Angular's server rendering is
 checked, the Evidence names the tests of the diagnostics, and an argument that no check can use is a `TypeError`.

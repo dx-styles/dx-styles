@@ -1,6 +1,6 @@
 # Cascade layers for libraries
 
-Status: Proposed (2026-12-23).
+Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, the diagnostics are built, and so are the options of `createTheme()` and `createGlobalTheme()`.
 Amended: 2026-12-23, a side of `$rtl` is allowed in a `:global(<selector>)` key, since it is no nested rule any more.

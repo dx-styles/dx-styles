@@ -57,9 +57,9 @@ interface Diagnostic {
 
 // The versions of this checkout's copies in the program. TypeScript treats two
 // copies with one name and one version as one package, so this checkout's copy
-// carries the version of the prerelease line it ships in.
+// carries the version that it ships in.
 const VERSIONS: Readonly<Record<Exclude<CopyName, "1.7.1">, string>> = {
-  branch: "2.0.0-next.0",
+  branch: "2.0.0",
   "branch, another version": "2.0.1",
   "stand-in": "2.1.0",
 };
