@@ -68,8 +68,8 @@ export default withWyw(
 
 - Turbopack needs Next.js 16.2 or later, where it is the default. In 16.0 and 16.1 the first build of a
   clean checkout stops at `Can't resolve './styles.wyw-in-js.module.css'`: run `next dev --webpack` and
-  `next build --webpack` there. With Next.js 15, run both without `--turbopack`: `create-next-app` 15
-  writes this flag into the scripts of `package.json`.
+  `next build --webpack` there. With Next.js 15, run `next dev` and `next build` without
+  `--turbopack`: `create-next-app` 15 writes this flag into the scripts of `package.json`.
 - With Turbopack an animation runs only in the module that declares it: see
   [Keyframes](./keyframes.md#nextjs-with-turbopack).
 - With webpack, a file with styles is also built as a client file. So it cannot export `metadata` or

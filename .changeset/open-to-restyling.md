@@ -44,6 +44,6 @@ A component library can now declare what applications may restyle: public parts 
 - In development, a call that the build plugin did not process [warns in the console](https://github.com/dx-styles/dx-styles/blob/main/docs/getting-started.md#a-class-without-css).
 - `dx-styles/test-support` has every value and type of the package root.
 
-**Page size.** Style handles no longer load the code of `css()`: `createRecipeStyleHandles()` is 454 bytes in place of 1712, minified and gzipped with Vite 8.4. `cx` and compiled recipes stay about the same, or get about 700 bytes smaller with Vite 8.0 and 8.1. `setVar()` and `assignVars()` check more and are about 300 bytes larger. Without the build plugin, as in tests, the calls carry more checks and are larger.
+**Page size.** Style handles no longer load the code of `css()`: `createRecipeStyleHandles()` is 454 bytes in place of 1712, minified and gzipped with Vite 8.4. `cx` and compiled recipes stay about the same, or get about 700 bytes smaller with Vite 8.0 and 8.1. `setVar()` and `assignVars()` check more and are about 300 bytes larger with Vite 8.4. Without the build plugin, as in tests, the calls carry more checks and are larger.
 
 This version has every change of 1.7.2. The guides are rewritten, with pages on [using a library](https://github.com/dx-styles/dx-styles/blob/main/docs/using-a-library.md) and on [publishing one](https://github.com/dx-styles/dx-styles/blob/main/docs/publishing-a-library.md).

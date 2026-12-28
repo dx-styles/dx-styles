@@ -77,7 +77,7 @@ wyw({
 ```
 
 - `layer`: the library's layer, the one name applications write in their statement. It takes the
-  names of the `layer` option: CSS identifiers joined by dots, none a CSS-wide keyword.
+  names of the [`layer` option](#cascade-layer): CSS identifiers joined by dots, none a CSS-wide keyword.
 - `sublayers` (default `["tokens", "themes", "components"]`): the sublayers in ascending
   priority. The three role names come in that order; extra names may go anywhere around them. Each
   name is one CSS identifier without dots, listed once.
@@ -115,8 +115,8 @@ only the part needs on `&` in the part's own style.
 `keyframes()` and `@keyframes` at the top level of a style stay outside layers. Any other nested
 layer in a style is a build error: another name, a dotted name or a name list, an anonymous
 `@layer { … }`, a `@layer` inside `reset`, or a `@layer a, b;` statement. Rename such a layer
-`reset` if it normalizes the library's own parts, or keep the `layer` option for free nested
-names.
+`reset` if it normalizes the library's own parts, or use the [`layer` option](#cascade-layer),
+without `cascade`, for free nested names.
 
 ### Extra sublayers
 
