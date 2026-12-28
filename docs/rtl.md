@@ -235,7 +235,7 @@ These builds have such targets:
 | Build                                              | What it rewrites                               |
 | -------------------------------------------------- | ---------------------------------------------- |
 | Rspack 1 and 2 without Rsbuild, at their defaults  | all sides and `text-align`, in production only |
-| Next.js 15 with Turbopack, for the CSS of a kit    | all sides                                      |
+| Next.js 15.4 and 15.5 with Turbopack               | all sides                                      |
 | Rsbuild 1, at its defaults                         | `left` and `right`                             |
 | Vite 8 with `build.target` at `es2020` or `es2021` | `left` and `right`                             |
 | Vite 8 with `build.target` at `es2018` or `es2019` | all sides                                      |

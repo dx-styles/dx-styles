@@ -73,8 +73,8 @@ framework-free package built by WyW's Vite integration; its framework packages i
 modules themselves. Frameworks whose own compiler owns TypeScript, such as the Angular CLI and ng-packagr, offer no hook
 for WyW: a kit built for them keeps its styles in a package built by WyW, and its applications consume the CSS and the
 published values. That route ran in an Angular CLI 22.3 application, with one CSS file and with per-component CSS under
-`ViewEncapsulation.None`, on 1.7 output with 2.0's layer shape written by a build step; an implementing pull request
-adds an Angular fixture that runs it on 2.0 output. An Angular application that authors styles or themes builds with
+`ViewEncapsulation.None`, on 1.7 output with 2.0's layer shape written by a build step; `test/frameworks/angular/`
+runs it on 2.0 output. An Angular application that authors styles or themes builds with
 Analog and `@wyw-in-js/vite`, or stays on the Angular CLI and keeps them in a package of its own workspace built by
 WyW's Vite integration; that package's `cascade.layer` (the record on cascade layers) comes after the kit's, or it has
 none, and the application lists its CSS in `angular.json` `styles` after the kit's CSS. An Angular application that
@@ -90,9 +90,8 @@ module that emits no CSS, stays a run-time call: the page renders unstyled, or w
 from the CSS. A `defineParts`, `extendParts` or `composeParts` call left in a kit's JavaScript keeps its run-time
 values, but applications that read it must evaluate the module, and under `eval.strategy: "static"` they fail. An
 application that runs `@wyw-in-js/vite` with its defaults does not repair a published style module that emits no CSS:
-its own CSS takes the name that WyW's evaluation gives, while the page runs the call. Once dx-styles' development
-warning for run-time calls ships, it reports a styling call that runs untransformed, such as `css()` or `createVar()`,
-in development, in the browser console. It never reports a `defineParts`, `extendParts` or `composeParts` call, and in
+its own CSS takes the name that WyW's evaluation gives, while the page runs the call. In development dx-styles
+warns in the browser console of a styling call that runs untransformed, such as `css()` or `createVar()`. It never reports a `defineParts`, `extendParts` or `composeParts` call, and in
 production nothing reports either kind.
 
 ## Decision
@@ -296,7 +295,7 @@ export const northwindSelect = extendParts(
   are given and differ. Two states of one part on one attribute are an error unless both give explicit values and their
   values are disjoint. The rule reads one part, not the whole vocabulary: otherwise a state that `acme` adds to its
   vocabulary would break a kit that uses the same attribute on another part. This is looser than the rule that this
-  record first had, and it may still change before 2.0.0. Produced classes are unique, and no theme name equals one. The
+  record first had. Produced classes are unique, and no theme name equals one. The
   states placed on a part form a union, so two modules may place one state on one part. An extension that lists a part
   of its block places states and local states there, and sets no `className`, `description`, `stability` or `deprecated`
   on it.
@@ -612,7 +611,7 @@ tags by their import.
 - The types are structural, with string brand keys, and exported from the package's root entry. Public functions return
   a few stable aliases (`Block`, `Extension`, `Part`, `Recipe`, `SlotRecipe` and the types they name, such as the
   `VariantDefinitions` of a recipe that takes a `RecipeConfig`), so a library's declaration emit names only them
-  (`import("dx-styles").Block<…>`); `PartClassNames`, `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
+  (`import("dx-styles").Block<…>`); `PartSpec`, `PartSpecs`, `StateEntry` and `StateVocabulary` serve
   annotations and inputs. Their names, type parameters and meaning are frozen for 2.x; a minor may add only a trailing
   parameter with a default. The same holds for `StyleHandle`, `RecipeStyleHandles`, `SlotRecipeStyleHandles`,
   `VariantDefinitions` and `SlotVariantDefinitions`. An application whose copy of dx-styles has another version accepts
@@ -620,9 +619,6 @@ tags by their import.
   on dx-styles; one that only re-exports with `export { … } from` does not. An extension of another package's block has
   an inferred type or one that writes the block out: `Extension<typeof select, …>` takes the states of the version of
   the base that an application has, and the published object holds those of the version it was built with.
-
-`type PartClassNames<P>` types a `classNames` prop from a block's parts, for components that take one class per
-part, and leaves out the `$` metadata keys.
 
 ## Alternatives
 
@@ -687,7 +683,7 @@ gives as "expected" or "not run" comes from no run.
 | Types at the scale of large kits: 90 and 180 blocks of ten parts over one vocabulary of 50 states on attributes, four states on a part, checked in the library and in an application against its declarations | the smaller library takes 22,000 to 32,000 instantiations with TypeScript 5.8, 6.0, 7.0 and 7.1, and the double size at most 1.7 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
 | The same package with each block extended once: two parts of the block listed, one added, two states defined | the smaller library takes 57,000 to 72,000 instantiations, and the double size at most 1.9 times that; the test sets a ceiling per compiler | `test/type-performance/contract-cases.test.ts` |
 | One large block with many extensions, and one composition of many extensions | inferred without annotations; the cost grows linearly in each dimension, with no instantiation-depth error | to come with `composeParts()` |
-| Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | to come: the implementing pull request adds it |
+| Part declarations shaped like those of public component kits (compound components, slot-based components, optional modules that ship their own styles, a kit built on another kit's select), written against the types that this record describes | they type-check, and the only errors are the ones the rules intend; the type tests that the implementing pull requests add carry these shapes | no test in the repository |
 | Every rule for a call of `defineParts()`: names, classes, the forms of an entry, values, selectors, listed and local states, two states of a part on one attribute, unknown keys | one message in a build of the semantic and of the atomic output, in the package root and in `dx-styles/test-support` | `test/parts.test.ts` |
 | Every rule for a call of `extendParts()`: the block, a part and a state of the block and of the extension, their classes and attributes, and a block with a version, a kind, a field or a form that this version does not know, used by the call and not used | the same: one message in both outputs and both entries; what the call does not use passes, and so do a selector and a value of the block that `defineParts()` refuses | `test/extend-parts.test.ts` |
 | Accepted and refused selector states | each accepted one gives the recorded `is`, `not` and `when` in a build and without the plugin, and stylis 4.3.0 and 4.4.0 leave all three as they are; each refused one gives one message in every entry; Chromium, Firefox and WebKit know the selectors of each accepted one, all listed pseudo-classes among them | `test/parts.test.ts` and `test/browser/selector-states.test.ts`, on `test/selector-states.json` |
@@ -716,7 +712,7 @@ gives as "expected" or "not run" comes from no run.
 | A definition with `variantAttributes` in the runtime of 1.7.1 | the classes are those of a recipe without the field | `test/cross-major.test.ts` |
 | A kit that writes the attributes on a trigger and on a popup in a portal, and an application that selects them in plain CSS with the selectors of the kit's manifest | each rule applies where the kit's variant does, in the semantic and the atomic output, with and without `minifyClassNames`; run in Chromium | `test/browser/variant-attributes.test.ts` |
 | The type of the attributes of a recipe, of one of another copy and of one of 1.7.1 | the names of the attributes for its axes; a misspelled axis or value is an error; TypeScript 5.8, 6.0, 7.0 and 7.1 | `test/contract-types.test.ts` |
-| The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | to come: the implementing pull request adds it |
+| The same with the parts types private, or with brands under `unique symbol` keys | declaration emit fails with TS4023; with symbol keys, the application rejects the library's block | no test in the repository |
 | A kit's extension of a base kit's block, built against the base and then against a base minor that adds a part or a state | an added part with the kit's key stops the build if the kit gives its part a class; without one the kit's entry becomes a placement on the base's part. A state with the kit's name and other selectors stops it, and so does one that the base puts on a part and that reads an attribute of a state that the kit has there. An equal state passes and leaves the kit's `states`. Prefixed keys and names, with a selector state on the attribute, give the same declaration and new part against both | `test/extend-parts.test.ts` |
 | The default salt on this version's output, against 1.7.1's: two kits with the same file layout and different package names, with every call kind that makes a hashed name (themes, `createVar()`, `css()`, `keyframes()`, an inline `@keyframes`, recipes and slot recipes), in the semantic output with `displayName`, and without it under `minifyClassNames`, and in the atomic output with `displayName`, from the WyW CLI and from a Vite library build | each hash that WyW gave in 1.7.1's output is replaced by the salted one, and the rest of the files stays the same, apart from names computed from the style itself; an atom gets a new name only when its rule holds a hashed name; contract leaf names stay 1.7.1's; the CLI with `-r src` and the Vite build give one kit the same names; the two kits share no hashed name, and share some when `classNameSlug` keeps WyW's own hash (read in the semantic output with `displayName`) | `test/default-salt.test.ts` |
 | The element form (`.x:dir(rtl)`) of an authored key against 1.7's form of `$rtl` (`:dir(rtl) .x`) in hand-written CSS: light-DOM cases with left-to-right islands, a `dir=auto` ancestor and `dir=auto` on the element, and the top element of a shadow tree and an element below it | 1.7's form disagrees with the element's own directionality in 6 of 13 light-DOM cases and misses the top element of a shadow tree whose host is right-to-left; the element form fails none of them, at the same specificity, (0,2,0); checked in Chromium, Firefox and WebKit | `test/browser/fit/rtl-probe.test.ts` |

@@ -22,8 +22,8 @@ wyw({ processors: dxStylesProcessors({ output: "atomic", minifyClassNames: true 
 `output` accepts `"semantic"` (the default) and `"atomic"`. `"semantic"` gives the same CSS and
 class names as no option. The runtime is the same with every value: `cx`, which recipes and style
 handles use too, recognizes atoms in any model
-(see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so the JavaScript of an
-application that imports dx-styles is slightly larger than before this option existed.
+(see [`cx` and the atom name contract](#cx-and-the-atom-name-contract)), so `cx` is
+a little larger than a function that only joins strings.
 
 ## What changes and what does not
 

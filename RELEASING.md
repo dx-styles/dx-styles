@@ -71,7 +71,7 @@ The workflows and the versions they pin:
     the pipeline matrix, the browser tests in Chromium, and the host rows and the tests of
     `host-mistakes.yml` with the hosts of the lockfile.
 - `release.yml`, on pushes to the branch of its line: `version` (Bun 1.4.3) and `publish`
-  (Bun 1.4.3, Node 24.22.0), see [Publishing](#publishing).
+  (Bun 1.4.3, and on `main` Node 24.22.0), see [Publishing](#publishing).
 - `site.yml` (Bun 1.4.3), see [The site](#the-site).
 
 A move of the pinned Bun changes every 1.4.3 together, on both release lines, and the
@@ -96,7 +96,7 @@ configured on npmjs.com for the `dx-styles` package and has to name this reposit
 `release.yml` workflow and the `npm` environment. The publish job needs:
 
 - `permissions: id-token: write` (grants the OIDC token)
-- npm >= 11.5.1 at publish time (the job updates the npm of its pinned Node to the newest npm 11,
+- npm >= 11.5.1 at publish time (the job updates the npm of its Node to the newest npm 11,
   and `changeset publish` runs that npm)
 
 The package has public `publishConfig` with npm provenance enabled. Only the release workflow
@@ -116,7 +116,8 @@ Merging the version pull request publishes within minutes, so the checks run bef
    checkout, then `bun install --frozen-lockfile && bun run build` with the pinned Bun, then
    `npm pack`. The built files are gitignored and the package has no `prepack` script, so a reused
    checkout would pack a stale build.
-5. The npm owner merges the version pull request.
+5. When the `version` job of the last push to `main` has finished, the npm owner merges the version
+   pull request.
 6. The release run is watched. If its `publish` job fails, that run is re-run: it publishes from
    the version commit even after `main` has moved.
 7. `npm view dx-styles dist-tags` shows the expected tags (see [Dist-tags](#dist-tags)), and the
@@ -124,6 +125,8 @@ Merging the version pull request publishes within minutes, so the checks run bef
    is announced with its version and what it holds, and merging resumes.
 8. The cross-version test pins move to the version just published (see
    [Cross-version test pins](#cross-version-test-pins)).
+9. After a major release, `examples/vite` and `examples/next` move to it, in `package.json` and
+   `package-lock.json`: the site and the README open them from `main`.
 
 ### When a check fails before the merge
 
@@ -153,8 +156,8 @@ from the same line. For a release from `release/1.x` the tag is `latest-1`.
 
 ## Cross-version test pins
 
-Once they land, the cross-version tests pin the previous release of `main`. After each release, a pull
-request without a changeset moves that pin to the version just published, before the next version
+The cross-version tests pin the previous release of `main`. After each release, a pull request without a
+changeset moves that pin to the version just published, before the next version
 pull request merges.
 
 ## Dist-tags
@@ -209,7 +212,8 @@ from no other branch. A merge into `main` or `release/1.x` does not change the s
 
 The branch follows npm's `latest`, so the site describes the version that an install gets. When the
 `publish` job on `main` has published a version that is not a prerelease, its last step moves the
-branch to the release commit. If that step fails, move it by hand:
+branch to the release commit. If that step fails, or is skipped, as in a re-run after npm
+already has the version, move it by hand:
 
 ```sh
 git push --force origin <release commit>:refs/heads/latest
@@ -240,8 +244,8 @@ On `main` it runs by hand, on `release/1.x` on pushes to that branch.
 ## Fixes for both lines
 
 A fix that applies to both lines lands first on the branch it belongs to, and its twin pull request
-on the other branch names it. Once the naming vectors land, at every release the `1.x` cases of
-`test/naming-vectors.json` on `main` are compared with those on `release/1.x`.
+on the other branch names it. At every release the `1.x` cases of `test/naming-vectors.json`
+on `main` are compared with those on `release/1.x`.
 
 ## 1.x support window
 

@@ -244,8 +244,8 @@ of these DOMs answer `true` to any query.
 
 The report has room to grow. Callers build the options of `checkCascade()`, which are closed and gain only optional
 members within 2.x: a key that a minor adds was a `TypeError` before, so it changes no call that an earlier release
-accepted. Only dx-styles builds the report and its problems. Within 2.x, `CascadeReport`, each problem object and
-`StylingManifest` gain only optional members. `CascadeProblem` may gain new kinds (union members), and every kind keeps
+accepted. Only dx-styles builds the report and its problems. Within 2.x, `CascadeReport` and each problem object
+gain only optional members. `CascadeProblem` may gain new kinds (union members), and every kind keeps
 `readonly kind: string` and `readonly message: string`. So callers end a switch with a default branch that prints
 `message`, and a minor release may report problems that an earlier release did not find. A check of the library's own
 sublayer order is the first planned kind.
@@ -361,7 +361,7 @@ Prior art:
   where an application composes their extensions.
 - The diagnostics depend only on the cascade option and ship with it, in the same release. Both are in the repository
   (the option since [dx-styles/dx-styles pull request 75](https://github.com/dx-styles/dx-styles/pull/75)), and two of
-  the option's build errors name `checkCascade()`, so the first 2.0 prerelease has both. In a test DOM
+  the option's build errors name `checkCascade()`, so 2.0.0 has both. In a test DOM
   without layer support the diagnostics report nothing.
 
 ## Verification

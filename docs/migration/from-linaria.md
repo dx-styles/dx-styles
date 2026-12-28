@@ -12,8 +12,10 @@ compile-time RTL.
 
 ## Setup
 
-If Linaria 6+ already builds through `@wyw-in-js/vite` (or the webpack/Next integrations), add the
-package and you are done — tag detection comes from package metadata for both libraries:
+dx-styles needs WyW 2.7.2 or later, which Linaria uses from 8.4.0 on. If such a Linaria already builds
+through `@wyw-in-js/vite` (or the webpack or Next.js integration), add the package and you are done: tag
+detection comes from package metadata for both libraries. With WyW before 2.2 the build passes and loses
+the styles of `css()` and `createTheme()`.
 
 ```sh
 npm install dx-styles

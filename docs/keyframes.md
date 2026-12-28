@@ -23,6 +23,7 @@ the same generated name. Frame keys (`from`, `to`, `"0%"`, `"20%, 60%"`) are use
 values are declaration objects — token contract references work like anywhere else:
 
 ```ts
+import { keyframes } from "dx-styles";
 import { tokens } from "./tokens";
 
 export const slide = keyframes({

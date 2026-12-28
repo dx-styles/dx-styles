@@ -45,7 +45,7 @@ correct the key. The other keys of WyW's options are WyW's and are not checked.
 
 ## The config's types
 
-dx-styles adds no key to WyW's `WywInJsProcessorOptions`, so `import "dx-styles"` no longer types
+dx-styles adds no key to WyW's `WywInJsProcessorOptions`, so `import "dx-styles"` does not type
 `processors.dxStyles`. A config written as a plain literal still compiles, with its `dxStyles`
 value unchecked. `dxStylesProcessors(options)`, exported from the root entry and from
 `dx-styles/test-support`, returns `{ dxStyles: options }` and types the options through its
@@ -77,7 +77,7 @@ wyw({
 ```
 
 - `layer`: the library's layer, the one name applications write in their statement. It takes the
-  names of the 1.x `layer` option: CSS identifiers joined by dots, none a CSS-wide keyword.
+  names of the `layer` option: CSS identifiers joined by dots, none a CSS-wide keyword.
 - `sublayers` (default `["tokens", "themes", "components"]`): the sublayers in ascending
   priority. The three role names come in that order; extra names may go anywhere around them. Each
   name is one CSS identifier without dots, listed once.
@@ -115,7 +115,7 @@ only the part needs on `&` in the part's own style.
 `keyframes()` and `@keyframes` at the top level of a style stay outside layers. Any other nested
 layer in a style is a build error: another name, a dotted name or a name list, an anonymous
 `@layer { … }`, a `@layer` inside `reset`, or a `@layer a, b;` statement. Rename such a layer
-`reset` if it normalizes the library's own parts, or keep the 1.x `layer` option for free nested
+`reset` if it normalizes the library's own parts, or keep the `layer` option for free nested
 names.
 
 ### Extra sublayers
@@ -179,9 +179,8 @@ several modules can lose the order.
 
 A dotted layer keeps its dots: `cascade: { layer: "vendor.acme" }` gives
 `@layer vendor.acme { @layer tokens, themes, components; }` and blocks such as
-`@layer vendor.acme.components { … }`. A user of a dotted 1.x `layer` keeps `layer`, which writes
-the same layer blocks as in 1.7, or moves to `cascade` with the same name and gets the roles and the
-statement.
+`@layer vendor.acme.components { … }`. A library with a dotted `layer` can keep it, or move to
+`cascade` with the same name, which adds the roles and the statement.
 
 ### A kit built on another kit: `cascade.after`
 
@@ -503,7 +502,7 @@ The keys of the block are global selectors already. With the same options these 
 `@keyframes :global(<name>)`, and `:global(<name>)` in the value of `animation`, build with stylis and
 every option.
 
-The 1.x `layer` option and semantic builds without `cascade` leave all these keys to WyW, so such a style
+The `layer` option and semantic builds without `cascade` leave all these keys to WyW, so such a style
 can change when you update WyW to 2.9. Only a `:global(` whose bracket never closes is [an error in every
 build](./authoring.md).
 

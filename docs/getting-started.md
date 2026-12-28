@@ -40,7 +40,7 @@ export default defineConfig({
 });
 ```
 
-- `displayName` puts the name of the constant into the class: `root_c6yov9j`.
+- `displayName` puts the name of the constant into the class: `root_r1lfl5j6`.
 - `prefixer: false` turns off WyW's own prefixes, such as `display: -ms-grid` for Internet Explorer. The
   production builds of Vite 8 and Next.js add the vendor prefixes that your target browsers need.
 - A third key, `processors`, takes the [options of dx-styles](./wyw-integration.md), such as the cascade
@@ -66,8 +66,10 @@ export default withWyw(
 );
 ```
 
-- Turbopack needs Next.js 16, where it is the default. With Next.js 15, run `next dev` and `next build`
-  without `--turbopack`: `create-next-app` 15 writes this flag into the scripts of `package.json`.
+- Turbopack needs Next.js 16.2 or later, where it is the default. In 16.0 and 16.1 the first build of a
+  clean checkout stops at `Can't resolve './styles.wyw-in-js.module.css'`: run `next dev --webpack` and
+  `next build --webpack` there. With Next.js 15, run both without `--turbopack`: `create-next-app` 15
+  writes this flag into the scripts of `package.json`.
 - With Turbopack an animation runs only in the module that declares it: see
   [Keyframes](./keyframes.md#nextjs-with-turbopack).
 - With webpack, a file with styles is also built as a client file. So it cannot export `metadata` or

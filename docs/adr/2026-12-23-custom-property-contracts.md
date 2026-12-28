@@ -1,6 +1,6 @@
 # Custom property contracts: leaves, names, references and empty values
 
-Status: Accepted, implemented (2026-12-28). Proposed 2026-12-23.
+Status: Accepted (2026-12-28). Proposed 2026-12-23.
 
 Amended: 2026-12-23, with the contracts, which are now in the repository: the Evidence names their tests, a `var()`
 inside a default must be a reference too, `varName()`, `setVar()` and `assignVars()` read the name of a reference alone,
@@ -433,9 +433,8 @@ Prior art:
   `Record<string, string | number>`), while writing a `--` key still compiles. Writing into a contract is a type error
   (build another contract, or set values with `assignVars()` and themes).
 - Applications that pass a contract with defaults, of a library built with 2.0, to `assignVars()`, `createTheme()`,
-  `setVar()` or `varName()` need dx-styles 2, or a 1.7 patch release that reads references with fallbacks and has the
-  same two overloads; the documentation names the minimum version. That patch release is planned and not yet released;
-  its version number goes here when it ships.
+  `setVar()` or `varName()` need dx-styles 2 or 1.7.2, the 1.7 patch release that reads references with fallbacks and
+  has the same two overloads; the documentation names the minimum version.
 - The names that the naming rules give, the hash, the reference grammar and the way a default is written are frozen for
   2.x; one file of test vectors is shared by the 1.7 patch release and 2.0. What the rules reject is not frozen: see
   "Names".

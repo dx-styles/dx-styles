@@ -8,7 +8,7 @@ A component library can now declare what applications may restyle: public parts 
 
 **Breaking: changes that give no message.** Read these in any case.
 
-- Classes, `createVar()` properties and keyframes have new hashed names. Update the CSS and the snapshots that hold one. The properties of token contracts and most atomic classes keep theirs, and a build that already sets WyW's `classNameSlug` keeps all but the atomic classes of `$rtl` sides. Some `dxs_` classes of tests without the build plugin change too.
+- Classes, `createVar()` properties and keyframes have new hashed names. Update the CSS and the snapshots that hold one. The properties of token contracts and most atomic classes keep theirs, and a build that already sets WyW's `classNameSlug` keeps all but the atomic classes that `$rtl` mirrors. Some `dxs_` classes of tests without the build plugin change too.
 - `$rtl: true` writes logical properties, such as `padding-inline-start` for `paddingLeft`, in place of a second rule for `:dir(rtl)`. If you or a library of yours use it, read [Right-to-left](https://github.com/dx-styles/dx-styles/blob/main/docs/migration/from-1.x.md#right-to-left): where one class of an element sets a side with `$rtl` and another sets it without, a right-to-left page now gets both sides, and some left-to-right pages change too.
 - An application on 1.7.1 or older loses the values that it gives to tokens with a default in a library on 2.0. It needs 1.7.2 or 2.0.
 - `button({ size: ["sm"] })`, a call with a list or an object for a variant, selects nothing. 1.x took it for `"sm"`.
@@ -20,14 +20,15 @@ A component library can now declare what applications may restyle: public parts 
 **Breaking: errors where 1.x built.** Each one says what is wrong, and the migration guide has what to write for most of them.
 
 - An unknown key in the config of a recipe, in the options of `createTokenContract()`, or under `processors.dxStyles`, and a value of a wrong type there, such as `minifyClassNames: "true"`.
-- A selector, an at-rule or a value with an open bracket or string, or with `//`, such as `"calc(1px"` or `"red // brand"`, in a style, keyframes or a theme. In a theme also a comment and a last `;`.
+- A selector, an at-rule or a value with an open bracket or string, or with `//`, such as `"calc(1px"` or `"red // brand"`, in a style, keyframes or a theme. Text with an object or `undefined` in it, such as `"& undefined"`. In a theme also a comment and a last `;`.
 - A number other than `0` on a custom property or in a theme. 1.x added `px`. Write `"8px"`, or `"8"` for a number without a unit.
 - A variable in the place of a key: `css({ [gap]: "8px" })`. Write `css({ ...setVar(gap, "8px") })`.
 - A theme value that reads its own property: `{ bg: tokens.bg }`.
-- In a contract, a name with a space, `.`, `/` or `%`, and a group with a key that starts with `$`. In `assignVars()`, `createTheme()`, `setVar()` and `varName()`, a leaf in which they find no name, such as `"var(--a b)"`: `assignVars()` in a component throws in the browser, where no build sees it. `setVar()` and `varName()` take only a string.
+- In a contract, a name with a character other than letters, digits, `-` and `_`, such as `"0.5"` or `"1/2"`, and a group with a key that starts with `$`.
+- In `assignVars()`, `createTheme()`, `setVar()` and `varName()`, a leaf in which they find no name, such as `"10"` or `"var(--a b)"`. In a component the build does not see it, and the call throws in the browser. `setVar()` and `varName()` take only a string.
 - `paddingLeft` or another side under `$rtl`, in a style or recipe that also sets `direction` or a vertical `writingMode`.
 - In the atomic output, a selector key with `:global(` that is no `":global()"` block, a longhand of `WebkitTextStroke` before the shorthand, and a side with `$rtl` in one place of a recipe and without it in another.
-- The layer name `revert-rule` and the property `--dx-styles-empty`.
+- The layer name `revert-rule` in the options, and the property `--dx-styles-empty`.
 
 **Breaking: types.** Contracts are read only, `ContractValues<T>` takes strings or `0`, `assignVars()`, `setVar()` and `varName()` return narrower types, and style handles are typed by their recipe, so a misspelled axis, value or slot is an error. `import "dx-styles"` no longer types its options in WyW's config: `dxStylesProcessors()` does. With `exactOptionalPropertyTypes`, `RecipeVariantProps` holds `undefined`.
 
@@ -43,6 +44,6 @@ A component library can now declare what applications may restyle: public parts 
 - In development, a call that the build plugin did not process [warns in the console](https://github.com/dx-styles/dx-styles/blob/main/docs/getting-started.md#a-class-without-css).
 - `dx-styles/test-support` has every value and type of the package root.
 
-**Smaller pages.** A page no longer loads code of `css()` that it does not call. Minified and gzipped with Vite 8, `cx` is 404 bytes in place of 1149, and `dx-styles/runtime`, which compiled recipes import, 1014 in place of 1691. Without the build plugin, as in tests, the calls carry more checks and are larger.
+**Page size.** Style handles no longer load the code of `css()`: `createRecipeStyleHandles()` is 454 bytes in place of 1712, minified and gzipped with Vite 8.4. `cx` and compiled recipes stay about the same, or get about 700 bytes smaller with Vite 8.0 and 8.1. `setVar()` and `assignVars()` check more and are about 300 bytes larger. Without the build plugin, as in tests, the calls carry more checks and are larger.
 
 This version has every change of 1.7.2. The guides are rewritten, with pages on [using a library](https://github.com/dx-styles/dx-styles/blob/main/docs/using-a-library.md) and on [publishing one](https://github.com/dx-styles/dx-styles/blob/main/docs/publishing-a-library.md).
