@@ -41,7 +41,7 @@ function readSublayers(value: unknown): readonly string[] {
 
   if (value.length === 0) {
     throw new Error(
-      `dx-styles: cascade.sublayers is empty. cascade always declares the roles "tokens", "themes" and "components": leave sublayers out for those three, add your own names around them, or use the 1.x layer option for one layer without sublayers.`,
+      `dx-styles: cascade.sublayers is empty. cascade always declares the roles "tokens", "themes" and "components": leave sublayers out for those three, add your own names around them, or use the layer option for one layer without sublayers.`,
     );
   }
 
@@ -148,7 +148,7 @@ export function parseCascadeOption(
 
   if (dxStyles.layer !== undefined) {
     throw new Error(
-      `dx-styles: processors.dxStyles sets both layer and cascade. cascade.layer takes the name of the 1.x layer option and adds the roles and the order statement: remove layer, or remove cascade to keep the 1.x output.`,
+      `dx-styles: processors.dxStyles sets both layer and cascade. cascade.layer takes the name of the layer option and adds the roles and the order statement: remove layer, or remove cascade to keep one layer without sublayers.`,
     );
   }
 
@@ -560,7 +560,7 @@ function checkNestedLayers(
 
       if (reason !== null) {
         throw new Error(
-          `dx-styles: ${check.place} uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in ${check.cascade.layer}.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the 1.x layer option, without cascade, for free nested layer names.`,
+          `dx-styles: ${check.place} uses "${key}". Under cascade a style may open one nested layer, @layer reset { … }, which lands in ${check.cascade.layer}.components.reset and ranks below the component rules; ${reason}. Rename the layer reset if it normalizes the library's own parts, or keep the layer option, without cascade, for free nested layer names.`,
         );
       }
     }
