@@ -736,6 +736,12 @@ describe("options", () => {
     );
   });
 
+  it("reads a long wrong name at once", () => {
+    const start = performance.now();
+    expect(() => checkCascade({ layer: `${"\\1f600".repeat(1000)},` })).toThrow(TypeError);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("takes every form of a layer name", () => {
     for (const name of ["acme", "vendor.acme", "--acme", "-acme", "a\\.b", "\\31 23.x", "имя", "a-b.c-d"]) {
       expect(() =>

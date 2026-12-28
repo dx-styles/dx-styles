@@ -151,9 +151,12 @@ const RESET_PROPERTIES: readonly string[] = [
   "color",
 ];
 
-/** One or more CSS identifiers joined by dots, escapes included. */
+/**
+ * One or more CSS identifiers joined by dots, escapes included. An escape takes
+ * all its digits: with a choice, a long wrong name would take minutes.
+ */
 const LAYER_NAME =
-  /^(?:(?!-?(?:\d|\.|$))(?:[\w\u0080-\u{10ffff}-]|\\[\da-f]{1,6}\s?|\\[^\n\da-f])+(?:\.(?!$)|$))+$/iu;
+  /^(?:(?!-?(?:\d|\.|$))(?:[\w\u0080-\u{10ffff}-]|\\(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))[ \t\n\r\f]?|\\[^\n\da-f])+(?:\.(?!$)|$))+$/iu;
 
 const isLayerName = (value: unknown) =>
   typeof value === "string" && LAYER_NAME.test(value);
