@@ -69,7 +69,7 @@ export async function transformStyles(
             ...(classNameSlug === undefined ? {} : { classNameSlug }),
             features: { happyDOM: false },
             importOverrides: { "./preeval-runtime.js": { unknown: "allow" } },
-            processors: { dxStyles: { ...options.dxStyles } },
+            processors: options.dxStyles === undefined ? {} : { dxStyles: options.dxStyles },
           },
         },
       },

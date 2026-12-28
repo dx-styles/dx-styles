@@ -50,7 +50,7 @@ export interface CascadeOptions {
  *   wyw({ processors: dxStylesProcessors({ cascade: { layer: "acme" } }) })
  *
  * The processors read it back from `this.options.processors.dxStyles`. An
- * unknown key there is a build error.
+ * unknown key or a value of a wrong type there is a build error.
  */
 export interface DxStylesProcessorOptions {
   /**

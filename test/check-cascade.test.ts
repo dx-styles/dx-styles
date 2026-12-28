@@ -696,12 +696,12 @@ describe("options", () => {
   });
 
   it("refuses a layer that is no layer name", () => {
-    for (const layer of [undefined, "", 1]) {
+    for (const layer of [undefined, "", 1, "@layer acme", "acme, vendor", " acme", "acme.", "1a"]) {
       expect(() =>
         checkCascade({ layer } as unknown as CheckCascadeOptions),
       ).toThrow(
         new TypeError(
-          `dx-styles: checkCascade() got layer ${layer === "" ? '""' : String(layer)}. Pass the library's cascade layer, such as "acme" or "vendor.acme".`,
+          `dx-styles: checkCascade() got layer ${JSON.stringify(layer)}. Pass the library's cascade layer, such as "acme" or "vendor.acme".`,
         ),
       );
     }
@@ -724,6 +724,24 @@ describe("options", () => {
         layer: "acme",
       } as unknown as CheckCascadeOptions),
     ).toThrow(TypeError);
+  });
+
+  it("refuses a statement in the place of an anchor, which would turn the order check off", () => {
+    expect(() =>
+      checkCascade({ anchors: { after: ["theme, base"] }, layer: "acme" }),
+    ).toThrow(
+      new TypeError(
+        'dx-styles: checkCascade() got anchors.after ["theme, base"]. Pass a list of layer names, such as ["theme", "base"].',
+      ),
+    );
+  });
+
+  it("takes every form of a layer name", () => {
+    for (const name of ["acme", "vendor.acme", "--acme", "-acme", "a\\.b", "\\31 23.x", "имя", "a-b.c-d"]) {
+      expect(() =>
+        checkCascade({ anchors: { after: [name], before: [name] }, layer: name, output: "return" }),
+      ).not.toThrow();
+    }
   });
 });
 
