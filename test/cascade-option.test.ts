@@ -237,6 +237,20 @@ describe("the closed processor options", () => {
     }
   });
 
+  it("fails a value of a wrong type, which would otherwise build as if it was not set", async () => {
+    for (const dxStyles of [true, "atomic", null, [{ layer: "acme" }]]) {
+      expect(await errorOf(() => build(plainStyle, "options-type", dxStyles as never))).toBe(
+        `dx-styles: processors.dxStyles must be an object of options such as { output: "atomic" }, got ${JSON.stringify(dxStyles)}.`,
+      );
+    }
+
+    for (const minifyClassNames of ["true", 1, null]) {
+      expect(await errorOf(() => build(plainStyle, "minify-type", { minifyClassNames }))).toBe(
+        `dx-styles: processors.dxStyles.minifyClassNames must be true or false, got ${JSON.stringify(minifyClassNames)}.`,
+      );
+    }
+  });
+
   it("builds with a made-up extra key at the top level of WyW's options", async () => {
     const { cssText } = await transformStyles(`${header}${plainStyle}`, fixture("open-top-level"), {
       pluginOptions: { madeUpPluginKey: { anything: true } },

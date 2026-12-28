@@ -1115,8 +1115,8 @@ const KNOWN_DX_STYLES_OPTIONS = ["minifyClassNames", "layer", "output", "cascade
 
 /**
  * The processor options under `processors.dxStyles`, the object that only
- * dx-styles reads. An unknown key there is a build error; WyW's top-level
- * processor options are never checked.
+ * dx-styles reads. An unknown key or a value of a wrong type there is a build
+ * error; WyW's top-level processor options are never checked.
  */
 export function readDxStylesOptions(options: unknown): Record<string, unknown> {
   if (!isPlainObject(options) || !isPlainObject(options.processors)) {
@@ -1125,8 +1125,14 @@ export function readDxStylesOptions(options: unknown): Record<string, unknown> {
 
   const { dxStyles } = options.processors;
 
-  if (!isPlainObject(dxStyles)) {
+  if (dxStyles === undefined) {
     return {};
+  }
+
+  if (!isPlainObject(dxStyles)) {
+    throw new Error(
+      `dx-styles: processors.dxStyles must be an object of options such as { output: "atomic" }, got ${JSON.stringify(dxStyles)}.`,
+    );
   }
 
   for (const key of Object.keys(dxStyles)) {
@@ -1135,6 +1141,14 @@ export function readDxStylesOptions(options: unknown): Record<string, unknown> {
         `dx-styles: processors.dxStyles has an unknown key "${key}". Known keys: ${KNOWN_DX_STYLES_OPTIONS.join(", ")}. Remove or correct the key.`,
       );
     }
+  }
+
+  const { minifyClassNames } = dxStyles;
+
+  if (minifyClassNames !== undefined && typeof minifyClassNames !== "boolean") {
+    throw new Error(
+      `dx-styles: processors.dxStyles.minifyClassNames must be true or false, got ${JSON.stringify(minifyClassNames)}.`,
+    );
   }
 
   return dxStyles;

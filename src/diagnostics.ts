@@ -151,6 +151,13 @@ const RESET_PROPERTIES: readonly string[] = [
   "color",
 ];
 
+/** One or more CSS identifiers joined by dots, escapes included. */
+const LAYER_NAME =
+  /^(?:(?!-?(?:\d|\.|$))(?:[\w\u0080-\u{10ffff}-]|\\[\da-f]{1,6}\s?|\\[^\n\da-f])+(?:\.(?!$)|$))+$/iu;
+
+const isLayerName = (value: unknown) =>
+  typeof value === "string" && LAYER_NAME.test(value);
+
 const show = (value: unknown) =>
   typeof value === "string" ? JSON.stringify(value) : String(value);
 
@@ -198,7 +205,7 @@ function checkOptions(options: CheckCascadeOptions): void {
     );
   }
 
-  if (typeof layer !== "string" || layer === "") {
+  if (!isLayerName(layer)) {
     throw new TypeError(
       `dx-styles: checkCascade() got layer ${show(layer)}. Pass the library's cascade layer, such as "acme" or "vendor.acme".`,
     );
@@ -207,10 +214,10 @@ function checkOptions(options: CheckCascadeOptions): void {
   for (const [key, names] of Object.entries<unknown>(anchors)) {
     if (
       names !== undefined &&
-      !(Array.isArray(names) && names.every((name) => typeof name === "string"))
+      !(Array.isArray(names) && names.every(isLayerName))
     ) {
       throw new TypeError(
-        `dx-styles: checkCascade() got anchors.${key} ${show(names)}. Pass a list of layer names, such as ["theme", "base"].`,
+        `dx-styles: checkCascade() got anchors.${key} ${JSON.stringify(names)}. Pass a list of layer names, such as ["theme", "base"].`,
       );
     }
   }
